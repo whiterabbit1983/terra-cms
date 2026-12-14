@@ -59,7 +59,48 @@ async function openTool(tool, title) {
   $("#panel h2").textContent = title;
   if (!panel.open) panel.showModal();
   const reload = () => openTool(tool, title);
-  if (tool === "trash") {
+  if (tool === "variables") {
+    site.variables ??= {};
+    list.innerHTML =
+      '<div class="row"><input id="tvName" placeholder="Имя TV"><select id="tvKind"><option value="text">Строка</option><option value="number">Число</option><option value="textarea">Текст</option><option value="select">Список</option><option value="image">Изображение</option></select><select id="tvTemplate"><option value="">Все шаблоны</option></select><input id="tvDefault" placeholder="По умолчанию"><input id="tvOptions" placeholder="Варианты через |"></div>';
+    for (const k of Object.keys(site.templates))
+      $("#tvTemplate").add(new Option(k, k));
+    button(list.firstChild, "Применить", () => {
+      const k = $("#tvName").value.trim();
+      if (!/^[a-zA-Z0-9_-]+$/.test(k) || k in Object.prototype)
+        throw Error("Некорректное имя");
+      site.variables[k] = {
+        template: $("#tvTemplate").value,
+        kind: $("#tvKind").value,
+        fallback: $("#tvDefault").value,
+        options: $("#tvOptions")
+          .value.split("|")
+          .map((x) => x.trim())
+          .filter(Boolean),
+      };
+      changed();
+      draw();
+      reload();
+    });
+    for (const [k, tv] of Object.entries(site.variables)) {
+      const r = row(
+        k + " · " + tv.kind + " · " + (tv.template || "Все шаблоны"),
+      );
+      button(r, "Изменить", () => {
+        $("#tvName").value = k;
+        $("#tvKind").value = tv.kind;
+        $("#tvTemplate").value = tv.template;
+        $("#tvDefault").value = tv.fallback;
+        $("#tvOptions").value = tv.options.join("|");
+      });
+      button(r, "Убрать", () => {
+        delete site.variables[k];
+        changed();
+        draw();
+        reload();
+      });
+    }
+  } else if (tool === "trash") {
     for (const p of site.pages.filter((x) => x.deleted)) {
       const r = row(p.title + " · #" + p.id);
       if (role === "viewer") continue;

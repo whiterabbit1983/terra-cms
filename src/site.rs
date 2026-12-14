@@ -6,6 +6,29 @@ use std::collections::{BTreeMap, HashSet};
 
 type Fields = BTreeMap<String, String>;
 
+#[derive(Deserialize, Serialize, PartialEq)]
+struct Variable {
+    template: String,
+    kind: String,
+    fallback: String,
+    options: Vec<String>,
+}
+
+impl Variable {
+    fn accepts(&self, value: &str) -> bool {
+        value.is_empty()
+            || match self.kind.as_str() {
+                "number" => value.parse::<f64>().is_ok_and(f64::is_finite),
+                "select" => self.options.iter().any(|x| x == value),
+                "image" => value
+                    .strip_prefix("/media/")
+                    .is_some_and(|id| id.parse::<u64>().is_ok()),
+                "text" | "textarea" => true,
+                _ => false,
+            }
+    }
+}
+
 #[derive(Deserialize, Serialize)]
 pub struct Site {
     pub version: u64,
@@ -18,6 +41,8 @@ pub struct Site {
     plugins: Fields,
     #[serde(default)]
     settings: Fields,
+    #[serde(default)]
+    variables: BTreeMap<String, Variable>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -61,6 +86,7 @@ impl Site {
             && self.snippets == other.snippets
             && self.plugins == other.plugins
             && self.settings == other.settings
+            && self.variables == other.variables
     }
 
     pub fn expires(&self) -> u64 {
@@ -142,6 +168,23 @@ impl Site {
         for code in self.plugins.values().chain(self.snippets.values()) {
             render::check(code)?;
         }
+        for (name, tv) in &self.variables {
+            if !name_ok(name)
+                || matches!(
+                    name.as_str(),
+                    "url" | "content" | "title" | "pagetitle" | "id" | "lang"
+                )
+                || (!tv.template.is_empty() && !self.templates.contains_key(&tv.template))
+                || !matches!(
+                    tv.kind.as_str(),
+                    "text" | "number" | "textarea" | "select" | "image"
+                )
+                || (tv.kind == "select" && tv.options.is_empty())
+                || !tv.accepts(&tv.fallback)
+            {
+                return Err("Проверьте имя, шаблон и значение по умолчанию у TV.");
+            }
+        }
         let mut ids = HashSet::new();
         let mut paths = HashSet::new();
         for p in &self.pages {
@@ -173,6 +216,14 @@ impl Site {
             {
                 return Err("Проверьте имена дополнительных полей.");
             }
+            for (name, value) in &p.fields {
+                if let Some(tv) = self.variables.get(name)
+                    && (tv.template.is_empty() || tv.template == p.template)
+                    && !tv.accepts(value)
+                {
+                    return Err("Значение поля не соответствует типу TV.");
+                }
+            }
             if !paths.insert(
                 self.path(p, true)
                     .ok_or("Недопустимый родитель, цикл или глубина более 32.")?,
@@ -185,6 +236,15 @@ impl Site {
 
     pub fn render(&self, p: &Page) -> Result<String, &'static str> {
         let mut fields = p.fields.clone();
+        for (name, tv) in &self.variables {
+            if tv.template.is_empty() || tv.template == p.template {
+                fields
+                    .entry(name.clone())
+                    .or_insert_with(|| tv.fallback.clone());
+            } else {
+                fields.remove(name);
+            }
+        }
         fields
             .entry("heading".into())
             .or_insert_with(|| p.title.clone());
@@ -208,6 +268,19 @@ impl Site {
                     .map(|url| json!({"title":x.title,"url":url}))
             })
             .collect();
+        let mut languages = Vec::new();
+        if let Some(group) = p.fields.get("translation").filter(|s| !s.is_empty()) {
+            for x in self
+                .pages
+                .iter()
+                .filter(|x| x.fields.get("translation") == Some(group))
+            {
+                if let Some(url) = self.path(x, false) {
+                    let lang = &self.context(x).lang;
+                    languages.push(json!({"url":url,"title":if lang.is_empty(){"ru"}else{lang}}));
+                }
+            }
+        }
         let body = markdown(&p.content);
         let links: BTreeMap<_, _> = self
             .pages
@@ -215,7 +288,7 @@ impl Site {
             .filter_map(|x| self.path(x, false).map(|path| (x.id.to_string(), path)))
             .collect();
         render::run(
-            &json!({"template":self.templates[&p.template],"chunks":self.chunks,"menu":menu,"html":body,"fields":fields,"links":links,"settings":self.settings,"snippets":self.snippets,"plugins":self.plugins}),
+            &json!({"template":self.templates[&p.template],"chunks":self.chunks,"menu":menu,"languages":languages,"html":body,"fields":fields,"links":links,"settings":self.settings,"snippets":self.snippets,"plugins":self.plugins}),
         )
     }
 }
@@ -246,6 +319,30 @@ mod tests {
         site.pages[2].lang = "de".into();
         assert_eq!(site.context(&site.pages[3]).lang, "de");
         assert!(!markdown("<script>bad()</script>").contains("<script>"));
+    }
+
+    #[test]
+    fn variables_and_translations() {
+        let mut site = demo();
+        site.templates
+            .insert("Base".into(), "[[*price]] [[Languages]]".into());
+        site.variables.insert(
+            "price".into(),
+            Variable {
+                template: "Base".into(),
+                kind: "number".into(),
+                fallback: "10".into(),
+                options: vec![],
+            },
+        );
+        for p in &mut site.pages[..2] {
+            p.fields.insert("translation".into(), "home".into());
+        }
+        site.pages[1].lang = "en".into();
+        let html = site.render(&site.pages[0]).unwrap();
+        assert!(html.starts_with("10 ") && html.contains("href=\"/about\">en"));
+        site.pages[0].fields.insert("price".into(), "bad".into());
+        assert!(site.validate().is_err());
     }
 
     #[test]

@@ -300,7 +300,8 @@
           ><button data-tool="trash">Корзина</button>
           <button data-tool="history">История</button
           ><button data-tool="users">Пользователи</button>
-          <button data-tool="clear">Сброс кеша</button>
+          <button data-tool="variables">Поля TV</button
+          ><button data-tool="clear">Сброс кеша</button>
         </div>
       </aside>
       <section>
@@ -509,16 +510,39 @@
             p[k] = k === "parent" ? Number(input.value) : input[attr];
             $("#title").textContent = p.title;
             changed();
-            tree();
+            if (k === "template") draw();
+            else tree();
           };
         }
+        site.variables ??= {};
         pageTools(p);
-        for (const k of Object.keys(p.fields)) {
+        for (const k of new Set([
+          ...Object.keys(p.fields),
+          ...Object.keys(site.variables),
+        ])) {
+          const tv = Object.hasOwn(site.variables, k)
+            ? site.variables[k]
+            : null;
+          if (tv && tv.template && tv.template !== p.template) continue;
           const row = document.createElement("div");
           row.className = "field";
           row.innerHTML = "<input readonly><input><button>×</button>";
           row.children[0].value = k;
-          row.children[1].value = p.fields[k];
+          if (tv) {
+            if (tv.kind === "select") {
+              const select = document.createElement("select");
+              for (const v of ["", ...tv.options]) select.add(new Option(v, v));
+              row.children[1].replaceWith(select);
+            } else if (tv.kind === "textarea")
+              row.children[1].replaceWith(document.createElement("textarea"));
+            else if (tv.kind === "number") row.children[1].type = "number";
+            else if (tv.kind === "image")
+              row.children[1].placeholder = "/media/1";
+            row.children[2].textContent = "Сброс";
+          }
+          row.children[1].value = Object.hasOwn(p.fields, k)
+            ? p.fields[k]
+            : tv.fallback;
           row.children[1].oninput = (e) => {
             p.fields[k] = e.target.value;
             changed();

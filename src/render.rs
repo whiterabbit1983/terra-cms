@@ -77,8 +77,9 @@ impl Renderer<'_> {
             self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;
             match tag.trim() {
                 "*content" => self.push(d["html"].as_str().unwrap_or(""))?,
-                "Menu" => {
-                    if let Some(items) = d["menu"].as_array() {
+                name @ ("Menu" | "Languages") => {
+                    let list = if name == "Menu" { "menu" } else { "languages" };
+                    if let Some(items) = d[list].as_array() {
                         for item in items {
                             let url = escape(item["url"].as_str().unwrap_or("/"));
                             let title = escape(item["title"].as_str().unwrap_or(""));
