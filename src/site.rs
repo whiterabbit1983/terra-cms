@@ -29,6 +29,12 @@ impl Variable {
     }
 }
 
+#[derive(Deserialize, Serialize, PartialEq)]
+struct Policy {
+    groups: Vec<String>,
+    grants: Vec<String>,
+}
+
 #[derive(Deserialize, Serialize)]
 pub struct Site {
     pub version: u64,
@@ -43,9 +49,13 @@ pub struct Site {
     settings: Fields,
     #[serde(default)]
     variables: BTreeMap<String, Variable>,
+    #[serde(default)]
+    groups: BTreeMap<String, Vec<u32>>,
+    #[serde(default)]
+    policies: BTreeMap<String, Policy>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, PartialEq)]
 pub struct Page {
     pub id: u32,
     parent: u32,
@@ -60,6 +70,8 @@ pub struct Page {
     deleted: bool,
     #[serde(default)]
     lang: String,
+    #[serde(default)]
+    domain: String,
     #[serde(default)]
     start: u64,
     #[serde(default)]
@@ -87,6 +99,172 @@ impl Site {
             && self.plugins == other.plugins
             && self.settings == other.settings
             && self.variables == other.variables
+            && self.groups == other.groups
+            && self.policies == other.policies
+    }
+
+    pub fn has_role(&self, name: &str) -> bool {
+        self.policies.contains_key(name)
+    }
+
+    pub fn policy(&self, role: &str, grant: &str) -> bool {
+        self.policies
+            .get(role)
+            .is_some_and(|p| p.grants.iter().any(|g| g == grant))
+    }
+
+    fn in_group<'a>(&'a self, mut page: &'a Page, policy: &Policy) -> bool {
+        loop {
+            if policy.groups.iter().any(|g| {
+                g == "*"
+                    || self
+                        .groups
+                        .get(g)
+                        .is_some_and(|roots| roots.contains(&page.id))
+            }) {
+                return true;
+            }
+            let Some(parent) = self.pages.iter().find(|p| p.id == page.parent) else {
+                return false;
+            };
+            page = parent;
+        }
+    }
+
+    fn readable(&self, role: &str, p: &Page) -> bool {
+        matches!(role, "admin" | "viewer" | "editor")
+            || self.policy(role, "read_all")
+            || self
+                .policies
+                .get(role)
+                .is_some_and(|policy| self.in_group(p, policy))
+    }
+
+    pub fn manager_view(&self, role: &str) -> serde_json::Value {
+        let mut view = json!(self);
+        for (i, p) in self.pages.iter().enumerate() {
+            if !self.readable(role, p) {
+                view["pages"][i]["content"] = json!("");
+                view["pages"][i]["fields"] = json!({});
+                view["pages"][i]["restricted"] = json!(true);
+            }
+        }
+        view
+    }
+
+    pub fn restore_masked(&self, next: &mut Self, role: &str) -> bool {
+        for q in &mut next.pages {
+            if let Some(p) = self.pages.iter().find(|p| p.id == q.id)
+                && !self.readable(role, p)
+            {
+                if !q.content.is_empty() || !q.fields.is_empty() {
+                    return false;
+                }
+                q.content.clone_from(&p.content);
+                q.fields.clone_from(&p.fields);
+            }
+        }
+        true
+    }
+
+    pub fn events(&self, next: &Self) -> Result<(), &'static str> {
+        let mut events: BTreeMap<&str, Vec<u32>> = BTreeMap::new();
+        for p in &next.pages {
+            let previous = self.pages.iter().find(|q| q.id == p.id);
+            if previous.is_none() {
+                events.entry("create").or_default().push(p.id)
+            }
+            if previous.is_some_and(|q| q.deleted) != p.deleted {
+                events
+                    .entry(if p.deleted { "trash" } else { "restore" })
+                    .or_default()
+                    .push(p.id)
+            }
+            if previous.is_some_and(|q| q.published) != p.published {
+                events
+                    .entry(if p.published { "publish" } else { "unpublish" })
+                    .or_default()
+                    .push(p.id)
+            }
+        }
+        for p in &self.pages {
+            if !next.pages.iter().any(|q| q.id == p.id) {
+                events.entry("purge").or_default().push(p.id)
+            }
+        }
+        for (event, ids) in events {
+            crate::packages::validate(event, json!(ids).to_string())?
+        }
+        Ok(())
+    }
+
+    // Both snapshots have already passed tree validation. Scope checks apply to
+    // both sides of moves; only administrators may permanently purge records.
+    pub fn permits(&self, next: &Self, role: &str) -> bool {
+        let full = role == "editor";
+        let grant = |g: &str| full || self.policy(role, g);
+        let scope = |s: &Self, p: &Page| {
+            full || self
+                .policies
+                .get(role)
+                .is_some_and(|policy| s.in_group(p, policy))
+        };
+        if !self.same_elements(next) || !grant("edit") {
+            return false;
+        }
+        let mut previous = Vec::new();
+        let mut following = Vec::new();
+        for p in &self.pages {
+            let Some(q) = next.pages.iter().find(|q| q.id == p.id) else {
+                return false;
+            };
+            if !scope(self, p) {
+                previous.push(p.id)
+            }
+            if !scope(next, q) {
+                following.push(p.id)
+            }
+            if p == q {
+                continue;
+            }
+            if !scope(self, p) || !scope(next, q) || p.domain != q.domain {
+                return false;
+            }
+            if (p.published != q.published
+                || p.start != q.start
+                || p.end != q.end
+                || p.parent != q.parent
+                || p.slug != q.slug
+                || p.lang != q.lang)
+                && !grant("publish")
+            {
+                return false;
+            }
+            if p.deleted != q.deleted && !grant("trash") {
+                return false;
+            }
+        }
+        let fixed: Vec<_> = next
+            .pages
+            .iter()
+            .filter(|p| !scope(next, p))
+            .map(|p| p.id)
+            .collect();
+        if previous != following || fixed != previous {
+            return false;
+        }
+        for q in &next.pages {
+            if !self.pages.iter().any(|p| p.id == q.id)
+                && (!grant("create")
+                    || !scope(next, q)
+                    || !q.domain.is_empty()
+                    || q.deleted
+                    || (q.published && !grant("publish")))
+            {
+                return false;
+            }
+        }
+        true
     }
 
     pub fn expires(&self) -> u64 {
@@ -100,7 +278,7 @@ impl Site {
     }
 
     fn context<'a>(&'a self, mut p: &'a Page) -> &'a Page {
-        while p.id != 1 && p.lang.is_empty() {
+        while p.id != 1 && p.lang.is_empty() && p.domain.is_empty() {
             p = self
                 .pages
                 .iter()
@@ -112,13 +290,17 @@ impl Site {
 
     fn path<'a>(&'a self, mut p: &'a Page, preview: bool) -> Option<String> {
         let mut parts = vec![];
+        let mut domain = None;
         loop {
             if !preview
                 && (!p.published || p.deleted || p.start > now() || (p.end != 0 && p.end <= now()))
             {
                 return None;
             }
-            if p.id == 1 {
+            if !p.domain.is_empty() && domain.is_none() {
+                domain = Some(&p.domain);
+            }
+            if domain.is_some() || p.id == 1 {
                 break;
             }
             if parts.len() >= 32 {
@@ -128,7 +310,24 @@ impl Site {
             p = self.pages.iter().find(|x| x.id == p.parent)?;
         }
         parts.reverse();
-        Some(format!("/{}", parts.join("/")))
+        let prefix = domain.map(|d| format!("//{d}")).unwrap_or_default();
+        Some(format!("{prefix}/{}", parts.join("/")))
+    }
+
+    pub fn find_host(&self, path: &str, host: &str) -> Option<&Page> {
+        if self
+            .pages
+            .iter()
+            .any(|p| !p.domain.is_empty() && p.domain == host)
+        {
+            self.find(&format!("//{host}{path}"))
+        } else if self.pages.iter().any(|p| p.id == 1 && !p.domain.is_empty())
+            || path.starts_with("//")
+        {
+            None
+        } else {
+            self.find(path)
+        }
     }
 
     pub fn find(&self, path: &str) -> Option<&Page> {
@@ -185,6 +384,23 @@ impl Site {
                 return Err("Проверьте имя, шаблон и значение по умолчанию у TV.");
             }
         }
+        for (role, policy) in &self.policies {
+            if !name_ok(role)
+                || matches!(role.as_str(), "admin" | "viewer" | "editor" | "root")
+                || policy
+                    .groups
+                    .iter()
+                    .any(|g| g != "*" && !self.groups.contains_key(g))
+                || policy.grants.iter().any(|g| {
+                    !matches!(
+                        g.as_str(),
+                        "edit" | "publish" | "trash" | "create" | "upload" | "read_all"
+                    )
+                })
+            {
+                return Err("Проверьте имя политики, группы и разрешения.");
+            }
+        }
         let mut ids = HashSet::new();
         let mut paths = HashSet::new();
         for p in &self.pages {
@@ -195,6 +411,23 @@ impl Site {
             {
                 return Err("Проверьте ID, заголовок и шаблон страниц.");
             }
+            if !p.domain.is_empty()
+                && (p.id != 1 && p.parent != 1
+                    || p.domain.len() > 253
+                    || p.domain.split('.').any(|label| {
+                        label.is_empty()
+                            || label.len() > 63
+                            || label.starts_with('-')
+                            || label.ends_with('-')
+                            || !label
+                                .bytes()
+                                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+                    }))
+            {
+                return Err(
+                    "Домен задаётся у корня или дочернего узла первого уровня, без схемы и порта.",
+                );
+            }
             if (p.id == 1 && p.deleted)
                 || (!p.lang.is_empty() && (!name_ok(&p.lang) || p.lang.len() > 16))
                 || (p.end != 0 && p.start >= p.end)
@@ -203,7 +436,7 @@ impl Site {
             }
             if p.id != 1
                 && (!name_ok(&p.slug)
-                    || (p.parent == 1 && matches!(p.slug.as_str(), "admin" | "media")))
+                    || (p.parent == 1 && matches!(p.slug.as_str(), "admin" | "media" | "files")))
             {
                 return Err(
                     "Некорректный адрес. Используйте латиницу, цифры, дефис и подчёркивание. /admin и /media зарезервированы.",
@@ -230,6 +463,13 @@ impl Site {
             ) {
                 return Err("Этот адрес уже занят.");
             }
+        }
+        if self
+            .groups
+            .iter()
+            .any(|(name, roots)| !name_ok(name) || roots.iter().any(|id| !ids.contains(id)))
+        {
+            return Err("Проверьте имена и корни групп ресурсов.");
         }
         Ok(())
     }
@@ -281,7 +521,7 @@ impl Site {
                 }
             }
         }
-        let body = markdown(&p.content);
+        let body = crate::packages::emit("content", markdown(&p.content))?;
         let links: BTreeMap<_, _> = self
             .pages
             .iter()
@@ -343,6 +583,31 @@ mod tests {
         assert!(html.starts_with("10 ") && html.contains("href=\"/about\">en"));
         site.pages[0].fields.insert("price".into(), "bad".into());
         assert!(site.validate().is_err());
+    }
+
+    #[test]
+    fn domain_and_policy() {
+        let mut a = demo();
+        a.pages[2].domain = "news.test".into();
+        a.groups.insert("news".into(), vec![3]);
+        a.policies.insert(
+            "writer".into(),
+            Policy {
+                groups: vec!["news".into()],
+                grants: vec!["edit".into()],
+            },
+        );
+        a.validate().unwrap();
+        assert_eq!(a.find_host("/pines", "news.test").unwrap().id, 4);
+        assert!(a.find_host("/routes/pines", "default.test").is_none());
+        let mut b: Site = serde_json::from_value(serde_json::to_value(&a).unwrap()).unwrap();
+        b.pages[3].title = "Allowed".into();
+        assert!(a.permits(&b, "writer"));
+        b.pages[3].published = false;
+        assert!(!a.permits(&b, "writer"));
+        b.pages[3].published = true;
+        b.pages[0].title = "Denied".into();
+        assert!(!a.permits(&b, "writer"));
     }
 
     #[test]

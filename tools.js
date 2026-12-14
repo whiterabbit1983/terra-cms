@@ -5,7 +5,10 @@ async function action(action, args = {}) {
 }
 function permissions() {
   const admin = role === "admin",
-    viewer = role === "viewer";
+    viewer =
+      !admin &&
+      role !== "editor" &&
+      !site.policies?.[role]?.grants.includes("edit");
   for (const b of document.querySelectorAll("nav button"))
     b.hidden = !admin && b.dataset.tab !== "pages";
   for (const b of document.querySelectorAll("[data-tool]")) {
@@ -59,6 +62,8 @@ async function openTool(tool, title) {
   $("#panel h2").textContent = title;
   if (!panel.open) panel.showModal();
   const reload = () => openTool(tool, title);
+  if (["access", "packages", "files", "import"].includes(tool))
+    return extraTool(tool, reload);
   if (tool === "variables") {
     site.variables ??= {};
     list.innerHTML =
@@ -135,6 +140,8 @@ async function openTool(tool, title) {
           return;
         const old = await action("revision", { version: rev.version });
         old.version = site.version;
+        old.groups ??= {};
+        old.policies ??= {};
         site = old;
         openPage(1);
       });
@@ -142,6 +149,8 @@ async function openTool(tool, title) {
   } else if (tool === "users") {
     list.innerHTML =
       '<div class="row"><input placeholder="Имя пользователя" required><select><option value="editor">Редакторы</option><option value="viewer">Наблюдатели</option><option value="admin">Администраторы</option></select></div>';
+    for (const k of Object.keys(site.policies || {}))
+      $("#list select").add(new Option(k, k));
     button(list.firstChild, "Добавить", async () => {
       const result = await action("create", {
         name: $("#list input").value.trim(),
@@ -219,6 +228,19 @@ function pageTools(p) {
     '<label>Контекст · язык<input placeholder="Наследовать (ru)"></label><label>Публикация с<input type="datetime-local"></label><label>Снять с публикации<input type="datetime-local"></label>';
   label.before(meta);
   const [lang, start, end] = meta.querySelectorAll("input");
+  if (role === "admin") {
+    const field = document.createElement("label");
+    field.textContent = "Домен";
+    const input = document.createElement("input");
+    input.placeholder = "example.org";
+    input.value = p.domain || "";
+    input.oninput = () => {
+      p.domain = input.value.trim().toLowerCase();
+      changed();
+    };
+    field.append(input);
+    meta.append(field);
+  }
   lang.value = p.lang || "";
   lang.oninput = () => {
     p.lang = lang.value.trim();

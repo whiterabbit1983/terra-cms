@@ -1,3 +1,7 @@
+use crate::{
+    packages,
+    tags::{self, Params},
+};
 use serde_json::Value;
 
 fn escape(s: &str) -> String {
@@ -63,7 +67,11 @@ impl Renderer<'_> {
         Ok(())
     }
 
-    fn render(&mut self, mut src: &str, depth: usize) -> Result<(), &'static str> {
+    fn filtered(&mut self, value: &str, filters: &[&str]) -> Result<(), &'static str> {
+        self.push(&escape(&tags::filter(value.to_string(), filters)?))
+    }
+
+    fn render(&mut self, mut src: &str, depth: usize, params: &Params) -> Result<(), &'static str> {
         if depth > 12 {
             return Err("chunk nesting limit");
         }
@@ -75,8 +83,10 @@ impl Renderer<'_> {
                 return self.push(rest);
             };
             self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;
-            match tag.trim() {
-                "*content" => self.push(d["html"].as_str().unwrap_or(""))?,
+            let (name, filters, args) = tags::parse(tag.trim());
+            match name {
+                "*content" if filters.is_empty() => self.push(d["html"].as_str().unwrap_or(""))?,
+                "*content" => self.filtered(d["html"].as_str().unwrap_or(""), &filters)?,
                 name @ ("Menu" | "Languages") => {
                     let list = if name == "Menu" { "menu" } else { "languages" };
                     if let Some(items) = d[list].as_array() {
@@ -89,20 +99,32 @@ impl Renderer<'_> {
                 }
                 t if t.starts_with('$') => {
                     if let Some(chunk) = d["chunks"][&t[1..]].as_str() {
-                        self.render(chunk, depth + 1)?;
+                        self.render(chunk, depth + 1, &args)?;
                     }
                 }
                 t if t.starts_with("++") => {
-                    self.push(&escape(d["settings"][&t[2..]].as_str().unwrap_or("")))?
+                    self.filtered(d["settings"][&t[2..]].as_str().unwrap_or(""), &filters)?
                 }
-                t if t.starts_with('~') => self.push(d["links"][&t[1..]].as_str().unwrap_or(""))?,
+                t if t.starts_with('+') => self.filtered(
+                    params.get(&t[1..]).map(String::as_str).unwrap_or(""),
+                    &filters,
+                )?,
+                t if t.starts_with('~') => {
+                    self.filtered(d["links"][&t[1..]].as_str().unwrap_or(""), &filters)?
+                }
+                t if t.starts_with('@') => {
+                    self.calls = self.calls.checked_sub(1).ok_or("Extension limit")?;
+                    let payload = serde_json::json!({"fields":d["fields"],"args":args}).to_string();
+                    let value = packages::snippet(&t[1..], &payload)?;
+                    self.filtered(&value, &filters)?;
+                }
                 t if d["snippets"][t].is_string() => {
                     self.calls = self.calls.checked_sub(1).ok_or("Лимит вызовов сниппетов")?;
                     let value = script(d["snippets"][t].as_str().unwrap(), d, String::new())?;
-                    self.push(&escape(&value))?;
+                    self.filtered(&value, &filters)?;
                 }
                 t if t.starts_with('*') => {
-                    self.push(&escape(d["fields"][&t[1..]].as_str().unwrap_or("")))?;
+                    self.filtered(d["fields"][&t[1..]].as_str().unwrap_or(""), &filters)?;
                 }
                 _ => self.push(&format!("[[{tag}]]"))?,
             }
@@ -119,13 +141,17 @@ pub fn run(data: &Value) -> Result<String, &'static str> {
         budget: 4096,
         calls: 32,
     };
-    r.render(data["template"].as_str().ok_or("missing template")?, 0)?;
+    let template = packages::emit(
+        "template",
+        data["template"].as_str().ok_or("missing template")?.into(),
+    )?;
+    r.render(&template, 0, &Params::new())?;
     if let Some(plugins) = data["plugins"].as_object() {
         for code in plugins.values() {
             r.out = script(code.as_str().unwrap(), data, r.out)?;
         }
     }
-    Ok(r.out)
+    packages::emit("render", r.out)
 }
 
 #[cfg(test)]
@@ -147,6 +173,13 @@ mod tests {
             "plugins":{"Footer":"html + \".\""}});
         assert_eq!(run(&d).unwrap(), "&lt;x&gt;! Terra /news.");
         assert!(script("loop {}", &d, String::new()).is_err());
+    }
+
+    #[test]
+    fn modifiers_and_parameters() {
+        let d = json!({"template":"[[$Card? &label=`ab:c`]] [[*missing:default=`<none>`]] [[*x:eq=`a`:then=`yes`:else=`no`]]",
+            "chunks":{"Card":"[[+label:upper:limit=`3`]]"},"fields":{"x":"a"}});
+        assert_eq!(run(&d).unwrap(), "AB: &lt;none&gt; yes");
     }
 
     #[test]

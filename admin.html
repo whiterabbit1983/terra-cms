@@ -296,6 +296,10 @@
         <button id="add">＋ Создать</button>
         <small>● Зелёный — опубликовано<br />● Жёлтый — черновик</small>
         <div id="tools">
+          <button data-tool="packages">Расширения</button>
+          <button data-tool="files">Файлы</button>
+          <button data-tool="access">Политики</button>
+          <button data-tool="import">Импорт</button>
           <button data-tool="media">Медиатека</button
           ><button data-tool="trash">Корзина</button>
           <button data-tool="history">История</button
@@ -376,6 +380,7 @@
       }
       const role = "__ROLE__";
       __TOOLS__;
+      __MORE__;
       $("#filter").oninput = tree;
       function tree() {
         const root = $("#tree");
@@ -429,6 +434,13 @@
           }[tab];
         const p = site.pages.find((x) => x.id === key);
         $("#title").textContent = page ? p.title : key || "Нет элементов";
+        $("#add").disabled = Boolean(p?.restricted);
+        if (p?.restricted) {
+          el.textContent =
+            "Эта страница вне доступной группы. Выберите страницу своей группы в дереве.";
+          $("#preview").hidden = true;
+          return;
+        }
         if (!page) {
           if (!key) {
             el.textContent = "Создайте первый элемент";

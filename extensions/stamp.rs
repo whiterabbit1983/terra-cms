@@ -1,0 +1,27 @@
+//! Example package. Each invocation gets its own instance, discarded after return.
+#![crate_type = "cdylib"]
+
+#[unsafe(no_mangle)]
+pub extern "C" fn alloc(len: u32) -> *mut u8 {
+    let buf = vec![0u8; len as usize].into_boxed_slice();
+    Box::into_raw(buf).cast()
+}
+
+fn output(bytes: &[u8]) -> u64 {
+    ((bytes.as_ptr() as u64) << 32) | bytes.len() as u64
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn snippet(_ptr: *const u8, _len: u32) -> u64 {
+    output(b"Hello from Stamp")
+}
+
+/// # Safety
+/// The host passes a readable input buffer returned by alloc.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn render(ptr: *const u8, len: u32) -> u64 {
+    let input = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
+    let mut html = input.to_vec();
+    html.extend_from_slice(b"<!-- Stamp -->");
+    output(html.leak())
+}

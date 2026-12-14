@@ -40,37 +40,46 @@ fn image_type(bytes: &[u8]) -> Option<&'static str> {
 }
 
 async fn action(s: Session, Json(op): Json<Action>) -> Response {
-    let Some(u) = user(&s) else {
+    let Some(u) = user(&s).await else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
     let allowed = match op {
         Action::Media | Action::Format { .. } => true,
-        Action::Upload { .. } => u.editor(),
+        Action::Upload { .. } => {
+            u.admin() || u.role == "editor" || site().policy(&u.role, "upload")
+        }
         _ => u.admin(),
     };
     if !allowed {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let result: rusqlite::Result<Value> = match op {
-        Action::Users => db().users().map(|list| json!(list)),
+    let result: sqlx::Result<Value> = match op {
+        Action::Users => db().users().await.map(|list| json!(list)),
         Action::Create { name, role } => {
             if name == "root"
                 || name.trim().is_empty()
                 || name.len() > 64
-                || !matches!(role.as_str(), "admin" | "editor" | "viewer")
+                || !(matches!(role.as_str(), "admin" | "editor" | "viewer")
+                    || site().has_role(&role))
             {
                 return (StatusCode::BAD_REQUEST, "Проверьте имя и группу").into_response();
             }
-            db().create_user(&name, &role).map(|key| json!({"key":key}))
+            db().create_user(&name, &role)
+                .await
+                .map(|key| json!({"key":key}))
         }
-        Action::Revoke { name } => db().revoke(&name).map(|n| json!(n)),
-        Action::History => db().history().map(|list| json!(list)),
+        Action::Revoke { name } => db().revoke(&name).await.map(|n| json!(n)),
+        Action::History => db().history().await.map(|list| json!(list)),
         Action::Revision { version } => db()
             .revision(version)
+            .await
             .map(|s| serde_json::from_str(&s).unwrap()),
-        Action::Media => db().media().map(|list| json!(list)),
-        Action::Delete { id } => db().delete_image(id).map(|n| json!(n)),
+        Action::Media => db().media().await.map(|list| json!(list)),
+        Action::Delete { id } => db().delete_image(id).await.map(|n| json!(n)),
         Action::Upload { name, data } => {
+            if let Err(e) = crate::packages::validate("upload", name.clone()) {
+                return (StatusCode::UNPROCESSABLE_ENTITY, e).into_response();
+            }
             let Ok(bytes) = STANDARD.decode(data) else {
                 return StatusCode::BAD_REQUEST.into_response();
             };
@@ -80,7 +89,7 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
             let Some(mime) = image_type(&bytes) else {
                 return (StatusCode::BAD_REQUEST, "Только PNG, JPEG, GIF, WebP").into_response();
             };
-            db().upload(&name, mime, &bytes).map(|n| json!(n))
+            db().upload(&name, mime, &bytes).await.map(|n| json!(n))
         }
         Action::Format { content } => Ok(json!(site::markdown(&content))),
         Action::Clear => {
@@ -95,7 +104,7 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
 }
 
 async fn image(Path(id): Path<i64>) -> Response {
-    match db().image(id) {
+    match db().image(id).await {
         Ok((mime, bytes)) => (
             [
                 ("content-type", mime.as_str()),

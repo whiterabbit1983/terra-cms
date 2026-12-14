@@ -1,5 +1,7 @@
 """Run against a disposable Terra instance: python3 tests/smoke.py (requires requests)."""
 import base64
+import os
+import json
 import re
 import shutil
 import socket
@@ -35,6 +37,80 @@ def action(client, operation, **args):
     return res.json()
 
 
+def import_check(root, folder):
+    fixture = {
+        "site_content": [
+            dict(id=5, pagetitle="Start", template=8, published=1),
+            dict(id=1, parent=5, alias="other", pagetitle="Other", template=8, published=1),
+        ],
+        "site_templates": [dict(id=8, templatename="Original", content="[[$Header]] [[*price]] [[~1]]")],
+        "site_htmlsnippets": [dict(id=7, name="Header", snippet="[[*pagetitle]]")],
+        "site_tmplvars": [dict(id=3, name="price")],
+        "site_tmplvar_contentvalues": [dict(tmplvarid=3, contentid=5, value="19")],
+    }
+    source = folder / "export.json"
+    dest = folder / "imported.json"
+    source.write_text(json.dumps(fixture))
+    subprocess.run(["python3", ROOT / "scripts/import_modx.py", "--export", source,
+                    "--home", "5", "--out", dest], check=True)
+    preview = root.post(BASE + "/admin/preview", json=dict(id=1, site=json.loads(dest.read_text())))
+    assert preview.text == "Start 19 /other", preview.text[:100]
+
+
+def extras(root, editor):
+    url = BASE + "/admin/site"
+    snapshot = root.get(url).json()
+    snapshot["groups"] = {"news": [3]}
+    snapshot["policies"] = {"writer": {"groups": ["news"], "grants": ["edit"]}}
+    snapshot["pages"][2]["domain"] = "news.test"
+    snapshot["pages"][3]["slug"] = "pines"
+    assert root.post(url, json=snapshot).ok
+    assert requests.get(BASE + "/pines", headers={"Host": "news.test"}).ok
+    assert requests.get(BASE + "/pines", headers={"Host": "other.test"}).status_code == 404
+    writer = login(action(root, "create", name="custom", role="writer")["key"])
+    site = writer.get(url).json()
+    assert site["pages"][0]["restricted"] and site["pages"][0]["content"] == ""
+    assert site["pages"][3]["content"]
+    site["pages"][3]["title"] = "Allowed"
+    assert writer.post(url, json=site).ok
+    assert root.get(url).json()["pages"][0]["content"] == snapshot["pages"][0]["content"]
+    site = writer.get(url).json()
+    site["pages"][1]["title"] = "Denied"
+    assert writer.post(url, json=site).status_code == 403
+    files = BASE + "/admin/files"
+
+    def local(op, path, **args):
+        return root.post(files, json=dict(source="local", path=path, action=op, **args))
+
+    assert local("mkdir", "manuals").ok
+    assert local("upload", "manuals/read.txt", data="b2s=").ok
+    assert local("list", "manuals").json()["items"][0]["name"] == "read.txt"
+    assert local("move", "manuals/read.txt", dest="read.txt").ok
+    assert requests.get(BASE + "/files/local/read.txt").content == b"ok"
+    assert not local("list", "../").ok
+    assert local("delete", "read.txt").ok
+    assert requests.get(BASE + "/files/external/test.txt").content == b"mount"
+    assert not root.post(files, json=dict(source="external", path="test.txt", action="delete")).ok
+    packages = BASE + "/admin/packages"
+    assert editor.post(packages, json={"action": "list"}).status_code == 403
+    if os.getenv("TERRA_TEST_WASM"):
+        pkg = json.loads((ROOT / "target/packages/stamp.json").read_text())
+        def package(op, **args):
+            res = root.post(packages, json=dict(action=op, **args))
+            assert res.ok, (op, res.text)
+            return res.json()
+        package("install", package=pkg)
+        assert not package("list")[0]["enabled"]
+        package("enable", name="Stamp", enabled=True)
+        assert requests.get(BASE + "/about").text.endswith("<!-- Stamp -->")
+        site = root.get(url).json()
+        site["templates"]["Base"] = "[[@Stamp:upper]]"
+        res = root.post(BASE + "/admin/preview", json=dict(site=site, id=1))
+        assert res.text == "HELLO FROM STAMPHOOK<!-- Stamp -->", res.text[-100:]
+        package("remove", name="Stamp")
+        assert package("list") == []
+
+
 def run(root):
     url = BASE + "/admin/site"
     assert requests.get(url).status_code == 401
@@ -64,6 +140,7 @@ def run(root):
     assert requests.get(media_url).content == base64.b64decode(image)
     action(root, "delete", id=image_id)
     assert requests.get(media_url).status_code == 404
+    extras(root, editor)
     action(root, "revoke", name="writer")
     assert editor.get(url).status_code == 401
 
@@ -75,10 +152,16 @@ def main():
         for file in ("setup.sh", "demo.json"):
             shutil.copy(ROOT / file, folder)
         subprocess.run(["sh", "setup.sh"], cwd=tmp, check=True)
+        mount = folder / "mount"
+        mount.mkdir()
+        (mount / "test.txt").write_text("mount")
+        env = os.environ.copy()
+        env["TERRA_MEDIA_MOUNT"] = str(mount)
+        env["TERRA_DATABASE_URL"] = env.get("TERRA_TEST_DATABASE_URL", "sqlite://storage/terra.sqlite?mode=rwc")
         for first in (True, False):
             proc = subprocess.Popen(
                 [ROOT / "target/debug/terra-cms", "serve", "--port", str(PORT)],
-                cwd=tmp, stdout=subprocess.DEVNULL,
+                cwd=tmp, stdout=subprocess.DEVNULL, env=env,
             )
             try:
                 for _ in range(100):
@@ -90,7 +173,9 @@ def main():
                     except requests.ConnectionError:
                         time.sleep(0.05)
                 if first:
-                    run(login((folder / "storage/admin.key").read_text().strip()))
+                    root = login((folder / "storage/admin.key").read_text().strip())
+                    import_check(root, folder)
+                    run(root)
                 else:
                     assert requests.get(BASE + "/about").text.endswith("О проекте!HOOK")
             finally:

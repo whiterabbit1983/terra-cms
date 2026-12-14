@@ -1,0 +1,269 @@
+async function extraTool(tool, reload) {
+  if (tool === "access") return accessTools(reload);
+  if (tool === "files") return browse("local", "");
+  if (tool === "packages") return packageTools(reload);
+  if (tool === "import") {
+    row(
+      "Выберите снимок сайта или результат конвертации MODX. Данные в редакторе будут заменены. Сохранение выполняется отдельно.",
+    );
+    selectFile(
+      "Загрузить JSON",
+      async (file) => {
+        const incoming = JSON.parse(await file.text());
+        if (
+          !incoming.pages?.some((p) => p.id === 1) ||
+          !incoming.templates ||
+          !incoming.chunks
+        )
+          throw Error("Некорректный снимок");
+        incoming.version = site.version;
+        for (const field of [
+          "settings",
+          "variables",
+          "plugins",
+          "snippets",
+          "groups",
+          "policies",
+        ])
+          incoming[field] ??= {};
+        const response = await api("preview", { site: incoming, id: 1 });
+        if (
+          response === undefined ||
+          !confirm("Заменить содержимое редактора?")
+        )
+          return;
+        site = incoming;
+        openPage(1);
+      },
+      ".json",
+    );
+    button(list, "Выгрузить снимок", () => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([JSON.stringify(site, null, 2)], { type: "application/json" }),
+      );
+      a.download = "site-" + site.version + ".json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+  }
+}
+function selectFile(label, fn, accept = "") {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = accept;
+  input.onchange = guarded(async () => {
+    if (input.files[0]) await fn(input.files[0]);
+  });
+  row(label).append(input);
+}
+
+function accessTools(reload) {
+  site.groups ??= {};
+  site.policies ??= {};
+  row(
+    "Группы ресурсов включают выбранные страницы и их потомков. Вне группы видна структура сайта, но не текст и поля страниц.",
+  );
+  const group = row("Группа ресурсов");
+  const groupName = document.createElement("input");
+  groupName.placeholder = "news";
+  group.append(groupName);
+  const roots = document.createElement("select");
+  roots.multiple = true;
+  roots.size = 5;
+  for (const p of site.pages)
+    roots.add(new Option("#" + p.id + " " + p.title, p.id));
+  group.append(roots);
+  function validateKey(key) {
+    if (!/^[A-Za-z0-9_-]+$/.test(key) || key in Object.prototype)
+      throw Error("Укажите уникальное имя латиницей");
+  }
+  function refresh() {
+    changed();
+    reload();
+  }
+  button(group, "Применить", () => {
+    const k = groupName.value.trim();
+    validateKey(k);
+    site.groups[k] = Array.from(roots.selectedOptions, (x) => Number(x.value));
+    refresh();
+  });
+  for (const [name, ids] of Object.entries(site.groups)) {
+    const r = row(name + " · #" + ids.join(", #"));
+    button(r, "Изменить", () => {
+      groupName.value = name;
+      for (const opt of roots.options) opt.selected = ids.includes(+opt.value);
+    });
+    button(r, "Убрать", () => {
+      delete site.groups[name];
+      refresh();
+    });
+  }
+  const policy = row("Политика");
+  const policyName = document.createElement("input");
+  policyName.placeholder = "writers";
+  policy.append(policyName);
+  const groups = document.createElement("select");
+  groups.multiple = true;
+  groups.size = 4;
+  groups.add(new Option("Все ресурсы", "*"));
+  for (const name of Object.keys(site.groups))
+    groups.add(new Option(name, name));
+  policy.append(groups);
+  const flags = {};
+  for (const [grant, text] of Object.entries({
+    read_all: "Чтение всех страниц",
+    edit: "Редактирование",
+    create: "Создание",
+    publish: "Публикация и адрес",
+    trash: "Корзина",
+    upload: "Загрузка в медиатеку",
+  })) {
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    flags[grant] = box;
+    box.type = "checkbox";
+    label.append(box, text);
+    policy.append(label);
+  }
+  button(policy, "Применить", () => {
+    const k = policyName.value.trim();
+    validateKey(k);
+    if (["root", "admin", "editor", "viewer"].includes(k))
+      throw Error("Зарезервированная роль");
+    site.policies[k] = {
+      groups: Array.from(groups.selectedOptions, (x) => x.value),
+      grants: Object.keys(flags).filter((g) => flags[g].checked),
+    };
+    refresh();
+  });
+  for (const [name, rights] of Object.entries(site.policies)) {
+    const r = row(
+      name +
+        " · " +
+        rights.groups.join(", ") +
+        " · " +
+        rights.grants.join(", "),
+    );
+    button(r, "Изменить", () => {
+      policyName.value = name;
+      for (const opt of groups.options)
+        opt.selected = rights.groups.includes(opt.value);
+      for (const k of Object.keys(flags))
+        flags[k].checked = rights.grants.includes(k);
+    });
+    button(r, "Убрать", () => {
+      delete site.policies[name];
+      refresh();
+    });
+  }
+  row("Сохраните сайт, затем назначьте политику при создании пользователя.");
+}
+
+async function packageTools(reload) {
+  const request = async (action, args = {}) =>
+    JSON.parse(await api("packages", { action, ...args }));
+  row(
+    "Устанавливайте только проверенные пакеты. Установка и обновление отключают пакет до явного включения.",
+  );
+  selectFile(
+    "Пакет",
+    async (file) => {
+      const pkg = JSON.parse(await file.text());
+      if (
+        !confirm(
+          "Установить или заменить " + pkg.name + " " + pkg.version + "?",
+        )
+      )
+        return;
+      await request("install", { package: pkg });
+      await reload();
+    },
+    ".json",
+  );
+  for (const pkg of await request("list")) {
+    const r = row(
+      pkg.name +
+        " " +
+        pkg.version +
+        " · " +
+        pkg.events.join(", ") +
+        " · приоритет " +
+        pkg.priority,
+    );
+    button(r, pkg.enabled ? "Отключить" : "Включить", async () => {
+      await request("enable", { name: pkg.name, enabled: !pkg.enabled });
+      await reload();
+    });
+    button(r, "Удалить", async () => {
+      if (confirm("Удалить пакет?")) {
+        await request("remove", { name: pkg.name });
+        await reload();
+      }
+    });
+  }
+}
+
+async function browse(source, path) {
+  const request = async (action, p = path, args = {}) =>
+    JSON.parse(await api("files", { source, path: p, action, ...args }));
+  const data = await request("list");
+  list.replaceChildren();
+  const r = row(source + " /" + path);
+  const join = (name) => (path ? path + "/" : "") + name;
+  const refresh = () => browse(source, path);
+  if (path)
+    button(r, "↑", () =>
+      browse(source, path.split("/").slice(0, -1).join("/")),
+    );
+  if (data.external)
+    button(
+      r,
+      source === "local" ? "Внешнее хранилище" : "Локальные файлы",
+      () => browse(source === "local" ? "external" : "local", ""),
+    );
+  if (source === "local") {
+    button(r, "＋ Папка", async () => {
+      const name = prompt("Имя папки");
+      if (name) {
+        await request("mkdir", join(name));
+        await refresh();
+      }
+    });
+    selectFile("Загрузить до 1 МБ", async (file) => {
+      if (file.size > 1000000) throw Error("Файл больше 1 МБ");
+      const result = await new Promise((ok, fail) => {
+        const reader = new FileReader();
+        reader.onload = () => ok(reader.result);
+        reader.onerror = () => fail(reader.error);
+        reader.readAsDataURL(file);
+      });
+      await request("upload", join(file.name), { data: result.split(",")[1] });
+      await refresh();
+    });
+  }
+  for (const item of data.items) {
+    const full = join(item.name);
+    const r = row((item.folder ? "▸ " : "") + item.name);
+    if (item.folder) button(r, "Открыть", () => browse(source, full));
+    else
+      button(r, "Адрес", () =>
+        prompt("Путь к файлу", "/files/" + source + "/" + full),
+      );
+    if (source === "local") {
+      button(r, "Переместить", async () => {
+        const dest = prompt("Новый путь от корня", full);
+        if (dest && dest !== full) {
+          await request("move", full, { dest });
+          await refresh();
+        }
+      });
+      button(r, "Удалить", async () => {
+        if (confirm("Удалить без восстановления?")) {
+          await request("delete", full);
+          await refresh();
+        }
+      });
+    }
+  }
+}
