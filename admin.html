@@ -225,6 +225,54 @@
           gap: 12px;
         }
       }
+      [hidden] {
+        display: none !important;
+      }
+      #tools {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+        margin-top: 24px;
+      }
+      #tools button {
+        font-size: 13px;
+        padding: 8px;
+      }
+      #panel {
+        width: min(760px, 94vw);
+        height: fit-content;
+        max-height: 85vh;
+        padding: 24px;
+      }
+      #panel .row {
+        padding-block: 12px;
+        border-bottom: 1px solid #eee;
+        overflow-wrap: anywhere;
+      }
+      #panel img {
+        width: 64px;
+        height: 52px;
+        object-fit: contain;
+      }
+      #panel input,
+      #panel select {
+        min-width: 0;
+        max-width: 100%;
+      }
+      #rich {
+        padding: 16px;
+        border: 1px solid #d5dfda;
+        min-height: 200px;
+        margin-bottom: 20px;
+        overflow: auto;
+      }
+      #rich img {
+        max-width: 100%;
+      }
+      #filter {
+        width: 100%;
+        margin-bottom: 10px;
+      }
     </style>
   </head>
   <body>
@@ -239,10 +287,21 @@
           <button data-tab="pages">Страницы</button
           ><button data-tab="templates">Шаблоны</button
           ><button data-tab="chunks">Чанки</button>
+          <button data-tab="snippets">Сниппеты</button
+          ><button data-tab="plugins">Плагины</button
+          ><button data-tab="settings">Настройки</button>
         </nav>
+        <input id="filter" type="search" placeholder="Поиск по дереву" />
         <div id="tree"></div>
         <button id="add">＋ Создать</button>
         <small>● Зелёный — опубликовано<br />● Жёлтый — черновик</small>
+        <div id="tools">
+          <button data-tool="media">Медиатека</button
+          ><button data-tool="trash">Корзина</button>
+          <button data-tool="history">История</button
+          ><button data-tool="users">Пользователи</button>
+          <button data-tool="clear">Сброс кеша</button>
+        </div>
       </aside>
       <section>
         <div class="actions">
@@ -257,6 +316,14 @@
     <dialog>
       <button onclick="this.parentNode.close()">Закрыть ×</button
       ><iframe sandbox title="Предпросмотр"></iframe>
+    </dialog>
+    <dialog id="panel">
+      <div class="actions">
+        <h2></h2>
+        <span class="spacer"></span
+        ><button onclick="this.closest('dialog').close()">Закрыть ×</button>
+      </div>
+      <div id="list"></div>
     </dialog>
     <script>
       const $ = (q) => document.querySelector(q);
@@ -306,10 +373,19 @@
           );
         return res.text();
       }
+      const role = "__ROLE__";
+      __TOOLS__;
+      $("#filter").oninput = tree;
       function tree() {
         const root = $("#tree");
         root.replaceChildren();
         function item(id, name, level = 0, draft = false) {
+          if (
+            !name
+              .toLowerCase()
+              .includes($("#filter").value.trim().toLowerCase())
+          )
+            return;
           const button = document.createElement("button");
           button.className =
             "item" + (id === key ? " active" : "") + (draft ? " draft" : "");
@@ -322,7 +398,9 @@
           root.append(button);
         }
         function branch(parent, level) {
-          for (const p of site.pages.filter((p) => p.parent === parent)) {
+          for (const p of site.pages.filter(
+            (p) => !p.deleted && p.parent === parent,
+          )) {
             item(p.id, p.title, level, !p.published);
             branch(p.id, level + 1);
           }
@@ -344,6 +422,9 @@
             pages: "Новая страница",
             templates: "Новый шаблон",
             chunks: "Новый чанк",
+            snippets: "Новый сниппет",
+            plugins: "Новый плагин",
+            settings: "Новая настройка",
           }[tab];
         const p = site.pages.find((x) => x.id === key);
         $("#title").textContent = page ? p.title : key || "Нет элементов";
@@ -354,6 +435,20 @@
           }
           el.innerHTML =
             '<label>HTML и теги<textarea spellcheck="false" class="code"></textarea></label><p><small>[[*pagetitle]] · [[*content]] · [[*url]] · [[*field]] · [[$Chunk]] · [[Menu]]</small></p><button class="danger">Удалить элемент</button>';
+          const help = {
+            snippets:
+              "Rhai → строка. Доступны title, lang, url, id. Вызов: [[" +
+              key +
+              "]]",
+            plugins:
+              "Rhai → итоговая разметка. Переменные: html, title, lang, url, id.",
+            settings: "Текст настройки. Вызов: [[++" + key + "]]",
+          }[tab];
+          if (help) {
+            el.querySelector("label").firstChild.textContent =
+              tab === "settings" ? "Значение" : "Код Rhai";
+            el.querySelector("small").textContent = help;
+          }
           const code = el.querySelector("textarea");
           code.value = site[tab][key];
           code.oninput = () => {
@@ -380,7 +475,7 @@
           for (const child of site.pages)
             if (descendants.has(child.parent)) descendants.add(child.id);
         const options = site.pages
-          .filter((x) => !descendants.has(x.id))
+          .filter((x) => !x.deleted && !descendants.has(x.id))
           .map(
             (x) => '<option value="' + x.id + '">' + esc(x.title) + "</option>",
           )
@@ -417,6 +512,7 @@
             tree();
           };
         }
+        pageTools(p);
         for (const k of Object.keys(p.fields)) {
           const row = document.createElement("div");
           row.className = "field";
@@ -444,10 +540,10 @@
         };
         if (key !== 1)
           $("#remove").onclick = () => {
-            if (descendants.size > 1)
+            if (site.pages.some((x) => x.parent === key && !x.deleted))
               return statusText("Сначала переместите дочерние страницы", true);
             if (confirm("Удалить страницу?")) {
-              site.pages = site.pages.filter((x) => x.id !== key);
+              p.deleted = true;
               key = 1;
               changed();
               draw();
@@ -466,6 +562,7 @@
       document.querySelectorAll("nav button").forEach(
         (b) =>
           (b.onclick = () => {
+            $("#filter").value = "";
             tab = b.dataset.tab;
             key = tab === "pages" ? 1 : Object.keys(site[tab])[0];
             draw();
@@ -491,7 +588,13 @@
           if (!name) return;
           key = name;
           site[tab][key] =
-            tab === "templates" ? "<h1>[[*pagetitle]]</h1>\n[[*content]]" : "";
+            tab === "snippets"
+              ? '"Привет, " + title'
+              : tab === "plugins"
+                ? "html"
+                : tab === "templates"
+                  ? "<h1>[[*pagetitle]]</h1>\n[[*content]]"
+                  : "";
         }
         changed();
         draw();
@@ -526,6 +629,7 @@
       api("site")
         .then((raw) => {
           site = JSON.parse(raw);
+          permissions();
           draw();
           $("main").inert = false;
         })

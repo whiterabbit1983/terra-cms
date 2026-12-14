@@ -71,7 +71,9 @@ fn user(s: &Session) -> Option<User> {
 
 async fn admin(s: Session) -> Response {
     let source = if let Some(u) = user(&s) {
-        include_str!("../admin.html").replace("__ROLE__", &u.role)
+        include_str!("../admin.html")
+            .replace("__TOOLS__", include_str!("../tools.js"))
+            .replace("__ROLE__", &u.role)
     } else {
         include_str!("../login.html").to_string()
     };

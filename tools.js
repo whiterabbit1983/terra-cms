@@ -1,0 +1,279 @@
+const panel = $("#panel"),
+  list = $("#list");
+async function action(action, args = {}) {
+  return JSON.parse(await api("action", { action, ...args }));
+}
+function permissions() {
+  const admin = role === "admin",
+    viewer = role === "viewer";
+  for (const b of document.querySelectorAll("nav button"))
+    b.hidden = !admin && b.dataset.tab !== "pages";
+  for (const b of document.querySelectorAll("[data-tool]")) {
+    b.hidden = !admin && !["media", "trash"].includes(b.dataset.tool);
+    b.onclick = guarded(() => openTool(b.dataset.tool, b.textContent));
+  }
+  $("#editor").inert = viewer;
+  $("#add").hidden = $("#save").hidden = viewer;
+}
+function guarded(fn) {
+  return async (...args) => {
+    try {
+      await fn(...args);
+    } catch (e) {
+      alert(e.message);
+    }
+  };
+}
+function button(parent, label, fn) {
+  const b = document.createElement("button");
+  b.textContent = label;
+  b.onclick = guarded(fn);
+  parent.append(b);
+  return b;
+}
+function row(name) {
+  const div = document.createElement("div");
+  div.className = "row";
+  const label = document.createElement("span");
+  label.className = "spacer";
+  label.textContent = name;
+  div.append(label);
+  list.append(div);
+  return div;
+}
+function openPage(id) {
+  panel.close();
+  tab = "pages";
+  key = id;
+  $("#filter").value = "";
+  changed();
+  draw();
+}
+async function openTool(tool, title) {
+  if (tool === "clear") {
+    await action("clear");
+    statusText("Кеш очищен");
+    return;
+  }
+  list.replaceChildren();
+  $("#panel h2").textContent = title;
+  if (!panel.open) panel.showModal();
+  const reload = () => openTool(tool, title);
+  if (tool === "trash") {
+    for (const p of site.pages.filter((x) => x.deleted)) {
+      const r = row(p.title + " · #" + p.id);
+      if (role === "viewer") continue;
+      button(r, "Вернуть", () => {
+        if (site.pages.some((x) => x.id === p.parent && x.deleted))
+          throw Error("Сначала восстановите родителя");
+        p.deleted = false;
+        openPage(p.id);
+      });
+      if (role === "admin")
+        button(r, "Удалить", () => {
+          if (site.pages.some((x) => x.parent === p.id))
+            throw Error("Сначала удалите дочерние страницы");
+          if (confirm("Удалить из корзины?")) {
+            site.pages = site.pages.filter((x) => x.id !== p.id);
+            changed();
+            reload();
+          }
+        });
+    }
+  } else if (tool === "history") {
+    for (const rev of await action("history")) {
+      const r = row(
+        "№ " + rev.version + " · " + rev.author + " · " + rev.created + " UTC",
+      );
+      button(r, "Загрузить", async () => {
+        if (
+          !confirm(
+            "Заменить содержимое редактора? Для применения нажмите «Сохранить всё».",
+          )
+        )
+          return;
+        const old = await action("revision", { version: rev.version });
+        old.version = site.version;
+        site = old;
+        openPage(1);
+      });
+    }
+  } else if (tool === "users") {
+    list.innerHTML =
+      '<div class="row"><input placeholder="Имя пользователя" required><select><option value="editor">Редакторы</option><option value="viewer">Наблюдатели</option><option value="admin">Администраторы</option></select></div>';
+    button(list.firstChild, "Добавить", async () => {
+      const result = await action("create", {
+        name: $("#list input").value.trim(),
+        role: $("#list select").value,
+      });
+      await reload();
+      const field = document.createElement("input");
+      field.readOnly = true;
+      field.value = result.key;
+      row("Пароль для входа (показывается один раз)").append(field);
+      field.select();
+    });
+    for (const u of await action("users")) {
+      button(row(u.name + " · " + u.role), "Отозвать доступ", async () => {
+        if (confirm("Удалить пользователя?")) {
+          await action("revoke", { name: u.name });
+          await reload();
+        }
+      });
+    }
+  } else if (tool === "media") {
+    if (role !== "viewer") {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/png,image/jpeg,image/gif,image/webp";
+      row("PNG, JPG, GIF, WebP · до 1 МБ").append(input);
+      input.onchange = guarded(async () => {
+        const file = input.files[0];
+        if (!file) return;
+        if (file.size > 1000000) throw Error("Максимум 1 МБ");
+        const data = await new Promise((ok, fail) => {
+          const reader = new FileReader();
+          reader.onload = () => ok(reader.result.split(",")[1]);
+          reader.onerror = () => fail(reader.error);
+          reader.readAsDataURL(file);
+        });
+        await action("upload", { name: file.name, data });
+        await reload();
+      });
+    }
+    for (const file of await action("media")) {
+      const r = row(file.name + " · " + Math.ceil(file.size / 1024) + " КБ");
+      const img = new Image(),
+        url = "/media/" + file.id;
+      img.src = url;
+      img.loading = "lazy";
+      r.prepend(img);
+      button(r, "Адрес", () => prompt("Путь к файлу", url));
+      if (tab === "pages" && role !== "viewer")
+        button(r, "Вставить", () => {
+          const p = site.pages.find((x) => x.id === key);
+          p.content += '\n\n<img src="' + url + '" alt="">\n';
+          openPage(key);
+        });
+      if (role === "admin")
+        button(r, "Удалить", async () => {
+          if (
+            confirm("Удалить файл сразу? История не восстанавливает файлы.")
+          ) {
+            await action("delete", { id: file.id });
+            await reload();
+          }
+        });
+    }
+  }
+  if (!list.children.length) list.textContent = "Пока пусто";
+}
+
+function pageTools(p) {
+  const source = $("#content"),
+    label = source.parentElement;
+  const meta = document.createElement("div");
+  meta.className = "row";
+  meta.innerHTML =
+    '<label>Контекст · язык<input placeholder="Наследовать (ru)"></label><label>Публикация с<input type="datetime-local"></label><label>Снять с публикации<input type="datetime-local"></label>';
+  label.before(meta);
+  const [lang, start, end] = meta.querySelectorAll("input");
+  lang.value = p.lang || "";
+  lang.oninput = () => {
+    p.lang = lang.value.trim();
+    changed();
+  };
+  for (const [el, k] of [
+    [start, "start"],
+    [end, "end"],
+  ]) {
+    if (p[k]) {
+      const date = new Date(p[k] * 1000);
+      el.value = new Date(date - date.getTimezoneOffset() * 60000)
+        .toISOString()
+        .slice(0, 16);
+    }
+    el.onchange = () => {
+      p[k] = el.value ? Math.floor(new Date(el.value).getTime() / 1000) : 0;
+      changed();
+    };
+  }
+  const tools = document.createElement("div");
+  tools.className = "row";
+  label.before(tools);
+  const rich = document.createElement("div");
+  rich.id = "rich";
+  rich.contentEditable = true;
+  rich.hidden = true;
+  label.after(rich);
+  rich.oninput = () => {
+    source.value = p.content = rich.innerHTML;
+    changed();
+  };
+  rich.ondrop = (e) => e.preventDefault();
+  rich.onpaste = (e) => {
+    e.preventDefault();
+    document.execCommand(
+      "insertText",
+      false,
+      e.clipboardData.getData("text/plain"),
+    );
+  };
+  const toggle = button(tools, "Визуальный редактор", async () => {
+    if (rich.hidden) {
+      rich.innerHTML = await action("format", { content: p.content });
+      if (!rich.isConnected) return;
+      rich.hidden = false;
+      label.hidden = true;
+      toggle.textContent = "Исходный код";
+      rich.focus();
+    } else {
+      rich.hidden = true;
+      label.hidden = false;
+      toggle.textContent = "Визуальный редактор";
+    }
+    toolbar.hidden = rich.hidden;
+  });
+  const toolbar = document.createElement("span");
+  toolbar.hidden = true;
+  tools.append(toolbar);
+  for (const [text, cmd] of [
+    ["Ж", "bold"],
+    ["К", "italic"],
+    ["• Список", "insertUnorderedList"],
+    ["Заголовок", "formatBlock"],
+  ]) {
+    button(toolbar, text, () => {
+      rich.focus();
+      document.execCommand(cmd, false, cmd === "formatBlock" ? "h2" : null);
+    }).onmousedown = (e) => e.preventDefault();
+  }
+  button(tools, "Медиа", () => openTool("media", "Медиатека"));
+  button(tools, "Копировать", () => {
+    const id = Math.max(...site.pages.map((x) => x.id)) + 1;
+    site.pages.push({
+      ...structuredClone(p),
+      id,
+      parent: p.parent || 1,
+      title: p.title + " — копия",
+      slug: "page-" + id,
+      published: false,
+    });
+    openPage(id);
+  });
+  if (p.id !== 1)
+    for (const step of [-1, 1]) {
+      button(tools, step < 0 ? "↑" : "↓", () => {
+        const siblings = site.pages.filter(
+          (x) => x.parent === p.parent && !x.deleted,
+        );
+        const other = siblings[siblings.indexOf(p) + step];
+        if (!other) return;
+        const a = site.pages.indexOf(p),
+          b = site.pages.indexOf(other);
+        [site.pages[a], site.pages[b]] = [other, p];
+        changed();
+        tree();
+      });
+    }
+}
