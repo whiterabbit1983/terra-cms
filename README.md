@@ -1,86 +1,58 @@
 # Terra CMS
 
-CMS на **Laravel Rust 0.3.0** (beta) с деревом ресурсов, чанками, шаблонами и тегами в стиле MODX. Один Rust-процесс, встроенная SQLite, без PHP и Node.js. Это самостоятельная реализация, не совместимая напрямую с MODX Revolution.
+[Читать на русском](README.ru.md) · [Installation](docs/operations.md) · [Extensions](docs/extensions.md) · [Migration](docs/migration.md)
 
-## Запуск
+Terra is a content management system for sites organized as a tree of pages. Reuse a layout across a section, give editors access to specific branches, and preview changes before publishing. The manager interface currently uses Russian.
 
-Linux/macOS, Rust 1.99+, Cargo, C-компилятор для сборки SQLite, OpenSSL, POSIX shell:
+## Try it locally
+
+After checking the [prerequisites](docs/operations.md#local-setup), run:
 
 ```sh
 git clone https://github.com/whiterabbit1983/terra-cms.git
 cd terra-cms
-./setup.sh
-cargo run --locked
+./start.sh
 ```
 
-- Сайт: http://127.0.0.1:8000/
-- Панель: http://127.0.0.1:8000/admin
-- Пароль владельца: `cat storage/admin.key`. Смена: остановите процесс, выполните `openssl rand -hex 24 > storage/admin.key`, запустите снова. Все сессии хранятся в памяти.
+Open the [demo site](http://127.0.0.1:8000/) or the [manager](http://127.0.0.1:8000/admin). The first launch generates an owner password in `storage/admin.key`. Keep it private. Running the same command again preserves the site.
 
-Настройка не перезаписывает существующие файлы. При первом запуске **до обработки команд** бинарник импортирует `storage/site.json` в `storage/terra.sqlite`. При обновлении с первой версии сначала сделайте резервную копию. После импорта JSON больше не читается. Изменения в демо-шаблонах автоматически не применяются к уже созданному сайту.
+## Your first page
 
-## Работа в панели
+1. Select the parent in **Страницы** (Pages) and choose **Новая страница** (New page). The parent and alias determine the address.
+2. Enter a title and body, choose a template, and set any custom fields. You can switch between source and visual editing. Visual edits convert the body to formatted markup.
+3. Choose **Предпросмотр** (Preview). This shows unsaved changes without making the page public.
+4. Choose **Опубликовано** (Published) or leave the page as a draft. Optional start and end times use your browser's local time. Hiding a parent hides its descendants.
+5. Click **Сохранить всё** (Save all). This saves the whole site, not just the current page. If another tab saved first, copy your edits before reloading.
 
-Выберите родителя и нажмите «Новая страница». Путь формируется из псевдонимов всей ветки. Поддерживаются перемещение, копирование, порядок соседей, поиск по заголовку, черновики, скрытие из меню, предпросмотр и корзина. Неопубликованный или удалённый родитель скрывает потомков. Удалять нужно с листьев. Время публикации и снятия задаётся в локальном времени браузера.
+The tree also supports filtering, copying, moving, sibling ordering and trash. **История** (History) retains 50 site snapshots. Loading one replaces the editor state; save again to apply it. Accounts, installed extensions and files change separately and are not restored by page history.
 
-**Сохранить всё** записывает снимок сайта. При конфликте версий скопируйте изменения перед перезагрузкой. В разделе «История» доступны 50 последних снимков с автором и временем UTC. «Загрузить» заменяет состояние редактора, для применения нажмите «Сохранить всё». История не включает учётные записи и медиатеку — их изменения применяются сразу.
+## Reusable layouts
 
-- Редактор: Markdown, очищенный HTML или визуальный режим. При правке в визуальном режиме содержимое преобразуется в HTML. Скрипты в тексте страниц удаляются.
-- Медиатека: загрузка, вставка, удаление и копирование ссылок. PNG, GIF, JPEG, WebP до 1 МБ. Файлы публичны даже для черновиков.
-- «Поля TV»: имя, привязка к шаблону, значение по умолчанию, тип (строка, число, текст, список или ссылка на изображение). Варианты списка разделяются `|`. Сброс убирает переопределение значения. Есть и произвольные поля отдельных страниц.
-- Контекст — ветка с указанным языком, например `en` на странице `/en`. Пустой язык наследуется, корень по умолчанию русский. В каждом контексте своё меню. Для связи переводов создайте у них одинаковое дополнительное поле `translation` с общим идентификатором, например `about`. Добавьте в шаблон `[[Languages]]` и `<html lang="[[*lang]]">`.
-- Кеш HTML в памяти до 32 МБ сбрасывается при изменении версии или наступлении ближайшей границы расписания. Есть ручной сброс.
-
-### Группы доступа
-
-Владелец и администраторы могут создавать и отзывать именованные ключи входа. Пароль нового пользователя генерируется случайно и показывается один раз. В базе для входа хранится SHA-256 от высокоэнтропийного ключа. Отзыв проверяется при следующих запросах.
-
-| Действие | Наблюдатель | Редактор | Администратор |
-|---|---|---|---|
-| Чтение снимка сайта, черновики и предпросмотр | Да | Да | Да |
-| Создание, редактирование и публикация страниц, загрузка изображений | — | Да | Да |
-| Шаблоны, чанки, TV, скрипты, настройки | — | — | Да |
-| История, учётные записи, удаление медиа, очистка кеша | — | — | Да |
-
-Группы фиксированные. Все вошедшие могут прочитать данные сайта, включая исходники элементов. Не храните в них секреты. Только администраторы должны быть уполномочены выполнять код и менять HTML-шаблоны.
-
-## Теги и расширения
-
-Теги обрабатываются в шаблонах и чанках, а не в пользовательском тексте. Пример:
+Templates define page structure. Chunks hold repeated sections such as a header or footer. Template variables (TVs) can be text, numbers, longer text, choices or image references. Assign them to a template and provide defaults, or add a field to just one page.
 
 ```html
 <html lang="[[*lang]]">
 <title>[[*pagetitle]] · [[++site_name]]</title>
 [[$Header]]
 <nav>[[Menu]] [[Languages]]</nav>
-<h1>[[*heading]]</h1>
+<h1>[[*heading:trim]]</h1>
 [[*content]]
-<a href="[[~2]]">Подробнее</a>
+<a href="[[~2]]">About</a>
 [[$Footer]]
 </html>
 ```
 
-- `[[*id]]`, `[[*pagetitle]]`, `[[*url]]`, `[[*lang]]` — свойства документа. `[[*heading]]` по умолчанию равен заголовку.
-- `[[*price]]` — поле страницы или TV, `[[++site_name]]` — настройка сайта.
-- `[[*content]]` — обработанный HTML, `[[$Header]]` — чанк (до 12 уровней).
-- `[[~2]]` — адрес опубликованной страницы с ID 2.
-- `[[Menu]]` и `[[Languages]]` — ссылки текущего контекста и связанных переводов.
+Create the referenced chunks and setting before using this example. Tags are evaluated in templates and chunks, not in page bodies. See the [tag reference](docs/tags.md) for parameters, filters and extension calls.
 
-**Сниппеты и плагины** пишутся на Rhai, не PHP. Доступны строки `title`, `url`, `lang`, `id`. Создайте сниппет Greeting с кодом `"Привет, " + title` и вызовите `[[Greeting]]`. Результат экранируется как текст. Плагины последовательно обрабатывают готовую страницу по алфавиту имён и должны вернуть строку HTML, например `html + "<!-- Terra -->"`. Ограничены число операций, глубина и размеры данных. Ошибки выполнения могут нарушить показ страниц, проверяйте предпросмотр перед сохранением. Не подставляйте пользовательские значения в исполняемый код или небезопасные URL.
+## Managing a site
 
-## Эксплуатация и границы
+- **Languages and domains.** Set a language at a branch root to start a separate menu. Descendants inherit that context. Give translations the same `translation` field value to link them with `[[Languages]]`. The home page and its immediate children can have their own domains.
+- **Access.** Administrators manage users, policies and extensions. Editors manage pages and upload images. Viewers can inspect the site and drafts. For narrower access, group resource branches under **Политики** (Policies), create a policy, save, then assign it under **Пользователи** (Users).
+- **Files.** Insert images from the media library. Use **Файлы** (Files) to organize public folders or browse a read-only external source. Deleting a file takes effect immediately.
+- **Extensions.** Install a reviewed package under **Расширения** (Extensions), then enable it. Packages can provide tags, process a page or reject a change. Updates require re-enabling.
+- **Import and export.** Download a site snapshot or load one into the editor. Existing MODX content can be [converted for import](docs/migration.md). Review the result before saving.
+- **Caching.** Public pages are cached until the next site revision, package change or scheduled publication boundary. Administrators can clear the cache manually.
 
-Пока это локальная версия для доверенной команды. Не открывайте сервер разработки в интернет. Для одного каталога storage используйте один процесс. Резервируйте `storage/terra.sqlite`, ключи и `.env` при остановленном сервере; не публикуйте их. Лимиты: 500 страниц, глубина 32, до 1,5 МБ JSON на снимок без медиа. Для изменения исходников админки нужна пересборка.
+## Scope
 
-Нет импорта существующих установок MODX, совместимости с xPDO, PHP-сниппетами и пакетами Extras, произвольных политик ACL и групп ресурсов, полноценной шины событий, файлового менеджера с каталогами и внешними источниками, доменных контекстов и PostgreSQL. Хранилище SQLite использует снимки, а не схему MODX.
-
-## Проверка
-
-```sh
-cargo test --locked
-cargo clippy --all-targets -- -D warnings
-# Дополнительно: Python 3 и requests
-python3 tests/smoke.py
-```
-
-HTTP-тест запускает отдельный временный сайт, проверяет права доступа, конфликт записи, кеш, историю, исполнение расширений, медиа, отзыв доступа и перезапуск. Рабочая БД не используется.
+Terra is inspired by MODX, not a drop-in replacement. Existing extensions and access policies do not transfer automatically. The local server is for evaluation, not direct public exposure. Read the [operations guide](docs/operations.md) for limits, backups, access rules and verification.
