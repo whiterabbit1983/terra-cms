@@ -1,0 +1,16 @@
+[package]
+name = "terra-cms"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+
+[dependencies]
+laravel = { package = "laravel-rust", version = "=0.3.0", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+axum = "0.8"
+pulldown-cmark = "0.13"
+
+[profile.dev]
+debug = 0

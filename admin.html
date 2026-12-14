@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Terra · Управление сайтом</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #203530;
+        background: #f4f6f3;
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+      }
+      header,
+      nav,
+      .row,
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      header {
+        background: #153e37;
+        color: white;
+        padding: 16px 3%;
+        gap: 24px;
+      }
+      header b {
+        font-size: 19px;
+        letter-spacing: 2px;
+      }
+      header a {
+        color: #d2ede4;
+        text-decoration: none;
+      }
+      button,
+      input,
+      textarea,
+      select {
+        font: inherit;
+        color: inherit;
+        border: 1px solid #d5dfda;
+        border-radius: 8px;
+        background: white;
+        padding: 9px 14px;
+      }
+      button {
+        cursor: pointer;
+        font-weight: 550;
+      }
+      button:hover {
+        filter: brightness(0.95);
+      }
+      button.primary {
+        background: #16715c;
+        color: white;
+        border-color: #16715c;
+      }
+      header button {
+        background: #ffffff12;
+        border: 0;
+      }
+      .spacer {
+        flex: 1;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 270px 1fr;
+        max-width: 1480px;
+        margin: auto;
+        padding: 28px 3%;
+        gap: 32px;
+      }
+      aside,
+      section {
+        min-width: 0;
+      }
+      nav {
+        gap: 4px;
+        padding-bottom: 20px;
+      }
+      nav button,
+      .item {
+        background: none;
+        border: 0;
+        font-size: 13px;
+        padding: 8px;
+      }
+      .active {
+        color: #155a4a;
+        background: #dcece4;
+      }
+      .item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        text-align: left;
+        font-size: 14px;
+        margin: 3px 0;
+        overflow-wrap: anywhere;
+      }
+      .item i {
+        flex: none;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #359878;
+      }
+      .item.draft i {
+        background: #dca85c;
+      }
+      #add {
+        width: 100%;
+        margin: 16px 0;
+      }
+      h1 {
+        font-size: 24px;
+        letter-spacing: -0.7px;
+        line-height: 1.25;
+        margin: 0;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+      }
+      article {
+        background: white;
+        border: 1px solid #e1e6e2;
+        border-radius: 14px;
+        padding: 24px;
+        margin-top: 22px;
+        box-shadow: 0 3px 9px #10271a04;
+      }
+      label {
+        display: block;
+        font-weight: 550;
+        flex: 1;
+        min-width: 140px;
+      }
+      label input:not([type="checkbox"]),
+      textarea,
+      select {
+        display: block;
+        width: 100%;
+        margin-top: 7px;
+        font-weight: 400;
+      }
+      input:focus,
+      textarea:focus,
+      select:focus {
+        outline: 2px solid #5a9886;
+      }
+      input[type="checkbox"] {
+        accent-color: #16715c;
+      }
+      textarea {
+        min-height: 240px;
+        resize: vertical;
+        line-height: 1.7;
+      }
+      .code {
+        font: 14px/1.6 monospace;
+        min-height: 48vh;
+      }
+      article > .row,
+      article > label {
+        margin-bottom: 20px;
+      }
+      small,
+      #status {
+        color: #627970;
+        font-size: 13px;
+      }
+      #status.error,
+      .danger {
+        color: #aa432e;
+      }
+      #status {
+        display: block;
+        margin-top: 10px;
+      }
+      .field {
+        display: grid;
+        grid-template-columns: 1fr 2fr auto;
+        gap: 8px;
+        margin: 10px 0;
+      }
+      .field input {
+        width: 100%;
+        min-width: 0;
+      }
+      dialog {
+        border: none;
+        border-radius: 14px;
+        padding: 14px;
+        width: 94vw;
+        height: 90vh;
+      }
+      dialog::backdrop {
+        background: #13262da8;
+      }
+      iframe {
+        width: 100%;
+        height: calc(100% - 48px);
+        border: 0;
+      }
+      @media (max-width: 850px) {
+        main {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+        #tree {
+          max-height: 180px;
+          overflow: auto;
+        }
+        article {
+          padding: 14px;
+        }
+        header {
+          gap: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b>◩ TERRA</b><span>Управление сайтом</span><span class="spacer"></span
+      ><a href="/" target="_blank" rel="noopener">Открыть сайт ↗</a
+      ><button id="logout">Выйти</button>
+    </header>
+    <main>
+      <aside>
+        <nav>
+          <button data-tab="pages">Страницы</button
+          ><button data-tab="templates">Шаблоны</button
+          ><button data-tab="chunks">Чанки</button>
+        </nav>
+        <div id="tree"></div>
+        <button id="add">＋ Создать</button>
+        <small>● Зелёный — опубликовано<br />● Жёлтый — черновик</small>
+      </aside>
+      <section>
+        <div class="actions">
+          <h1 id="title"></h1>
+          <span class="spacer"></span><button id="preview">Предпросмотр</button
+          ><button class="primary" id="save">Сохранить всё</button>
+        </div>
+        <span id="status" role="status"></span>
+        <article id="editor"></article>
+      </section>
+    </main>
+    <dialog>
+      <button onclick="this.parentNode.close()">Закрыть ×</button
+      ><iframe sandbox title="Предпросмотр"></iframe>
+    </dialog>
+    <script>
+      const $ = (q) => document.querySelector(q);
+      const esc = (s) =>
+        String(s)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+      let site,
+        tab = "pages",
+        key = 1,
+        dirty = false;
+      function statusText(message, error = false) {
+        $("#status").textContent = message;
+        $("#status").classList.toggle("error", error);
+      }
+      function changed() {
+        dirty = true;
+        statusText("Есть несохранённые изменения");
+      }
+      window.onbeforeunload = (e) => {
+        if (dirty) {
+          e.preventDefault();
+          e.returnValue = true;
+        }
+      };
+      async function api(url, data) {
+        const res = await fetch(
+          "/admin/" + url,
+          data === undefined
+            ? {}
+            : {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "X-CSRF-TOKEN": "__TOKEN__",
+                },
+                body: JSON.stringify(data),
+              },
+        );
+        if (!res.ok)
+          throw Error(
+            [401, 419].includes(res.status)
+              ? "Сессия истекла. Войдите заново."
+              : (await res.text()).slice(0, 200),
+          );
+        return res.text();
+      }
+      function tree() {
+        const root = $("#tree");
+        root.replaceChildren();
+        function item(id, name, level = 0, draft = false) {
+          const button = document.createElement("button");
+          button.className =
+            "item" + (id === key ? " active" : "") + (draft ? " draft" : "");
+          button.style.paddingLeft = 10 + Math.min(level, 8) * 15 + "px";
+          button.append(document.createElement("i"), name || "Без названия");
+          button.onclick = () => {
+            key = id;
+            draw();
+          };
+          root.append(button);
+        }
+        function branch(parent, level) {
+          for (const p of site.pages.filter((p) => p.parent === parent)) {
+            item(p.id, p.title, level, !p.published);
+            branch(p.id, level + 1);
+          }
+        }
+        if (tab === "pages") branch(0, 0);
+        else Object.keys(site[tab]).forEach((k) => item(k, k));
+      }
+      function draw() {
+        tree();
+        document
+          .querySelectorAll("nav button")
+          .forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+        const page = tab === "pages",
+          el = $("#editor");
+        $("#preview").hidden = !page;
+        $("#add").textContent =
+          "＋ " +
+          {
+            pages: "Новая страница",
+            templates: "Новый шаблон",
+            chunks: "Новый чанк",
+          }[tab];
+        const p = site.pages.find((x) => x.id === key);
+        $("#title").textContent = page ? p.title : key || "Нет элементов";
+        if (!page) {
+          if (!key) {
+            el.textContent = "Создайте первый элемент";
+            return;
+          }
+          el.innerHTML =
+            '<label>HTML и теги<textarea spellcheck="false" class="code"></textarea></label><p><small>[[*pagetitle]] · [[*content]] · [[*url]] · [[*field]] · [[$Chunk]] · [[Menu]]</small></p><button class="danger">Удалить элемент</button>';
+          const code = el.querySelector("textarea");
+          code.value = site[tab][key];
+          code.oninput = () => {
+            site[tab][key] = code.value;
+            changed();
+          };
+          el.querySelector("button").onclick = () => {
+            if (
+              tab === "templates" &&
+              site.pages.some((x) => x.template === key)
+            )
+              return statusText("Шаблон используется на сайте", true);
+            if (confirm("Удалить " + key + "?")) {
+              delete site[tab][key];
+              key = Object.keys(site[tab])[0];
+              changed();
+              draw();
+            }
+          };
+          return;
+        }
+        const descendants = new Set([key]);
+        for (let i = 0; i < site.pages.length; i++)
+          for (const child of site.pages)
+            if (descendants.has(child.parent)) descendants.add(child.id);
+        const options = site.pages
+          .filter((x) => !descendants.has(x.id))
+          .map(
+            (x) => '<option value="' + x.id + '">' + esc(x.title) + "</option>",
+          )
+          .join("");
+        el.innerHTML = `
+ <div class="row"><label>Заголовок<input id="name"></label><label>Шаблон<select id="template">${Object.keys(
+   site.templates,
+ )
+   .map((k) => "<option>" + esc(k) + "</option>")
+   .join("")}</select></label></div>
+ ${key === 1 ? "" : '<div class="row"><label>Родитель<select id="parent">' + options + '</select></label><label>Псевдоним URL<input id="slug" placeholder="about"></label></div>'}
+ <div class="row"><label><input id="published" type="checkbox"> Опубликовано</label><label><input id="menu" type="checkbox"> Показывать в меню</label></div>
+ <label>Содержимое · Markdown / HTML<textarea id="content"></textarea></label>
+ <div class="row"><b>Дополнительные поля</b><small>[[*field]]</small><span class="spacer"></span><button id="field">＋ Поле</button></div>
+ <div id="fields"></div>
+ ${key === 1 ? "" : '<br><button class="danger" id="remove">Удалить страницу</button>'}`;
+        for (const k of [
+          "title",
+          "template",
+          "parent",
+          "slug",
+          "published",
+          "menu",
+          "content",
+        ]) {
+          const input = $(k === "title" ? "#name" : "#" + k);
+          if (!input) continue;
+          const attr = input.type === "checkbox" ? "checked" : "value";
+          input[attr] = p[k];
+          input.oninput = () => {
+            p[k] = k === "parent" ? Number(input.value) : input[attr];
+            $("#title").textContent = p.title;
+            changed();
+            tree();
+          };
+        }
+        for (const k of Object.keys(p.fields)) {
+          const row = document.createElement("div");
+          row.className = "field";
+          row.innerHTML = "<input readonly><input><button>×</button>";
+          row.children[0].value = k;
+          row.children[1].value = p.fields[k];
+          row.children[1].oninput = (e) => {
+            p.fields[k] = e.target.value;
+            changed();
+          };
+          row.children[2].onclick = () => {
+            delete p.fields[k];
+            changed();
+            draw();
+          };
+          $("#fields").append(row);
+        }
+        $("#field").onclick = () => {
+          const name = ask(p.fields);
+          if (name) {
+            p.fields[name] = "";
+            changed();
+            draw();
+          }
+        };
+        if (key !== 1)
+          $("#remove").onclick = () => {
+            if (descendants.size > 1)
+              return statusText("Сначала переместите дочерние страницы", true);
+            if (confirm("Удалить страницу?")) {
+              site.pages = site.pages.filter((x) => x.id !== key);
+              key = 1;
+              changed();
+              draw();
+            }
+          };
+      }
+      function ask(dict) {
+        const name = prompt("Имя: латиница, цифры, дефис или подчёркивание");
+        if (!name) return;
+        if (!/^[a-zA-Z0-9_-]+$/.test(name) || name in dict) {
+          statusText("Некорректное или занятое имя", true);
+          return;
+        }
+        return name;
+      }
+      document.querySelectorAll("nav button").forEach(
+        (b) =>
+          (b.onclick = () => {
+            tab = b.dataset.tab;
+            key = tab === "pages" ? 1 : Object.keys(site[tab])[0];
+            draw();
+          }),
+      );
+      $("#add").onclick = () => {
+        if (tab === "pages") {
+          const parent = key;
+          key = Math.max(...site.pages.map((x) => x.id)) + 1;
+          site.pages.push({
+            id: key,
+            parent,
+            slug: "page-" + key,
+            title: "Новая страница",
+            content: "",
+            template: site.pages.find((x) => x.id === parent).template,
+            fields: {},
+            published: false,
+            menu: false,
+          });
+        } else {
+          const name = ask(site[tab]);
+          if (!name) return;
+          key = name;
+          site[tab][key] =
+            tab === "templates" ? "<h1>[[*pagetitle]]</h1>\n[[*content]]" : "";
+        }
+        changed();
+        draw();
+      };
+      $("#save").onclick = async () => {
+        $("main").inert = true;
+        try {
+          site.version = Number(await api("site", site));
+          dirty = false;
+          statusText("Сохранено · версия " + site.version);
+        } catch (e) {
+          statusText(e.message, true);
+        } finally {
+          $("main").inert = false;
+        }
+      };
+      $("#preview").onclick = async () => {
+        try {
+          $("iframe").srcdoc = await api("preview", { id: key, site });
+          $("dialog").showModal();
+        } catch (e) {
+          statusText(e.message, true);
+        }
+      };
+      $("#logout").onclick = async () => {
+        if (dirty && !confirm("Выйти без сохранения?")) return;
+        await api("logout", {});
+        dirty = false;
+        location.reload();
+      };
+      $("main").inert = true;
+      api("site")
+        .then((raw) => {
+          site = JSON.parse(raw);
+          draw();
+          $("main").inert = false;
+        })
+        .catch((e) => statusText(e.message, true));
+    </script>
+  </body>
+</html>
