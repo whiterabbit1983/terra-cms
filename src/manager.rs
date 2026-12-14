@@ -1,0 +1,115 @@
+use crate::{CACHE, Cache, db, site, user};
+use axum::{
+    Json,
+    extract::Path,
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use laravel::prelude::{Router, Session};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+enum Action {
+    Users,
+    Create { name: String, role: String },
+    Revoke { name: String },
+    History,
+    Revision { version: u64 },
+    Media,
+    Upload { name: String, data: String },
+    Delete { id: i64 },
+    Format { content: String },
+    Clear,
+}
+
+fn image_type(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if bytes.starts_with(b"\xff\xd8\xff") {
+        Some("image/jpeg")
+    } else if bytes.starts_with(b"GIF89a") || bytes.starts_with(b"GIF87a") {
+        Some("image/gif")
+    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+        Some("image/webp")
+    } else {
+        None
+    }
+}
+
+async fn action(s: Session, Json(op): Json<Action>) -> Response {
+    let Some(u) = user(&s) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let allowed = match op {
+        Action::Media | Action::Format { .. } => true,
+        Action::Upload { .. } => u.editor(),
+        _ => u.admin(),
+    };
+    if !allowed {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let result: rusqlite::Result<Value> = match op {
+        Action::Users => db().users().map(|list| json!(list)),
+        Action::Create { name, role } => {
+            if name == "root"
+                || name.trim().is_empty()
+                || name.len() > 64
+                || !matches!(role.as_str(), "admin" | "editor" | "viewer")
+            {
+                return (StatusCode::BAD_REQUEST, "Проверьте имя и группу").into_response();
+            }
+            db().create_user(&name, &role).map(|key| json!({"key":key}))
+        }
+        Action::Revoke { name } => db().revoke(&name).map(|n| json!(n)),
+        Action::History => db().history().map(|list| json!(list)),
+        Action::Revision { version } => db()
+            .revision(version)
+            .map(|s| serde_json::from_str(&s).unwrap()),
+        Action::Media => db().media().map(|list| json!(list)),
+        Action::Delete { id } => db().delete_image(id).map(|n| json!(n)),
+        Action::Upload { name, data } => {
+            let Ok(bytes) = STANDARD.decode(data) else {
+                return StatusCode::BAD_REQUEST.into_response();
+            };
+            if bytes.len() > 1_000_000 || name.len() > 255 {
+                return (StatusCode::BAD_REQUEST, "Максимум 1 МБ").into_response();
+            }
+            let Some(mime) = image_type(&bytes) else {
+                return (StatusCode::BAD_REQUEST, "Только PNG, JPEG, GIF, WebP").into_response();
+            };
+            db().upload(&name, mime, &bytes).map(|n| json!(n))
+        }
+        Action::Format { content } => Ok(json!(site::markdown(&content))),
+        Action::Clear => {
+            *CACHE.lock().unwrap() = Cache::default();
+            Ok(json!(true))
+        }
+    };
+    match result {
+        Ok(v) => ([("cache-control", "no-store")], Json(v)).into_response(),
+        Err(_) => (StatusCode::CONFLICT, "Ошибка записи или имя уже занято").into_response(),
+    }
+}
+
+async fn image(Path(id): Path<i64>) -> Response {
+    match db().image(id) {
+        Ok((mime, bytes)) => (
+            [
+                ("content-type", mime.as_str()),
+                ("x-content-type-options", "nosniff"),
+                ("content-security-policy", "default-src 'none'; sandbox"),
+            ],
+            bytes,
+        )
+            .into_response(),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+pub fn routes(r: &mut Router) {
+    r.post("/admin/action", action);
+    r.get("/media/{id}", image);
+}
