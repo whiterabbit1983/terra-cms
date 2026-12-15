@@ -1,5 +1,7 @@
 # Product parity: acceptance scenarios
 
+The full editor separates block, field, page and workflow controls.
+
 Interface stylesheets live in `resources/css/`.
 
 Application views are grouped in `resources/views/`.

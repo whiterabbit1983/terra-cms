@@ -1,5 +1,7 @@
 # Operations
 
+Manager scripts use separate files for blocks, fields, page controls, sources, editorial, collections, profiles, contexts and customization. They share the original manager scope.
+
 Each view embeds its matching stylesheet at build time. No static server or external stylesheet URL is needed.
 
 The eight embedded HTML views live under resources/views. Rebuild after edits; stored site templates are independent.
