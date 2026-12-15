@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the Terra CMS daily backup each hour
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

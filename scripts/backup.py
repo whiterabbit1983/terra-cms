@@ -118,6 +118,28 @@ def create(args):
         verify(stage)
 
 
+def scheduled(args):
+    """Run once from a timer. Do not follow links or remove previous bundles."""
+    import fcntl
+    import time
+
+    root = args.destination
+    require(root.is_dir() and not root.is_symlink() and not (root.stat().st_mode & 0o077),
+            "Use a dedicated private backup directory (0700)")
+    require(1 <= args.hours <= 8760, "Invalid backup interval")
+    require(not root.resolve().is_relative_to(Path("storage").resolve()), "Use external storage")
+    with Path("storage/.backup.lock").open("ab") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        bucket = int(time.time()) // (args.hours * 3600)
+        args.destination = root / f"terra-{args.hours}h-{bucket:010d}"
+        if args.destination.exists():
+            verify(args.destination)
+            print("Already verified:", args.destination.name)
+            return
+        create(args)
+        print("Created:", args.destination.name)
+
+
 def verify(bundle):
     require(not bundle.is_symlink() and not (bundle / "manifest.json").is_symlink(), "Invalid bundle")
     manifest = json.loads((bundle / "manifest.json").read_text())
@@ -161,6 +183,14 @@ def main():
     group.add_argument("--postgres", action="store_true")
     new.add_argument("--mirror", action="append", default=[], metavar="SOURCE=DIR")
     new.set_defaults(run=create)
+    timer = commands.add_parser("scheduled")
+    timer.add_argument("destination", type=Path)
+    timer.add_argument("--hours", type=int, default=24)
+    source = timer.add_mutually_exclusive_group()
+    source.add_argument("--sqlite", type=Path)
+    source.add_argument("--postgres", action="store_true")
+    timer.add_argument("--mirror", action="append", default=[], metavar="SOURCE=DIR")
+    timer.set_defaults(run=scheduled)
     check = commands.add_parser("verify")
     check.add_argument("bundle", type=Path)
     check.set_defaults(run=lambda args: verify(args.bundle))

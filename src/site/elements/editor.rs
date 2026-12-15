@@ -110,6 +110,9 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
         )
             .into_response();
     };
+    let Ok(_backup) = crate::files::backup_guard() else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     if version != current.version || hash != digest(existing) {
         return (
             StatusCode::CONFLICT,
@@ -143,9 +146,12 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let next = digest(&source);
-    let result = tokio::task::spawn_blocking(move || replace(&path, &hash, &source))
-        .await
-        .unwrap_or(Err(StatusCode::SERVICE_UNAVAILABLE));
+    let result = tokio::task::spawn_blocking(move || {
+        let _guard = _backup;
+        replace(&path, &hash, &source)
+    })
+    .await
+    .unwrap_or(Err(StatusCode::SERVICE_UNAVAILABLE));
     if audit::finish_file(id, result.is_ok()).await.is_err() {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     }

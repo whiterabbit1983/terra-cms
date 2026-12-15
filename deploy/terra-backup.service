@@ -1,0 +1,15 @@
+[Unit]
+Description=Terra CMS scheduled backup
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=terra
+Group=terra
+UMask=0077
+WorkingDirectory=/srv/terra
+EnvironmentFile=/etc/terra/backup.env
+ExecStart=/usr/bin/python3 scripts/backup.py scheduled /var/backups/terra --hours 24
+NoNewPrivileges=true
+PrivateTmp=true
+TimeoutStartSec=2h

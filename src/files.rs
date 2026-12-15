@@ -244,6 +244,16 @@ fn execute(cmd: Command) -> io::Result<Value> {
     Ok(json!(true))
 }
 
+/// Linux flock shared with the scheduled backup runner. Never wait on the async worker.
+pub(crate) fn backup_guard() -> std::io::Result<std::fs::File> {
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open("storage/.backup.lock")?;
+    file.try_lock_shared()?;
+    Ok(file)
+}
+
 pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
     let Some(u) = user(&s).await else {
         return StatusCode::FORBIDDEN.into_response();
@@ -262,6 +272,18 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
     if cmd.action == "upload" && crate::packages::validate("upload", cmd.path.clone()).is_err() {
         return StatusCode::UNPROCESSABLE_ENTITY.into_response();
     }
+    let _backup = if cmd.action == "list" {
+        None
+    } else {
+        let Ok(lock) = backup_guard() else {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Хранилище занято резервным копированием.",
+            )
+                .into_response();
+        };
+        Some(lock)
+    };
     let pending = match cmd.action.as_str() {
         "list" => None,
         "mkdir" | "delete" | "move" | "upload" if valid(&cmd.path) => {
@@ -281,9 +303,12 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
     };
     let result = match &SOURCES.get().unwrap()[&cmd.source].backend {
         Backend::Bucket(store) => bucket::execute(store, cmd).await,
-        Backend::Folder(_) => tokio::task::spawn_blocking(move || execute(cmd))
-            .await
-            .unwrap_or_else(|_| Err(io::Error::other("File task failed"))),
+        Backend::Folder(_) => tokio::task::spawn_blocking(move || {
+            let _guard = _backup;
+            execute(cmd)
+        })
+        .await
+        .unwrap_or_else(|_| Err(io::Error::other("File task failed"))),
     };
     if let Some(id) = pending
         && crate::audit::finish_file(id, result.is_ok()).await.is_err()

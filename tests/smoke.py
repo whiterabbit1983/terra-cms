@@ -1268,6 +1268,12 @@ def backup_check(folder, env):
         assert bool(result.returncode) == fail, args
 
     (folder/"press"/"backup.txt").write_text("independent")
+    (folder/"scheduled").mkdir(mode=0o700)
+    for _ in range(2):
+        run("scheduled","scheduled",*(["--postgres"] if pg else []))
+    daily=list((folder/"scheduled").iterdir())
+    assert len(daily)==1 and (daily[0]/"manifest.json").is_file()
+    run("verify",daily[0])
     run("create", "bundle", *(["--postgres"] if pg else []))
     run("verify", "bundle")
     run("restore","bundle","storage",fail=True)
@@ -1395,6 +1401,11 @@ def main():
                     for _ in range(2):
                         addr,body=sink.messages.get(timeout=5)
                         assert addr=="notify@example.test" and "Form: contact" in body and "demo@example" not in body
+                    import fcntl
+                    with (folder/"storage/.backup.lock").open("ab") as lock:
+                        fcntl.flock(lock,fcntl.LOCK_EX)
+                        assert root.post(BASE+"/admin/files",json=dict(action="mkdir",path="blocked",source="local")).status_code==503
+                        assert root.get(BASE+"/admin/site").ok
                     run(root)
                     recovery(root,sink)
                     management(root)

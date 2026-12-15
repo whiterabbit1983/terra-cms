@@ -101,6 +101,7 @@ The tree also supports filtering, copying, moving, sibling ordering and trash. A
 - **Coordinated upgrades.** Upgrade selected active packages and their dependencies in one reviewed transaction.
 - **Resource permission matrix.** Narrow role grants by resource subtree with inherited action denials.
 - **Role-required MFA.** Require TOTP enrollment and verification for selected manager roles.
+- **Scheduled backups.** Schedule verified backups with a Linux timer and a shared file-write lock.
 - **Categories.** Use **Категории** to create, move and rename nested categories. Assign elements in their editor. Search matches parent names too. Save all to publish the tree.
 - **Search** (Ctrl/Cmd+K) finds pages by ID, title, alias, body and fields, including unsaved edits. Administrators can also search element names, categories and source. Type a category in the element editor or select an existing one.
 - **Групповые действия** (Bulk actions) works on a saved workspace. Select pages to publish or unpublish, or move, trash and restore branches. Moving a branch preserves its internal tree. Restoring a branch also restores previously deleted descendants. Confirmation applies the operation immediately, in one revision.

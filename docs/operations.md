@@ -356,6 +356,10 @@ Administrators open **Права ветки** and check forbidden actions. Denia
 
 Configure a backed-up `TERRA_MFA_KEY` first. Set `TERRA_MFA_ROLES=editor,secure` with exact manager role names, or `all` for every manager including root. Restart to apply. Invalid keys or empty entries prevent startup. Check spelling: unknown names apply only if that role is later used. A 202 login requires enrollment at `/account/mfa?manager`; manager APIs remain inaccessible. Confirmation revokes sessions. An emergency code also requires fresh enrollment. Required roles cannot disable protection. Secure initial passwords and supervise enrollment. This policy does not apply to visitors.
 
+## Scheduled backups
+
+Adapt `deploy/terra-backup.{service,timer}` for a single Linux installation with local flock support. Create a private 0700 destination outside all sources, owned by the service user. Populate the protected EnvironmentFile with the same storage settings as Terra; add `--postgres` and libpq variables where applicable. Install both units, reload systemd, enable and start the timer. `python3 scripts/backup.py scheduled /var/backups/terra --hours 24` creates one verified bundle per UTC epoch interval. Hourly retries verify an existing interval instead of overwriting it. Monitor failures, free space and off-host retention; no automatic deletion. An exclusive `storage/.backup.lock` blocks manager file and bound source writes (503); active file writes defer backup. DB writes continue using native snapshots. Do not mix with older binaries or external writers. S3 mirrors must be separately refreshed and frozen; no atomic remote snapshot.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
