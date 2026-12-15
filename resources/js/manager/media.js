@@ -134,9 +134,31 @@ async function mediaPanel(reload) {
     zone.append(input);
     const upload = guarded(async (files) => {
       if (input.disabled || !files.length) return;
+      if (files.length > 100) throw Error("До 100 файлов в очереди");
       input.disabled = true;
-      const failures = [];
-      for (const file of Array.from(files)) {
+      const queue = Array.from(files),
+        progress = document.createElement("progress"),
+        status = document.createElement("output"),
+        report = document.createElement("ol");
+      progress.id = "uploadProgress";
+      progress.max = queue.length;
+      progress.value = 0;
+      status.setAttribute("aria-live", "polite");
+      zone.append(progress, status, report);
+      let stop = false;
+      button(zone, "Остановить после файла", () => {
+        stop = true;
+      }).id = "stopUpload";
+      const items = queue.map((file) => {
+        const el = document.createElement("li");
+        el.textContent = file.name + " · ожидает";
+        report.append(el);
+        return el;
+      });
+      for (const [i, file] of queue.entries()) {
+        if (stop || !zone.isConnected || !panel.open) break;
+        items[i].textContent = file.name + " · загрузка";
+        status.textContent = i + 1 + " / " + queue.length;
         try {
           if (file.size > 1000000) throw Error("Максимум 1 МБ");
           const data = await new Promise((ok, fail) => {
@@ -147,11 +169,25 @@ async function mediaPanel(reload) {
           });
           await action("upload", { name: file.name, data });
         } catch (e) {
-          failures.push(file.name + ": " + e.message);
+          items[i].textContent = file.name + " · ошибка: " + e.message;
+          progress.value++;
+          continue;
+        }
+        items[i].textContent = file.name + " · готово";
+        progress.value++;
+      }
+      if (zone.isConnected && panel.open) {
+        await reload();
+        if ($("#mediaQuery")) {
+          const result = document.createElement("details"),
+            title = document.createElement("summary");
+          title.textContent =
+            "Обработано: " + progress.value + " / " + queue.length;
+          result.id = "uploadReport";
+          result.append(title, report);
+          list.prepend(result);
         }
       }
-      if (zone.isConnected) await reload();
-      if (failures.length) throw Error(failures.join("\n"));
     });
     input.onchange = () => upload(input.files);
     zone.ondragover = (e) => e.preventDefault();

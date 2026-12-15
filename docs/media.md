@@ -18,4 +18,8 @@ Administrators can replace tags on up to 50 images. Use category:value labels, f
 
 Client-side filters intersect all search terms, folder subtree, tag and MIME type. Hidden selections are cleared. The destination folder selector for moves is independent of the browsing filter.
 
+## 200 · Track batch uploads with progress, cancellation and individual results
+
+Select or drop up to 100 images, at most 1 MB each. The queue uploads sequentially and shows processed file count, not network bytes. Stop affects pending items only. Completed files remain saved even if another fails. Expand the report to inspect errors.
+
 <!-- next -->
