@@ -87,5 +87,5 @@ function compareRevision(page, old, version, back = null) {
     );
   }).id = "applyRevision";
   list.children[1].after($("#applyRevision"));
-  panel.scrollTop=0;
+  panel.scrollTop = 0;
 }

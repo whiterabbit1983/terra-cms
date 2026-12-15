@@ -228,7 +228,15 @@ def resource_writes(root, editor, viewer):
     extra = dict(first, id=6, slug="new", title="New")
     created = change(editor, shown["version"], action="save", page=extra)
     assert created["pages"][-1] == extra
-    original["version"] = created["version"]
+    v = created["version"]
+    change(editor, v, 422, action="place", id=3, target=4, position="inside")
+    change(viewer, v, 403, action="place", id=3, target=2, position="after")
+    placed = change(editor, v, action="place", id=3, target=2, position="inside")
+    assert requests.get(BASE + "/about/routes/pines").ok
+    change(editor, v, 409, action="place", id=3, target=2, position="before")
+    ordered = change(root, placed["version"], action="place", id=3, target=2, position="before")
+    assert [p["id"] for p in ordered["pages"] if p["parent"] == 1][:2] == [3,2]
+    original["version"] = ordered["version"]
     assert root.post(snapshot, json=original).ok
     # Exercise both former snapshot limits, then return to the original site.
     large = root.get(snapshot).json()

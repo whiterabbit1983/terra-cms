@@ -142,6 +142,104 @@ async function comparePage(local) {
   apply.id = "resolve";
 }
 
+let draggedPage = null;
+function treeDrag(node, id) {
+  node.dataset.pageId = id;
+  const page = site.pages.find((p) => p.id === id);
+  if (
+    page.restricted ||
+    !(
+      role === "admin" ||
+      role === "editor" ||
+      (site.policies?.[role]?.grants.includes("publish") &&
+        site.policies[role].grants.includes("edit"))
+    )
+  )
+    return;
+  if (id !== 1) {
+    node.draggable = true;
+    node.title =
+      "Перетащите на середину строки для вложения или к краю для изменения порядка";
+    node.ondragstart = (e) => {
+      if (dirty) {
+        e.preventDefault();
+        statusText("Перед переносом сохраните изменения", true);
+        return;
+      }
+      draggedPage = id;
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("application/x-terra-page", String(id));
+    };
+    node.ondragend = () => {
+      draggedPage = null;
+      document
+        .querySelectorAll("#tree [data-drop]")
+        .forEach((n) => delete n.dataset.drop);
+    };
+  }
+  node.ondragover = (e) => {
+    if (!draggedPage || draggedPage === id) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    const rect = node.getBoundingClientRect(),
+      part = (e.clientY - rect.top) / rect.height;
+    node.dataset.drop =
+      id === 1
+        ? "inside"
+        : part < 0.25
+          ? "before"
+          : part > 0.75
+            ? "after"
+            : "inside";
+  };
+  node.ondragleave = (e) => {
+    if (!node.contains(e.relatedTarget)) delete node.dataset.drop;
+  };
+  node.ondrop = async (e) => {
+    e.preventDefault();
+    const source = draggedPage,
+      position = node.dataset.drop;
+    draggedPage = null;
+    delete node.dataset.drop;
+    if (!source || source === id || !position || dirty) return;
+    const title = site.pages.find((p) => p.id === source).title;
+    const label = { before: "перед", after: "после", inside: "внутрь" }[
+      position
+    ];
+    if (
+      !confirm(
+        "Переместить «" +
+          title +
+          "» " +
+          label +
+          " «" +
+          page.title +
+          "»? Ветка и адреса изменятся сразу. Проверьте наследуемый доступ.",
+      )
+    )
+      return;
+    $("main").inert = true;
+    try {
+      site = JSON.parse(
+        await api("resources", {
+          action: "place",
+          id: source,
+          target: id,
+          position,
+          version: site.version,
+        }),
+      );
+      acknowledge();
+      draw();
+      statusText("Ветка перемещена · версия " + site.version);
+    } catch (error) {
+      statusText(error.message || "Нет прав на перенос", true);
+    } finally {
+      $("main").inert = false;
+    }
+  };
+}
+
 function categoryField(el) {
   site.categories ??= {};
   const reference = tab + ":" + key;

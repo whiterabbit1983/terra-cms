@@ -18,11 +18,24 @@ pub enum Operation {
         #[serde(default)]
         allow_rebase: bool,
     },
+    Place {
+        id: u32,
+        target: u32,
+        position: Position,
+    },
     Batch {
         ids: Vec<u32>,
         command: Command,
         parent: Option<u32>,
     },
+}
+
+#[derive(Deserialize, Clone, Copy, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum Position {
+    Before,
+    After,
+    Inside,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq)]
@@ -67,12 +80,52 @@ impl Site {
                 }
                 Ok(())
             }
+            Operation::Place {
+                id,
+                target,
+                position,
+            } => self.place(id, target, position),
             Operation::Batch {
                 ids,
                 command,
                 parent,
             } => self.batch(&ids, command, parent),
         }
+    }
+
+    fn place(&mut self, id: u32, target: u32, position: Position) -> Result<(), &'static str> {
+        if id == target || (target == 1 && position != Position::Inside) {
+            return Err("Недопустимая позиция в дереве.");
+        }
+        let dest = self
+            .pages
+            .iter()
+            .find(|p| p.id == target && !p.deleted)
+            .ok_or("Страница назначения не найдена.")?;
+        let parent = if position == Position::Inside {
+            target
+        } else {
+            dest.parent
+        };
+        // Reuse branch validation before changing order; descendants retain their parent IDs.
+        self.batch(&[id], Command::Move, Some(parent))?;
+        let index = self.pages.iter().position(|p| p.id == id).unwrap();
+        let page = self.pages.remove(index);
+        let at = match position {
+            Position::Inside => {
+                self.pages
+                    .iter()
+                    .rposition(|p| p.parent == parent || p.id == parent)
+                    .unwrap()
+                    + 1
+            }
+            Position::Before | Position::After => {
+                self.pages.iter().position(|p| p.id == target).unwrap()
+                    + usize::from(position == Position::After)
+            }
+        };
+        self.pages.insert(at, page);
+        Ok(())
     }
 
     fn batch(
@@ -149,6 +202,19 @@ mod tests {
     use super::*;
     fn demo() -> Site {
         serde_json::from_str(include_str!("../../demo.json")).unwrap()
+    }
+    #[test]
+    fn placement_preserves_descendants() {
+        let mut s = demo();
+        assert!(s.place(3, 4, Position::Before).is_err());
+        assert!(s.place(1, 2, Position::Inside).is_err());
+        s.place(3, 2, Position::Inside).unwrap();
+        assert!(s.find("/about/routes/pines").is_some());
+        s.place(3, 2, Position::Before).unwrap();
+        assert_eq!(s.pages[1].id, 3);
+        s.place(3, 2, Position::After).unwrap();
+        assert_eq!(s.pages[2].id, 3);
+        s.validate().unwrap();
     }
     #[test]
     fn moves_keep_descendants_and_reject_cycles() {

@@ -45,6 +45,10 @@ The nearest explicit category rule for a manager role overrides its ancestors. D
 
 Registration is disabled on upgrade. The switch and pending applications are independent of site history. Only administrators can approve, reject or assign memberships. Approval grants access to all signed-in-only sections even with no groups. Names are self-asserted; verify applicants through a separate trusted channel. There is no email verification or notification. The global intake interval is five seconds and the queue holds 100 applications. Review pending entries manually; configure upstream request limits and abuse protection before opening registration publicly.
 
+## Tree placement
+
+The manager uses one version-checked placement operation for a drag. It requires a clean workspace and permission to edit and publish within scope. The server checks source, destination, visitor boundaries, tree structure and forms before committing. For keyboard access use the parent selector and order arrows, then Save all.
+
 ## Recovery copies
 
 After 1.2 seconds without edits, the manager sends the current page title, body and fields to private storage. Not covered: new pages before first save, tree operations, element changes, permissions and publishing settings. Copies are scoped to the current manager credential and current page access. Changing the password loses access to old copies. Limit: 50 copies per credential, 1 MB per copy. They expire after seven days; expired rows are pruned on the next successful autosave. Purging a page removes its copies. Copies from other tabs remain until deleted or expired. No publication or revision is created by autosave.

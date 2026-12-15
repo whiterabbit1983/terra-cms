@@ -193,6 +193,14 @@ async fn save_resources(s: Session, Json(req): Json<site::resources::Request>) -
             return (StatusCode::CONFLICT,"Конфликт версий. Правки остались в редакторе. Скопируйте их перед обновлением страницы.").into_response();
         }
     }
+    if let Operation::Place { id, target, .. } = &req.operation
+        && !u.admin()
+        && ((!old.policy(&u.role, "publish") && u.role != "editor")
+            || !old.can_draft(&u.role, *id)
+            || !old.can_draft(&u.role, *target))
+    {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     let mut next = (*old).clone();
     if let Err(e) = next.apply_resources(req.operation) {
         return (StatusCode::UNPROCESSABLE_ENTITY, e).into_response();
