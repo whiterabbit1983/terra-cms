@@ -148,6 +148,18 @@ impl Site {
             &self.element_files,
             &next.element_files,
         );
+        changed(
+            &mut events,
+            "element.redirect",
+            &self.redirects,
+            &next.redirects,
+        );
+        changed(
+            &mut events,
+            "element.error_page",
+            &self.error_pages,
+            &next.error_pages,
+        );
         events
     }
 }

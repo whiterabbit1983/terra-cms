@@ -427,6 +427,63 @@ function applyForm(p) {
   layoutFields(p, form);
 }
 
+function routeTools(reload) {
+  site.redirects ??= {};
+  site.error_pages ??= {};
+  row(
+    "Действующие страницы имеют приоритет. Цель должна быть опубликована и доступна на том же домене. Для применения нажмите «Сохранить всё».",
+  );
+  function target(r, id) {
+    const select = document.createElement("select");
+    select.add(new Option("Не выбрана", ""));
+    for (const p of site.pages)
+      if (!p.deleted && p.resource?.type !== "weblink")
+        select.add(new Option("#" + p.id + " · " + p.title, p.id));
+    select.value = id || "";
+    r.append(select);
+    return select;
+  }
+  for (const code of [403, 404, 500]) {
+    const select = target(row("Ошибка " + code), site.error_pages[code]);
+    select.onchange = () => {
+      if (select.value) site.error_pages[code] = Number(select.value);
+      else delete site.error_pages[code];
+      changed();
+    };
+  }
+  const r = row("Старый путь");
+  r.insertAdjacentHTML(
+    "beforeend",
+    '<input id="oldPath" placeholder="/old/page.html"><select id="redirectCode"><option>301</option><option>302</option><option>307</option><option>308</option></select>',
+  );
+  const dest = target(r);
+  dest.id = "redirectDest";
+  button(r, "Применить", () => {
+    const path = $("#oldPath").value.trim();
+    if (!path.startsWith("/") || !dest.value)
+      throw Error("Укажите путь и страницу");
+    site.redirects[path] = {
+      status: Number($("#redirectCode").value),
+      target: Number(dest.value),
+    };
+    changed();
+    reload();
+  });
+  for (const [path, rule] of Object.entries(site.redirects)) {
+    const line = row(rule.status + " · " + path + " → #" + rule.target);
+    button(line, "Изменить", () => {
+      $("#oldPath").value = path;
+      $("#redirectCode").value = rule.status;
+      dest.value = rule.target;
+    });
+    button(line, "Удалить", () => {
+      delete site.redirects[path];
+      changed();
+      reload();
+    });
+  }
+}
+
 function dictionaryTools(locale = "ru") {
   list.replaceChildren();
   site.dictionaries ??= {};

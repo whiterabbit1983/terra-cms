@@ -56,6 +56,8 @@ async function auditPanel() {
     "element.plugin": "Плагин",
     "element.snippet": "Сниппет",
     "access.category": "Права категории",
+    "element.redirect":"Перенаправление",
+    "element.error_page":"Страница ошибки",
     "element.dictionary": "Словарь",
     "element.file": "Привязка файла",
     "element.context": "Настройки ветки",

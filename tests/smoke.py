@@ -71,6 +71,16 @@ def import_check(root, folder):
 
     save()
     assert requests.get(BASE + "/alias").text == "Other  /other"
+    migrated["redirects"] = {"/admin/foo":dict(status=301,target=1)}
+    assert root.post(url,json=migrated).status_code == 422
+    migrated["redirects"] = {"/old.html":dict(status=301,target=5),"/other":dict(status=302,target=1)}
+    migrated["error_pages"] = {"404":1}
+    save()
+    assert requests.get(BASE + "/other",allow_redirects=False).status_code == 200
+    missing = requests.get(BASE + "/nothing")
+    assert missing.status_code == 404 and "Start 19" in missing.text
+    moved = requests.get(BASE + "/old.html", allow_redirects=False)
+    assert moved.status_code == 301 and moved.headers["Location"] == "/other"
     elements = folder / "storage/elements"
     (elements / "layout.html").write_text("From file: [[$Header]] [[Code]]")
     (elements / "header.html").write_text("One")
@@ -101,10 +111,11 @@ def import_check(root, folder):
     source_page.update(title="Updated", slug="changed")
     save()
     assert requests.get(BASE + "/alias").text == "Updated  /changed"
+    assert requests.get(BASE + "/old.html",allow_redirects=False).headers["Location"] == "/changed"
     assert requests.get(BASE + "/link", allow_redirects=False).headers["Location"] == "/changed"
     source_page["published"] = False
     save()
-    for path in ["/alias", "/link"]:
+    for path in ["/alias", "/link","/old.html"]:
         assert requests.get(BASE + path, allow_redirects=False).status_code == 404
     original["version"] = migrated["version"]
     assert root.post(url, json=original).ok
@@ -349,6 +360,8 @@ def team_access(root, editor):
     form["layout"] = {"missing":{"tab":"Details"}}
     assert root.post(url,json=site).status_code == 422
     form["layout"] = {"byline":dict(tab="Details",label="Author",order=2)}
+    site["redirects"] = {"/members":dict(status=307,target=4)}
+    site["error_pages"] = {"403":1}
     site["pages"][2]["audience"] = ["team"]
     site["pages"][3]["audience"] = ["premium"]
     site["pages"][1]["resource"] = {"type": "symlink", "target": "4"}
@@ -384,6 +397,7 @@ def team_access(root, editor):
     version = res.json()
     protected = BASE + "/routes/pines"
     assert root.get(protected).status_code == 401
+    assert root.get(BASE + "/members",allow_redirects=False).status_code == 404
     assert requests.get(BASE + "/notes", allow_redirects=False).status_code == 401
     assert requests.get(BASE + "/about").status_code == 401
     homepage = requests.get(BASE + "/").text
@@ -431,6 +445,7 @@ def team_access(root, editor):
     assert client.get(BASE + "/routes").ok
     assert client.get(protected).status_code == 403
     assert client.get(BASE + "/about").status_code == 403
+    assert "Brand:Default" in client.get(BASE + "/about").text
     assert 'URL:/routes' in client.get(BASE + "/").text
     assert 'TV:/routes' in client.get(BASE + "/").text
     visitor("assign", name="subscriber", groups=["premium", "team"])
@@ -439,6 +454,7 @@ def team_access(root, editor):
     assert "no-store" in file.headers["Cache-Control"]
     assert file.headers["Content-Disposition"].startswith("attachment; filename*=UTF-8")
     assert root.post(downloads, json=dict(action="assign", id=item, groups=["team"])).ok
+    assert client.get(BASE + "/members",allow_redirects=False).status_code == 307
     allowed = client.get(protected)
     assert allowed.ok and "no-store" in allowed.headers["Cache-Control"]
     assert "Brand:Section" in allowed.text and "Hello 4 &lt;test&gt;" in allowed.text

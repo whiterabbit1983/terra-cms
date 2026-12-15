@@ -294,6 +294,14 @@ async fn preview(s: Session, Json(mut input): Json<Preview>) -> Response {
     }
 }
 
+async fn custom_error(current: &Site, status: StatusCode, host: &str) -> Option<Response> {
+    let p = current.error_page(status.as_u16(), host)?;
+    let site::Output::Html { body, .. } = current.output(p, false).await.ok()? else {
+        return None;
+    };
+    Some((status, [("cache-control", "private, no-store")], Html(body)).into_response())
+}
+
 async fn page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Response {
     let Ok(visitor) = visitors::current(&s).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -316,12 +324,43 @@ async fn page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Response 
             } else {
                 StatusCode::UNAUTHORIZED
             };
+            if status == StatusCode::FORBIDDEN
+                && let Some(error) = custom_error(&current, status, &host).await
+            {
+                return error;
+            }
             return visitors::screen(&s, visitor.as_ref(), status, false);
         }
-        return (StatusCode::NOT_FOUND, "Страница не найдена").into_response();
+        if let Some((code, url)) = current.redirect(path, &host) {
+            return (
+                StatusCode::from_u16(code).unwrap(),
+                [
+                    ("location", url.as_str()),
+                    ("cache-control", "private, no-store"),
+                ],
+            )
+                .into_response();
+        }
+        return custom_error(&current, StatusCode::NOT_FOUND, &host)
+            .await
+            .unwrap_or_else(|| {
+                (
+                    StatusCode::NOT_FOUND,
+                    [("cache-control", "private, no-store")],
+                    "Страница не найдена",
+                )
+                    .into_response()
+            });
     };
     let cache_key = format!("{}:{host}{path}", packages::generation());
     let mut response = deliver(&current, p, cache_key, visitor.is_none()).await;
+    if matches!(
+        response.status(),
+        StatusCode::NOT_FOUND | StatusCode::INTERNAL_SERVER_ERROR
+    ) && let Some(error) = custom_error(&current, response.status(), &host).await
+    {
+        return error;
+    }
     response.headers_mut().insert(
         "cache-control",
         axum::http::HeaderValue::from_static("private, no-store"),

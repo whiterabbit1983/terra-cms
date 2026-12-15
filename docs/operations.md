@@ -73,6 +73,10 @@ Store locale names in lowercase, e.g. `en-gb`. Values are plain text up to 16 Ki
 
 `TERRA_ELEMENT_ROOT` defaults to `storage/elements`. Keep it outside public roots. Only trusted deployment users should have filesystem write access. Use `.html` for templates/chunks and `.rhai` for inline scripts. Up to 64 bindings, 1 MB per markup file, 16 KiB per script, 4 MB combined. Bindings, not file contents, are versioned. Back up files separately. All bindings are checked on save. When bound, the shared page cache is bypassed and a missing dependency may cause a rendering error. Deploy changes atomically.
 
+## Redirects and error pages
+
+The public page handler accepts exact ASCII paths without query strings, reserved prefixes or trailing slashes. Supported codes: 301, 302, 307 and 308. Only accessible same-host destinations resolve. Managed pages take precedence; 401 keeps the login form. Custom error pages retain the status code and fall back to a plain response if rendering fails. API and file routes are separate.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

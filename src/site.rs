@@ -3,6 +3,7 @@ mod categories;
 pub mod customize;
 pub mod elements;
 pub mod resources;
+mod routes;
 mod rows;
 use crate::render;
 use pulldown_cmark::{Parser, html};
@@ -107,6 +108,10 @@ pub struct Site {
     #[serde(default)]
     settings: Fields,
     #[serde(default)]
+    redirects: BTreeMap<String, routes::Redirect>,
+    #[serde(default)]
+    error_pages: BTreeMap<String, u32>,
+    #[serde(default)]
     element_files: Fields,
     #[serde(default)]
     dictionaries: BTreeMap<String, Fields>,
@@ -195,6 +200,8 @@ impl Site {
             && self.snippets == other.snippets
             && self.plugins == other.plugins
             && self.settings == other.settings
+            && self.redirects == other.redirects
+            && self.error_pages == other.error_pages
             && self.element_files == other.element_files
             && self.dictionaries == other.dictionaries
             && self.context_settings == other.context_settings
@@ -593,6 +600,7 @@ impl Site {
         }) {
             return Err("Проверьте код языка, ключи и длину перевода.");
         }
+        self.validate_routes()?;
         self.validate_bindings()?;
         self.validate_category_access()?;
         for category in self.category_parents.keys() {

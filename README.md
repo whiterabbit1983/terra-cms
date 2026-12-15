@@ -37,6 +37,7 @@ The tree also supports filtering, copying, moving, sibling ordering and trash. A
 - **Branch settings.** Open **Настройки ветки** on a page, override a setting and Save all. `[[++brand]]` uses the closest override, then the global value. Remove the override to inherit again.
 - **Dictionaries.** Translate a key in **Словари**, save and use `[[%nav.home]]` in templates. A missing regional translation falls back to the base language, then Russian.
 - **File-backed elements.** Place a trusted file in `storage/elements` and enter its relative path in the template, chunk, snippet or plugin editor. Clear the path to switch back to the stored code.
+- **Redirects and errors.** Under **Адреса и ошибки**, map a retired path to a page or select published pages for HTTP 403, 404 and 500. Active routes take precedence.
 - **Categories.** Use **Категории** to create, move and rename nested categories. Assign elements in their editor. Search matches parent names too. Save all to publish the tree.
 - **Search** (Ctrl/Cmd+K) finds pages by ID, title, alias, body and fields, including unsaved edits. Administrators can also search element names, categories and source. Type a category in the element editor or select an existing one.
 - **Групповые действия** (Bulk actions) works on a saved workspace. Select pages to publish or unpublish, or move, trash and restore branches. Moving a branch preserves its internal tree. Restoring a branch also restores previously deleted descendants. Confirmation applies the operation immediately, in one revision.
