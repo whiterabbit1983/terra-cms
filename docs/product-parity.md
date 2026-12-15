@@ -26,7 +26,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Translate interface labels | Define a regional translation, a base-language key and a Russian fallback. Check parameter escaping in a child page. | Public templates and chunks only. |
 | Bind an element | Link HTML and script files, edit a chunk on disk, then detach it to restore the stored version. | Private deployment directory only. No filesystem editing in the manager. |
 | Retire a URL | Map a legacy URL, move its target, restrict access, and check that unauthorized visitors never receive a target URL. | Internal page IDs only; no wildcard matching. |
-| Review dashboard | Hide one widget and refresh. Check publication dates and changes in request counters. | Admin-only, process counters restart with the application. |
+| Review dashboard | Hide one widget and refresh. Check publication dates and changes in request counters. | Process counters are admin-only and restart with the application. |
 | Diagnose failures | Request a missing file-backed page twice, check the grouped incident and resolve it. | Bounded to 500 incident groups. No raw request capture. |
 | Schedule maintenance | Submit an immediate check, restart with a pending periodic job, verify completion and cancel the periodic job. | Fixed set of maintenance jobs; no arbitrary scripts. |
 | Recover from a backup | Verify a bundle, reject corruption and existing destinations, start a restored copy and inspect persisted tasks and rendered content. | Offline operator tool; remote buckets require separate mirrors. |
@@ -38,6 +38,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Format TV output | Store an ISO date and render it as day.month.year without changing editor data. | Fixed type-specific scalar formats. |
 | Separate form actions | Reject immediate publication on creation, then protect menu state on update through the API. | Action profiles replace, not merge with, shared profiles. |
 | Publish non-HTML pages | Change a page suffix, check ID links, cached MIME and rejection of malformed JSON. | Fixed type list, no custom headers. |
+| Assign a dashboard | Grant a custom role only page counts and compare with its readable resources. | Restricted to editorial widgets, no administrative metrics. |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |

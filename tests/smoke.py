@@ -208,6 +208,9 @@ def extras(root, editor):
     snapshot["category_access"] = {"Design":{"writer":"edit", "editor":"deny"}, "Layout":{"writer":"read"}}
     snapshot["chunks"]["Delegated"] = "old"
     snapshot["categories"]["chunks:Delegated"] = "Design"
+    snapshot["dashboards"]={"writer":["users"]}
+    assert root.post(url,json=snapshot).status_code==422
+    snapshot["dashboards"]={"writer":["content"]}
     snapshot["settings"]["PrivateSource"] = "masked"
     snapshot["categories"]["settings:PrivateSource"] = "Design"
     snapshot["pages"][2]["domain"] = "news.test"
@@ -218,6 +221,11 @@ def extras(root, editor):
     writer = login(action(root, "create", name="custom", role="writer")["key"])
     site = writer.get(url).json()
     assert site["pages"][0]["restricted"] and site["pages"][0]["content"] == ""
+    stats=action(writer,"dashboard")
+    assert set(stats)=={"widgets","content","version","now"}
+    assert "schedule" not in stats["content"]
+    assert stats["content"]["total"]==sum(not p.get("restricted") for p in site["pages"])
+    assert writer.post(url,json=site | {"dashboards":{}}).status_code==403
     api = BASE+"/admin/v1/pages"
     assert writer.get(api+"/1").status_code == 404
     assert all(p["id"] != 1 for p in writer.get(api).json()["pages"])

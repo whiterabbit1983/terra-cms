@@ -150,6 +150,10 @@ Keys may have a `create/` or `update/` prefix. Resolution: action + role + templ
 
 Administrators set `format` to `default` (extensionless HTML), `html`, `txt`, `xml` or `json`. Only the final segment gets a suffix. Roots, web links and custom error pages require the default. Non-HTML responses include nosniff and a restrictive sandbox. Provide a suitable template: changing the format does not convert HTML, validate XML or JSON-escape arbitrary fields. Invalid rendered JSON fails closed. Check final output including plugins. Map retired paths separately.
 
+## Role dashboards
+
+Administrators assign `content` and/or `schedule` per manager role. An empty selection removes access. Save the workspace and reopen the manager. The server filters resources before counting and sorting. Staff endpoints never return administrator history, account statistics, package details or process counters. Browser visibility preferences are cosmetic.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

@@ -85,6 +85,12 @@ impl Site {
         }
         changed(&mut events, "access.policy", &self.policies, &next.policies);
         changed(&mut events, "access.group", &self.groups, &next.groups);
+        changed(
+            &mut events,
+            "access.dashboard",
+            &self.dashboards,
+            &next.dashboards,
+        );
         changed(&mut events, "access.form", &self.forms, &next.forms);
         changed(
             &mut events,

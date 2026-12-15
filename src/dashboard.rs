@@ -21,6 +21,23 @@ pub fn hit() {
     HITS.fetch_add(1, Relaxed);
 }
 
+pub fn scoped(role: &str) -> Option<Value> {
+    let current = site();
+    let widgets = current.dashboards.get(role)?;
+    let now = site::now();
+    let mut content = current.indicators(now, role);
+    content.as_object_mut()?.retain(|key, _| {
+        widgets.iter().any(|w| {
+            w == if key == "schedule" {
+                "schedule"
+            } else {
+                "content"
+            }
+        })
+    });
+    Some(json!({"version":current.version,"now":now,"widgets":widgets,"content":content}))
+}
+
 pub async fn summary() -> sqlx::Result<Value> {
     let (accounts,visitors,pending,images,packages,enabled,downloads)=sqlx::query_as::<_,(i64,i64,i64,i64,i64,i64,i64)>(
         "SELECT (SELECT COUNT(*) FROM accounts),(SELECT COUNT(*) FROM visitors),(SELECT COUNT(*) FROM applicants),
@@ -30,7 +47,7 @@ pub async fn summary() -> sqlx::Result<Value> {
     history.truncate(5);
     let current = site();
     let now = site::now();
-    let content = current.indicators(now);
+    let content = current.indicators(now, "admin");
     let cache = CACHE.lock().unwrap();
     let fresh = cache.version == current.version && cache.expires > site::now();
     Ok(json!({

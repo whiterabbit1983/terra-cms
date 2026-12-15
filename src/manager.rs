@@ -46,6 +46,12 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
     let Some(u) = user(&s).await else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
+    if matches!(op, Action::Dashboard) && !u.admin() {
+        return match crate::dashboard::scoped(&u.role) {
+            Some(data) => ([("cache-control", "no-store")], Json(data)).into_response(),
+            None => StatusCode::FORBIDDEN.into_response(),
+        };
+    }
     let allowed = match op {
         Action::Media | Action::Format { .. } => true,
         Action::Upload { .. } => {

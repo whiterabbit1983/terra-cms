@@ -49,6 +49,7 @@ async function auditPanel() {
     "package.remove": "Удаление пакета",
     "access.group": "Группа ресурсов",
     "access.audience": "Ограничение раздела",
+    "access.dashboard": "Сводка роли",
     "access.form": "Форма",
     "access.policy": "Политика",
     "element.template": "Шаблон",

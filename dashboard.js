@@ -110,6 +110,42 @@ async function diagnosticsTools(reload) {
   };
   if (!entries.length) row("Нет зарегистрированных ошибок.");
 }
+function dashboardRoles() {
+  const panel = row("Сводки сотрудников · только доступные им страницы");
+  const select = document.createElement("select");
+  select.id = "dashboardRole";
+  for (const name of ["editor", "viewer", ...Object.keys(site.policies || {})])
+    select.add(new Option(name, name));
+  panel.append(select);
+  site.dashboards ??= {};
+  const choices = new Map();
+  for (const [key, title] of [
+    ["content", "Страницы"],
+    ["schedule", "Ближайшие события"],
+  ]) {
+    const label = document.createElement("label"),
+      box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = key;
+    label.append(box, title);
+    panel.append(label);
+    choices.set(key, box);
+  }
+  select.onchange = () => {
+    for (const [key, box] of choices)
+      box.checked = site.dashboards[select.value]?.includes(key) || false;
+  };
+  select.onchange();
+  button(panel, "Применить для роли", () => {
+    const selected = [...choices]
+      .filter(([, box]) => box.checked)
+      .map(([k]) => k);
+    if (selected.length) site.dashboards[select.value] = selected;
+    else delete site.dashboards[select.value];
+    changed();
+    statusText("Сохраните всё, чтобы изменить сводку роли.");
+  });
+}
 async function dashboard(reload) {
   const stats = await action("dashboard");
   const head = row(
@@ -119,6 +155,12 @@ async function dashboard(reload) {
       new Date(stats.now * 1000).toLocaleString("ru"),
   );
   button(head, "Обновить", reload);
+  if (role === "admin")
+    button(head, "Настроить роли", () => {
+      list.replaceChildren();
+      dashboardRoles();
+      button(list, "Назад", reload);
+    });
   const toggles = row("Виджеты"),
     grid = document.createElement("div");
   grid.id = "summaryGrid";
@@ -130,6 +172,7 @@ async function dashboard(reload) {
     );
   } catch {}
   function widget(key, title, lines) {
+    if (stats.widgets && !stats.widgets.includes(key)) return;
     const card = document.createElement("section"),
       heading = document.createElement("strong");
     heading.textContent = title;
@@ -160,10 +203,12 @@ async function dashboard(reload) {
     };
   }
   const { active, published, total } = stats.content;
-  const schedule = stats.content.schedule.map(([ts, start, id, title]) => ({
-    ts,
-    text: (start ? "Начало" : "Конец") + " · #" + id + " " + title,
-  }));
+  const schedule = (stats.content.schedule || []).map(
+    ([ts, start, id, title]) => ({
+      ts,
+      text: (start ? "Начало" : "Конец") + " · #" + id + " " + title,
+    }),
+  );
   widget("content", "Страницы", [
     "Вне корзины: " + active,
     "С отметкой публикации: " + published,
@@ -182,6 +227,7 @@ async function dashboard(reload) {
           )
       : ["Нет запланированных публикаций"],
   );
+  if (stats.widgets) return;
   widget("users", "Учётные записи", [
     "Сотрудники: " + stats.accounts,
     "Посетители: " + stats.visitors,

@@ -138,6 +138,8 @@ pub struct Site {
     category_access: BTreeMap<String, Fields>,
     #[serde(default)]
     forms: BTreeMap<String, customize::Form>,
+    #[serde(default)]
+    pub(crate) dashboards: BTreeMap<String, Vec<String>>,
 }
 
 #[derive(Deserialize, Serialize, Default, PartialEq, Clone)]
@@ -220,6 +222,7 @@ impl Site {
             && self.categories == other.categories
             && self.category_parents == other.category_parents
             && self.forms == other.forms
+            && self.dashboards == other.dashboards
     }
 
     pub fn has_role(&self, name: &str) -> bool {
@@ -405,11 +408,16 @@ impl Site {
         true
     }
 
-    pub fn indicators(&self, now: u64) -> serde_json::Value {
+    pub fn indicators(&self, now: u64, role: &str) -> serde_json::Value {
+        let mut total = 0;
         let mut active = 0;
         let mut published = 0;
         let mut scheduled = vec![];
-        for p in self.pages.iter().filter(|p| !p.deleted) {
+        for p in self.pages.iter().filter(|p| self.readable(role, p)) {
+            total += 1;
+            if p.deleted {
+                continue;
+            }
             active += 1;
             if p.published {
                 published += 1;
@@ -422,7 +430,7 @@ impl Site {
         }
         scheduled.sort_unstable_by_key(|event| event.0);
         scheduled.truncate(5);
-        json!({"active":active,"published":published,"total":self.pages.len(),"schedule":scheduled})
+        json!({"active":active,"published":published,"total":total,"schedule":scheduled})
     }
 
     pub fn expires(&self, t: u64) -> u64 {
@@ -600,6 +608,18 @@ impl Site {
             return Err("Нужна главная страница.");
         }
         self.validate_customization()?;
+        for (role, widgets) in &self.dashboards {
+            if !(matches!(role.as_str(), "editor" | "viewer") || self.has_role(role))
+                || widgets.is_empty()
+                || widgets.len() > 2
+                || widgets.iter().collect::<HashSet<_>>().len() != widgets.len()
+                || widgets
+                    .iter()
+                    .any(|k| !matches!(k.as_str(), "content" | "schedule"))
+            {
+                return Err("Проверьте роль и виджеты сводки.");
+            }
+        }
         let name_ok = |s: &String| {
             !s.is_empty()
                 && s.bytes()
