@@ -2,6 +2,8 @@
 
 [Read in Russian](README.ru.md) · [Installation](docs/operations.md) · [Extensions](docs/extensions.md) · [Migration](docs/migration.md) · [Product coverage](docs/product-parity.md) · [Live MODX comparison](docs/modx-live.md)
 
+Application views are grouped in `resources/views/`.
+
 Terra is a content management system for sites organized as a tree of pages. Reuse a layout across a section, give editors access to specific branches, and preview changes before publishing. The manager interface currently uses Russian.
 
 ## Try it locally

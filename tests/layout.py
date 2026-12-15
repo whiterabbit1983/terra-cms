@@ -12,4 +12,7 @@ assert any("CYRILLIC" in name(c, "") for c in russian)
 assert not [p for p in root.iterdir() if p.suffix in {".js", ".mjs", ".cjs"}]
 assert (root / "resources/js/manager/tools.js").is_file()
 assert (root / "resources/js/public/submit.js").is_file()
+assert not list(root.glob("*.html"))
+for view in "account admin elements login mfa recovery sections tree".split():
+    assert (root / "resources/views" / f"{view}.html").is_file()
 print("Documentation and script layout OK")

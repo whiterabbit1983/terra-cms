@@ -1,5 +1,7 @@
 # Operations
 
+The eight embedded HTML views live under resources/views. Rebuild after edits; stored site templates are independent.
+
 [English](../README.md) · [Русский](../README.ru.md)
 
 ## Local setup

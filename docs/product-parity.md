@@ -1,5 +1,7 @@
 # Product parity: acceptance scenarios
 
+Application views are grouped in `resources/views/`.
+
 The reference is the workflow in MODX Revolution, not its storage layout. A feature counts when a person can complete the task in the manager and see the expected result on the site. Matching table names, package formats and implementation details are not acceptance criteria. This is a working checklist, not a certification of full parity.
 
 See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, evidence and gaps. See also the [live MODX 3.2.4-pl comparison](modx-live.md) for a limited two-installation migration and public HTTP test.

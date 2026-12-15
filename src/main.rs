@@ -110,12 +110,12 @@ async fn admin(s: Session, uri: Uri) -> Response {
             if !u.admin() {
                 return StatusCode::FORBIDDEN.into_response();
             }
-            include_str!("../sections.html").replace(
+            include_str!("../resources/views/sections.html").replace(
                 "__SECTION__",
                 include_str!("../resources/js/manager/section.js"),
             )
         } else if uri.query() == Some("elements") {
-            include_str!("../elements.html")
+            include_str!("../resources/views/elements.html")
                 .replace("__CODE__", include_str!("../resources/js/manager/code.js"))
                 .replace(
                     "__LINES__",
@@ -123,9 +123,9 @@ async fn admin(s: Session, uri: Uri) -> Response {
                 )
         } else if uri.query() == Some("tree") || (uri.query().is_none() && site().pages.len() > 250)
         {
-            include_str!("../tree.html").to_string()
+            include_str!("../resources/views/tree.html").to_string()
         } else {
-            include_str!("../admin.html")
+            include_str!("../resources/views/admin.html")
             .replace("__TABS__",include_str!("../resources/js/manager/tabs.js"))
             .replace("__CANVAS__",include_str!("../resources/js/manager/canvas.js"))
             .replace("__AUDIT__", include_str!("../resources/js/manager/audit.js"))
@@ -159,7 +159,7 @@ async fn admin(s: Session, uri: Uri) -> Response {
             .replace("__ROLE__", &u.role)
         }
     } else {
-        include_str!("../login.html").replace(
+        include_str!("../resources/views/login.html").replace(
             "__MAIL__",
             if recovery::configured() {
                 r#"<a href="/account/recovery?manager">Забыли пароль?</a>"#
