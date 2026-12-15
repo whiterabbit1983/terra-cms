@@ -34,4 +34,8 @@ Inspect evaluates one saved page against a base role, branch/context scope and d
 
 An administrator may temporarily lift one individual denial for up to 30 days, never a group denial or the role ceiling. Set an absolute end time, or cancel. Replacing personal denials cancels the exception. Expiry is checked on each request; in-flight work may finish.
 
+## 219 · Suspend manager accounts and revoke active sessions atomically
+
+Block a non-admin to deny password login, invalidate manager sessions and clear presence/leases. Profiles, group memberships and credentials remain. Unblocking requires fresh login. This is not a visitor ban, credential rotation or cancellation of previously scheduled work.
+
 <!-- next -->

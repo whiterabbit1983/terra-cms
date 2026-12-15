@@ -37,16 +37,19 @@ fn inherited(groups: &Groups, team: &str) -> Vec<String> {
     }
     deny
 }
-pub(crate) async fn restrictions(owner: &str) -> sqlx::Result<Vec<String>> {
+pub(crate) async fn restrictions(owner: &str) -> sqlx::Result<Option<Vec<String>>> {
     let Some((team, data)) =
         sqlx::query_as::<_, (String, String)>("SELECT team,data FROM staff_access WHERE owner=$1")
             .bind(owner)
             .fetch_optional(&db().0)
             .await?
     else {
-        return Ok(vec![]);
+        return Ok(Some(vec![]));
     };
     let rules = parse::<Rules>(&data)?;
+    if rules.blocked {
+        return Ok(None);
+    }
     let mut groups = Groups::new();
     if !team.is_empty() {
         for (path, data) in
@@ -57,11 +60,12 @@ pub(crate) async fn restrictions(owner: &str) -> sqlx::Result<Vec<String>> {
             groups.insert(path, parse(&data)?);
         }
     }
-    Ok(effective(&groups, &team, &rules))
+    Ok(Some(effective(&groups, &team, &rules)))
 }
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Rules {
+    blocked: bool,
     unlock: String,
     until: u64,
     deny: Vec<String>,
@@ -133,6 +137,7 @@ fn matrix(role: &str, denied: &[String]) -> BTreeMap<&'static str, bool> {
 #[derive(Deserialize)]
 #[serde(tag = "field", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Patch {
+    Block { blocked: bool },
     Temporary { gate: String, until: u64 },
 }
 type Groups = BTreeMap<String, Group>;
@@ -169,7 +174,11 @@ pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
             let rights = members
                 .iter()
                 .map(|(owner, (role, team, rules))| {
-                    let denied = effective(&groups, team, rules);
+                    let denied = if rules.blocked {
+                        GATES.iter().map(|g| g.to_string()).collect()
+                    } else {
+                        effective(&groups, team, rules)
+                    };
                     (
                         owner,
                         json!({"inherited":inherited(&groups,team),"allowed":matrix(role,&denied)}),
@@ -197,6 +206,17 @@ pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
                 return Ok(Code::NOT_FOUND.into_response());
             };
             let event = match patch {
+                Patch::Block { blocked } => {
+                    rules.blocked = *blocked;
+                    if *blocked {
+                        crate::sessions::clear(&mut tx, crate::sessions::MANAGER, owner).await?;
+                        rules.until = 0;
+                        rules.unlock.clear();
+                        "staff.block"
+                    } else {
+                        "staff.unblock"
+                    }
+                }
                 Patch::Temporary { gate, until } => {
                     let now = crate::site::now();
                     if !(*until == 0 && gate.is_empty()
@@ -273,5 +293,8 @@ pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
     };
     audit::record(&mut tx, actor, event, target, 0).await?;
     tx.commit().await?;
+    if event == "staff.block" {
+        crate::site::team::forget(target)
+    }
     Ok(reply(json!(true)))
 }

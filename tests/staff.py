@@ -11,7 +11,7 @@ import requests
 from replica import ROOT, serve
 
 
-def login(password):
+def login(password, status=204):
     client = requests.Session()
     api = base + "/admin/v1"
 
@@ -21,9 +21,8 @@ def login(password):
         ).json()["csrf"]
 
     csrf()
-    client.post(
-        api + "/login", json={"password": password}, timeout=10
-    ).raise_for_status()
+    response = client.post(api + "/login", json={"password": password}, timeout=10)
+    assert response.status_code == status, response.status_code
     csrf()
     return client
 
@@ -136,4 +135,12 @@ with tempfile.TemporaryDirectory() as work:
         time.sleep(2.1)
         post("media", 403, writer, "action")
         directory("personal", owner="writer", deny=[])
+        setting("block", blocked=True)
+        post("read", 401, writer)
+        login(key, 401)
+        setting("block", blocked=False)
+        post("read", 401, writer)
+        writer = login(key)
+        assert post("read", client=writer)["profile"]["avatar"] == image
+        setting("block", 404, who="root", blocked=True)
 print("Staff OK")

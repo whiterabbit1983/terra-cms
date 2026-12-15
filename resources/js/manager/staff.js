@@ -66,13 +66,15 @@ async function staffDirectory() {
     r.insertCell().textContent = name;
     for (const g of gates) {
       const c = r.insertCell();
-      c.textContent = allowed[g]
-        ? "✓"
-        : inherited.includes(g)
-          ? "Группа"
-          : members[name][2].deny.includes(g)
-            ? "Лично"
-            : "Роль";
+      c.textContent = members[name][2].blocked
+        ? "Блокировка"
+        : allowed[g]
+          ? "✓"
+          : inherited.includes(g)
+            ? "Группа"
+            : members[name][2].deny.includes(g)
+              ? "Лично"
+              : "Роль";
     }
   }
   const wrap = document.createElement("div");
@@ -128,6 +130,18 @@ async function staffDirectory() {
     r.append(group);
     const set = (field, params) =>
       apply("set", { owner, patch: { field, ...params } });
+    button(r, rules.blocked ? "Разблокировать" : "Заблокировать", async () => {
+      if (
+        confirm(
+          (rules.blocked
+            ? "Возобновить доступ: "
+            : "Завершить сеансы и заблокировать: ") +
+            owner +
+            "?",
+        )
+      )
+        await set("block", { blocked: !rules.blocked });
+    });
     if (rules.deny.length) {
       const grants = row("Временное снятие личного запрета · " + owner),
         gate = document.createElement("select"),

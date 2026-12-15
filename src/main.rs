@@ -92,24 +92,24 @@ async fn identify(hash: &str) -> Option<User> {
             role: "admin".into(),
         });
     }
-    db().account(hash)
-        .await
-        .ok()
-        .flatten()
-        .filter(|(_, r)| matches!(r.as_str(), "admin" | "viewer" | "editor") || site().has_role(r))
-        .map(|(name, role)| User {
-            name,
-            role,
-            restrictions: vec![],
-        })
+    let (name, role) = db().account(hash).await.ok()??;
+    if !matches!(role.as_str(), "admin" | "viewer" | "editor") && !site().has_role(&role) {
+        return None;
+    }
+    let restrictions = if role == "admin" {
+        vec![]
+    } else {
+        staff::access::restrictions(&name).await.ok()??
+    };
+    Some(User {
+        name,
+        role,
+        restrictions,
+    })
 }
 
 async fn manager_identity(s: &Session) -> Option<User> {
-    let mut u = identify(&sessions::credential(s, sessions::MANAGER).await.ok()??).await?;
-    if !u.admin() {
-        u.restrictions = staff::access::restrictions(&u.name).await.ok()?
-    }
-    Some(u)
+    identify(&sessions::credential(s, sessions::MANAGER).await.ok()??).await
 }
 async fn user(s: &Session) -> Option<User> {
     let u = manager_identity(s).await?;
