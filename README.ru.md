@@ -1,6 +1,6 @@
 # Terra CMS
 
-[Read in English](README.md) · [Установка](docs/operations.md) · [Расширения](docs/extensions.md) · [Перенос сайта](docs/migration.md) · [Сценарии и ограничения](docs/product-parity.md)
+[Read in English](README.md) · [Установка](docs/operations.md) · [Расширения](docs/extensions.md) · [Перенос сайта](docs/migration.md) · [Сценарии и ограничения](docs/product-parity.md) · [Сравнение с MODX](docs/modx-review.md)
 
 Terra — система управления сайтом с деревом страниц. Один шаблон можно использовать для целого раздела, редакторам дать доступ к отдельным веткам, а результат проверить до публикации. Интерфейс панели — на русском языке.
 
