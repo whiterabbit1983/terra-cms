@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::{BTreeMap, HashSet};
 
+mod variables;
+
 type Fields = BTreeMap<String, String>;
 
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
@@ -19,6 +21,8 @@ struct Variable {
     template: String,
     kind: String,
     fallback: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    binding: String,
     options: Vec<String>,
 }
 
@@ -672,6 +676,7 @@ impl Site {
         }
         for (name, tv) in &self.variables {
             if !name_ok(name)
+                || !matches!(tv.binding.as_str(), "" | "inherit")
                 || matches!(
                     name.as_str(),
                     "url" | "content" | "title" | "pagetitle" | "id" | "lang"
@@ -865,7 +870,7 @@ impl Site {
             if tv.template.is_empty() || tv.template == p.template {
                 let value = fields
                     .entry(name.clone())
-                    .or_insert_with(|| tv.fallback.clone());
+                    .or_insert_with(|| self.tv_value(p, name, tv).to_owned());
                 if matches!(tv.kind.as_str(), "repeater" | "gallery") {
                     let mut rows = tv.rows(value).ok_or("Проверьте строки TV.")?;
                     for (i, row) in rows.iter_mut().enumerate() {
@@ -1021,6 +1026,7 @@ mod tests {
                 kind: kind.into(),
                 options: vec!["A".into(), "B".into()],
                 template: String::new(),
+                binding: String::new(),
                 fallback: String::new(),
             };
             assert!(tv.accepts(valid));
@@ -1054,6 +1060,7 @@ mod tests {
             Variable {
                 template: "Base".into(),
                 kind: "number".into(),
+                binding: String::new(),
                 fallback: "10".into(),
                 options: vec![],
             },

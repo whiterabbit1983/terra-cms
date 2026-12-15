@@ -130,6 +130,10 @@ Pin the printed raw Base64 public key via TERRA_REPOSITORY_KEY over an independe
 
 Startup and history reads decode one resource row at a time and reorder the decoded pages using a position index. The editor groups children by parent before drawing the tree. Anonymous HTML hits use shared bytes keyed by host and path before constructing the publication view. Site version, package generation and scheduled publication boundaries invalidate entries. The 32 MB accounting includes key bytes and a fixed allowance per entry, not an exact process memory bound. Authenticated visitors bypass this cache. All pages are still resident and the manager still fetches the complete snapshot. Use a single application process per database.
 
+## Inherited TV values
+
+Set binding to `inherit`. A local field wins even when empty. Without one, the nearest visible ancestor with an explicit value and matching TV template supplies the value. Lookup stops at a domain root, non-visible parent or after 32 hops, then uses fallback. Mirrors follow the source. Values are resolved when rendering, not copied into page records. Required-field validation uses the effective value when editing a page; parent edits do not rewrite descendants.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

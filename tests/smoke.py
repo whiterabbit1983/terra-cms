@@ -65,6 +65,18 @@ def import_check(root, folder):
     assert preview.text == "Start 19 /other", preview.text[:100]
     url = BASE + "/admin/site"
     original = root.get(url).json()
+    preview_site = root.get(url).json()
+    preview_site["variables"]["banner"] = dict(template="",kind="text",binding="inherit",fallback="none",options=[])
+    preview_site["templates"]["Base"] = "Banner:[[*banner]]"
+    def banner(value):
+        preview_site["pages"][0]["fields"]["banner"]=value
+        return root.post(BASE+"/admin/preview",json=dict(site=preview_site,id=2)).text
+    assert banner("First")=="Banner:First"
+    assert banner("Next")=="Banner:Next"
+    preview_site["pages"][1]["fields"]["banner"]=""
+    assert banner("Next")=="Banner:"
+    del preview_site["pages"][1]["fields"]["banner"]
+    assert banner("Next")=="Banner:Next"
     migrated = json.loads(dest.read_text())
     migrated["version"] = original["version"]
 

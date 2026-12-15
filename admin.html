@@ -713,6 +713,19 @@
             changed();
             draw();
           };
+          if (tv?.binding === "inherit") {
+            const reset = row.children[2], actions = document.createElement("div");
+            reset.textContent = "Наследовать";
+            const clear = document.createElement("button");
+            clear.textContent = "Очистить";
+            clear.onclick = () => {
+              p.fields[k] = "";
+              changed();
+              draw();
+            };
+            actions.append(reset, clear);
+            row.append(actions);
+          }
           $("#fields").append(row);
         }
         $("#field").onclick = () => {

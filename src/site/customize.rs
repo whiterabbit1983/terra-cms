@@ -147,7 +147,7 @@ impl Site {
                 for k in &f.required {
                     let tv = &self.variables[k];
                     if (tv.template.is_empty() || tv.template == q.template) && {
-                        let value = q.fields.get(k).unwrap_or(&tv.fallback);
+                        let value = next.tv_value(q, k, tv);
                         value.trim().is_empty()
                             || tv.kind == "checkbox" && value != "1"
                             || matches!(tv.kind.as_str(), "repeater" | "gallery")

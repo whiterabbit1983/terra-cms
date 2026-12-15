@@ -139,10 +139,33 @@ function repeatControl(tv, value, set) {
   return box;
 }
 
+function tvDefault(page, name, tv) {
+  if (tv?.binding === "inherit") {
+    const now = Date.now() / 1000;
+    for (let i = 0; i < 32 && page.id !== 1 && !page.domain; i++) {
+      page = site.pages.find((p) => p.id === page.parent);
+      if (
+        !page ||
+        page.restricted ||
+        !page.published ||
+        page.deleted ||
+        page.start > now ||
+        (page.end && page.end <= now)
+      )
+        break;
+      if (
+        (!tv.template || tv.template === page.template) &&
+        Object.hasOwn(page.fields, name)
+      )
+        return page.fields[name];
+    }
+  }
+  return tv?.fallback || "";
+}
 function tvControl(page, name, tv, notify = changed) {
   const value = Object.hasOwn(page.fields, name)
     ? page.fields[name]
-    : tv?.fallback || "";
+    : tvDefault(page, name, tv);
   const kind = tv?.kind || "text";
   function set(value) {
     page.fields[name] = value;
@@ -309,7 +332,7 @@ async function openTool(tool, title) {
   if (tool === "variables") {
     site.variables ??= {};
     list.innerHTML =
-      '<div class="row"><input id="tvName" placeholder="Имя TV"><select id="tvKind"><option value="text">Строка</option><option value="number">Число</option><option value="textarea">Текст</option><option value="select">Список</option><option value="image">Изображение</option><option value="resource">Страница</option><option value="checkbox">Флажок</option><option value="radio">Переключатели</option><option value="multiselect">Несколько вариантов</option><option value="color">Цвет</option><option value="date">Дата</option><option value="time">Время</option><option value="repeater">Группа строк</option><option value="gallery">Галерея</option></select><select id="tvTemplate"><option value="">Все шаблоны</option></select><input id="tvDefault" placeholder="По умолчанию"><input id="tvOptions" placeholder="Варианты через |"></div>';
+      '<div class="row"><input id="tvName" placeholder="Имя TV"><select id="tvKind"><option value="text">Строка</option><option value="number">Число</option><option value="textarea">Текст</option><option value="select">Список</option><option value="image">Изображение</option><option value="resource">Страница</option><option value="checkbox">Флажок</option><option value="radio">Переключатели</option><option value="multiselect">Несколько вариантов</option><option value="color">Цвет</option><option value="date">Дата</option><option value="time">Время</option><option value="repeater">Группа строк</option><option value="gallery">Галерея</option></select><select id="tvTemplate"><option value="">Все шаблоны</option></select><select id="tvBinding" aria-label="Источник TV"><option value="">По умолчанию</option><option value="inherit">Наследовать от родителя</option></select><input id="tvDefault" placeholder="По умолчанию"><input id="tvOptions" placeholder="Варианты через |"></div>';
     row(
       "Варианты и множественные значения разделяйте |. Флажок: 1 или 0. Страница: ID. Дата: ГГГГ-ММ-ДД. Время: ЧЧ:ММ. Цвет: #RRGGBB.",
     );
@@ -325,6 +348,7 @@ async function openTool(tool, title) {
       site.variables[k] = {
         template: $("#tvTemplate").value,
         kind: $("#tvKind").value,
+        ...($("#tvBinding").value ? { binding: $("#tvBinding").value } : {}),
         fallback: $("#tvDefault").value,
         options:
           $("#tvKind").value === "gallery"
@@ -346,6 +370,7 @@ async function openTool(tool, title) {
         $("#tvName").value = k;
         $("#tvKind").value = tv.kind;
         $("#tvTemplate").value = tv.template;
+        $("#tvBinding").value = tv.binding || "";
         $("#tvDefault").value = tv.fallback;
         $("#tvOptions").value = tv.options.join("|");
       });
