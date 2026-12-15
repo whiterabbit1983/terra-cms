@@ -4,6 +4,7 @@ mod diagnostics;
 mod downloads;
 mod drafts;
 mod files;
+mod jobs;
 mod manager;
 mod packages;
 mod passwords;
@@ -441,6 +442,7 @@ fn web(r: &mut Router) {
     r.post("/admin/logout", logout);
     r.post("/admin/sessions", sessions::manage);
     r.post("/admin/audit", audit::search);
+    r.post("/admin/jobs", jobs::manage);
     r.post("/admin/diagnostics", diagnostics::manage);
     r.get("/admin/site", data);
     use laravel::http::middleware::LimitBody;
@@ -489,6 +491,11 @@ fn main() -> ExitCode {
         .expect("Ошибка загрузки пакетов");
     files::init();
     SITE.set(RwLock::new(Arc::new(initial))).ok().unwrap();
+    if std::env::args().nth(1).is_none_or(|cmd| cmd == "serve")
+        && !std::env::args().any(|arg| matches!(arg.as_str(), "--help" | "-h"))
+    {
+        runtime.spawn(jobs::worker());
+    }
     Application::configure()
         .with_routing(|routing, _| {
             routing.web(web);

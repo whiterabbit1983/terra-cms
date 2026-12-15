@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 use sqlx::{AnyPool, Result, query, query_as, query_scalar};
 use std::collections::BTreeMap;
 
+pub(crate) const TTL: i64 = 7 * 86400;
 pub async fn init(pool: &AnyPool) -> Result<()> {
     query("CREATE TABLE IF NOT EXISTS autosaves(owner TEXT NOT NULL,tab TEXT NOT NULL,page BIGINT NOT NULL,base BIGINT NOT NULL,updated BIGINT NOT NULL,title TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(owner,tab,page))").execute(pool).await?;
     query("CREATE INDEX IF NOT EXISTS autosaves_age ON autosaves(updated)")
@@ -53,7 +54,7 @@ pub enum Command {
 async fn execute(site: &Site, role: &str, owner: &str, op: Command) -> Result<Value> {
     let pool = &db().0;
     let now = site::now() as i64;
-    let cutoff = now - 7 * 86400;
+    let cutoff = now - TTL;
     let allowed = |id| site.can_draft(role, id);
     match op {
         Command::List => {

@@ -600,6 +600,12 @@ def run(root):
 
     assert editor.post(BASE + "/admin/action",json=dict(action="dashboard")).status_code == 403
     assert editor.post(BASE + "/admin/diagnostics",json={"action":"list"}).status_code == 403
+    jobs = BASE + "/admin/jobs"
+    assert editor.post(jobs,json={"action":"list"}).status_code == 403
+    args = dict(action="schedule",due=0,period=0)
+    assert root.post(jobs,json=args | {"kind":"unknown"}).status_code == 422
+    assert root.post(jobs,json=args | {"kind":"bindings"}).ok
+    assert root.post(jobs,json=args | {"kind":"prune"}).ok
     before = action(root,"dashboard")
     requests.get(BASE + "/unknown-route")
     after = action(root,"dashboard")
@@ -707,7 +713,19 @@ def main():
                     root = login((folder / "storage/admin.key").read_text().strip())
                     import_check(root, folder)
                     run(root)
+                    jobs = BASE + "/admin/jobs"
+                    later = root.post(jobs,json=dict(action="schedule",kind="clear",due=int(time.time())+600,period=3600)).json()["id"]
                 else:
+                    root = login((folder / "storage/admin.key").read_text().strip())
+                    for _ in range(25):
+                        queue = root.post(BASE + "/admin/jobs",json={"action":"list"}).json()
+                        if sum(job["state"]=="done" for job in queue)==2:
+                            break
+                        time.sleep(.2)
+                    assert sum(job["state"]=="done" for job in queue)==2
+                    assert any(job["id"]==later and job["state"]=="queued" for job in queue)
+                    assert root.post(BASE + "/admin/jobs",json=dict(action="cancel",id=later)).ok
+                    assert root.post(BASE + "/admin/jobs",json=dict(action="cancel",id=later)).status_code==409
                     assert requests.get(BASE + "/about").text.endswith("О проекте!HOOK")
             finally:
                 proc.terminate()

@@ -42,6 +42,7 @@ impl Store {
         .execute(&pool)
         .await?;
         crate::diagnostics::init(&pool).await?;
+        crate::jobs::init(&pool).await?;
         crate::drafts::init(&pool).await?;
         crate::sessions::init(&pool).await?;
         crate::registration::init(&pool).await?;

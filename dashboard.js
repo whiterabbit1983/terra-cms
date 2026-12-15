@@ -1,3 +1,69 @@
+async function jobTools(reload) {
+  const request = async (data) => JSON.parse(await api("jobs", data));
+  const kinds = {
+    clear: "Очистка кеша",
+    prune: "Удаление просроченных сессий и автокопий",
+    bindings: "Проверка файлов элементов",
+  };
+  const states = {
+    queued: "Ожидает",
+    running: "В работе",
+    done: "Готово",
+    failed: "Ошибка",
+    cancelled: "Отменена",
+  };
+  const periods = {
+    0: "Однократно",
+    3600: "Каждый час",
+    86400: "Каждые сутки",
+    604800: "Каждую неделю",
+  };
+  const form = row("Время местное. Оставьте дату пустой для запуска сейчас.");
+  form.insertAdjacentHTML(
+    "beforeend",
+    '<select id="jobKind"></select><input type="datetime-local" id="jobStart"><select id="jobPeriod"></select>',
+  );
+  for (const [k, v] of Object.entries(kinds))
+    $("#jobKind").add(new Option(v, k));
+  for (const [k, v] of Object.entries(periods))
+    $("#jobPeriod").add(new Option(v, k));
+  button(form, "Поставить в очередь", async () => {
+    const when = $("#jobStart").value;
+    await request({
+      action: "schedule",
+      kind: $("#jobKind").value,
+      due: when ? Math.floor(new Date(when).getTime() / 1000) : 0,
+      period: Number($("#jobPeriod").value),
+    });
+    await reload();
+  });
+  button(form, "Обновить", reload);
+  for (const job of await request({ action: "list" })) {
+    const r = row(
+      [
+        kinds[job.kind],
+        states[job.state],
+        periods[job.period],
+        new Date(
+          (job.state === "queued" ? job.due : job.updated) * 1000,
+        ).toLocaleString("ru"),
+        job.message,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    );
+    for (const action of job.state === "failed"
+      ? ["retry", "cancel"]
+      : job.state === "queued"
+        ? ["cancel"]
+        : []) {
+      button(r, action === "retry" ? "Повторить" : "Отменить", async () => {
+        await request({ action, id: job.id });
+        await reload();
+      });
+    }
+  }
+}
 async function diagnosticsTools(reload) {
   const request = async (data) => JSON.parse(await api("diagnostics", data));
   const entries = await request({ action: "list" });
@@ -8,6 +74,7 @@ async function diagnosticsTools(reload) {
   header.append(input);
   button(header, "Обновить", reload);
   const areas = {
+    jobs: "Задачи",
     render: "Страница",
     preview: "Предпросмотр",
     storage: "Хранилище",

@@ -85,6 +85,10 @@ The administrator dashboard reports committed data. Published counts refer to th
 
 The administrator-only diagnostics panel retains up to 500 incident groups. It records fixed error messages for page rendering, previews, element binding checks, package operations and site writes. No query strings, credentials or body data are included. Failure to record falls back to stderr. This complements rather than replaces application and web-server logs.
 
+## Scheduled maintenance
+
+The server polls a database-backed queue every two seconds. Up to 100 active tasks, with at most a year of advance scheduling. Fixed intervals use elapsed seconds, not calendar time. Missed intervals coalesce on restart. Failed runs retry after 30 seconds up to three attempts, then require manual retry. A running task interrupted by shutdown is eligible again after five minutes. Only idempotent built-in tasks are accepted, with at-least-once delivery. Completed and cancelled rows are pruned on scheduling. The worker runs with the serving process; no arbitrary commands or external job submissions.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

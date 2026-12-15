@@ -13,7 +13,7 @@ use sqlx::{AnyConnection, AnyPool, Result, query, query_as, query_scalar};
 
 pub const MANAGER: &str = "manager";
 pub const VISITOR: &str = "visitor";
-const TTL: i64 = 12 * 3600;
+pub(crate) const TTL: i64 = 12 * 3600;
 
 pub async fn init(pool: &AnyPool) -> Result<()> {
     query("CREATE TABLE IF NOT EXISTS active_logins(id TEXT PRIMARY KEY,kind TEXT NOT NULL,account TEXT NOT NULL,started BIGINT NOT NULL,seen BIGINT NOT NULL)").execute(pool).await?;
