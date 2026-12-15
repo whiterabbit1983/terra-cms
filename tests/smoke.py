@@ -291,6 +291,12 @@ def team_access(root, editor):
     site["pages"][1]["resource"] = {"type": "symlink", "target": "4"}
     site["pages"][4].update(published=True, resource={"type": "weblink", "target": "3"})
     site["templates"]["Base"] += "URL:[[~3]] TV:[[*related]] CHOICE:[[*topics]]"
+    site["variables"]["photos"] = dict(template="", kind="gallery", fallback="", options=[])
+    site["chunks"]["Photo"] = '<img src="[[+thumb]]" alt="[[+alt]]">'
+    site["templates"]["Base"] += "[[Rows? &field=`photos` &tpl=`Photo`]]"
+    site["pages"][0]["fields"]["photos"] = json.dumps([{"photo":"https://example.org"}])
+    assert root.post(url, json=site).status_code == 422
+    site["pages"][0]["fields"]["photos"] = json.dumps([{"photo":"/media/42","alt":"<Photo>"}])
     site["variables"]["cards"] = dict(template="", kind="repeater", fallback="", options=["title","price:number"])
     site["chunks"]["Card"] = "<b>[[+idx]]:[[+title]]:[[+price]]</b>"
     site["templates"]["Base"] += "[[Rows? &field=`cards` &tpl=`Card`]]"
@@ -315,6 +321,7 @@ def team_access(root, editor):
     assert requests.get(BASE + "/about").status_code == 401
     homepage = requests.get(BASE + "/").text
     # Body copy may contain a manually authored sign-in link. Generated navigation must not.
+    assert '<img src="/media/42/thumb" alt="&lt;Photo&gt;">' in homepage
     assert "<b>1:&lt;red&gt;:1</b><b>2:Blue:2</b>" in homepage
     assert "TV:/routes" not in homepage and "CHOICE:A|B" in homepage
     nav = homepage.split("<nav>", 1)[1].split("</nav>", 1)[0]
@@ -457,12 +464,15 @@ def run(root):
     old["templates"]["Base"] += "[[Hello]]"
     assert root.post(url, json=old).ok
     assert requests.get(BASE + "/about").text.endswith("О проекте!HOOK")
-    image = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="
+    image = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC"
     image_id = action(editor, "upload", name="dot.png", data=image)
     media_url = BASE + f"/media/{image_id}"
     assert requests.get(media_url).content == base64.b64decode(image)
+    assert requests.get(media_url + "/thumb").content.startswith(b"\x89PNG")
+    assert editor.post(BASE + "/admin/action", json=dict(action="upload",name="bad.gif",data="R0lGODlh")).status_code == 422
     action(root, "delete", id=image_id)
     assert requests.get(media_url).status_code == 404
+    assert requests.get(media_url + "/thumb").status_code == 404
     extras(root, editor)
     audit = BASE + "/admin/audit"
     assert editor.post(audit, json={}).status_code == 403

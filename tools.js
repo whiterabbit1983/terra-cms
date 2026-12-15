@@ -7,7 +7,10 @@ function repeatControl(tv, value, set) {
   const box = document.createElement("div");
   box.className = "repeat";
   let rows;
-  const columns = tv.options.map((option) => option.split(":"));
+  const gallery = tv.kind === "gallery";
+  const columns = (
+    gallery ? ["photo:image", "alt", "caption"] : tv.options
+  ).map((option) => option.split(":"));
   try {
     rows = JSON.parse(value || "[]");
     if (
@@ -19,7 +22,7 @@ function repeatControl(tv, value, set) {
           Array.isArray(r) ||
           Object.values(r).some((v) => typeof v !== "string"),
       ) ||
-      columns.some(([, kind]) => kind === "repeater")
+      columns.some(([, kind]) => ["repeater", "gallery"].includes(kind))
     )
       throw Error();
   } catch {
@@ -40,13 +43,33 @@ function repeatControl(tv, value, set) {
       const title = document.createElement("legend");
       title.textContent = "Строка " + (i + 1);
       card.append(title);
+      if (gallery && /^\/media\/\d+$/.test(fields.photo)) {
+        const img = new Image();
+        img.width = 120;
+        img.loading = "lazy";
+        img.src = fields.photo + "/thumb";
+        card.append(img);
+      }
       for (const [key, kind = "text"] of columns) {
         const label = document.createElement("label");
         label.append(
-          key,
-          tvControl({ fields }, key, { kind, options: [] }, () =>
-            set(JSON.stringify(rows)),
-          ),
+          gallery
+            ? {
+                photo: "Изображение",
+                alt: "Альтернативный текст",
+                caption: "Подпись",
+              }[key]
+            : key,
+          tvControl({ fields }, key, { kind, options: [] }, () => {
+            set(JSON.stringify(rows));
+            if (
+              gallery &&
+              key === "photo" &&
+              card.querySelector("img") &&
+              /^\/media\/\d+$/.test(fields.photo)
+            )
+              card.querySelector("img").src = fields.photo + "/thumb";
+          }),
         );
         card.append(label);
       }
@@ -73,6 +96,40 @@ function repeatControl(tv, value, set) {
       card.append(actions);
       box.append(card);
     });
+    if (gallery) {
+      button(box, "Добавить изображения", async () => {
+        workspacePanel("Выберите изображения");
+        const selected = new Set();
+        const files = await action("media");
+        if (!files.length) {
+          row("Сначала загрузите изображения в медиатеку.");
+          return;
+        }
+        button(list, "Добавить выбранные", () => {
+          if (rows.length + selected.size > 100)
+            throw Error("До 100 изображений");
+          for (const photo of selected)
+            rows.push({ photo, caption: "", alt: "" });
+          update();
+          panel.close();
+        });
+        for (const file of files) {
+          const url = "/media/" + file.id;
+          const line = row(file.name),
+            img = new Image(),
+            check = document.createElement("input");
+          check.type = "checkbox";
+          check.setAttribute("aria-label", file.name);
+          check.onchange = () =>
+            check.checked ? selected.add(url) : selected.delete(url);
+          img.src = url + "/thumb";
+          img.loading = "lazy";
+          img.onclick = () => check.click();
+          line.prepend(check, img);
+        }
+      }).disabled = rows.length >= 100;
+      return;
+    }
     button(box, "Добавить строку", () => {
       rows.push({});
       update();
@@ -92,7 +149,8 @@ function tvControl(page, name, tv, notify = changed) {
     notify();
   }
   let control;
-  if (kind === "repeater") control = repeatControl(tv, value, set);
+  if (kind === "repeater" || kind === "gallery")
+    control = repeatControl(tv, value, set);
   else if (kind === "radio") {
     control = document.createElement("div");
     control.setAttribute("role", "radiogroup");
@@ -150,7 +208,7 @@ function tvControl(page, name, tv, notify = changed) {
         for (const file of files) {
           const r = row(file.name),
             image = new Image();
-          image.src = "/media/" + file.id;
+          image.src = "/media/" + file.id + "/thumb";
           image.loading = "lazy";
           r.prepend(image);
           button(r, "Выбрать", () => {
@@ -241,7 +299,7 @@ async function openTool(tool, title) {
   if (tool === "variables") {
     site.variables ??= {};
     list.innerHTML =
-      '<div class="row"><input id="tvName" placeholder="Имя TV"><select id="tvKind"><option value="text">Строка</option><option value="number">Число</option><option value="textarea">Текст</option><option value="select">Список</option><option value="image">Изображение</option><option value="resource">Страница</option><option value="checkbox">Флажок</option><option value="radio">Переключатели</option><option value="multiselect">Несколько вариантов</option><option value="color">Цвет</option><option value="date">Дата</option><option value="time">Время</option><option value="repeater">Группа строк</option></select><select id="tvTemplate"><option value="">Все шаблоны</option></select><input id="tvDefault" placeholder="По умолчанию"><input id="tvOptions" placeholder="Варианты через |"></div>';
+      '<div class="row"><input id="tvName" placeholder="Имя TV"><select id="tvKind"><option value="text">Строка</option><option value="number">Число</option><option value="textarea">Текст</option><option value="select">Список</option><option value="image">Изображение</option><option value="resource">Страница</option><option value="checkbox">Флажок</option><option value="radio">Переключатели</option><option value="multiselect">Несколько вариантов</option><option value="color">Цвет</option><option value="date">Дата</option><option value="time">Время</option><option value="repeater">Группа строк</option><option value="gallery">Галерея</option></select><select id="tvTemplate"><option value="">Все шаблоны</option></select><input id="tvDefault" placeholder="По умолчанию"><input id="tvOptions" placeholder="Варианты через |"></div>';
     row(
       "Варианты и множественные значения разделяйте |. Флажок: 1 или 0. Страница: ID. Дата: ГГГГ-ММ-ДД. Время: ЧЧ:ММ. Цвет: #RRGGBB.",
     );
@@ -258,10 +316,13 @@ async function openTool(tool, title) {
         template: $("#tvTemplate").value,
         kind: $("#tvKind").value,
         fallback: $("#tvDefault").value,
-        options: $("#tvOptions")
-          .value.split("|")
-          .map((x) => x.trim())
-          .filter(Boolean),
+        options:
+          $("#tvKind").value === "gallery"
+            ? []
+            : $("#tvOptions")
+                .value.split("|")
+                .map((x) => x.trim())
+                .filter(Boolean),
       };
       changed();
       draw();
@@ -358,26 +419,44 @@ async function openTool(tool, title) {
       const input = document.createElement("input");
       input.type = "file";
       input.accept = "image/png,image/jpeg,image/gif,image/webp";
-      row("PNG, JPG, GIF, WebP · до 1 МБ").append(input);
-      input.onchange = guarded(async () => {
-        const file = input.files[0];
-        if (!file) return;
-        if (file.size > 1000000) throw Error("Максимум 1 МБ");
-        const data = await new Promise((ok, fail) => {
-          const reader = new FileReader();
-          reader.onload = () => ok(reader.result.split(",")[1]);
-          reader.onerror = () => fail(reader.error);
-          reader.readAsDataURL(file);
-        });
-        await action("upload", { name: file.name, data });
-        await reload();
+      input.multiple = true;
+      const zone = row(
+        "Выберите или перетащите PNG, JPG, GIF, WebP · до 1 МБ каждый",
+      );
+      zone.append(input);
+      const upload = guarded(async (files) => {
+        if (input.disabled || !files.length) return;
+        input.disabled = true;
+        const failures = [];
+        for (const file of Array.from(files)) {
+          try {
+            if (file.size > 1000000) throw Error("Максимум 1 МБ");
+            const data = await new Promise((ok, fail) => {
+              const reader = new FileReader();
+              reader.onload = () => ok(reader.result.split(",")[1]);
+              reader.onerror = () => fail(reader.error);
+              reader.readAsDataURL(file);
+            });
+            await action("upload", { name: file.name, data });
+          } catch (e) {
+            failures.push(file.name + ": " + e.message);
+          }
+        }
+        if (zone.isConnected) await reload();
+        if (failures.length) throw Error(failures.join("\n"));
       });
+      input.onchange = () => upload(input.files);
+      zone.ondragover = (e) => e.preventDefault();
+      zone.ondrop = (e) => {
+        e.preventDefault();
+        upload(e.dataTransfer.files);
+      };
     }
     for (const file of await action("media")) {
       const r = row(file.name + " · " + Math.ceil(file.size / 1024) + " КБ");
       const img = new Image(),
         url = "/media/" + file.id;
-      img.src = url;
+      img.src = url + "/thumb";
       img.loading = "lazy";
       r.prepend(img);
       button(r, "Адрес", () => prompt("Путь к файлу", url));

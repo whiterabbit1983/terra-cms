@@ -29,6 +29,7 @@ The tree also supports filtering, copying, moving, sibling ordering and trash. A
 ### Working across sections
 
 - **Category permissions.** Under **Категории → Права**, allow reading, hide source or delegate editing existing templates and chunks. The nearest rule for the role wins. Staff use **Исходники** and Save all. Grant markup editing only to trusted staff: shared layouts can affect the entire site.
+- **Galleries.** Upload several images at once or drop them into the media library. Create a **Галерея** TV, choose images and edit their order, captions and alternative text. Use a [gallery chunk](docs/tags.md#gallery) to link thumbnails to originals.
 - **Repeating fields.** In **Поля TV**, choose **Группа строк**, name it `cards` and enter `title|price:number|photo:image` as options. Add, duplicate and reorder rows in the page editor. Render them with a [row chunk](docs/tags.md#repeating-fields).
 - **Categories.** Use **Категории** to create, move and rename nested categories. Assign elements in their editor. Search matches parent names too. Save all to publish the tree.
 - **Search** (Ctrl/Cmd+K) finds pages by ID, title, alias, body and fields, including unsaved edits. Administrators can also search element names, categories and source. Type a category in the element editor or select an existing one.

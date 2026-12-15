@@ -33,6 +33,13 @@ impl Store {
         ] {
             query(stmt).execute(&pool).await?;
         }
+        query(if sqlite {
+            "CREATE TABLE IF NOT EXISTS thumbnails(id BIGINT PRIMARY KEY,bytes BLOB NOT NULL)"
+        } else {
+            "CREATE TABLE IF NOT EXISTS thumbnails(id BIGINT PRIMARY KEY,bytes BYTEA NOT NULL)"
+        })
+        .execute(&pool)
+        .await?;
         crate::sessions::init(&pool).await?;
         crate::registration::init(&pool).await?;
         crate::audit::init(&pool, sqlite).await?;
@@ -111,7 +118,14 @@ impl Store {
         .collect())
     }
 
-    pub async fn upload(&self, actor: &str, name: &str, mime: &str, data: &[u8]) -> Result<i64> {
+    pub async fn upload(
+        &self,
+        actor: &str,
+        name: &str,
+        mime: &str,
+        data: &[u8],
+        thumb: &[u8],
+    ) -> Result<i64> {
         let mut tx = self.0.begin().await?;
         let id: i64 =
             query_scalar("INSERT INTO media(name,mime,bytes) VALUES($1,$2,$3) RETURNING id")
@@ -120,6 +134,11 @@ impl Store {
                 .bind(data)
                 .fetch_one(&mut *tx)
                 .await?;
+        query("INSERT INTO thumbnails(id,bytes) VALUES($1,$2)")
+            .bind(id)
+            .bind(thumb)
+            .execute(&mut *tx)
+            .await?;
         crate::audit::record(&mut tx, actor, "media.upload", &format!("#{id} {name}"), 0).await?;
         tx.commit().await?;
         Ok(id)
@@ -139,6 +158,10 @@ impl Store {
             .fetch_optional(&mut *tx)
             .await?;
         if let Some(ref name) = name {
+            query("DELETE FROM thumbnails WHERE id=$1")
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
             crate::audit::record(&mut tx, actor, "media.delete", &format!("#{id} {name}"), 0)
                 .await?;
         }

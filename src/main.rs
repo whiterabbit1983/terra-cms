@@ -10,6 +10,7 @@ mod sessions;
 mod site;
 mod store;
 mod tags;
+mod thumbnails;
 mod visitors;
 
 use axum::{

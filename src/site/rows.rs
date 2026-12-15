@@ -49,6 +49,19 @@ impl Variable {
         if value.len() > 256_000 {
             return None;
         }
+        if self.kind == "gallery" {
+            let gallery = Self {
+                kind: "repeater".into(),
+                template: String::new(),
+                fallback: String::new(),
+                options: vec!["photo:image".into(), "caption".into(), "alt".into()],
+            };
+            let rows = gallery.rows(value)?;
+            return rows
+                .iter()
+                .all(|row| row.get("photo").is_some_and(|p| !p.is_empty()))
+                .then_some(rows);
+        }
         let columns = self.columns()?;
         let rows: Vec<Fields> = serde_json::from_str(value).ok()?;
         if rows.len() > 100

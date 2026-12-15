@@ -130,7 +130,7 @@ impl Site {
                         let value = q.fields.get(k).unwrap_or(&tv.fallback);
                         value.trim().is_empty()
                             || tv.kind == "checkbox" && value != "1"
-                            || tv.kind == "repeater"
+                            || matches!(tv.kind.as_str(), "repeater" | "gallery")
                                 && tv.rows(value).is_none_or(|rows| {
                                     rows.is_empty()
                                         || rows

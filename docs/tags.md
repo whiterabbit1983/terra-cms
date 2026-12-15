@@ -31,6 +31,14 @@ Create a chunk named `Card`:
 
 Each row gets a one-based `idx`. Values are escaped and are not evaluated as tags. Empty lists render nothing. Rows share the page's rendering budget.
 
+## Gallery
+
+Create a gallery TV called `photos`. Use ``[[Rows? &field=`photos` &tpl=`Photo`]]`` in the template. The `Photo` chunk can link a thumbnail to its public original:
+
+```html
+<figure><a href="[[+photo]]"><img loading="lazy" src="[[+thumb]]" alt="[[+alt]]"></a><figcaption>[[+caption]]</figcaption></figure>
+```
+
 ## Arguments
 
 Pass literal arguments to chunks and extensions:
