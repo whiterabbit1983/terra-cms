@@ -136,6 +136,10 @@ impl Store {
         }
         // A tombstone separates a future reuse of an ID from its previous lifetime.
         for id in previous.keys() {
+            query("DELETE FROM manager_tabs WHERE page=$1")
+                .bind(i64::from(*id))
+                .execute(&mut **tx)
+                .await?;
             query("DELETE FROM manager_notices WHERE page=$1")
                 .bind(i64::from(*id))
                 .execute(&mut **tx)

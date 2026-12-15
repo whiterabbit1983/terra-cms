@@ -660,6 +660,10 @@ Administrator tool Поиск и замена works on a clean full workspace. S
 
 The full editor groups up to 16 open targets into pages and administrator elements. Closing an inactive shortcut does not undo its edits. Save all still includes every buffered edit, including closed tabs. Deleted and inaccessible targets are omitted.
 
+## Personal workspaces
+
+Choose Запомнить in a clean full editor and Мои вкладки to recall saved targets alongside the active one. POST /admin/desk accepts read or save with up to 16 tab/key pairs. Only references are stored, not unsaved content. Access is checked on write and recall. Account revocation and resource purge clear related entries.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

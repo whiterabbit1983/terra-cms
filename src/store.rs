@@ -121,6 +121,10 @@ impl Store {
             .await?
             .rows_affected();
         if n > 0 {
+            query("DELETE FROM manager_tabs WHERE owner=$1")
+                .bind(name)
+                .execute(&mut *tx)
+                .await?;
             query("DELETE FROM manager_notices WHERE recipient=$1")
                 .bind(name)
                 .execute(&mut *tx)

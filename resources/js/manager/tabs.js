@@ -19,6 +19,16 @@ function tabLabel(item) {
 function drawTabs() {
   const strip = $("#openTabs");
   strip.replaceChildren();
+  button(strip, "Запомнить", async () => {
+    if (dirty) throw Error("Сначала сохраните изменения");
+    await api("desk", { action: "save", tabs: opened });
+    statusText("Набор вкладок сохранён");
+  }).id = "rememberTabs";
+  button(strip, "Мои вкладки", async () => {
+    const tabs = JSON.parse(await api("desk", { action: "read" }));
+    opened = tabs.filter((t) => tabLabel(t) !== null);
+    drawTabs();
+  }).id = "recallTabs";
   const current = { tab, key };
   opened = opened.filter((item) => tabLabel(item) !== null);
   if (

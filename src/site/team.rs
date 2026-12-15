@@ -13,6 +13,91 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[derive(Deserialize, serde::Serialize)]
+#[serde(tag = "tab", content = "key", rename_all = "snake_case")]
+pub enum Target {
+    Pages(u32),
+    Templates(String),
+    Chunks(String),
+    Snippets(String),
+    Plugins(String),
+    Settings(String),
+}
+impl Target {
+    fn accessible(&self, site: &Site, u: &crate::User) -> bool {
+        match self {
+            Self::Pages(id) => site
+                .by_id(*id)
+                .is_some_and(|p| !p.deleted && site.readable(&u.role, p)),
+            Self::Templates(k) => u.admin() && site.templates.contains_key(k),
+            Self::Chunks(k) => u.admin() && site.chunks.contains_key(k),
+            Self::Snippets(k) => u.admin() && site.snippets.contains_key(k),
+            Self::Plugins(k) => u.admin() && site.plugins.contains_key(k),
+            Self::Settings(k) => u.admin() && site.settings.contains_key(k),
+        }
+    }
+}
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum Desk {
+    Read,
+    Save { tabs: Vec<Target> },
+}
+async fn personal(s: Session, cmd: Desk) -> sqlx::Result<Response> {
+    let _guard = crate::SAVE.lock().await;
+    let _accounts = crate::recovery::LOCK.lock().await;
+    let Some(u) = crate::user(&s).await else {
+        return Ok(Code::UNAUTHORIZED.into_response());
+    };
+    let site = crate::site();
+    let mut tx = crate::db().0.begin().await?;
+    let data = match cmd {
+        Desk::Read => {
+            let rows = sqlx::query_scalar::<_, String>(
+                "SELECT data FROM manager_tabs WHERE owner=$1 ORDER BY position",
+            )
+            .bind(&u.name)
+            .fetch_all(&mut *tx)
+            .await?;
+            serde_json::json!(
+                rows.iter()
+                    .filter_map(|s| serde_json::from_str::<Target>(s).ok())
+                    .filter(|t| t.accessible(&site, &u))
+                    .collect::<Vec<_>>()
+            )
+        }
+        Desk::Save { tabs } => {
+            if tabs.len() > 16 || !tabs.iter().all(|t| t.accessible(&site, &u)) {
+                return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+            }
+            sqlx::query("DELETE FROM manager_tabs WHERE owner=$1")
+                .bind(&u.name)
+                .execute(&mut *tx)
+                .await?;
+            for (position, tab) in tabs.iter().enumerate() {
+                let page = if let Target::Pages(id) = tab { *id } else { 0 };
+                sqlx::query(
+                    "INSERT INTO manager_tabs(owner,position,page,data) VALUES($1,$2,$3,$4)",
+                )
+                .bind(&u.name)
+                .bind(position as i64)
+                .bind(i64::from(page))
+                .bind(serde_json::to_string(tab).unwrap())
+                .execute(&mut *tx)
+                .await?;
+            }
+            serde_json::json!(true)
+        }
+    };
+    tx.commit().await?;
+    Ok(([("cache-control", "no-store")], Json(data)).into_response())
+}
+pub async fn desk(s: Session, Json(cmd): Json<Desk>) -> Response {
+    personal(s, cmd)
+        .await
+        .unwrap_or_else(|_| Code::INTERNAL_SERVER_ERROR.into_response())
+}
+
 type Leases = HashMap<u32, (String, Instant)>;
 type Presence = HashMap<(u32, String), Instant>;
 static HERE: LazyLock<Mutex<Presence>> = LazyLock::new(Default::default);

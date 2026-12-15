@@ -33,6 +33,18 @@ try {
     await p.evaluate(() => document.querySelectorAll(".tabGroup").length),
     2,
   );
+  await p.evaluate(() => document.querySelector("#rememberTabs").click());
+  await p.waitForFunction(() =>
+    document
+      .querySelector("#status")
+      .textContent.includes("Набор вкладок сохранён"),
+  );
+  await p.evaluate(() => {
+    opened = [];
+    drawTabs();
+    document.querySelector("#recallTabs").click();
+  });
+  await p.waitForSelector('[data-open="templates:Base"]');
   const code = await b.newPage();
   code.setDefaultTimeout(6000);
   await code.goto(base + "/admin?elements");

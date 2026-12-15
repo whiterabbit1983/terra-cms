@@ -39,6 +39,10 @@ const STEPS: &[(&str, &str)] = &[
         "notice-index",
         "CREATE INDEX IF NOT EXISTS notice_owner ON manager_notices(recipient,ts,id)",
     ),
+    (
+        "manager-tabs",
+        "CREATE TABLE IF NOT EXISTS manager_tabs(owner TEXT NOT NULL,position BIGINT NOT NULL,page BIGINT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(owner,position))",
+    ),
 ];
 
 pub async fn migrate(pool: &AnyPool, sqlite: bool, mode: &str) -> Result<Vec<&'static str>> {
