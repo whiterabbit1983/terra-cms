@@ -632,6 +632,10 @@ The three checkboxes use viewport widths below 600px, from 600px to below 1000px
 
 An administrator can check В набор within one list and choose Сохранить отмеченные. Save all to commit the library change. The selection follows list order, not click order, and resets when a structural edit redraws the list. Insert a copy to edit it independently.
 
+## Linked global blocks
+
+Choose Связать in a top-level block library to place an @shared reference by name. Replacing a named set in that field updates every linked placement after Save all. Заменить копией detaches it. The server validates expanded size, types and row count, rejects missing sets and nested links. Shared changes affect published output; limit library curation to trusted administrators.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

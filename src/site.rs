@@ -1287,7 +1287,11 @@ impl Site {
             for (name, value) in &p.fields {
                 if let Some(tv) = self.variables.get(name)
                     && (tv.template.is_empty() || tv.template == p.template)
-                    && !tv.accepts(value)
+                    && if tv.kind == "blocks" {
+                        self.resolved_rows(name, tv, value).is_none()
+                    } else {
+                        !tv.accepts(value)
+                    }
                 {
                     return Err("Значение поля не соответствует типу TV.");
                 }
@@ -1315,8 +1319,8 @@ impl Site {
                                 || (matches!(
                                     self.variables[k].kind.as_str(),
                                     "blocks" | "gallery" | "repeater"
-                                ) && self.variables[k]
-                                    .rows(v)
+                                ) && self
+                                    .resolved_rows(k, &self.variables[k], v)
                                     .is_none_or(|rows| rows.is_empty()))
                         }))
                 {
@@ -1427,7 +1431,9 @@ impl Site {
                     .entry(name.clone())
                     .or_insert_with(|| self.tv_value(p, name, tv).to_owned());
                 if matches!(tv.kind.as_str(), "repeater" | "gallery" | "blocks") {
-                    let mut rows = tv.rows(value).ok_or("Проверьте строки TV.")?;
+                    let mut rows = self
+                        .resolved_rows(name, tv, value)
+                        .ok_or("Проверьте строки TV.")?;
                     for (i, row) in rows.iter_mut().enumerate() {
                         row.insert("idx".into(), (i + 1).to_string());
                         if tv.kind == "gallery" {

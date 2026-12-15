@@ -28,6 +28,40 @@ pub(crate) fn group_style(row: &super::Fields) -> Option<String> {
     }
     Some(out)
 }
+impl super::Site {
+    pub(super) fn resolved_rows(
+        &self,
+        name: &str,
+        tv: &Variable,
+        value: &str,
+    ) -> Option<Vec<Fields>> {
+        if tv.kind != "blocks" || value.is_empty() {
+            return tv.rows(value);
+        }
+        if value.len() > 256_000 {
+            return None;
+        }
+        let entries: Vec<Fields> = serde_json::from_str(value).ok()?;
+        if entries.len() > 100 {
+            return None;
+        }
+        let mut output = Vec::new();
+        let mut budget = 256_000usize;
+        for item in entries {
+            if item.get("type")? == "@shared" {
+                let set = self.block_library.get(item.get("name")?)?;
+                if item.len() != 2 || set.field != name {
+                    return None;
+                }
+                budget = budget.checked_sub(set.data.len())?;
+                output.extend(serde_json::from_str::<Vec<Fields>>(&set.data).ok()?);
+            } else {
+                output.push(item)
+            }
+        }
+        tv.rows(&serde_json::to_string(&output).ok()?)
+    }
+}
 impl Variable {
     pub(super) fn sections(&self) -> Option<BTreeMap<&str, BTreeMap<&str, Variable>>> {
         let mut sections = BTreeMap::new();

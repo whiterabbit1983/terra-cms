@@ -116,6 +116,26 @@ try {
     ["heading", "@section"],
   );
   assert.equal(selection[1].phone, "hide");
+  assert(
+    await p.evaluate(async () => {
+      document
+        .querySelector(".repeat")
+        .querySelector(":scope > .openBlocks")
+        .click();
+      document.querySelector(".linkBlock").click();
+      const kit = site.block_library["Feature set"];
+      kit.data = JSON.stringify([{ type: "paragraph", text: "Shared update" }]);
+      const html = await api("preview", { site, id: key });
+      const broken = structuredClone(site);
+      broken.block_library = {};
+      try {
+        await api("preview", { site: broken, id: key });
+        return false;
+      } catch (e) {
+        return e.status === 422 && html.includes("Shared update");
+      }
+    }),
+  );
   await p.evaluate(() => document.querySelector(".previewBlocks").click());
   await p.waitForFunction(() =>
     document

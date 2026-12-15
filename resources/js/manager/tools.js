@@ -18,6 +18,8 @@ function repeatControl(tv, value, set, depth = 0) {
   const field =
     blocks && Object.keys(site.variables).find((k) => site.variables[k] === tv);
   function saveSet(items) {
+    if (items.some((r) => r.type === "@shared"))
+      throw Error("Сначала замените ссылки копиями");
     const name = prompt(
       "Название для всех сотрудников. Не добавляйте закрытые данные.",
     )?.trim();
@@ -55,6 +57,7 @@ function repeatControl(tv, value, set, depth = 0) {
           "right",
           "third",
           "children",
+          "name",
           "padding",
           "width",
           "align",
@@ -291,7 +294,18 @@ function repeatControl(tv, value, set, depth = 0) {
           }
         } else card.append("Превышена глубина вложения.");
       }
-      const custom = layout ? [] : sections.get(fields.type);
+      const shared = blocks && fields.type === "@shared";
+      if (shared) {
+        title.textContent = "Связанный набор · " + fields.name;
+        const entry = site.block_library?.[fields.name];
+        if (entry?.field === field)
+          button(card, "Заменить копией", () => {
+            rows.splice(i, 1, ...JSON.parse(entry.data));
+            update();
+          });
+        else card.append("Набор не найден");
+      }
+      const custom = layout || shared ? [] : sections.get(fields.type);
       if (blocks && !custom && fields.type !== "image") {
         preview = document.createElement(
           fields.type === "heading"
@@ -416,8 +430,9 @@ function repeatControl(tv, value, set, depth = 0) {
           refresh.disabled = true;
           try {
             const html = await api("preview", { site, id: key });
-            if (!box.contains(preview)) return;
+            if (!refresh.isConnected) return;
             preview.srcdoc = html;
+            if (!preview.isConnected) refresh.after(preview);
             preview.hidden = false;
             refresh.textContent = "Обновить макет";
           } finally {
@@ -425,7 +440,6 @@ function repeatControl(tv, value, set, depth = 0) {
           }
         });
         refresh.className = "previewBlocks";
-        box.append(preview);
       }
       if (field) {
         if (role === "admin" && rows.length) {
@@ -444,6 +458,13 @@ function repeatControl(tv, value, set, depth = 0) {
           for (const [name, v] of sets) {
             const data = JSON.parse(v.data),
               line = row(name + " · " + data.length);
+            if (depth === 0)
+              button(line, "Связать", () => {
+                if (rows.length >= 100) throw Error("До 100 блоков");
+                rows.push({ type: "@shared", name });
+                panel.close();
+                update();
+              }).className = "linkBlock";
             button(line, "Вставить копию", () => {
               if (rows.length + data.length > 100) throw Error("До 100 блоков");
               rows.push(...data);
