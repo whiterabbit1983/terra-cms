@@ -184,6 +184,10 @@ Administrators can generate square (up to 256×256) and wide (up to 960×540) PN
 
 For a new catalog package use **С зависимостями**. The resolver tries newer compatible releases first with bounded backtracking (4096 steps). Existing enabled versions are pinned. It will not replace or activate installed packages; resolve incompatible or disabled dependencies manually. Cycles, missing dependencies and more than 16 installed packages fail. The server recomputes the plan and verifies the reviewed fingerprint before committing all new packages together. Enable them in the listed order. Direct installation and replacement remain separate actions.
 
+## Lightweight manager tree
+
+Use `/admin?tree` to browse and `/admin?workspace` for the full editor. The lightweight view is the default above 250 resources. GET `/admin/v1/tree` takes parent (0 for accessible roots), offset, version and optional title or #ID query q. It returns up to 50 entries (ID, title and child indicator) and next offset. Readable children of hidden parents appear at the virtual root. Opening a resource fetches just that record. Editing still loads the complete workspace; the server retains the site in memory and scans for accessible pages.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

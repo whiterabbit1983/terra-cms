@@ -261,6 +261,12 @@ def extras(root, editor):
     api = BASE+"/admin/v1/pages"
     assert writer.get(api+"/1").status_code == 404
     assert writer.get(api+"/4").ok
+    tree=BASE+"/admin/v1/tree"
+    top=writer.get(tree).json()["pages"]
+    assert [r["id"] for r in top]==[3] and top[0]["children"]
+    assert writer.get(tree,params={"q":"#1"}).json()["pages"]==[]
+    assert writer.get(tree,params={"parent":3}).json()["pages"][0]["id"]==4
+    assert writer.get(tree,params={"version":0}).status_code==409
     assert writer.post(api,json=dict(action="batch",version=site["version"],ids=[4],parent=1,command="move")).status_code==403
     assert all(p["id"] != 1 for p in writer.get(api).json()["pages"])
     assert writer.post(api,json=dict(action="batch",version=site["version"],ids=[1],command="trash")).status_code == 403

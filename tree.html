@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Дерево · Terra</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #edf1ec;
+      color: #193e34;
+      font: 16px/1.5 system-ui;
+      margin: 0;
+    }
+    header,
+    main {
+      max-width: 1260px;
+      margin: auto;
+      padding: 20px;
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+    header b {
+      margin-right: auto;
+      letter-spacing: 2px;
+    }
+    main {
+      align-items: flex-start;
+    }
+    aside,
+    article {
+      background: white;
+      border-radius: 14px;
+      padding: 20px;
+      min-width: 0;
+    }
+    aside {
+      width: 42%;
+      overflow: auto;
+    }
+    article {
+      flex: 1;
+      overflow-wrap: anywhere;
+      position: sticky;
+      top: 10px;
+    }
+    button,
+    a,
+    input {
+      font: inherit;
+      color: inherit;
+      padding: 7px;
+      border-radius: 6px;
+      border: 0;
+      background: transparent;
+    }
+    button,
+    a {
+      cursor: pointer;
+    }
+    button:hover,
+    a:hover {
+      background: #edf3ee;
+    }
+    input {
+      width: 100%;
+      border: 1px solid #ccc;
+    }
+    button {
+      text-align: left;
+    }
+    section {
+      display: flex;
+      align-items: baseline;
+    }
+    section button:first-child {
+      min-width: 30px;
+    }
+    section button:last-child {
+      flex: 1;
+    }
+    section button:disabled {
+      visibility: hidden;
+    }
+    small {
+      color: #667e72;
+    }
+    pre {
+      white-space: pre-wrap;
+      max-height: 50vh;
+      overflow: auto;
+    }
+    #edit {
+      display: inline-block;
+      background: #145547;
+      color: white;
+    }
+    #error {
+      color: #9e261e;
+    }
+    .children {
+      padding-left: 14px;
+      border-left: 1px solid #dfeae3;
+    }
+    @media (max-width: 780px) {
+      main {
+        display: block;
+      }
+      aside {
+        width: 100%;
+        max-height: 50vh;
+      }
+      article {
+        margin-top: 12px;
+      }
+      header {
+        flex-wrap: wrap;
+      }
+    }
+  </style>
+  <header>
+    <b>◩ TERRA</b><a href="/admin?workspace">Полный редактор</a
+    ><button id="logout">Выйти</button>
+  </header>
+  <main>
+    <aside>
+      <h2>Страницы</h2>
+      <input placeholder="Поиск по названию или #ID" type="search" />
+      <p id="error" role="alert"></p>
+      <div id="tree"></div>
+    </aside>
+    <article>
+      <h2>Выберите страницу</h2>
+      Ветки загружаются по мере раскрытия. Для изменения откройте страницу в
+      полном редакторе.
+    </article>
+  </main>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    let version,
+      query = "",
+      generation = 0,
+      selection = 0;
+    function button(parent, label, click) {
+      const node = document.createElement("button");
+      node.textContent = label;
+      node.onclick = async () => {
+        node.disabled = true;
+        try {
+          await click(node);
+        } catch (e) {
+          $("#error").textContent = e.message;
+        } finally {
+          node.disabled = false;
+        }
+      };
+      parent.append(node);
+      return node;
+    }
+    async function request(path) {
+      const r = await fetch("/admin/v1/" + path);
+      if (!r.ok)
+        throw Error(
+          r.status === 409
+            ? "Версия изменилась. Обновите страницу."
+            : "Не удалось получить данные. Обновите страницу или войдите заново.",
+        );
+      return r.json();
+    }
+    async function show(id) {
+      const token = ++selection;
+      const data = await request("pages/" + id);
+      if (token !== selection) return;
+      if (data.version !== version)
+        throw Error("Версия изменилась. Обновите страницу.");
+      const article = $("article"),
+        title = document.createElement("h2"),
+        info = document.createElement("small"),
+        body = document.createElement("pre"),
+        edit = document.createElement("a");
+      title.textContent = data.page.title;
+      info.textContent =
+        "#" +
+        id +
+        " · " +
+        data.page.template +
+        " · " +
+        (data.page.published ? "Опубликована" : "Черновик");
+      body.textContent = data.page.content;
+      edit.href = "/admin?workspace#" + id;
+      edit.id = "edit";
+      edit.textContent = "Открыть в редакторе";
+      article.replaceChildren(title, info, body, edit);
+    }
+    async function branch(parent, node, offset = 0) {
+      const token = generation;
+      const args = new URLSearchParams({ parent, offset, q: query });
+      if (version !== undefined) args.set("version", version);
+      const data = await request("tree?" + args);
+      if (token !== generation) return;
+      version = data.version;
+      for (const page of data.pages) {
+        const row = document.createElement("section"),
+          children = document.createElement("div");
+        children.className = "children";
+        children.hidden = true;
+        const toggle = button(row, "▸", async (btn) => {
+          if (children.hidden && !children.childElementCount)
+            await branch(page.id, children);
+          children.hidden = !children.hidden;
+          btn.textContent = children.hidden ? "▸" : "▾";
+          btn.setAttribute("aria-expanded", String(!children.hidden));
+        });
+        toggle.disabled = !page.children || !!query;
+        toggle.setAttribute("aria-label", "Ветка #" + page.id);
+        toggle.setAttribute("aria-expanded", "false");
+        button(row, page.title + " · #" + page.id, () => show(page.id));
+        node.append(row, children);
+      }
+      if (data.next !== null)
+        button(node, "Показать ещё", async (btn) => {
+          await branch(parent, node, data.next);
+          btn.remove();
+        });
+      if (!node.childElementCount) node.textContent = "Нет страниц";
+    }
+    function reload() {
+      generation++;
+      selection++;
+      query = $("input").value.trim();
+      $("#tree").replaceChildren();
+      $("#error").textContent = "";
+      branch(0, $("#tree")).catch((e) => ($("#error").textContent = e.message));
+    }
+    let timer;
+    $("input").oninput = () => {
+      clearTimeout(timer);
+      timer = setTimeout(reload, 250);
+    };
+    $("#logout").onclick = async () => {
+      const r = await fetch("/admin/logout", {
+        method: "POST",
+        headers: {
+          "X-CSRF-TOKEN": "__TOKEN__",
+          "Content-Type": "application/json",
+        },
+        body: "{}",
+      });
+      if (r.ok) location.href = "/admin";
+    };
+    reload();
+  </script>
+</html>

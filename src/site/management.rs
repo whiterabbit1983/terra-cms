@@ -71,6 +71,64 @@ async fn list(s: Session, Query(filter): Query<Filter>) -> Response {
     reply(json!({"version":site.version,"pages":entries,"next":next}))
 }
 
+#[derive(Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+struct Branch {
+    parent: u32,
+    offset: usize,
+    version: Option<u64>,
+    q: String,
+}
+
+async fn tree(s: Session, Query(filter): Query<Branch>) -> Response {
+    let Some(u) = user(&s).await else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let site = site();
+    if filter.version.is_some_and(|v| v != site.version) {
+        return StatusCode::CONFLICT.into_response();
+    }
+    if filter.q.len() > 256 {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let q = filter.q.trim().to_lowercase();
+    let allowed: std::collections::HashSet<_> = site
+        .pages
+        .iter()
+        .filter(|p| !p.deleted && site.readable(&u.role, p))
+        .map(|p| p.id)
+        .collect();
+    let parents: std::collections::HashSet<_> = site
+        .pages
+        .iter()
+        .filter(|p| allowed.contains(&p.id))
+        .map(|p| p.parent)
+        .collect();
+    let mut pages = site
+        .pages
+        .iter()
+        .filter(|p| {
+            allowed.contains(&p.id)
+                && if q.is_empty() {
+                    if filter.parent == 0 {
+                        !allowed.contains(&p.parent)
+                    } else {
+                        filter.parent == p.parent && allowed.contains(&p.parent)
+                    }
+                } else {
+                    p.title.to_lowercase().contains(&q) || q == format!("#{}", p.id)
+                }
+        })
+        .skip(filter.offset);
+    let entries: Vec<_> = pages
+        .by_ref()
+        .take(50)
+        .map(|p| json!({"id":p.id,"title":p.title,"children":parents.contains(&p.id)}))
+        .collect();
+    let next = pages.next().map(|_| filter.offset + 50);
+    reply(json!({"version":site.version,"pages":entries,"next":next}))
+}
+
 async fn detail(s: Session, Path(id): Path<u32>) -> Response {
     let Some(u) = user(&s).await else {
         return StatusCode::UNAUTHORIZED.into_response();
@@ -122,6 +180,7 @@ pub fn routes(r: &mut Router) {
     r.post("/admin/v1/login", crate::login);
     r.post("/admin/v1/logout", crate::logout);
     r.get("/admin/v1/pages", list);
+    r.get("/admin/v1/tree", tree);
     r.get("/admin/v1/pages/{id}", detail);
     r.post("/admin/v1/pages", write);
 }

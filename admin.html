@@ -409,6 +409,7 @@
           ><button data-tab="plugins">Плагины</button
           ><button data-tab="settings">Настройки</button>
         </nav>
+        <a href="/admin?tree">Облегчённое дерево</a>
         <input id="filter" type="search" placeholder="Поиск по дереву" />
         <div id="tree"></div>
         <button id="add">＋ Создать</button>
@@ -833,6 +834,8 @@
       api("site")
         .then((raw) => {
           site = JSON.parse(raw);
+          const requested=Number(location.hash.slice(1));
+          if(site.pages.some(p=>p.id===requested&&!p.deleted&&!p.restricted))key=requested;
           acknowledge();
           permissions();
           draw();

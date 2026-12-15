@@ -90,9 +90,12 @@ async fn user(s: &Session) -> Option<User> {
     identify(&sessions::credential(s, sessions::MANAGER).await.ok()??).await
 }
 
-async fn admin(s: Session) -> Response {
+async fn admin(s: Session, uri: Uri) -> Response {
     let source = if let Some(u) = user(&s).await {
-        include_str!("../admin.html")
+        if uri.query() == Some("tree") || (uri.query().is_none() && site().pages.len() > 250) {
+            include_str!("../tree.html").to_string()
+        } else {
+            include_str!("../admin.html")
             .replace("__AUDIT__", include_str!("../audit.js"))
             .replace("__REVISIONS__", include_str!("../revisions.js"))
             .replace("__DASHBOARD__", include_str!("../dashboard.js"))
@@ -121,6 +124,7 @@ async fn admin(s: Session) -> Response {
                 },
             )
             .replace("__ROLE__", &u.role)
+        }
     } else {
         include_str!("../login.html").replace(
             "__MAIL__",
