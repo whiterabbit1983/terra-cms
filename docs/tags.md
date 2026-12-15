@@ -35,6 +35,10 @@ Card: `<a href="[[+url]]">[[+title]]</a> [[+tv_price]]`. Available: id, parent, 
 
 Plain `[[Menu]]` remains flat. With arguments Terra wraps items in nested ul/li and defaults to accessible links with aria-current. Supply chunks for the inside of each li, e.g. `<a href="[[+url]]">[[+title]]</a>`. In addition to resource list fields, level starts at 1 and children indicates displayed descendants. The parent defaults to the current context root. Hidden menu branches are skipped.
 
+## Breadcrumbs and pagination
+
+`[[Breadcrumbs]]` runs from the visible context root to the current page. Optionally select a chunk with `&tpl`. `[[Resources? &parent=`1` &limit=`10` &paginate=`1` &tpl=`Card`]]` adds numbered navigation. The `page` query parameter starts at 1 and is clamped to available results. All paginated lists on a page use the same parameter.
+
 ## Translation keys
 
 Use `[[%nav.home]]` for a dictionary entry. With `welcome` set to `Hello {name}`, use:

@@ -186,10 +186,38 @@ impl Renderer<'_> {
                         .ok_or("Нет чанка выборки.")?;
                     self.arguments(&mut args, params, Some("equals"))?;
                     if let Some(listing) = self.listing {
-                        for row in listing.resources(&args, &d["links"])? {
+                        let (rows, pager) = listing.resources(&args, &d["links"])?;
+                        for row in rows {
                             self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;
                             self.render(chunk, depth + 1, &row)?;
                         }
+                        self.push(&pager)?;
+                    }
+                }
+                "Breadcrumbs" => {
+                    if let Some(listing) = self.listing {
+                        self.push(r#"<nav aria-label="Путь">"#)?;
+                        for (i, row) in listing.trail(&d["links"]).into_iter().enumerate() {
+                            if i > 0 {
+                                self.push(" / ")?
+                            }
+                            if let Some(key) = args.get("tpl") {
+                                self.render(
+                                    d["chunks"][key].as_str().ok_or("Нет чанка пути.")?,
+                                    depth + 1,
+                                    &row,
+                                )?
+                            } else if row["active"] == "1" {
+                                self.push(&escape(&row["title"]))?
+                            } else {
+                                self.push(&format!(
+                                    r#"<a href="{}">{}</a>"#,
+                                    escape(&row["url"]),
+                                    escape(&row["title"])
+                                ))?
+                            }
+                        }
+                        self.push("</nav>")?
                     }
                 }
                 "Rows" if args.contains_key("field") && args.contains_key("tpl") => {
@@ -206,9 +234,7 @@ impl Renderer<'_> {
                 "Account" => self.push(r#"<a href="/account">Личный кабинет</a>"#)?,
                 "Menu" if !args.is_empty() => {
                     self.calls = self.calls.checked_sub(1).ok_or("Query limit")?;
-                    let Some(listing) = self.listing else {
-                        continue;
-                    };
+                    let listing = self.listing.ok_or("Нет контекста меню.")?;
                     let mut previous = 0;
                     for (level, row) in listing.navigation(&args, &d["links"])? {
                         self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;

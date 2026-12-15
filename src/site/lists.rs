@@ -3,10 +3,17 @@ use super::{Page, Site};
 use crate::tags::Params;
 use std::collections::HashMap;
 
+#[derive(serde::Deserialize, Default)]
+#[serde(default)]
+pub(crate) struct PublicQuery {
+    page: String,
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct Listing<'a> {
     pub site: &'a Site,
     pub current: &'a Page,
+    pub query: &'a PublicQuery,
 }
 
 type Result<T> = std::result::Result<T, &'static str>;
@@ -87,7 +94,33 @@ impl<'a> Listing<'a> {
         Ok(result)
     }
 
-    pub(crate) fn resources(self, args: &Params, links: &serde_json::Value) -> Result<Vec<Params>> {
+    pub(crate) fn trail(self, links: &serde_json::Value) -> Vec<Params> {
+        let mut p = self.current;
+        let mut chain = Vec::new();
+        let root = self.site.context(p).id;
+        while let Some(url) = links[p.id.to_string()].as_str() {
+            chain.push((p, url));
+            if p.id == root || chain.len() > 32 {
+                break;
+            }
+            let Some(parent) = self.site.pages.iter().find(|q| q.id == p.parent) else {
+                break;
+            };
+            p = parent;
+        }
+        chain
+            .into_iter()
+            .rev()
+            .enumerate()
+            .map(|(i, (p, url))| self.row(p, url, i + 1))
+            .collect()
+    }
+
+    pub(crate) fn resources(
+        self,
+        args: &Params,
+        links: &serde_json::Value,
+    ) -> Result<(Vec<Params>, String)> {
         let parent = number(args, "parent", self.current.id as usize, u32::MAX as usize)? as u32;
         let depth = number(args, "depth", 1, 32)?;
         let limit = number(args, "limit", 10, 100)?;
@@ -138,10 +171,28 @@ impl<'a> Listing<'a> {
         if args.get("order").is_some_and(|o| o == "desc") {
             pages.reverse()
         }
+        let mut pager = String::new();
+        let mut start = offset;
+        if args.get("paginate").is_some_and(|p| p == "1") && limit > 0 {
+            let last = pages.len().saturating_sub(offset).div_ceil(limit).max(1);
+            let page = self.query.page.parse::<usize>().unwrap_or(1).clamp(1, last);
+            start = offset.saturating_add((page - 1) * limit);
+            if last > 1 {
+                pager.push_str(r#"<nav aria-label="Страницы">"#);
+                for i in page.saturating_sub(3).max(1)..=last.min(page + 3) {
+                    if i == page {
+                        pager.push_str(&format!(r#"<strong aria-current="page">{i}</strong> "#))
+                    } else {
+                        pager.push_str(&format!(r#"<a href="?page={i}">{i}</a> "#))
+                    }
+                }
+                pager.push_str("</nav>");
+            }
+        }
         let mut result = Vec::new();
         let mut bytes = 0;
-        for (i, p) in pages.into_iter().skip(offset).take(limit).enumerate() {
-            let mut row = self.row(p, links[p.id.to_string()].as_str().unwrap(), offset + i + 1);
+        for (i, p) in pages.into_iter().skip(start).take(limit).enumerate() {
+            let mut row = self.row(p, links[p.id.to_string()].as_str().unwrap(), start + i + 1);
             if let Some(include) = args.get("include") {
                 for key in include.split(',').take(16) {
                     if let Some(tv) = self.site.variables.get(key)
@@ -159,6 +210,6 @@ impl<'a> Listing<'a> {
             }
             result.push(row);
         }
-        Ok(result)
+        Ok((result, pager))
     }
 }

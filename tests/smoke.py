@@ -121,6 +121,13 @@ def import_check(root, folder):
     assert root.post(BASE+"/admin/preview",json=dict(site=formats,id=4)).text=="<ul><li>1:2</li><li>1:3<ul><li>active:4</li></ul></li></ul>"
     formats["pages"][3]["menu"]=False
     assert "active:4" not in preview_list().text
+    formats["templates"]["Base"]="[[Breadcrumbs]][[Resources? &parent=`1` &limit=`1` &paginate=`1` &tpl=`Entry`]]"
+    formats["version"]=root.post(url,json=formats).json()
+    first_page=requests.get(BASE+"/routes/pines").text
+    second_page=requests.get(BASE+"/routes/pines?page=2").text
+    assert 'href="/routes"' in first_page and ':2<nav' in first_page and '?page=2' in first_page
+    assert ':3<nav' in second_page and '?page=1' in second_page
+    assert requests.get(BASE+"/routes/pines").text==first_page
     formats["contexts"]={"3":{"name":"News","isolated":True}}
     assert root.post(url,json=formats).status_code==422
     formats["pages"][2]["domain"]="section.test"

@@ -212,6 +212,10 @@ See [template examples](tags.md) for resource lists. Read-only; no raw SQL or cr
 
 See [template examples](tags.md) for nested menus. Up to 16 levels and 1,000 items per menu.
 
+## Breadcrumbs and pagination
+
+See [template examples](tags.md) for breadcrumbs and pagination. Numbered links replace the query string. Query requests bypass shared caching.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

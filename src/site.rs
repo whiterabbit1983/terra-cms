@@ -560,6 +560,15 @@ impl Site {
     }
 
     pub async fn output(&self, p: &Page, preview: bool) -> Result<Output, &'static str> {
+        self.output_query(p, preview, &lists::PublicQuery::default())
+            .await
+    }
+    pub async fn output_query(
+        &self,
+        p: &Page,
+        preview: bool,
+        query: &lists::PublicQuery,
+    ) -> Result<Output, &'static str> {
         let source = self.target(p, preview)?;
         if let Resource::Weblink(dest) = &source.resource {
             return Ok(Output::Redirect(p.redirect_status, dest.clone()));
@@ -591,6 +600,7 @@ impl Site {
             p,
             file.as_deref().unwrap_or(&source.content),
             external,
+            query,
         )?;
         if p.format == routes::Format::Json
             && serde_json::from_str::<serde_json::Value>(&body).is_err()
@@ -979,6 +989,7 @@ impl Site {
         location: &Page,
         content: &str,
         external: Fields,
+        query: &lists::PublicQuery,
     ) -> Result<(String, bool), &'static str> {
         let mut fields = p.fields.clone();
         let mut groups = BTreeMap::new();
@@ -1065,6 +1076,7 @@ impl Site {
             Some(lists::Listing {
                 site: self,
                 current: location,
+                query,
             }),
         )
     }
@@ -1193,7 +1205,13 @@ mod tests {
         site.pages[1].lang = "en".into();
         let home = &site.pages[0];
         let html = site
-            .render(home, home, &home.content, Fields::new())
+            .render(
+                home,
+                home,
+                &home.content,
+                Fields::new(),
+                &lists::PublicQuery::default(),
+            )
             .unwrap()
             .0;
         assert!(html.starts_with("10 ") && html.contains("href=\"/about\">en"));

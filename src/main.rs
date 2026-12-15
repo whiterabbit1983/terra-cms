@@ -395,7 +395,8 @@ async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Re
     let generation = packages::generation();
     let cache_key = format!("{host}\0{path}");
     let started = site::now();
-    if visitor.is_none() {
+    let shared = visitor.is_none() && uri.query().is_none();
+    if shared {
         let mut cache = CACHE.lock().unwrap();
         if cache.version != committed.version
             || cache.generation != generation
@@ -451,15 +452,7 @@ async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Re
                     .into_response()
             });
     };
-    let mut response = deliver(
-        &current,
-        p,
-        cache_key,
-        visitor.is_none(),
-        generation,
-        started,
-    )
-    .await;
+    let mut response = deliver(&current, p, cache_key, shared, generation, started, &uri).await;
     if matches!(
         response.status(),
         StatusCode::NOT_FOUND | StatusCode::INTERNAL_SERVER_ERROR
@@ -503,8 +496,12 @@ async fn deliver(
     shared: bool,
     generation: u64,
     started: u64,
+    uri: &Uri,
 ) -> Response {
-    match current.output(p, false).await {
+    let query = axum::extract::Query::<site::lists::PublicQuery>::try_from_uri(uri)
+        .map(|q| q.0)
+        .unwrap_or_default();
+    match current.output_query(p, false, &query).await {
         Ok(site::Output::Redirect(code, dest)) => (
             StatusCode::from_u16(code).unwrap(),
             [
