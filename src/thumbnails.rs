@@ -28,6 +28,9 @@ fn resize(image: &image::DynamicImage) -> Option<Vec<u8>> {
 }
 
 pub struct Upload {
+    pub width: u32,
+    pub height: u32,
+    pub optimized: u32,
     pub bytes: Vec<u8>,
     pub thumb: Vec<u8>,
     pub webp: Vec<(u32, Vec<u8>)>,
@@ -39,6 +42,7 @@ pub async fn prepare(bytes: Vec<u8>) -> Option<Upload> {
         let image = decode(&bytes)?;
         let thumb = resize(&image)?;
         let mut webp = Vec::new();
+        let mut optimized = 0;
         if !matches!(
             image::guess_format(&bytes),
             Ok(ImageFormat::Gif | ImageFormat::WebP)
@@ -49,6 +53,12 @@ pub async fn prepare(bytes: Vec<u8>) -> Option<Upload> {
                 if webp.last().is_none_or(|(w, _)| *w != scaled.width()) {
                     let mut out = Cursor::new(Vec::new());
                     scaled.write_to(&mut out, ImageFormat::WebP).ok()?;
+                    if scaled.width() == image.width()
+                        && scaled.height() == image.height()
+                        && out.get_ref().len() < bytes.len()
+                    {
+                        optimized = scaled.width();
+                    }
                     webp.push((scaled.width(), out.into_inner()));
                 }
                 if target == image.width() {
@@ -56,7 +66,14 @@ pub async fn prepare(bytes: Vec<u8>) -> Option<Upload> {
                 }
             }
         }
-        Some(Upload { bytes, thumb, webp })
+        Some(Upload {
+            width: image.width(),
+            height: image.height(),
+            optimized,
+            bytes,
+            thumb,
+            webp,
+        })
     })
     .await
     .ok()?

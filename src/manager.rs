@@ -245,6 +245,7 @@ async fn image(Path(id): Path<i64>) -> Response {
         Ok((mime, bytes)) => (
             [
                 ("content-type", mime.as_str()),
+                ("cache-control", "no-cache"),
                 ("x-content-type-options", "nosniff"),
                 ("content-security-policy", "default-src 'none'; sandbox"),
             ],
@@ -321,7 +322,15 @@ async fn webp(Path((id, width)): Path<(i64, i64)>) -> Response {
         Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
+async fn optimized(Path(id): Path<i64>) -> Response {
+    match sqlx::query_scalar::<_,Vec<u8>>("SELECT w.bytes FROM media_info i JOIN media_webp w ON i.id=w.id AND w.width=i.optimized WHERE i.id=$1 AND i.optimized>0").bind(id).fetch_optional(&db().0).await{
+ Ok(Some(bytes))=>([("content-type","image/webp"),("x-content-type-options","nosniff"),("cache-control","no-cache")],bytes).into_response(),
+ Ok(None)=>image(Path(id)).await,
+ Err(_)=>StatusCode::SERVICE_UNAVAILABLE.into_response()
+ }
+}
 pub fn routes(r: &mut Router) {
+    r.get("/media/{id}/optimized", optimized);
     r.get("/media/{id}/webp/{width}", webp);
     r.get("/media/{id}/crop/{kind}", variant);
     r.get("/media/{id}/thumb", thumbnail);

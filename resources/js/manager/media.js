@@ -516,6 +516,9 @@ async function mediaPanel(reload) {
         copyEditor(file, reload),
       ).dataset.copyImage = file.id;
     button(r, "Адрес", () => prompt("Путь к файлу", url));
+    button(r, "Оптимизированный адрес", () =>
+      prompt("WebP, если меньше, иначе оригинал", url + "/optimized"),
+    );
     if (file.webp?.length)
       button(r, "Адаптивный HTML", () => {
         const srcset = file.webp

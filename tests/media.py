@@ -94,4 +94,18 @@ with tempfile.TemporaryDirectory() as work:
             m["credit"] == "Photo" and m["caption"] == "New" and m["alt"] == "Red cup"
             for m in action("media")
         )
+        optim = requests.get(url + "/optimized", timeout=10)
+        assert optim.headers["content-type"] == "image/webp" and len(
+            optim.content
+        ) < len(base64.b64decode(data))
+        assert Image.open(io.BytesIO(optim.content)).size == (120, 80)
+        gif = io.BytesIO()
+        Image.new("RGB", (4, 3), "green").save(gif, "GIF")
+        gif_id = action(
+            "upload", name="dot.gif", data=base64.b64encode(gif.getvalue()).decode()
+        )
+        assert (
+            requests.get(base + f"/media/{gif_id}/optimized", timeout=5).content
+            == gif.getvalue()
+        )
 print("Media OK")

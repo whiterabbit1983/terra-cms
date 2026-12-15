@@ -179,6 +179,13 @@ impl Store {
                 .bind(upload.bytes)
                 .fetch_one(&mut *tx)
                 .await?;
+        query("INSERT INTO media_info(id,width,height,optimized,checksum) VALUES($1,$2,$3,$4,'')")
+            .bind(id)
+            .bind(i64::from(upload.width))
+            .bind(i64::from(upload.height))
+            .bind(i64::from(upload.optimized))
+            .execute(&mut *tx)
+            .await?;
         for (width, bytes) in upload.webp {
             query("INSERT INTO media_webp(id,width,bytes) VALUES($1,$2,$3)")
                 .bind(id)
@@ -211,6 +218,10 @@ impl Store {
             .fetch_optional(&mut *tx)
             .await?;
         if let Some(ref name) = name {
+            query("DELETE FROM media_info WHERE id=$1")
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
             query("DELETE FROM media_meta WHERE id=$1")
                 .bind(id)
                 .execute(&mut *tx)

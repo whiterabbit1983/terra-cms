@@ -38,4 +38,8 @@ Rotate clockwise in 90 degree increments, then reflect along the displayed axes.
 
 Limit the longer edge to 1–8192 pixels with no enlargement. Output must fit four megapixels. PNG retains transparency; JPEG composites onto white at browser encoder quality 1–100. The preview shows geometry, not compression artifacts.
 
+## 205 · Select smaller full-size WebP variants automatically on upload
+
+The optional /media/ID/optimized URL returns lossless WebP when an existing candidate has the original pixel dimensions and fewer bytes. Otherwise it serves the original, including legacy files. Original URLs and upload semantics are unchanged. Metadata such as EXIF is not copied into derivatives.
+
 <!-- next -->
