@@ -115,10 +115,12 @@ async fn admin(s: Session, uri: Uri) -> Response {
                 include_str!("../resources/js/manager/section.js"),
             )
         } else if uri.query() == Some("elements") {
-            include_str!("../elements.html").replace(
-                "__LINES__",
-                include_str!("../resources/js/manager/lines.js"),
-            )
+            include_str!("../elements.html")
+                .replace("__CODE__", include_str!("../resources/js/manager/code.js"))
+                .replace(
+                    "__LINES__",
+                    include_str!("../resources/js/manager/lines.js"),
+                )
         } else if uri.query() == Some("tree") || (uri.query().is_none() && site().pages.len() > 250)
         {
             include_str!("../tree.html").to_string()

@@ -644,6 +644,10 @@ Use Править в макете for stored HTML templates with literal title,
 
 The visual canvas replaces simple literal TV tags with native controls using a separate page copy. It honors the template assignment and hidden fields. Apply transfers changed values only. Normal validation, policies and mandatory review still apply on save.
 
+## Source highlighting
+
+Open /admin?elements. The source remains a native textarea. The separate text-only layer marks HTML names, Terra tags, quoted strings, comments and common script keywords. Switch it off for plain editing. Beyond 200000 characters or 10000 lines the editor falls back to plain text without numbering.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

@@ -21,6 +21,20 @@ try {
   await p.type("input", fs.readFileSync("storage/admin.key", "utf8").trim());
   await p.click("button");
   await p.waitForSelector("#name");
+  const code = await b.newPage();
+  code.setDefaultTimeout(6000);
+  await code.goto(base + "/admin?elements");
+  await code.waitForSelector("nav button");
+  await code.evaluate(() => document.querySelector("nav button").click());
+  await code.waitForSelector("#syntax span");
+  assert(
+    await code.evaluate(
+      () =>
+        document.querySelector("#numbers").textContent.startsWith("1") &&
+        !document.querySelector("#syntax script"),
+    ),
+  );
+  await code.close();
   const key = await p.evaluate(
     async () =>
       (await action("create", { name: "journalist", role: "editor" })).key,

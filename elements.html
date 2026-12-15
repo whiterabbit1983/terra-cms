@@ -66,6 +66,13 @@
     button:disabled {
       opacity: 0.5;
     }
+    #codeBox{display:grid;grid-template-columns:4.5em minmax(0,1fr);background:white;position:relative}
+    #codeBox pre,#codeBox textarea{height:62vh;margin:0;font:15px/1.6 monospace;tab-size:2;white-space:pre;padding:10px;border:0;border-radius:0;box-sizing:border-box;overflow:auto;letter-spacing:normal}
+    #codeBox pre{pointer-events:none;overflow:hidden}
+    #numbers{text-align:right;background:#e8efe9;color:#486558}
+    #syntax,#codeBox textarea{grid-area:1/2;min-width:0}
+    #codeBox textarea:not(.plain){position:relative;background:transparent;color:transparent;caret-color:#153f39}
+    #codeBox textarea::selection{background:#a2d8fa;color:#172942}
     #status {
       padding: 1em;
     }
@@ -89,11 +96,13 @@
     </aside>
     <article>
       <h2>Выберите элемент</h2>
-      <textarea
+      <label><input id="highlight" type="checkbox" checked> Подсветка</label>
+      <div id="codeBox"><pre id="numbers" aria-hidden="true"></pre><pre id="syntax" aria-hidden="true"></pre>
+      <textarea wrap="off"
         readonly
         spellcheck="false"
         aria-label="Исходный текст"
-      ></textarea>
+      ></textarea></div>
       <button id="save" disabled>Сохранить элемент</button>
       <button id="history" hidden>История</button>
       <div id="versions"></div>
@@ -108,6 +117,7 @@
   </main>
   <script>
     __LINES__;
+    __CODE__;
     const $ = (s) => document.querySelector(s),
       source = $("textarea"),
       statusBox = $("#status"),
@@ -159,6 +169,7 @@
               active = item;
               closeHistory();
               source.value = item.source;
+              highlightSource();
               source.readOnly = !item.editable;
               $("h2").textContent = key;
               dirty = false;
@@ -250,7 +261,10 @@
       source.focus();
     };
     $("#diffRefresh").onclick=()=>showChanges($("#diffLines"),prior.value,source.value);
+    source.onscroll=syncSource;
+    $("#highlight").onchange=highlightSource;
     source.oninput = () => {
+      highlightSource();
       $("#diffLines").replaceChildren();
       if (!$("#comparison").hidden)
         $("#compareLabel").textContent =
