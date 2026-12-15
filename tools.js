@@ -69,6 +69,7 @@ async function openTool(tool, title) {
   if (tool === "password") return passwordTools();
   if (tool === "sessions") return sessionTools(reload);
   if (tool === "audit") return auditPanel();
+  if (tool === "categories") return categoryTools(reload);
   if (tool === "forms") return formTools();
   if (tool === "visitors") return visitorTools(reload);
   if (["access", "packages", "files", "import"].includes(tool))

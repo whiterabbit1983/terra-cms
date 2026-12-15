@@ -59,6 +59,8 @@ pub struct Site {
     #[serde(default)]
     categories: Fields,
     #[serde(default)]
+    category_parents: Fields,
+    #[serde(default)]
     forms: BTreeMap<String, customize::Form>,
 }
 
@@ -128,6 +130,7 @@ impl Site {
             && self.groups == other.groups
             && self.policies == other.policies
             && self.categories == other.categories
+            && self.category_parents == other.category_parents
             && self.forms == other.forms
     }
 
@@ -477,6 +480,27 @@ impl Site {
         {
             return Err("Имена элементов: латиница, цифры, дефис или подчёркивание.");
         }
+        for category in self.category_parents.keys() {
+            if category.trim().is_empty()
+                || category.chars().count() > 80
+                || category.chars().any(char::is_control)
+            {
+                return Err("Проверьте название категории.");
+            }
+            let mut cursor = category;
+            for _ in 0..16 {
+                cursor = self
+                    .category_parents
+                    .get(cursor)
+                    .ok_or("Родительская категория не найдена.")?;
+                if cursor.is_empty() {
+                    break;
+                }
+            }
+            if !cursor.is_empty() {
+                return Err("Категории: цикл или более 16 уровней.");
+            }
+        }
         for (reference, category) in &self.categories {
             let Some((kind, name)) = reference.split_once(':') else {
                 return Err("Проверьте ссылку на элемент категории.");
@@ -698,6 +722,22 @@ mod tests {
         site.pages[2].lang = "de".into();
         assert_eq!(site.context(&site.pages[3]).lang, "de");
         assert!(!markdown("<script>bad()</script>").contains("<script>"));
+    }
+
+    #[test]
+    fn category_tree() {
+        let mut site = demo();
+        site.categories
+            .insert("templates:Base".into(), "Old".into());
+        site.validate().unwrap();
+        site.category_parents.insert("Old".into(), "Root".into());
+        assert!(site.validate().is_err());
+        site.category_parents.insert("Root".into(), String::new());
+        site.validate().unwrap();
+        let original = site.clone();
+        site.category_parents.insert("Root".into(), "Old".into());
+        assert!(site.validate().is_err());
+        assert!(!site.same_elements(&original));
     }
 
     #[test]

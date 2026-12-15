@@ -154,8 +154,8 @@ function categoryField(el) {
   input.maxLength = 80;
   input.placeholder = "Без категории";
   input.value = site.categories[reference] || "";
-  for (const name of new Set(Object.values(site.categories)))
-    options.append(new Option(name, name));
+  for (const name of categoryNames())
+    options.append(new Option(categoryPath(name).join(" / "), name));
   input.oninput = () => {
     if (input.value.trim()) site.categories[reference] = input.value.trim();
     else delete site.categories[reference];
@@ -166,24 +166,130 @@ function categoryField(el) {
   el.prepend(field);
 }
 
+function categoryPath(name, parents = site.category_parents || {}) {
+  const path = [];
+  while (name) {
+    if (path.includes(name) || path.length === 16)
+      throw Error("Цикл или более 16 уровней категорий");
+    path.unshift(name);
+    name = Object.hasOwn(parents, name) ? parents[name] : "";
+  }
+  return path;
+}
+function categoryNames() {
+  return [
+    ...new Set([
+      ...Object.keys(site.category_parents || {}),
+      ...Object.values(site.categories || {}),
+    ]),
+  ].sort((a, b) =>
+    categoryPath(a).join("/").localeCompare(categoryPath(b).join("/"), "ru"),
+  );
+}
+function categoryTools(reload) {
+  row(
+    "Названия уникальны во всём дереве. После изменений нажмите «Сохранить всё».",
+  );
+  const names = categoryNames();
+  function edit(name) {
+    const r = row(name ? categoryPath(name).join(" / ") : "Новая категория");
+    const field = document.createElement("input"),
+      parent = document.createElement("select");
+    field.value = name;
+    field.placeholder = "Название";
+    parent.add(new Option("Корень", ""));
+    for (const option of names)
+      if (!categoryPath(option).includes(name))
+        parent.add(new Option(categoryPath(option).join(" / "), option));
+    parent.value = categoryPath(name).at(-2) || "";
+    r.append(field, parent);
+    button(r, name ? "Применить" : "Создать", () => {
+      const next = field.value.trim();
+      if (
+        !next ||
+        Array.from(next).length > 80 ||
+        (next !== name && names.includes(next))
+      )
+        throw Error("Проверьте название и уникальность категории");
+      const parents = new Map(
+        names.map((n) => [n, categoryPath(n).at(-2) || ""]),
+      );
+      if (name) parents.delete(name);
+      parents.set(next, parent.value);
+      if (name)
+        for (const [child, p] of parents)
+          if (p === name) parents.set(child, next);
+      const updated = Object.fromEntries(parents);
+      for (const n of parents.keys()) categoryPath(n, updated);
+      site.category_parents = updated;
+      if (name)
+        for (const [ref, n] of Object.entries(site.categories || {}))
+          if (n === name) site.categories[ref] = next;
+      changed();
+      draw();
+      reload();
+    });
+    if (
+      name &&
+      !Object.values(site.categories || {}).includes(name) &&
+      !Object.values(site.category_parents || {}).includes(name)
+    ) {
+      button(r, "Удалить", () => {
+        delete site.category_parents[name];
+        changed();
+        draw();
+        reload();
+      });
+    }
+  }
+  edit("");
+  names.forEach(edit);
+}
+
 function elementTree(root, item) {
   const groups = new Map();
   for (const name of Object.keys(site[tab])) {
-    const category = site.categories?.[tab + ":" + name] || "Без категории";
+    const category = site.categories?.[tab + ":" + name] || "";
+    const path = categoryPath(category);
+    const full = path.join(" / ") || "Без категории";
+    if (
+      !(name + " " + full)
+        .toLowerCase()
+        .includes($("#filter").value.trim().toLowerCase())
+    )
+      continue;
     if (!groups.has(category)) groups.set(category, []);
     groups.get(category).push(name);
+    for (const ancestor of path)
+      if (!groups.has(ancestor)) groups.set(ancestor, []);
   }
-  for (const category of [...groups.keys()].sort((a, b) =>
-    a.localeCompare(b, "ru"),
-  )) {
+  function branch(category, level) {
     const heading = document.createElement("small");
     heading.className = "category";
-    heading.textContent = category;
+    heading.style.marginLeft = level * 12 + "px";
+    heading.textContent = category || "Без категории";
     root.append(heading);
     for (const name of groups.get(category))
-      item(name, name, 0, false, category);
-    if (!heading.nextElementSibling) heading.remove();
+      item(
+        name,
+        name,
+        level,
+        false,
+        categoryPath(category).join(" / ") || "Без категории",
+      );
+    if (category)
+      for (const child of children.get(category) || [])
+        branch(child, level + 1);
   }
+  const children = new Map();
+  for (const name of categoryNames())
+    if (groups.has(name)) {
+      const parent = categoryPath(name).at(-2) || "";
+      if (!children.has(parent)) children.set(parent, []);
+      children.get(parent).push(name);
+    }
+  for (const name of children.get("") || []) branch(name, 0);
+  if (groups.has("")) branch("", 0);
 }
 
 function workspacePanel(title) {
@@ -221,7 +327,9 @@ function searchSite() {
       const section = node.dataset.tab;
       if (section === "pages") continue;
       for (const [id, value] of Object.entries(site[section])) {
-        const category = site.categories?.[section + ":" + id];
+        const category = categoryPath(
+          site.categories?.[section + ":" + id],
+        ).join(" / ");
         const label = [node.textContent.trim(), category, id]
           .filter(Boolean)
           .join(" · ");

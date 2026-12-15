@@ -118,6 +118,12 @@ impl Site {
             &self.categories,
             &next.categories,
         );
+        changed(
+            &mut events,
+            "element.folder",
+            &self.category_parents,
+            &next.category_parents,
+        );
         events
     }
 }

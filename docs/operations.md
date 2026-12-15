@@ -25,6 +25,10 @@ Use a dedicated **public** directory for `TERRA_MEDIA_MOUNT` if enabling an exte
 - Private attachments are stored in the database, outside public sources and snapshot exports. Only administrators manage them. Use the same extensions as public files, with a single filename (no spaces or directories), up to 1,000,000 bytes. Each file requires one or more explicit visitor groups, not a wildcard. The URL `/account/download/{id}` checks visitor membership on every request and returns 404 for missing or unauthorized downloads, including manager-only sessions. Do not cache this route. Downloads are attachments, not inline previews. Revocation cannot recall copies already downloaded.
 - Membership changes are independent of site history; restoring or importing a site can replace its page restrictions. Review access before saving a restored snapshot. Treat storage/public, mounted files and the media library as public, including source files for file-backed pages.
 
+## Element organization
+
+Categories have globally unique names, a maximum depth of 16 and one optional parent. Existing flat assignments stay at the root until moved. Only empty leaves can be deleted in the manager.
+
 ## Moderated visitor registration
 
 Registration is disabled on upgrade. The switch and pending applications are independent of site history. Only administrators can approve, reject or assign memberships. Approval grants access to all signed-in-only sections even with no groups. Names are self-asserted; verify applicants through a separate trusted channel. There is no email verification or notification. The global intake interval is five seconds and the queue holds 100 applications. Review pending entries manually; configure upstream request limits and abuse protection before opening registration publicly.

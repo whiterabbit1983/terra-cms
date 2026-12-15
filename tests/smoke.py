@@ -99,6 +99,9 @@ def extras(root, editor):
     snapshot["groups"] = {"news": [3]}
     snapshot["policies"] = {"writer": {"groups": ["news"], "grants": ["edit", "publish"]}}
     snapshot["categories"] = {"templates:Base": "Layout"}
+    snapshot["category_parents"] = {"Layout":"Design", "Design":"Layout"}
+    assert root.post(url, json=snapshot).status_code == 422
+    snapshot["category_parents"]["Design"] = ""
     snapshot["pages"][2]["domain"] = "news.test"
     snapshot["pages"][3]["slug"] = "pines"
     assert root.post(url, json=snapshot).ok
@@ -109,6 +112,8 @@ def extras(root, editor):
     assert site["pages"][0]["restricted"] and site["pages"][0]["content"] == ""
     assert site["pages"][3]["content"]
     assert site["categories"]["templates:Base"] == "Layout"
+    assert site["category_parents"]["Layout"] == "Design"
+    assert writer.post(url, json=site | {"category_parents":{}}).status_code == 403
     res = writer.post(BASE + "/admin/resources", json=dict(version=site["version"], action="batch",
                                                           command="unpublish", ids=[2, 4]))
     assert res.status_code == 403
