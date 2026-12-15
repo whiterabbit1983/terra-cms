@@ -139,13 +139,13 @@ impl Store {
         {
             widths.entry(id).or_default().push(width)
         }
-        Ok(query_as::<_, (i64, String, i64,i64,i64)>(
-            "SELECT m.id,m.name,CAST(length(m.bytes) AS BIGINT),COALESCE(c.x,-1),COALESCE(c.y,-1) FROM media m LEFT JOIN image_crops c ON c.id=m.id ORDER BY m.id DESC",
+        Ok(query_as::<_, (i64, String, i64,i64,i64,String)>(
+            "SELECT m.id,m.name,CAST(length(m.bytes) AS BIGINT),COALESCE(c.x,-1),COALESCE(c.y,-1),COALESCE(d.alt,'') FROM media m LEFT JOIN media_descriptions d ON d.id=m.id LEFT JOIN image_crops c ON c.id=m.id ORDER BY m.id DESC",
         )
         .fetch_all(&self.0)
         .await?
         .into_iter()
-        .map(|(id, name, size,x,y)| json!({"id":id,"name":name,"size":size,"x":x,"y":y,"webp":widths.get(&id)}))
+        .map(|(id, name, size,x,y,alt)| json!({"alt":alt,"id":id,"name":name,"size":size,"x":x,"y":y,"webp":widths.get(&id)}))
         .collect())
     }
 
@@ -196,6 +196,10 @@ impl Store {
             .fetch_optional(&mut *tx)
             .await?;
         if let Some(ref name) = name {
+            query("DELETE FROM media_descriptions WHERE id=$1")
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
             query("DELETE FROM crop_queue WHERE id=$1")
                 .bind(id)
                 .execute(&mut *tx)

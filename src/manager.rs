@@ -46,6 +46,10 @@ enum Action {
         version: i64,
     },
     Media,
+    Describe {
+        ids: Vec<i64>,
+        alt: String,
+    },
     Crop {
         id: i64,
         x: u32,
@@ -135,6 +139,29 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
         Action::Revision { version } => db().revision(version).await.map(|s| json!(s)),
         Action::PageHistory { id, before } => db().page_history(id, before).await.map(Value::Array),
         Action::PageRevision { id, version } => db().page_revision(id, version).await,
+        Action::Describe { ids, alt } => {
+            if ids.is_empty()
+                || ids.len() > 50
+                || ids.iter().collect::<std::collections::HashSet<_>>().len() != ids.len()
+                || alt.len() > 512
+                || alt.chars().any(char::is_control)
+            {
+                return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+            }
+            let _guard = crate::SAVE.lock().await;
+            async{
+           let mut tx=db().0.begin().await?;
+           for id in ids{
+            if sqlx::query("INSERT INTO media_descriptions(id,alt) SELECT id,$1 FROM media WHERE id=$2 ON CONFLICT(id) DO UPDATE SET alt=excluded.alt").bind(&alt).bind(id).execute(&mut *tx).await?.rows_affected()!=1{
+              tx.rollback().await?;
+              return Ok(json!(false))
+            }
+            crate::audit::record(&mut tx,&u.name,"media.describe",&format!("#{id}"),0).await?;
+           }
+           tx.commit().await?;
+           Ok(json!(true))
+         }.await
+        }
         Action::Crop { id, x, y } => {
             let _guard = crate::SAVE.lock().await;
             let Ok((_, raw)) = db().image(id).await else {

@@ -524,6 +524,10 @@ Choose **Изменить TV** in group actions. POST /admin/v1/pages with actio
 
 Administrator tool **Обмен CSV** exports all or selected non-deleted documents from a clean workspace. Maximum 256 rows and 4 MB. Use the same site and revision. Preserve version,id,title,content header, unquoted numeric columns, double-quoted text with a literal leading apostrophe, doubled inner quotes, UTF-8 and comma delimiters. Use a text importer that preserves the prefix and disables formulas. Export may contain private content. Check each difference and apply to the unsaved workspace; Save all uses standard validation, rights and conflict checks.
 
+## Batch image maintenance
+
+Select 1–50 library images as administrator. **Описание alt** stores up to 512 bytes per image in one transaction. This default is used by the library Insert action, not retroactively applied to pages, gallery rows or other editors. **Обновить кадры** submits individual audited crop requests using the listed focus or center. Keep the dialog open; failures list unchanged files. Original uploads are not rewritten.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

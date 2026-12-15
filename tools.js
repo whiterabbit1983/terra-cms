@@ -937,8 +937,71 @@ async function openTool(tool, title) {
         upload(e.dataTransfer.files);
       };
     }
+    const selection = new Set();
+    if (role === "admin") {
+      const bar = row("Группа · до 50 изображений");
+      const batch = () => {
+        if (!selection.size || selection.size > 50)
+          throw Error("Отметьте от 1 до 50 изображений");
+        return [...selection];
+      };
+      button(bar, "Описание alt", async () => {
+        const files = batch(),
+          alt = prompt(
+            "Новый общий alt для следующих вставок (" + files.length + ")",
+          );
+        if (alt === null) return;
+        if (!(await action("describe", { ids: files.map((f) => f.id), alt })))
+          throw Error("Состав медиатеки изменился");
+        await reload();
+      });
+      button(bar, "Обновить кадры", async () => {
+        const files = batch(),
+          errors = [];
+        if (
+          !confirm(
+            "Пересоздать варианты по сохранённому фокусу или центру для " +
+              files.length +
+              " файлов? Каждый файл сохраняется отдельно.",
+          )
+        )
+          return;
+        panel.inert = true;
+        try {
+          for (const f of files) {
+            try {
+              await action("crop", {
+                id: f.id,
+                x: f.x < 0 ? 50 : f.x,
+                y: f.y < 0 ? 50 : f.y,
+              });
+            } catch {
+              errors.push(f.name);
+            }
+          }
+        } finally {
+          panel.inert = false;
+        }
+        await reload();
+        if (errors.length) throw Error("Не обработаны: " + errors.join(", "));
+      });
+    }
     for (const file of await action("media")) {
-      const r = row(file.name + " · " + Math.ceil(file.size / 1024) + " КБ");
+      const r = row(
+        file.name +
+          " · " +
+          Math.ceil(file.size / 1024) +
+          " КБ" +
+          (file.alt ? " · " + file.alt : ""),
+      );
+      if (role === "admin") {
+        const pick = document.createElement("input");
+        pick.type = "checkbox";
+        pick.setAttribute("aria-label", "Выбрать " + file.name);
+        pick.onchange = () =>
+          pick.checked ? selection.add(file) : selection.delete(file);
+        r.prepend(pick);
+      }
       const img = new Image(),
         url = "/media/" + file.id;
       img.src = url + "/thumb";
@@ -1012,7 +1075,11 @@ async function openTool(tool, title) {
       )
         button(r, "Вставить", () => {
           const p = site.pages.find((x) => x.id === key);
-          p.content += '\n\n<img src="' + url + '" alt="">\n';
+          const insert = new Image();
+          insert.setAttribute("src", url);
+          insert.alt = file.alt || "";
+          p.content +=
+            "\n\n" + insert.outerHTML.replaceAll("[", "&#91;") + "\n";
           openPage(key);
         });
       if (role === "admin")

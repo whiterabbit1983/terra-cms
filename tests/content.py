@@ -68,4 +68,20 @@ with tempfile.TemporaryDirectory() as work:
         version = v
         version = tv(200, reset=True)
         assert all("stock" not in get(i)["page"]["fields"] for i in [2, 3])
+
+        def action(op, **args):
+            r = owner.post(
+                base + "/admin/action", json=dict(action=op, **args), timeout=10
+            )
+            r.raise_for_status()
+            return r.json()
+
+        png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC"
+        ids = [action("upload", name=f"dot{i}.png", data=png) for i in range(2)]
+        assert not action("describe", ids=[ids[0], 99999], alt="lost")
+        assert not action("media")[0]["alt"]
+        assert action("describe", ids=ids, alt='Точка "1"')
+        for image in ids:
+            action("crop", id=image, x=50, y=50)
+        assert all(m["x"] == 50 and m["alt"] == 'Точка "1"' for m in action("media"))
     print("Content tools OK")
