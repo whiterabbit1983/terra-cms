@@ -148,7 +148,17 @@ impl Renderer<'_> {
                     } else {
                         format!(" style=\"{css}\"")
                     };
-                    self.push(&format!("<{tag} class=\"terra-group\"{style}>"))?;
+                    let mut classes = String::new();
+                    for device in ["phone", "tablet", "desktop"] {
+                        if row.contains_key(device) {
+                            classes.push_str(" terra-hide-");
+                            classes.push_str(device);
+                        }
+                    }
+                    if !classes.is_empty() {
+                        self.push("<style>@media(width < 600px){.terra-hide-phone{display:none!important}}@media(600px <= width < 1000px){.terra-hide-tablet{display:none!important}}@media(width >= 1000px){.terra-hide-desktop{display:none!important}}</style>")?;
+                    }
+                    self.push(&format!("<{tag} class=\"terra-group{classes}\"{style}>"))?;
                     self.render_blocks(&children, depth + 1)?;
                     self.push(&format!("</{tag}>"))?;
                     continue;

@@ -59,6 +59,9 @@ function repeatControl(tv, value, set, depth = 0) {
           "width",
           "align",
           "background",
+          "phone",
+          "tablet",
+          "desktop",
         ]
       : gallery
         ? ["photo:image", "alt", "caption"]
@@ -233,6 +236,20 @@ function repeatControl(tv, value, set, depth = 0) {
         color.setAttribute("aria-label", "Фон");
         color.oninput = () => option("background", color.value);
         settings.append("Фон", color);
+        for (const [device, label] of [
+          ["phone", "Телефон"],
+          ["tablet", "Планшет"],
+          ["desktop", "Компьютер"],
+        ]) {
+          const wrap = document.createElement("label"),
+            show = document.createElement("input");
+          show.type = "checkbox";
+          show.dataset.device = device;
+          show.checked = fields[device] !== "hide";
+          show.onchange = () => option(device, show.checked ? "" : "hide");
+          wrap.append(show, label);
+          settings.append(wrap);
+        }
         button(settings, "Без фона", () => {
           color.value = "#ffffff";
           option("background", "");

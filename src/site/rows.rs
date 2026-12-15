@@ -5,6 +5,7 @@ pub(crate) fn group_style(row: &super::Fields) -> Option<String> {
     for (key, value) in row {
         let css = match (key.as_str(), value.as_str()) {
             ("children" | "type" | "idx", _) => continue,
+            ("phone" | "tablet" | "desktop", "hide") => continue,
             ("padding", "small") => "padding:0.5rem;",
             ("padding", "medium") => "padding:1.5rem;",
             ("padding", "large") => "padding:3rem;",

@@ -86,6 +86,16 @@ try {
       }
     }),
   );
+  assert(
+    await p.evaluate(async () => {
+      document.querySelector('[data-device="phone"]').click();
+      const result = await api("preview", { site, id: key });
+      return (
+        result.includes('class="terra-group terra-hide-phone"') &&
+        result.includes("@media(width < 600px)")
+      );
+    }),
+  );
   await p.evaluate(() => document.querySelector(".previewBlocks").click());
   await p.waitForFunction(() =>
     document
