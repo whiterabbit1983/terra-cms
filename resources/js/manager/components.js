@@ -1,4 +1,10 @@
-function themePanel(reload){
+function cardGrid(name){
+ const search=document.createElement("input"),grid=document.createElement("div");
+ grid.className="componentGrid";search.type="search";search.id=name+"Filter";search.placeholder=isEnglish?"Filter cards":"Поиск по карточкам";
+ search.oninput=()=>{for(const card of grid.children)card.hidden=!card.textContent.toLowerCase().includes(search.value.trim().toLowerCase())};
+ list.append(search,grid);return grid;
+}
+async function themePanel(reload){
  if(dirty)throw Error("Сохраните изменения сайта");
  list.replaceChildren();button(list,"←",reload);
  const page=document.createElement("input");page.type="number";page.min=1;page.value=tab==="pages"?key:1;page.id="themePage";
@@ -25,6 +31,29 @@ function themePanel(reload){
  }
  if(!Object.keys(site.themes||{}).length)row("Добавьте тему через обмен компонентами.");
  list.append(output);
+ const kits=JSON.parse(await api("components",{action:"gallery",version:site.version}));
+ if(!output.isConnected)return;
+ row(isEnglish?"Theme catalog":"Каталог тем");
+ const grid=cardGrid("themes");
+ for(const kit of kits){
+ const name=Object.keys(kit.themes)[0],card=document.createElement("section"),sample=document.createElement("div"),caption=document.createElement("p");
+ card.dataset.themeCard=name;sample.textContent=name;sample.className="themeSample";caption.textContent=kit.description;
+ grid.append(card);card.append(sample,caption);
+ if(Object.hasOwn(site.themes||{},name)){card.append(isEnglish?"Installed":"Установлена");continue}
+ button(card,isEnglish?"Review":"Состав и установка",async()=>{
+ const data={action:"import",bundle:kit,version:site.version};
+ const plan=JSON.parse(await api("components",data));
+ if(!card.isConnected)return;
+ const review=document.createElement("pre");review.textContent=JSON.stringify(kit,null,2);output.replaceChildren(review);
+ if(plan.conflicts.length)output.append(plan.conflicts.join(", "));
+ else button(output,isEnglish?"Install theme":"Установить тему",async()=>{
+ if(dirty)throw Error("Сохраните изменения");
+ await api("components",{...data,approval:plan.approval});
+ site=JSON.parse(await api("site"));acknowledge();draw();await themePanel(reload);
+ }).id="installTheme";
+ output.scrollIntoView();
+ }).dataset.reviewTheme=name;
+ }
 }
 function componentPanel(reload){
  if(dirty)throw Error("Сначала сохраните сайт");

@@ -263,7 +263,7 @@ async function packageTools(reload) {
     Object.entries(pkg.requires || {})
       .map(([name, range]) => name + " " + range)
       .join(", ");
-  button(list, "Каталог и обновления", async () => {
+  button(list, "Каталог расширений и обновления", async () => {
     const entries = await request("catalog");
     list.replaceChildren();
     button(list, "← Установленные", reload);
@@ -296,6 +296,7 @@ async function packageTools(reload) {
         await request("upgrade", { digests, approval });
         await reload();
       });
+    const grid=cardGrid("extensions");
     for (const pkg of entries) {
       const r = row(
         pkg.name +
@@ -328,6 +329,7 @@ async function packageTools(reload) {
           await reload();
         },
       );
+      grid.append(r);
       if (pkg.newer) {
         const cb = document.createElement("input");
         cb.type = "checkbox";

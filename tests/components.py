@@ -206,4 +206,6 @@ with tempfile.TemporaryDirectory() as work:
                 and "<style>" in html
                 and "[[" not in html
             )
+        gallery = post(exchange, components("gallery"))
+        assert [next(iter(g["themes"])) for g in gallery] == ["Folio", "Orbit", "Grove"]
 print("Components OK")

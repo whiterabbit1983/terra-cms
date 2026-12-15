@@ -54,4 +54,8 @@ Enter 1–256 distinct document IDs. Preview uses its own single ID. Activation 
 
 Each resources/themes JSON file contains one responsive template, style chunk, editable brand setting and registry entry. Import via component exchange. The themes display title and body, not arbitrary TV or form layouts. No external fonts, scripts or images are required.
 
+## 194 · Browse bundled themes and extension releases in filterable card grids
+
+Extensions → Website themes provides local theme cards and reviewed installation. Cards are style samples; use the actual page preview after installation. The separate extension grid retains repository labels, dependency plans and digest confirmation. Neither search filter grants any new access.
+
 <!-- next -->

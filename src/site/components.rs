@@ -11,6 +11,9 @@ use serde_json::json;
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
+    Gallery {
+        version: u64,
+    },
     Activate {
         version: u64,
         name: String,
@@ -48,7 +51,8 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
     };
     let old = crate::site();
     let version = match &cmd {
-        Command::Activate { version, .. }
+        Command::Gallery { version }
+        | Command::Activate { version, .. }
         | Command::Preview { version, .. }
         | Command::Export { version, .. }
         | Command::Import { version, .. } => *version,
@@ -58,6 +62,20 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
     }
     let headers = [("cache-control", "no-store")];
     match cmd {
+        Command::Gallery { .. } => {
+            let mut themes = vec![];
+            for raw in [
+                include_str!("../../resources/themes/Folio.json"),
+                include_str!("../../resources/themes/Orbit.json"),
+                include_str!("../../resources/themes/Grove.json"),
+            ] {
+                let Ok(bundle) = serde_json::from_str::<Bundle>(raw) else {
+                    return Code::INTERNAL_SERVER_ERROR.into_response();
+                };
+                themes.push(bundle);
+            }
+            (headers, Json(themes)).into_response()
+        }
         Command::Activate {
             name,
             ids,

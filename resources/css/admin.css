@@ -47,6 +47,12 @@ html[data-layout] main:has(> aside[hidden]) {
 [data-theme="dark"] :focus-visible {
   outline-color: #ffc16b;
 }
+.componentGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:14px;margin:1rem 0}
+.componentGrid>section,.componentGrid>.row{padding:1rem;border:1px solid #879e95;border-radius:12px;overflow-wrap:anywhere;align-content:start}
+.componentGrid>.row>span{flex-basis:100%}
+.themeSample{padding:2rem .7rem;font:2rem Georgia;text-align:center;border-radius:8px;background:#fffcf1;color:#242920;border-block:3px double}
+[data-theme-card=Orbit] .themeSample{background:radial-gradient(ellipse at 82% 10%,#343170,#0c1020);color:#75f4cb;font:bold 2rem system-ui;border:none}
+[data-theme-card=Grove] .themeSample{background:#ecf1e7;color:#193e34;border:0;border-left:.5rem solid #b5ce84;border-radius:0 2rem 0 0}
 * {
   box-sizing: border-box;
 }
