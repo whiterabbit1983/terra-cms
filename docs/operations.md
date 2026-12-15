@@ -324,6 +324,10 @@ A warm index is shared across revisions with unchanged searchable data. Up to 25
 
 See [template examples](tags.md) for fragment caching. 8 MB total; up to 256 KB per fragment including overhead. Anonymous queryless requests only; disabled site-wide for branch restrictions, schedules and bound deployment files.
 
+## Per-page cache lifetime
+
+Administrator setting **Кеш, с**: blank uses normal page and fragment policies, zero bypasses both, 1–86400 limits whole-page reuse and disables fragment reuse. A TTL cannot override earlier publication boundaries, commits, extension changes or a dynamic tag. Expired entries are reclaimed on access or cache reset.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

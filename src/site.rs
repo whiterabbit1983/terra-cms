@@ -201,6 +201,8 @@ fn temporary() -> u16 {
 pub struct Page {
     #[serde(default)]
     pub(crate) format: routes::Format,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) cache_seconds: Option<u32>,
     #[serde(default)]
     resource: Resource,
     #[serde(default)]
@@ -448,7 +450,12 @@ impl Site {
             if p == q {
                 continue;
             }
-            if !scope(self, p) || !scope(next, q) || p.domain != q.domain || p.format != q.format {
+            if !scope(self, p)
+                || !scope(next, q)
+                || p.domain != q.domain
+                || p.format != q.format
+                || p.cache_seconds != q.cache_seconds
+            {
                 return false;
             }
             if (p.resource != q.resource
@@ -483,6 +490,7 @@ impl Site {
                     || !scope(next, q)
                     || !q.domain.is_empty()
                     || q.format != routes::Format::Default
+                    || q.cache_seconds.is_some()
                     || q.deleted
                     || (q.published && !grant("publish")))
             {
@@ -1041,6 +1049,9 @@ impl Site {
                     || !matches!(p.redirect_status, 301 | 307 | 308))
             {
                 return Err("Недопустимый статус перенаправления.");
+            }
+            if p.cache_seconds.is_some_and(|s| s > 86400) {
+                return Err("Время кеширования: до 86400 секунд.");
             }
             p.validate_seo()?;
             if p.mirror_local && !matches!(p.resource, Resource::Symlink(_)) {

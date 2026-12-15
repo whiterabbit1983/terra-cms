@@ -147,6 +147,20 @@ def import_check(root, folder):
     formats["chunks"]["Fragment"]="Y[[*title]]"
     formats["version"]=root.post(url,json=formats).json()
     assert requests.get(BASE+"/").text.startswith("YГлавная")
+    formats["templates"]["Base"]="[[Cache? &chunk=`Fragment`]]"
+    home=formats["pages"][0]
+    home["cache_seconds"]=86401
+    assert preview_list().status_code==422
+    for ttl in [0,60]:
+        home["cache_seconds"]=ttl
+        formats["version"]=root.post(url,json=formats).json()
+        stats=action(root,"dashboard")
+        for _ in range(2):
+            assert requests.get(BASE+"/").text.startswith("YГлавная")
+        current=action(root,"dashboard")
+        assert current["hits"]==stats["hits"]+int(ttl>0)
+        assert current["fragment_hits"]==stats["fragment_hits"]
+    del home["cache_seconds"]
     formats["templates"]["Base"]="[[Search]]"
     sample=formats["pages"][1]
     sample["content"]="Уникальная фраза [[Menu]]"

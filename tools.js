@@ -989,6 +989,19 @@ function pageTools(p) {
     "openChildren";
   const type = $("#resourceKind");
   type.value = kind;
+  if (role === "admin" && kind !== "weblink") {
+    const label = document.createElement("label");
+    label.innerHTML =
+      '<span>Кеш, с · 0 — выкл.</span><input id="cacheSeconds" type="number" min="0" max="86400" placeholder="По умолчанию">';
+    resourceRow.append(label);
+    const input = label.querySelector("input");
+    input.value = p.cache_seconds ?? "";
+    input.oninput = () => {
+      if (input.value === "") delete p.cache_seconds;
+      else p.cache_seconds = Number(input.value);
+      changed();
+    };
+  }
   if (role === "admin" && p.id !== 1 && kind !== "weblink") {
     const label = document.createElement("label");
     label.innerHTML =
@@ -1286,6 +1299,7 @@ function pageTools(p) {
       slug: "page-" + id,
       domain: "",
       format: role === "admin" ? p.format : "default",
+      cache_seconds: role === "admin" ? p.cache_seconds : undefined,
       published: false,
       audience: role === "admin" ? [...(p.audience || [])] : [],
     });

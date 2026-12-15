@@ -48,7 +48,7 @@ struct Cache {
     version: u64,
     expires: u64,
     bytes: usize,
-    pages: HashMap<String, (site::routes::Format, axum::body::Bytes)>,
+    pages: HashMap<String, (site::routes::Format, axum::body::Bytes, u64)>,
     generation: u64,
     started: u64,
 }
@@ -419,9 +419,13 @@ async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Re
                 ..Default::default()
             };
         }
-        if let Some((format, html)) = cache.pages.get(&cache_key) {
-            dashboard::hit();
-            return rendered(*format, html.clone());
+        if let Some((format, html, until)) = cache.pages.get(&cache_key) {
+            if *until > started {
+                dashboard::hit();
+                return rendered(*format, html.clone());
+            }
+            cache.bytes -= html.len() + cache_key.len() + 128;
+            cache.pages.remove(&cache_key);
         }
     }
     let current = committed.public_view(visitor.as_ref().map(|v| v.groups.as_slice()));
@@ -464,7 +468,7 @@ async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Re
         .map(|q| q.0)
         .unwrap_or_default();
     query.csrf = s.token();
-    query.shared = shared;
+    query.shared = shared && p.cache_seconds.is_none();
     if current.comments_enabled(p) {
         let Ok(html) = comments::html(p.id, visitor.is_some(), &query.csrf).await else {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -530,7 +534,7 @@ async fn deliver(
             body: html,
             cacheable,
         }) => {
-            if !shared || !cacheable {
+            if !shared || !cacheable || p.cache_seconds == Some(0) {
                 return rendered(p.format, html.into());
             }
             let html = axum::body::Bytes::from(html);
@@ -544,7 +548,12 @@ async fn deliver(
                 && !cache.pages.contains_key(&cache_key)
             {
                 cache.bytes += size;
-                cache.pages.insert(cache_key, (p.format, html.clone()));
+                let until = p
+                    .cache_seconds
+                    .map_or(u64::MAX, |seconds| started + u64::from(seconds));
+                cache
+                    .pages
+                    .insert(cache_key, (p.format, html.clone(), until));
             }
             rendered(p.format, html)
         }
