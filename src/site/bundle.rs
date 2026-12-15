@@ -70,6 +70,26 @@ fn add_examples(next: &mut Site, examples: Vec<Example>) -> bool {
     true
 }
 impl Bundle {
+    pub(crate) fn inventory(&self) -> Vec<String> {
+        let mut rows = Vec::new();
+        macro_rules! list {
+ ($($field:ident),*)=>{$(
+ for key in self.$field.keys(){rows.push(format!("{}:{key}", stringify!($field)));}
+ )*};
+ }
+        list!(
+            templates,
+            chunks,
+            settings,
+            variables,
+            models,
+            setting_specs
+        );
+        for (i, page) in self.examples.iter().enumerate() {
+            rows.push(format!("draft:{}:{} /{}", i + 1, page.title, page.slug));
+        }
+        rows
+    }
     pub(crate) fn provision(self, next: &mut Site) -> bool {
         macro_rules! apply {($($field:ident),*)=>{{
  $(if self.$field.keys().any(|key| next.$field.contains_key(key)){return false;})*

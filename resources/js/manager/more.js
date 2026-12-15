@@ -408,8 +408,14 @@ async function packageTools(reload) {
         );
         const pre = document.createElement("pre");
         pre.style.whiteSpace = "pre-wrap";
+        const summary=document.createElement("ol");
+        for(const label of review.items){
+          const li=document.createElement("li");li.textContent=label;summary.append(li);
+        }
+        const details=document.createElement("details"),caption=document.createElement("summary");
+        caption.textContent="Исходный код и значения";
         pre.textContent = JSON.stringify(review.bundle, null, 2);
-        list.append(pre);
+        details.append(caption,pre);list.append(summary,details);
         button(options, "Подтвердить установку", async () => {
           if (dirty) throw Error("Сохраните изменения сайта");
           await api("packages/provision", {

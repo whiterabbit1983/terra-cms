@@ -31,7 +31,7 @@ pub async fn apply(s: Session, Json(req): Json<Request>) -> Response {
     let Some(token) = req.approval else {
         return (
             [("cache-control", "no-store")],
-            Json(json!({"approval":fingerprint,"bundle":bundle})),
+            Json(json!({"approval":fingerprint,"items":bundle.inventory(),"bundle":bundle})),
         )
             .into_response();
     };

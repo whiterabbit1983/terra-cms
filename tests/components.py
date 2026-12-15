@@ -101,6 +101,8 @@ with tempfile.TemporaryDirectory() as work:
         ]
         install(bundle)
         review = post(route, plan())
+        assert "variables:fee" in review["items"]
+        assert len(review["items"]) == 8 and review["items"][-1].endswith("/cup")
         assert review["bundle"]["description"] == "Studio components"
         assert "Kit" not in snapshot()["templates"]
         post(route, plan(approval=review["approval"]))

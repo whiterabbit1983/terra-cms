@@ -18,4 +18,8 @@ Models reference existing or bundled templates and TVs. Typed preferences use se
 
 Format 2 examples are ordered parent-first. Parent 0 selects home; otherwise use a previous example's one-based position. At most 32 documents with fresh IDs, no menu, publication, schedules or resource TVs. Only compatible declared fields are accepted.
 
+## 185 · Preview an ordered component inventory and inspect source before approval
+
+Choose Install elements in the package list. Check the names and draft titles, then expand the source disclosure. Text-only display does not execute the submitted markup. Closing the review does not install site data.
+
 <!-- next -->
