@@ -84,6 +84,14 @@ with tempfile.TemporaryDirectory() as work:
         def token():
             return call("read")["draft"]["token"]
 
+        call("assign", 422, token=token(), assignee="reader")
+        call("assign", token=token(), assignee="author")
+        previous = token()
+        call("note", client=editor, token=previous, message="<b>internal only</b>")
+        call("note", 409, token=previous, message="old")
+        call("save", client=editor, token=token(), **data)
+        saved = call("read")["draft"]
+        assert saved["assignee"] == "author" and saved["notes"][0]["author"] == "author"
         call("publish", 409, token=token())
         call("submit", client=editor, token=token())
         call("approve", 403, editor, token=token())

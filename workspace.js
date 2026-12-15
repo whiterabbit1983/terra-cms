@@ -646,6 +646,34 @@ async function editorial(id) {
         ] +
         (draft.reviewer ? " · " + draft.reviewer : ""),
     );
+    const team = row("Ответственный: " + (draft.assignee || "не назначен"));
+    const annotate = async (action, options) => {
+      if (title.value !== draft.title || content.value !== draft.content)
+        throw Error("Сначала сохраните текст");
+      await call(action, { token, ...options });
+      await editorial(id);
+    };
+    if (publisher && allowed.includes("assign"))
+      button(team, "Назначить", async () => {
+        const assignee = prompt(
+          "Имя сотрудника или пустая строка для снятия назначения",
+          draft.assignee,
+        );
+        if (assignee !== null) await annotate("assign", { assignee });
+      });
+    for (const n of draft.notes)
+      row(
+        n.author +
+          " · " +
+          new Date(n.ts * 1000).toLocaleString() +
+          " — " +
+          n.text,
+      );
+    if (allowed.includes("note"))
+      button(team, "Комментарий", async () => {
+        const message = prompt("Внутренний комментарий (до 2000 байт)");
+        if (message) await annotate("note", { message });
+      });
     const transition = (label, action) =>
       allowed.includes(action) &&
       button(controls, label, async () => {

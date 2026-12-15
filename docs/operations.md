@@ -500,6 +500,10 @@ Use submit, return, approve and publish on /admin/editorial with the current tok
 
 Set `TERRA_REVIEW_ROLES` to JSON such as `{"publish":["admin"],"discard":["admin"]}`. Keys save, submit, return, approve, publish and discard restrict the corresponding action on a working copy. Missing keys retain standard permissions; empty lists disable the action even for administrators. Restart after changes. Invalid action names stop startup. Review and approved states lock text; return unlocks it and clears the approval.
 
+## Editorial assignments
+
+Publishers can assign an existing manager with edit access by name or clear the assignment. Editors can append up to 100 plain-text notes of 2000 bytes each. The assign and note actions rotate the draft token without changing the last text author. These roles can be narrowed with TERRA_REVIEW_ROLES. Notes and assignments are removed with the working copy; they are not public comments.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

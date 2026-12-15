@@ -24,6 +24,17 @@ pub struct Request {
     title: String,
     #[serde(default)]
     content: String,
+    #[serde(default)]
+    message: String,
+    #[serde(default)]
+    assignee: String,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Note {
+    author: String,
+    ts: u64,
+    text: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -36,6 +47,10 @@ struct Draft {
     state: Stage,
     #[serde(default)]
     reviewer: String,
+    #[serde(default)]
+    assignee: String,
+    #[serde(default)]
+    notes: Vec<Note>,
     author: String,
     ts: u64,
 }
@@ -51,7 +66,9 @@ enum Stage {
 
 type Rules = std::collections::BTreeMap<String, Vec<String>>;
 static RULES: std::sync::OnceLock<Rules> = std::sync::OnceLock::new();
-const ACTIONS: [&str; 6] = ["save", "submit", "return", "approve", "publish", "discard"];
+const ACTIONS: [&str; 8] = [
+    "assign", "note", "save", "submit", "return", "approve", "publish", "discard",
+];
 pub fn configure() {
     if let Some(raw) = std::env::var_os("TERRA_REVIEW_ROLES") {
         let rules: Rules = serde_json::from_str(raw.to_str().expect("Invalid review roles"))
@@ -119,6 +136,42 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
     }
     let next = match req.action.as_str() {
         "discard" if draft.is_some() => None,
+        "assign" | "note" => {
+            let Some(mut work) = draft else {
+                return Ok(Code::CONFLICT.into_response());
+            };
+            if req.action == "note" {
+                if req.message.trim().is_empty()
+                    || req.message.len() > 2000
+                    || work.notes.len() >= 100
+                {
+                    return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+                }
+                work.notes.push(Note {
+                    author: u.name.clone(),
+                    ts: now(),
+                    text: req.message,
+                });
+            } else {
+                if !publisher {
+                    return Ok(Code::FORBIDDEN.into_response());
+                }
+                if !req.assignee.is_empty() && req.assignee != "root" {
+                    let role = query_scalar::<_, String>("SELECT role FROM accounts WHERE name=$1")
+                        .bind(&req.assignee)
+                        .fetch_optional(&db().0)
+                        .await?;
+                    if !role.is_some_and(|r| {
+                        site.can_draft(&r, id)
+                            && (matches!(r.as_str(), "admin" | "editor") || site.policy(&r, "edit"))
+                    }) {
+                        return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+                    }
+                }
+                work.assignee = req.assignee;
+            }
+            Some(work)
+        }
         "submit" | "return" | "approve" | "publish" => {
             let Some(mut work) = draft.filter(|_| !stale) else {
                 return Ok(Code::CONFLICT.into_response());
@@ -151,7 +204,8 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
             Some(work)
         }
         "save" => {
-            if req.base != base || stale || draft.is_some_and(|d| d.state != Stage::Draft) {
+            if req.base != base || stale || draft.as_ref().is_some_and(|d| d.state != Stage::Draft)
+            {
                 return Ok(Code::CONFLICT.into_response());
             }
             if req.title.trim().is_empty()
@@ -171,6 +225,11 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
             }
             Some(Draft {
                 token: String::new(),
+                assignee: draft
+                    .as_ref()
+                    .map(|d| d.assignee.clone())
+                    .unwrap_or_default(),
+                notes: draft.map(|d| d.notes).unwrap_or_default(),
                 state: Stage::Draft,
                 reviewer: String::new(),
                 author: u.name.clone(),
