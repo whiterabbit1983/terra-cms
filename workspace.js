@@ -668,10 +668,11 @@ async function editorialCalendar(date = new Date()) {
 async function editorial(id) {
   const call = async (action, options = {}) =>
     JSON.parse(await api("editorial", { action, page: id, ...options }));
-  const { draft, live, stale, publisher, actor, allowed, date } =
+  const { draft, live, stale, publisher, actor, allowed, date, mandatory } =
     await call("read");
   const token = draft?.token || "";
   workspacePanel("Рабочая версия · #" + id);
+  if (mandatory) row("Для вашей роли согласование обязательно.");
   row(
     "Общий черновик редакторов. Сохранение не меняет сайт. Заголовок, текст, поля и SEO публикуются вместе.",
   );

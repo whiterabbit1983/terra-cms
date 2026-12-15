@@ -89,11 +89,43 @@ with tempfile.TemporaryDirectory() as work:
         call("save", client=editor, **data)
         call("save", 409, **data)
         assert requests.get(base + "/about", timeout=10).text == before
-    rules = {**extra, "TERRA_REVIEW_ROLES": '{"publish":["admin"],"discard":["admin"]}'}
+    rules = {
+        **extra,
+        "TERRA_REQUIRED_REVIEW": "editor",
+        "TERRA_REVIEW_ROLES": '{"publish":["admin"],"discard":["admin"]}',
+    }
     with serve(folder, extra=rules) as base:
         owner = login(password)
         editor = login(editor_key)
         assert "publish" not in call("read", client=editor)["allowed"]
+        assert call("read", client=editor)["mandatory"]
+        current = editor.get(base + "/admin/site", timeout=10).json()
+        current["pages"][1]["content"] = "Direct edit"
+        for path, payload in [
+            ("site", current),
+            (
+                "resources",
+                {
+                    "version": current["version"],
+                    "action": "save",
+                    "page": current["pages"][1],
+                },
+            ),
+            (
+                "v1/pages",
+                {
+                    "version": current["version"],
+                    "action": "save",
+                    "page": current["pages"][1],
+                },
+            ),
+        ]:
+            assert (
+                editor.post(
+                    base + "/admin/" + path, json=payload, timeout=10
+                ).status_code
+                == 403
+            )
         draft = call("read")["draft"]
         assert draft["content"] == "Private marker" and draft["author"] == "author"
         call("discard", 409, token="old")

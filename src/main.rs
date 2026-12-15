@@ -358,6 +358,9 @@ async fn commit_with_draft(
     return_site: bool,
     draft: Option<u32>,
 ) -> Response {
+    if draft.is_none() && !site::editorial::direct_allowed(old, &next, &u.role) {
+        return (StatusCode::FORBIDDEN,"Для опубликованных страниц нужна согласованная рабочая версия. Публикацию новых страниц и правки элементов поручите администратору.").into_response();
+    }
     if let Err(response) = prepare_commit(u, old, &mut next).await {
         return response;
     }

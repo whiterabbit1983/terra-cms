@@ -87,7 +87,41 @@ static RULES: std::sync::OnceLock<Rules> = std::sync::OnceLock::new();
 const ACTIONS: [&str; 8] = [
     "assign", "note", "save", "submit", "return", "approve", "publish", "discard",
 ];
+static MANDATORY: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+
+pub fn needs_review(role: &str) -> bool {
+    MANDATORY
+        .get()
+        .is_some_and(|roles| roles.iter().any(|r| r == role))
+}
+
+pub fn direct_allowed(old: &super::Site, next: &super::Site, role: &str) -> bool {
+    !needs_review(role)
+        || (old.same_elements(next)
+            && old
+                .pages
+                .iter()
+                .filter(|p| p.published)
+                .eq(next.pages.iter().filter(|p| p.published)))
+}
+
 pub fn configure() {
+    if let Some(value) = std::env::var_os("TERRA_REQUIRED_REVIEW") {
+        let roles: Vec<_> = value
+            .to_str()
+            .expect("Invalid review policy")
+            .split(',')
+            .map(|r| r.trim().to_owned())
+            .collect();
+        assert!(
+            roles.iter().all(|r| !r.is_empty()
+                && r != "admin"
+                && r.bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))),
+            "Invalid TERRA_REQUIRED_REVIEW"
+        );
+        MANDATORY.set(roles).unwrap();
+    }
     if let Some(raw) = std::env::var_os("TERRA_REVIEW_ROLES") {
         let rules: Rules = serde_json::from_str(raw.to_str().expect("Invalid review roles"))
             .expect("Invalid TERRA_REVIEW_ROLES");
@@ -192,7 +226,7 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
             .fetch_optional(&db().0)
             .await?;
     if req.action == "read" {
-        return Ok(([("cache-control","no-store")],Json(json!({"date":date,"allowed":ACTIONS.into_iter().filter(|a|allowed(a,&u.role)).collect::<Vec<_>>(),"publisher":publisher,"actor":u.name,"draft":draft,"live":{"base":base,"title":p.title,"content":p.content,"fields":p.fields,"seo":p.seo},"stale":stale}))).into_response());
+        return Ok(([("cache-control","no-store")],Json(json!({"mandatory":needs_review(&u.role),"date":date,"allowed":ACTIONS.into_iter().filter(|a|allowed(a,&u.role)).collect::<Vec<_>>(),"publisher":publisher,"actor":u.name,"draft":draft,"live":{"base":base,"title":p.title,"content":p.content,"fields":p.fields,"seo":p.seo},"stale":stale}))).into_response());
     }
     if !allowed(&req.action, &u.role) {
         return Ok(Code::FORBIDDEN.into_response());

@@ -552,6 +552,10 @@ See [editorial rehearsal](review-135.md) for standalone HTTP, Node and optional 
 
 The working copy editor accepts fields and seo as complete JSON objects. Omitting either on save retains its current draft value or falls back to the live document. Replacing fields removes omitted local keys. Site validation and form locks apply. Manual and scheduled publication apply the same data. Legacy text-only copies and historical text rollback keep live metadata.
 
+## Mandatory review
+
+Set TERRA_REQUIRED_REVIEW=editor,contributor on the writer and restart. Listed non-admin roles cannot directly change published resources, their relative order, publication flags or site elements through site commits. Use shared working copies for published document edits. Initial publication, structural changes and other unsupported updates require another authorized role. Unpublished edits remain subject to ordinary permissions. Admin cannot be listed. Default is optional review.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
