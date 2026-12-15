@@ -127,6 +127,7 @@ The tree also supports filtering, copying, moving, sibling ordering and trash. A
 - **Signed commit webhooks.** Send commit counts to a fixed endpoint with signed, retryable requests.
 - **Standalone extension pages.** Open a package report and its controls directly without loading the complete site.
 - **Extension state.** Persist a bounded extension state map using explicit administrator saves.
+- **Extension-validated TV controls.** Assign a sandboxed validator to text, multiline, numeric or date controls.
 - **Categories.** Use **Категории** to create, move and rename nested categories. Assign elements in their editor. Search matches parent names too. Save all to publish the tree.
 - **Search** (Ctrl/Cmd+K) finds pages by ID, title, alias, body and fields, including unsaved edits. Administrators can also search element names, categories and source. Type a category in the element editor or select an existing one.
 - **Групповые действия** (Bulk actions) works on a saved workspace. Select pages to publish or unpublish, or move, trash and restore branches. Moving a branch preserves its internal tree. Restoring a branch also restores previously deleted descendants. Confirmation applies the operation immediately, in one revision.

@@ -35,6 +35,40 @@ impl Variable {
 }
 
 impl Site {
+    pub(super) fn check_custom_values(&self, next: &Site) -> Result<(), &'static str> {
+        let mut budget = 256;
+        for (name, tv) in next.variables.iter().filter(|(_, tv)| tv.kind == "custom") {
+            let changed = self.variables.get(name) != Some(tv);
+            let mut check = |value: &str| -> Result<(), &'static str> {
+                if budget == 0 {
+                    return Err("За один раз можно проверить до 256 значений расширений.");
+                }
+                budget -= 1;
+                if !crate::packages::named(&tv.options[1], "tv_validate", value)?.is_empty() {
+                    return Err("Расширение отклонило значение TV.");
+                }
+                Ok(())
+            };
+            if changed {
+                check(&tv.fallback)?
+            }
+            for p in &next.pages {
+                if !tv.template.is_empty() && p.template != tv.template {
+                    continue;
+                }
+                if let Some(value) = p.fields.get(name)
+                    && (changed
+                        || !self.by_id(p.id).is_some_and(|old| {
+                            old.template == p.template && old.fields.get(name) == Some(value)
+                        }))
+                {
+                    check(value)?
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn format_tv(&self, tv: &Variable, value: &mut String) {
         if value.is_empty() {
             return;

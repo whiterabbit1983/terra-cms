@@ -578,6 +578,17 @@ def extras(root, editor):
         assert root.post(queue,json=dict(action="retry",id=notices[0]["id"])).ok
         assert root.post(queue,json=dict(action="discard",id=notices[0]["id"])).status_code==409
         package("remove",name="Observer")
+        tv_site=root.get(url).json()
+        tv_site["variables"]["stock_code"]=dict(kind="custom",options=["text","Stamp"],fallback="",template="")
+        tv_site["pages"][0]["fields"]["stock_code"]="bad"
+        assert root.post(url,json=tv_site).status_code==422
+        tv_site["pages"][0]["fields"]["stock_code"]="SKU-123"
+        tv_site["version"]=root.post(url,json=tv_site).json()
+        tv_site["variables"]["stock_code"]["options"][1]="Missing"
+        assert root.post(url,json=tv_site).status_code==422
+        del tv_site["variables"]["stock_code"]
+        del tv_site["pages"][0]["fields"]["stock_code"]
+        assert root.post(url,json=tv_site).ok
         model_site=root.get(url).json()
         model_site["models"]["Stamped"]=dict(label="Stamp",template="Base",required=[],handler="Stamp")
         home=next(p for p in model_site["pages"] if p["id"]==1)

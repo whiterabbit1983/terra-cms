@@ -30,6 +30,18 @@ pub unsafe extern "C" fn after_commit(ptr: *const u8, len: u32) -> u64 {
     output(b"")
 }
 
+/// # Safety
+/// The host supplies a readable field buffer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tv_validate(ptr: *const u8, len: u32) -> u64 {
+    let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
+    if bytes.is_empty() || bytes.starts_with(b"SKU-") {
+        output(b"")
+    } else {
+        output(b"invalid")
+    }
+}
+
 // Opt-in examples for packages that freeze edits, addresses or schedules.
 // None of these vetoes are subscribed by the default Stamp manifest.
 #[unsafe(no_mangle)]

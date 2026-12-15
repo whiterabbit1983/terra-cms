@@ -94,6 +94,15 @@ impl Variable {
                 "image" => value
                     .strip_prefix("/media/")
                     .is_some_and(|id| id.parse::<u64>().is_ok()),
+                "custom" => {
+                    value.len() <= 16384
+                        && match self.options.first().map(String::as_str) {
+                            Some("number") => value.parse::<f64>().is_ok_and(f64::is_finite),
+                            Some("date") => valid_date(value),
+                            Some("text" | "textarea") => true,
+                            _ => false,
+                        }
+                }
                 "text" | "textarea" => true,
                 _ => false,
             }
@@ -465,6 +474,7 @@ impl Site {
     }
 
     pub fn events(&self, next: &Self) -> Result<(), &'static str> {
+        self.check_custom_values(next)?;
         let mut events: BTreeMap<&str, Vec<u32>> = BTreeMap::new();
         for p in &next.pages {
             let previous = self.by_id(p.id);
@@ -1066,10 +1076,22 @@ impl Site {
                         | "time"
                         | "color"
                         | "resource"
+                        | "custom"
                         | "repeater"
                         | "gallery"
                         | "blocks"
                 )
+                || (tv.kind == "custom"
+                    && (tv.options.len() != 2
+                        || !matches!(
+                            tv.options[0].as_str(),
+                            "text" | "textarea" | "number" | "date"
+                        )
+                        || tv.options[1].is_empty()
+                        || tv.options[1].len() > 48
+                        || !tv.options[1]
+                            .bytes()
+                            .all(|c| c.is_ascii_alphanumeric() || c == b'_')))
                 || (tv.kind == "repeater" && tv.columns().is_none())
                 || (tv.kind == "gallery" && !tv.options.is_empty())
                 || (tv.kind == "blocks"

@@ -400,7 +400,7 @@ function tvControl(page, name, tv, notify = changed) {
   const value = Object.hasOwn(page.fields, name)
     ? page.fields[name]
     : tvDefault(page, name, tv);
-  const kind = tv?.kind || "text";
+  const kind = tv?.kind==="custom"?tv.options[0]:tv?.kind || "text";
   function set(value) {
     page.fields[name] = value;
     notify();
@@ -695,6 +695,8 @@ async function openTool(tool, title) {
     row(
       "Группа строк: в вариантах задайте столбцы, например title|price:number|photo:image. В шаблоне: [[Rows? &field=`cards` &tpl=`Card`]]. В чанке: [[+idx]] · [[+title]].",
     );
+    $("#tvKind").add(new Option("Расширение","custom"));
+    row("Для расширения укажите вид поля и пакет через |, например text|Stamp. Виды: text, textarea, number, date.");
     $("#tvKind").onchange = () => {
       const output = $("#tvOutput"),
         text = { upper: "Заглавные", lower: "Строчные" };

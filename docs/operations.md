@@ -460,6 +460,10 @@ Use `/admin?sections#Stamp` or **Отдельная страница** in the se
 
 An enabled section guest with `storage` gets a private string map as `state`. **Сохранить данные** invokes storage with validated form values and an optimistic token. The host checks the new map, renders the report and commits with an audit row. Refresh rejects stale saves. State is shared by administrators but isolated by name and manifest digest. A new manifest starts empty, reverting to the same digest reuses its map. Uninstall deletes all maps for the name. Never store secrets.
 
+## Extension-validated TV controls
+
+Create a `custom` TV with `options` such as `["text","Stamp"]`. Control choices: text, textarea, number, date. Stamp accepts empty values or SKU- prefixes. Values are capped at 16 KiB. New schemas validate the default and applicable explicit values; later saves check changed values and template switches. A missing validator blocks these edits, not startup. Up to 256 guest checks per commit. Preview is not proof of acceptance.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
