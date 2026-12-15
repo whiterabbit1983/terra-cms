@@ -65,6 +65,55 @@ function selectFile(label, fn, accept = "") {
   row(label).append(input);
 }
 
+function configTransfer() {
+  if (dirty) throw Error("Сначала сохраните изменения сайта.");
+  const call = async (data) => JSON.parse(await api("v1/transfer", data));
+  row(
+    "Переносите только доверенные файлы. Сверьте исходники и публичные настройки перед применением.",
+  );
+  button(list, "Выгрузить JSON", async () => {
+    const bundle = await call({ action: "export" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(
+      new Blob([JSON.stringify(bundle)], { type: "application/json" }),
+    );
+    link.download = "terra-config.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  });
+  const preview = document.createElement("div");
+  selectFile(
+    "Проверить JSON",
+    async (file) => {
+      preview.replaceChildren();
+      if (file.size > 15 * 1024 * 1024) throw Error("Файл больше 15 МБ");
+      const request = {
+        action: "merge",
+        version: site.version,
+        bundle: JSON.parse(await file.text()),
+      };
+      const { plan, approval } = await call(request);
+      const pre = document.createElement("pre");
+      pre.textContent = plan.join("\n") || "Нет изменений";
+      preview.append(pre);
+      if (plan.length)
+        button(preview, "Применить изменения", async () => {
+          if (
+            dirty ||
+            !confirm(
+              "Добавить (+) и заменить (~) перечисленные объекты? Изменения вступят в силу сразу.",
+            )
+          )
+            return;
+          await call({ ...request, approval });
+          location.reload();
+        });
+    },
+    ".json",
+  );
+  list.append(preview);
+}
+
 function accessTools(reload) {
   site.groups ??= {};
   site.policies ??= {};

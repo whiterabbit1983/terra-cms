@@ -693,6 +693,7 @@ async function openTool(tool, title) {
   }
   if (tool === "preferences") return preferenceTools(reload);
   if (tool === "webforms") return webformTools(reload);
+  if (tool === "transfer") return configTransfer();
   if (tool === "workspaces") return workspaceBuilder();
   if (tool === "forms") return formTools();
   if (tool === "visitors") return visitorTools(reload);

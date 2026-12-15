@@ -1264,6 +1264,23 @@ def management(root):
     assert client.post(base+"/login",json={"password":key}).status_code==204
     assert session()=={"name":"integration","role":"editor"}
     url = base+"/pages"
+    transfer=base+"/transfer"
+    assert client.post(transfer,json=dict(action="export")).status_code==403
+    bundle=root.post(transfer,json=dict(action="export")).json()
+    assert bundle["format"]==1 and not {"pages","policies","plugins","snippets","element_files"}&bundle.keys()
+    baseline=root.get(BASE+"/admin/site").json()
+    proposed=dict(action="merge",version=baseline["version"],bundle=dict(format=1,settings={"shipment":"yes"}))
+    assert root.post(transfer,json=proposed|dict(bundle={"format":1,"pages":[]})).status_code==422
+    review=root.post(transfer,json=proposed).json()
+    assert review["plan"]==["+ settings:shipment"]
+    assert root.post(transfer,json=proposed|dict(approval="stale")).status_code==409
+    assert root.get(BASE+"/admin/site").json()==baseline
+    proposed.update(approval=review["approval"])
+    assert root.post(transfer,json=proposed).ok
+    assert root.post(transfer,json=proposed).status_code==409
+    applied=root.get(BASE+"/admin/site").json()
+    assert applied["pages"]==baseline["pages"] and applied["settings"]["shipment"]=="yes"
+    assert root.post(BASE+"/admin/site",json=baseline|dict(version=applied["version"])).ok
     config=base+"/config"
     before=root.get(BASE+"/admin/site").json()
     updates=[dict(key="settings:patch_test",source="sample"),dict(key="templates:Base",source=before["templates"]["Base"]+"<!--patched-->")]

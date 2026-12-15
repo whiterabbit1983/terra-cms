@@ -620,6 +620,8 @@ fn web(r: &mut Router) {
     r.post("/admin/diagnostics", diagnostics::manage);
     r.get("/admin/site", data);
     site::management::routes(r);
+    r.post("/admin/v1/transfer", site::transfer::manage)
+        .middleware(LimitBody::megabytes(16));
     use laravel::http::middleware::LimitBody;
     r.post("/admin/drafts", drafts::manage)
         .middleware(LimitBody::megabytes(2));

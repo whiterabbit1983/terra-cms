@@ -476,6 +476,10 @@ Use the Up/Down buttons in Forms and save the complete site. The profile's optio
 
 In **Рабочие пространства**, choose a role, add tools, reorder, apply the profile and save the full site. Shortcuts mirror the existing manager controls, not new grants. Tools unavailable to a user are omitted and server authorization still applies. An empty selection restores the default sidebar.
 
+## Configuration transfer
+
+Use **Перенос конфигурации** on the source, then review the JSON offline before importing on the destination. Only trust reviewed markup. `POST /admin/v1/transfer` accepts `export` or `merge` with `version`, `bundle` and optional confirmation `approval`. Format 1 merges templates, chunks, settings, setting_specs, variables, models, crop_presets and dictionaries by top-level key. A locale replaces its entire dictionary. No deletions of top-level keys, script import, file bindings, resource migration or role changes. Bound targets conflict. Review `+` and `~` entries before committing. Standard validation and hooks still apply. Verify extension names, asset references and public settings manually.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
