@@ -1,5 +1,7 @@
 # Product parity: acceptance scenarios
 
+On narrow screens the editor opens first; tap the sidebar button to navigate.
+
 Enable Recent to remember up to 16 recently opened pages and elements.
 
 Star saved pages, elements and tools in a personal favorites list.

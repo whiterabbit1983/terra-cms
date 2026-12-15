@@ -96,6 +96,29 @@ try {
       !document.querySelector("[data-recent]"),
   );
   await p.keyboard.press("Escape");
+  for (const width of [390, 320, 768]) {
+    await p.setViewport({ width, height: 800 });
+    await p.waitForSelector("aside[hidden]");
+    assert.equal(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      true,
+    );
+    await p.click("#sidebar");
+    await p.waitForSelector("aside:not([hidden])");
+    await p.click("nav [data-tab=pages]");
+    await p.waitForSelector("aside[hidden]");
+    await p.waitForSelector("#name");
+    assert.equal(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      true,
+    );
+  }
+  await p.setViewport({ width: 1150, height: 840 });
+  await p.waitForSelector("aside:not([hidden])");
   console.log("Workspace OK");
 } finally {
   await b.close();

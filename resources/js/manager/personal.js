@@ -19,7 +19,8 @@ document.addEventListener("keydown", (event) => {
     if (!target) return;
     event.preventDefault();
     if (event.code === "Digit1" && $("aside").hidden) {
-      choices.sidebar = "open";
+      if (compact.matches) mobileOpen = true;
+      else choices.sidebar = "open";
       displaySidebar();
     }
     $(target)?.focus();
@@ -53,8 +54,24 @@ document.addEventListener("keydown", (event) => {
   items[(index + items.length) % items.length].focus();
 });
 $("aside").id = "navigation";
+const compact = matchMedia("(max-width: 850px)");
+let mobileOpen = false;
+compact.onchange = () => {
+  mobileOpen = false;
+  displaySidebar();
+};
+$("aside").addEventListener("click", (event) => {
+  if (
+    compact.matches &&
+    event.target.closest("#tree button, nav [data-tab],#add")
+  ) {
+    mobileOpen = false;
+    displaySidebar();
+    $("#sidebar").focus();
+  }
+});
 function displaySidebar() {
-  const show = choices.sidebar !== "closed";
+  const show = compact.matches ? mobileOpen : choices.sidebar !== "closed";
   $("aside").hidden = !show;
   $("#sidebar").setAttribute("aria-expanded", String(show));
   $("#sidebar").textContent = show
@@ -67,7 +84,8 @@ function displaySidebar() {
 }
 displaySidebar();
 $("#sidebar").onclick = guarded(async () => {
-  await prefer("sidebar", $("aside").hidden ? "open" : "closed");
+  if (compact.matches) mobileOpen = !mobileOpen;
+  else await prefer("sidebar", $("aside").hidden ? "open" : "closed");
   displaySidebar();
 });
 const layout = $("#layout");

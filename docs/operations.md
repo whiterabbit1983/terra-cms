@@ -1,5 +1,7 @@
 # Operations
 
+At 850 CSS pixels and below, temporary navigation closes on selection without overwriting the desktop layout. Large controls, stacked fields and scrollable tabs target smaller viewports.
+
 Recording is off by default. Clean full-editor navigation updates an account-specific reference list. Stop and clear are separate. Concurrent browser windows can replace each other's lists. This is not an audit log.
 
 The Favorites panel stores up to 16 references in its own manager_tabs position range. Pin the current target in a clean workspace or pick a tool. Tool shortcuts are filtered by current UI visibility and never grant rights. Saving replaces the list.
