@@ -79,7 +79,7 @@ impl Definition {
             }
         })
     }
-    pub fn html(&self, name: &str, token: &str) -> String {
+    pub fn html(&self, name: &str, token: &str, asynchronous: bool) -> String {
         if !self.enabled {
             return String::new();
         }
@@ -113,8 +113,16 @@ impl Definition {
             html.push_str("</label>");
         }
         html.push_str(
-            r#"<button type="submit">Отправить</button><p role="status"></p></fieldset></form>"#,
+            r#"<button type="submit">Отправить</button><p role="status"></p></fieldset>"#,
         );
+        if asynchronous {
+            html.push_str(concat!(
+                "<script>",
+                include_str!("../submit.js"),
+                "</script>"
+            ));
+        }
+        html.push_str("</form>");
         html
     }
 }
@@ -162,7 +170,12 @@ async fn store(
     })
 }
 
-async fn submit(s: Session, Path(name): Path<String>, Form(mut values): Form<Values>) -> Response {
+async fn submit(
+    s: Session,
+    Path(name): Path<String>,
+    headers: axum::http::HeaderMap,
+    Form(mut values): Form<Values>,
+) -> Response {
     let current = site();
     let Some(form) = current.webforms.get(&name).filter(|f| f.enabled) else {
         return StatusCode::NOT_FOUND.into_response();
@@ -184,6 +197,18 @@ async fn submit(s: Session, Path(name): Path<String>, Form(mut values): Form<Val
             .into_response();
     }
     match store(&name, &receipt, &digest(&s.token()), &values).await {
+        Ok(StatusCode::CREATED)
+            if headers
+                .get("accept")
+                .is_some_and(|v| v == "application/json") =>
+        {
+            (
+                StatusCode::CREATED,
+                [("cache-control", "no-store")],
+                axum::Json(serde_json::json!({"message":form.message})),
+            )
+                .into_response()
+        }
         Ok(StatusCode::CREATED) => (
             StatusCode::CREATED,
             [("cache-control", "no-store")],

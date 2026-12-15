@@ -224,6 +224,10 @@ See [template examples](tags.md) for public search. Substring search without ste
 
 See [template examples](tags.md) for public form builder. Global public intake, not a private portal. No uploads or CAPTCHA.
 
+## Asynchronous intake
+
+See [template examples](tags.md) for asynchronous intake. No background retries or offline storage.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

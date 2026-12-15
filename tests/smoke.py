@@ -155,6 +155,9 @@ def import_check(root, folder):
     assert guest.post(endpoint,data=fields|{"unknown":"test"}).status_code==422
     assert guest.post(endpoint,data=fields).status_code==201
     assert guest.post(endpoint,data=fields).status_code==409
+    fields["_receipt"]="f"*32
+    result=guest.post(endpoint,data=fields,headers={"Accept":"application/json"})
+    assert result.status_code==201 and result.json()==dict(message="Received")
     formats["webforms"]={}
     formats["contexts"]={"3":{"name":"News","isolated":True}}
     assert root.post(url,json=formats).status_code==422

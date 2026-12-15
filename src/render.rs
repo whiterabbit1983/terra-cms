@@ -199,7 +199,11 @@ impl Renderer<'_> {
                         && let Some(form) = listing.site.webforms.get(&args["name"])
                     {
                         self.cacheable = false;
-                        self.push(&form.html(&args["name"], &listing.query.csrf))?;
+                        self.push(&form.html(
+                            &args["name"],
+                            &listing.query.csrf,
+                            args.get("async").is_some_and(|v| v == "1"),
+                        ))?;
                     }
                 }
                 "Search" => {
