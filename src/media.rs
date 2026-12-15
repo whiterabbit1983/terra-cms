@@ -14,9 +14,27 @@ use sqlx::{query, query_scalar};
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
     Folders,
+    Tags { ids: Vec<i64>, tags: Vec<String> },
     Move { ids: Vec<i64>, folder: String },
     Create { path: String },
     Remove { path: String },
+}
+fn valid_tags(tags: &[String]) -> bool {
+    tags.len() <= 16
+        && tags.iter().all(|t| {
+            !t.is_empty()
+                && t.len() <= 80
+                && t.trim() == t
+                && !t.contains(',')
+                && !t.chars().any(char::is_control)
+                && t.split(':').all(|s| !s.trim().is_empty())
+        })
+        && tags
+            .iter()
+            .map(|t| t.to_lowercase())
+            .collect::<std::collections::HashSet<_>>()
+            .len()
+            == tags.len()
 }
 fn valid_ids(ids: &[i64]) -> bool {
     (1..=50).contains(&ids.len())
@@ -67,6 +85,16 @@ async fn execute(actor: &str, cmd: Command) -> sqlx::Result<Response> {
                 .execute(&mut *tx)
                 .await?;
             ("media.folder_create", path)
+        }
+        Command::Tags { ids, tags } => {
+            if !valid_ids(&ids) || !valid_tags(&tags) {
+                return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+            }
+            let value = serde_json::to_string(&tags).unwrap();
+            for id in &ids {
+                if query("INSERT INTO media_meta(id,tags) SELECT id,$1 FROM media WHERE id=$2 ON CONFLICT(id) DO UPDATE SET tags=excluded.tags").bind(&value).bind(id).execute(&mut *tx).await?.rows_affected()!=1{return Ok(Code::CONFLICT.into_response())}
+            }
+            ("media.tags", format!("{ids:?}"))
         }
         Command::Move { ids, folder } => {
             if !valid_ids(&ids) || (!folder.is_empty() && !folders.contains(&folder)) {

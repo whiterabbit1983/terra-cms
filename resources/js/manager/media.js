@@ -105,6 +105,22 @@ async function mediaPanel(reload) {
       });
       await reload();
     }).id = "moveMedia";
+    button(bar, "Теги и категории", async () => {
+      const files = batch(),
+        text = prompt(
+          "Заменить теги через запятую. Категории: цвет:красный. Пустая строка удалит все теги.",
+          files.length === 1 ? files[0].tags.join(", ") : "",
+        );
+      if (text === null) return;
+      await library("tags", {
+        ids: files.map((f) => f.id),
+        tags: text
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean),
+      });
+      await reload();
+    }).id = "mediaTags";
     button(bar, "Описание alt", async () => {
       const files = batch(),
         alt = prompt(
@@ -153,7 +169,8 @@ async function mediaPanel(reload) {
         " · " +
         Math.ceil(file.size / 1024) +
         " КБ" +
-        (file.alt ? " · " + file.alt : ""),
+        (file.alt ? " · " + file.alt : "") +
+        file.tags.map((t) => " #" + t).join(""),
     );
     if (role === "admin") {
       const pick = document.createElement("input");

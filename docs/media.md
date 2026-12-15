@@ -10,4 +10,8 @@ Administrators create and remove empty folders through POST /admin/media. All si
 
 Select 1–50 files then choose the destination folder or root. Moves are atomic and audited. Invalid IDs roll back the batch; folders with images cannot be removed.
 
+## 198 · Classify media with tags and category labels
+
+Administrators can replace tags on up to 50 images. Use category:value labels, for example color:red. Tags are case-insensitively unique per image, up to 16 labels of 80 bytes. Empty arrays clear tags.
+
 <!-- next -->

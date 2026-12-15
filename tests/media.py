@@ -81,4 +81,8 @@ with tempfile.TemporaryDirectory() as work:
         command("remove", 409, path="Studio/Кружки")
         assert all(m["folder"] == "Studio/Кружки" for m in action("media"))
         assert requests.get(url, timeout=5).content == base64.b64decode(data)
+        for tags in [["Tea", "tea"], ["a,b"], ["bad:"], ["x" * 81]]:
+            command("tags", 422, ids=ids, tags=tags)
+        command("tags", ids=ids, tags=["цвет:красный", "tea"])
+        assert all(m["tags"] == ["цвет:красный", "tea"] for m in action("media"))
 print("Media OK")
