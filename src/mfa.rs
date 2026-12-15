@@ -39,6 +39,43 @@ fn key() -> Option<aead::LessSafeKey> {
         aead::UnboundKey::new(&aead::AES_256_GCM, &bytes).ok()?,
     ))
 }
+static REQUIRED: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+pub fn configure() {
+    if let Some(raw) = std::env::var_os("TERRA_MFA_ROLES") {
+        let roles: Vec<_> = raw
+            .to_str()
+            .expect("Invalid TERRA_MFA_ROLES")
+            .split(',')
+            .map(|s| s.trim().to_owned())
+            .collect();
+        assert!(
+            enabled()
+                && roles.iter().all(|r| !r.is_empty()
+                    && r.bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))),
+            "Required roles need valid names and TERRA_MFA_KEY"
+        );
+        REQUIRED.set(roles).unwrap()
+    }
+}
+pub fn required(role: &str) -> bool {
+    REQUIRED
+        .get()
+        .is_some_and(|roles| roles.iter().any(|r| r == role || r == "all"))
+}
+pub async fn enrolled(name: &str) -> Result<bool> {
+    Ok(
+        query_scalar::<_, String>(
+            "SELECT account FROM second_factors WHERE kind=$1 AND account=$2",
+        )
+        .bind(MANAGER)
+        .bind(name)
+        .fetch_optional(&db().0)
+        .await?
+        .is_some(),
+    )
+}
+
 pub fn enabled() -> bool {
     key().is_some()
 }
@@ -150,7 +187,16 @@ async fn change(s: Session, Json(input): Json<Change>) -> Response {
     let _guard = recovery::LOCK.lock().await;
     let kind = input.kind.as_str();
     let name = match kind {
-        MANAGER => crate::user(&s).await.map(|u| u.name),
+        MANAGER => {
+            let Some(u) = crate::manager_identity(&s).await else {
+                return StatusCode::UNAUTHORIZED.into_response();
+            };
+            if input.action == "disable" && required(&u.role) {
+                return (StatusCode::FORBIDDEN, "Для этой роли проверка обязательна.")
+                    .into_response();
+            }
+            Some(u.name)
+        }
         VISITOR => crate::visitors::current(&s)
             .await
             .ok()

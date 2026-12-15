@@ -88,8 +88,15 @@ async fn identify(hash: &str) -> Option<User> {
         .map(|(name, role)| User { name, role })
 }
 
-async fn user(s: &Session) -> Option<User> {
+async fn manager_identity(s: &Session) -> Option<User> {
     identify(&sessions::credential(s, sessions::MANAGER).await.ok()??).await
+}
+async fn user(s: &Session) -> Option<User> {
+    let u = manager_identity(s).await?;
+    if mfa::required(&u.role) && s.get::<bool>("manager_second_factor") != Some(true) {
+        return None;
+    }
+    Some(u)
 }
 
 async fn admin(s: Session, uri: Uri) -> Response {
@@ -166,7 +173,11 @@ async fn login(s: Session, Json(input): Json<Login>) -> laravel::Result<StatusCo
     {
         return Ok(StatusCode::UNAUTHORIZED);
     }
+    let Ok(factor) = mfa::enrolled(&u.name).await else {
+        return Ok(StatusCode::SERVICE_UNAVAILABLE);
+    };
     s.regenerate()?;
+    s.put("manager_second_factor", factor);
     if sessions::start(&s, sessions::MANAGER, &u.name, hash)
         .await
         .is_err()
@@ -174,6 +185,9 @@ async fn login(s: Session, Json(input): Json<Login>) -> laravel::Result<StatusCo
         return Ok(StatusCode::SERVICE_UNAVAILABLE);
     }
 
+    if mfa::required(&u.role) && !factor {
+        return Ok(StatusCode::ACCEPTED);
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -629,6 +643,7 @@ fn main() -> ExitCode {
     runtime
         .block_on(packages::load())
         .expect("Ошибка загрузки пакетов");
+    mfa::configure();
     recovery::configure();
     files::init();
     SITE.set(RwLock::new(Arc::new(initial))).ok().unwrap();

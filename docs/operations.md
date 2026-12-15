@@ -352,6 +352,10 @@ Check one newer version per enabled package, including any needed dependency upg
 
 Administrators open **Права ветки** and check forbidden actions. Denials apply to the page and descendants, intersect existing grants, and cannot be lifted below the branch. Edit denial also blocks creation and drafts. Publication includes schedule, URL and parent changes, not editing text on an already published document. Non-admin moves cannot change effective denials. Save the full site. The full manager may retain titles and tree structure of masked pages. Visitor access is a separate policy.
 
+## Role-required MFA
+
+Configure a backed-up `TERRA_MFA_KEY` first. Set `TERRA_MFA_ROLES=editor,secure` with exact manager role names, or `all` for every manager including root. Restart to apply. Invalid keys or empty entries prevent startup. Check spelling: unknown names apply only if that role is later used. A 202 login requires enrollment at `/account/mfa?manager`; manager APIs remain inaccessible. Confirmation revokes sessions. An emergency code also requires fresh enrollment. Required roles cannot disable protection. Secure initial passwords and supervise enrollment. This policy does not apply to visitors.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

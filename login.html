@@ -73,7 +73,8 @@
           code: document.querySelector("#code").value.trim(),
         }),
       });
-      if (res.ok) location.reload();
+      if(res.status===202)location.href="/account/mfa?manager";
+      else if (res.ok) location.reload();
       else
         document.querySelector("p").textContent =
           res.status === 401

@@ -1074,6 +1074,9 @@ def mfa(root):
         mac=hmac.digest(base64.b32decode(seed),step.to_bytes(8,"big"),"sha1")
         pos=mac[-1]&15
         return f"{(int.from_bytes(mac[pos:pos+4],'big')&0x7fffffff)%1000000:06}"
+    state=root.get(BASE+"/admin/site").json()
+    state["policies"]["secure"]=dict(groups=["*"],grants=["edit"])
+    assert root.post(BASE+"/admin/site",json=state).ok
     for kind in ("manager","visitor"):
         if kind=="manager":
             password=action(root,"create",name="factor",role="editor")["key"]
@@ -1108,6 +1111,28 @@ def mfa(root):
             action(root,"revoke",name="factor")
         else:
             assert root.post(BASE+"/admin/visitors",json=dict(action="revoke",name="factor")).ok
+
+
+    key=action(root,"create",name="required-factor",role="secure")["key"]
+    api=BASE+"/admin/v1"
+    client=requests.Session()
+    def refresh():
+        data=client.get(api+"/session").json()
+        client.headers.update({"X-CSRF-TOKEN":data["csrf"]})
+        return data["user"]
+    refresh()
+    assert client.post(api+"/login",json=dict(password=key)).status_code==202
+    assert refresh() is None and client.get(api+"/pages").status_code==401
+    payload=dict(kind="manager",password=key)
+    seed=client.post(endpoint,json=payload|{"action":"begin"}).json()["secret"]
+    step=int(time.time())//30
+    backup=client.post(endpoint,json=payload|dict(action="confirm",code=totp(seed,step))).json()["backup"]
+    assert client.post(api+"/login",json=dict(password=key,code=totp(seed,step+1))).status_code==204
+    assert refresh()["name"]=="required-factor"
+    assert client.post(endpoint,json=payload|dict(action="disable",code=backup)).status_code==403
+    assert client.post(api+"/login",json=dict(password=key,code=backup)).status_code==202
+    assert refresh() is None and client.get(BASE+"/admin/site").status_code==401
+    action(root,"revoke",name="required-factor")
 
 
 def management(root):
@@ -1315,6 +1340,7 @@ def main():
         env = os.environ.copy()
         sink = mailbox_fixture.start(env)
         env["TERRA_FORM_NOTIFY"]="notify@example.test"
+        env["TERRA_MFA_ROLES"]="secure"
         env["TERRA_MFA_KEY"]=base64.b64encode(os.urandom(32)).decode()
         catalog = folder / "catalog"
         catalog.mkdir()
