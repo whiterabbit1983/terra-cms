@@ -1,5 +1,7 @@
 # Operations
 
+The header toggle remembers sidebar visibility without changing width or placement. The live editor stays mounted.
+
 Full manager layout offers 270 or 350 pixel navigation on the left or right above 850 CSS pixels. Smaller screens use a single column.
 
 Use the Dark theme toggle in the full workspace. Theme choices affect manager controls only, not public templates or the preview iframe.

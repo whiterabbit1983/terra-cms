@@ -48,6 +48,7 @@ fn valid_choice(key: &str, value: &str) -> bool {
     matches!(
         (key, value),
         ("language", "ru" | "en")
+            | ("sidebar", "open" | "closed")
             | ("layout", "left" | "wide" | "right" | "right-wide")
             | ("theme", "light" | "dark")
     )

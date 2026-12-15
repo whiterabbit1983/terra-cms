@@ -1,5 +1,7 @@
 # Product parity: acceptance scenarios
 
+Hide navigation to focus on writing and restore it from the header.
+
 Choose a normal or wide sidebar on either side of the editor.
 
 Switch between light and dark themes in the full editor.

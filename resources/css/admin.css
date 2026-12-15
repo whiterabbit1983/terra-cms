@@ -10,6 +10,7 @@
  [data-layout^=right] main{grid-template-columns:minmax(0,1fr) var(--sidebar,270px)}
  [data-layout^=right] main>aside{order:1}
 }
+html[data-layout] main:has(>aside[hidden]){grid-template-columns:minmax(0,1fr)}
 * {
         box-sizing: border-box;
       }

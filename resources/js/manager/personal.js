@@ -1,5 +1,23 @@
 const choices = __CHOICES__;
 const isEnglish = document.documentElement.lang === "en";
+$("aside").id = "navigation";
+function displaySidebar() {
+  const show = choices.sidebar !== "closed";
+  $("aside").hidden = !show;
+  $("#sidebar").setAttribute("aria-expanded", String(show));
+  $("#sidebar").textContent = show
+    ? isEnglish
+      ? "Hide sidebar"
+      : "Скрыть панель"
+    : isEnglish
+      ? "Show sidebar"
+      : "Показать панель";
+}
+displaySidebar();
+$("#sidebar").onclick = guarded(async () => {
+  await prefer("sidebar", $("aside").hidden ? "open" : "closed");
+  displaySidebar();
+});
 const layout = $("#layout");
 for (const [i, v] of ["left", "wide", "right", "right-wide"].entries())
   layout.add(

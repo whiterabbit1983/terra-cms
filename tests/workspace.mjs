@@ -52,6 +52,12 @@ try {
   await p.select("#layout", "right-wide");
   await p.waitForSelector("html[data-layout=right-wide]");
   assert.equal(await p.$eval("aside", (el) => el.offsetWidth), 350);
+  await p.click("#sidebar");
+  await p.waitForSelector("aside[hidden]");
+  await p.reload();
+  await p.waitForSelector("aside[hidden]");
+  await p.click("#sidebar");
+  await p.waitForSelector("aside:not([hidden])");
   console.log("Workspace OK");
 } finally {
   await b.close();
