@@ -16,7 +16,7 @@ function componentPanel(reload){
  if(plan.conflicts.length){row(plan.conflicts.join(", "));return}
  button(list,"Подтвердить импорт",async()=>{if(dirty)throw Error("Сохраните изменения");await call({...data,approval:plan.approval});location.reload()});
  },".json");
- for(const type of ["templates","chunks","variables","models","settings","setting_specs"]){
+ for(const type of ["themes","templates","chunks","variables","models","settings","setting_specs"]){
  for(const name of Object.keys(site[type]||{})){
  const key=type+":"+name;if(Object.hasOwn(site.element_files,key))continue;
  const check=document.createElement("input");check.type="checkbox";check.setAttribute("aria-label",key);check.onchange=()=>check.checked?keys.add(key):keys.delete(key);row(key).prepend(check);

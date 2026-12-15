@@ -115,6 +115,7 @@ impl Site {
             &self.object_denials,
             &next.object_denials,
         );
+        changed(&mut events, "element.theme", &self.themes, &next.themes);
         changed(&mut events, "element.model", &self.models, &next.models);
         changed(
             &mut events,

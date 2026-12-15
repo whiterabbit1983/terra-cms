@@ -167,4 +167,21 @@ with tempfile.TemporaryDirectory() as work:
         post(exchange, {**incoming, "approval": "invalid"}, 409)
         post(exchange, {**incoming, "approval": approval})
         assert snapshot()["chunks"]["KitCopy"] == "Local"
+        theme = {
+            "format": 2,
+            "templates": {"Paper": "<main>Paper [[*title]] [[*content]]</main>"},
+            "themes": {"Paper": "Paper"},
+        }
+        assert post(
+            exchange,
+            components("import", bundle={"format": 2, "themes": {"Bad": "Absent"}}),
+        )["conflicts"]
+        pages = snapshot()["pages"]
+        add = components("import", bundle=theme)
+        post(exchange, {**add, "approval": post(exchange, add)["approval"]})
+        assert snapshot()["themes"]["Paper"] == "Paper" and snapshot()["pages"] == pages
+        exported = post(
+            exchange, components("export", keys=["themes:Paper", "templates:Paper"])
+        )
+        assert exported["themes"] == theme["themes"]
 print("Components OK")

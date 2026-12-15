@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Bundle {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    themes: Fields,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     examples: Vec<Example>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -90,6 +92,7 @@ impl Bundle {
  }};
  }
             copy!(
+                themes,
                 templates,
                 chunks,
                 settings,
@@ -108,6 +111,7 @@ impl Bundle {
  )*};
  }
         list!(
+            themes,
             templates,
             chunks,
             settings,
@@ -136,6 +140,7 @@ impl Bundle {
             )*};
         }
         merge!(
+            themes,
             templates,
             chunks,
             settings,
@@ -154,7 +159,8 @@ impl Bundle {
     }
     pub(crate) fn valid(&self) -> bool {
         if self.format != Some(2)
-            && (!self.examples.is_empty()
+            && (!self.themes.is_empty()
+                || !self.examples.is_empty()
                 || !self.variables.is_empty()
                 || !self.models.is_empty()
                 || !self.setting_specs.is_empty())
@@ -164,7 +170,8 @@ impl Bundle {
         if self.examples.len() > 32 || self.examples.iter().enumerate().any(|(i, e)| e.parent > i) {
             return false;
         }
-        let n = self.examples.len()
+        let n = self.themes.len()
+            + self.examples.len()
             + self.models.len()
             + self.setting_specs.len()
             + self.variables.len()
@@ -183,6 +190,7 @@ impl Bundle {
                 .chain(self.settings.keys())
                 .chain(self.variables.keys())
                 .chain(self.models.keys())
+                .chain(self.themes.keys())
                 .chain(self.setting_specs.keys())
                 .all(|k| {
                     !k.is_empty()

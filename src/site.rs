@@ -155,6 +155,8 @@ pub struct Site {
     pub version: u64,
     pub pages: Vec<Page>,
     templates: Fields,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    themes: Fields,
     chunks: Fields,
     #[serde(default)]
     snippets: Fields,
@@ -328,6 +330,7 @@ impl Site {
             && self.crawlers == other.crawlers
             && self.webforms == other.webforms
             && self.block_library == other.block_library
+            && self.themes == other.themes
             && self.models == other.models
             && self.object_denials == other.object_denials
             && self.crop_presets == other.crop_presets
@@ -902,6 +905,19 @@ impl Site {
             return Err("Нужна главная страница.");
         }
         self.validate_customization()?;
+        if self.themes.len() > 32
+            || self.themes.iter().any(|(name, t)| {
+                name.is_empty()
+                    || name.len() > 64
+                    || !name
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+                    || !self.templates.contains_key(t)
+                    || self.element_files.contains_key(&format!("templates:{t}"))
+            })
+        {
+            return Err("Invalid theme or missing stored template");
+        }
         for (role, tools) in &self.workspaces {
             if (!matches!(role.as_str(), "admin" | "editor" | "viewer") && !self.has_role(role))
                 || tools.len() > 10

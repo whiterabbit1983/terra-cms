@@ -38,4 +38,8 @@ Removal checks all installed manifests, model handlers and custom TV validators 
 
 In Extensions choose component exchange. POST /admin/components export takes version and 1–64 unique keys such as chunks:Card. Select dependencies explicitly. Export skips no selected key silently. Import format 2 as administrator, inspect contents and confirm. These are unsigned trusted files, not installable guest binaries. No file bindings, scripts, accounts or automatic page export.
 
+## 190 · Register revisioned website themes backed by stored templates
+
+A themes map assigns up to 32 short names to stored templates. Export the theme key and its template and chunks together. Installation adds a registry entry without reassigning any document. A template used by a theme cannot be deleted or bound to a file.
+
 <!-- next -->
