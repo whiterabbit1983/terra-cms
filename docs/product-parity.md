@@ -1,5 +1,7 @@
 # Product parity: acceptance scenarios
 
+Switch between light and dark themes in the full editor.
+
 Use EN / RU to save your manager language.
 
 Open `/admin?workspace&lang=en` for English navigation and core editing controls.

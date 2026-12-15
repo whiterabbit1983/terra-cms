@@ -45,7 +45,10 @@ pub enum Desk {
     Save { tabs: Vec<Target> },
 }
 fn valid_choice(key: &str, value: &str) -> bool {
-    matches!((key, value), ("language", "ru" | "en"))
+    matches!(
+        (key, value),
+        ("language", "ru" | "en") | ("theme", "light" | "dark")
+    )
 }
 pub async fn preferences(name: &str) -> HashMap<String, String> {
     sqlx::query_as::<_, (String, String)>(

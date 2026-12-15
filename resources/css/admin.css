@@ -1,3 +1,9 @@
+:root[data-theme=dark]{color-scheme:dark}
+[data-theme=dark] body,[data-theme=dark] #panel pre,[data-theme=dark] #summaryGrid section,[data-theme=dark] #candidates label:hover{background:#121f20;color:#e4eeea}
+[data-theme=dark] :is(button,input,textarea,select,dialog,article){background:#203233;color:#e4eeea;border-color:#516765}
+[data-theme=dark] :is(.active,button.primary){background:#136553;color:white}
+[data-theme=dark] :is(small,a,#status){color:#a5d7c8}
+[data-theme=dark] :is(.danger,#status.error){color:#ffb09d}
 * {
         box-sizing: border-box;
       }

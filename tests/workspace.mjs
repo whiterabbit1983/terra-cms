@@ -40,6 +40,14 @@ try {
     }),
     422,
   );
+  await p.click("#theme");
+  await p.waitForSelector("html[data-theme=dark]");
+  await p.reload();
+  await p.waitForSelector("html[data-theme=dark] #name");
+  assert.equal(
+    await p.$eval("body", (el) => getComputedStyle(el).backgroundColor),
+    "rgb(18, 31, 32)",
+  );
   console.log("Workspace OK");
 } finally {
   await b.close();

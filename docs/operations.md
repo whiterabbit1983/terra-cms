@@ -1,5 +1,7 @@
 # Operations
 
+Use the Dark theme toggle in the full workspace. Theme choices affect manager controls only, not public templates or the preview iframe.
+
 POST /admin/desk prefer stores one allowlisted preference for the signed-in manager. The language switch reloads a clean workspace. Explicit lang=en or lang=ru overrides the stored setting. Revoking the account removes preferences.
 
 Append &lang=en to workspace, elements or tree mode. English covers sign-in, navigation and core editing labels. Advanced panels, validation errors and prompts can still be Russian. The dictionary is applied to embedded assets, not stored pages.

@@ -2,6 +2,8 @@
 
 [Read in Russian](README.ru.md) · [Installation](docs/operations.md) · [Extensions](docs/extensions.md) · [Migration](docs/migration.md) · [Product coverage](docs/product-parity.md) · [Live MODX comparison](docs/modx-live.md)
 
+Switch between light and dark themes in the full editor.
+
 Use EN / RU to save your manager language.
 
 Open `/admin?workspace&lang=en` for English navigation and core editing controls.
