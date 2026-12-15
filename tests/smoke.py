@@ -77,6 +77,18 @@ def import_check(root, folder):
     assert banner("Next")=="Banner:"
     del preview_site["pages"][1]["fields"]["banner"]
     assert banner("Next")=="Banner:Next"
+    bound = preview_site["variables"]["banner"]
+    bound["binding"]="setting:label"
+    preview_site["settings"]["label"]="Global"
+    assert banner("ignored")=="Banner:Global"
+    preview_site["context_settings"]={"1":{"label":"<branch> [[*id]]"}}
+    assert banner("ignored")=="Banner:&lt;branch&gt; [[*id]]"
+    bound["binding"]="title"
+    assert banner("ignored")=="Banner:"+preview_site["pages"][1]["title"]
+    bound["binding"]="slug"
+    assert banner("ignored")=="Banner:about"
+    bound["binding"]="unknown"
+    assert root.post(BASE+"/admin/preview",json=dict(site=preview_site,id=2)).status_code==422
     migrated = json.loads(dest.read_text())
     migrated["version"] = original["version"]
 

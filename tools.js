@@ -140,6 +140,18 @@ function repeatControl(tv, value, set) {
 }
 
 function tvDefault(page, name, tv) {
+  if (tv?.binding === "title") return page.title;
+  if (tv?.binding === "slug") return page.slug;
+  if (tv?.binding?.startsWith("setting:")) {
+    const key = tv.binding.slice(8);
+    for (let i = 0; i <= 32 && page; i++) {
+      const values = site.context_settings?.[page.id] || {};
+      if (Object.hasOwn(values, key)) return values[key];
+      if (page.id === 1) break;
+      page = site.pages.find((p) => p.id === page.parent);
+    }
+    return Object.hasOwn(site.settings, key) ? site.settings[key] : tv.fallback;
+  }
   if (tv?.binding === "inherit") {
     const now = Date.now() / 1000;
     for (let i = 0; i < 32 && page.id !== 1 && !page.domain; i++) {
@@ -332,23 +344,38 @@ async function openTool(tool, title) {
   if (tool === "variables") {
     site.variables ??= {};
     list.innerHTML =
-      '<div class="row"><input id="tvName" placeholder="Имя TV"><select id="tvKind"><option value="text">Строка</option><option value="number">Число</option><option value="textarea">Текст</option><option value="select">Список</option><option value="image">Изображение</option><option value="resource">Страница</option><option value="checkbox">Флажок</option><option value="radio">Переключатели</option><option value="multiselect">Несколько вариантов</option><option value="color">Цвет</option><option value="date">Дата</option><option value="time">Время</option><option value="repeater">Группа строк</option><option value="gallery">Галерея</option></select><select id="tvTemplate"><option value="">Все шаблоны</option></select><select id="tvBinding" aria-label="Источник TV"><option value="">По умолчанию</option><option value="inherit">Наследовать от родителя</option></select><input id="tvDefault" placeholder="По умолчанию"><input id="tvOptions" placeholder="Варианты через |"></div>';
+      '<div class="row"><input id="tvName" placeholder="Имя TV"><select id="tvKind"><option value="text">Строка</option><option value="number">Число</option><option value="textarea">Текст</option><option value="select">Список</option><option value="image">Изображение</option><option value="resource">Страница</option><option value="checkbox">Флажок</option><option value="radio">Переключатели</option><option value="multiselect">Несколько вариантов</option><option value="color">Цвет</option><option value="date">Дата</option><option value="time">Время</option><option value="repeater">Группа строк</option><option value="gallery">Галерея</option></select><select id="tvTemplate"><option value="">Все шаблоны</option></select><select id="tvBinding" aria-label="Источник TV"><option value="">По умолчанию</option><option value="inherit">Наследовать от родителя</option><option value="title">Заголовок страницы</option><option value="slug">Псевдоним страницы</option><option value="setting">Настройка контекста</option></select><input hidden id="tvSetting" placeholder="Ключ настройки"><input id="tvDefault" placeholder="По умолчанию"><input id="tvOptions" placeholder="Варианты через |"></div>';
     row(
       "Варианты и множественные значения разделяйте |. Флажок: 1 или 0. Страница: ID. Дата: ГГГГ-ММ-ДД. Время: ЧЧ:ММ. Цвет: #RRGGBB.",
     );
     row(
       "Группа строк: в вариантах задайте столбцы, например title|price:number|photo:image. В шаблоне: [[Rows? &field=`cards` &tpl=`Card`]]. В чанке: [[+idx]] · [[+title]].",
     );
+    $("#tvBinding").onchange = () => {
+      $("#tvSetting").hidden = $("#tvBinding").value !== "setting";
+    };
     for (const k of Object.keys(site.templates))
       $("#tvTemplate").add(new Option(k, k));
     button(list.firstChild, "Применить", () => {
       const k = $("#tvName").value.trim();
       if (!/^[a-zA-Z0-9_-]+$/.test(k) || k in Object.prototype)
         throw Error("Некорректное имя");
+      let binding = $("#tvBinding").value;
+      if (
+        ["title", "slug", "setting"].includes(binding) &&
+        !["text", "textarea"].includes($("#tvKind").value)
+      )
+        throw Error("Этот источник доступен для строки или текста");
+      if (binding === "setting") {
+        const name = $("#tvSetting").value.trim();
+        if (!/^[a-zA-Z0-9_-]{1,96}$/.test(name))
+          throw Error("Проверьте ключ настройки");
+        binding += ":" + name;
+      }
       site.variables[k] = {
         template: $("#tvTemplate").value,
         kind: $("#tvKind").value,
-        ...($("#tvBinding").value ? { binding: $("#tvBinding").value } : {}),
+        ...(binding ? { binding } : {}),
         fallback: $("#tvDefault").value,
         options:
           $("#tvKind").value === "gallery"
@@ -370,7 +397,10 @@ async function openTool(tool, title) {
         $("#tvName").value = k;
         $("#tvKind").value = tv.kind;
         $("#tvTemplate").value = tv.template;
-        $("#tvBinding").value = tv.binding || "";
+        const [binding, setting = ""] = (tv.binding || "").split(":");
+        $("#tvBinding").value = binding;
+        $("#tvSetting").value = setting;
+        $("#tvBinding").onchange();
         $("#tvDefault").value = tv.fallback;
         $("#tvOptions").value = tv.options.join("|");
       });

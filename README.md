@@ -46,6 +46,7 @@ The tree also supports filtering, copying, moving, sibling ordering and trash. A
 - **Signed repository.** Connect a [trusted repository](docs/operations.md#signed-repository) and check the signature indicator before selecting an extension.
 - **Large trees.** The manager groups pages by parent in one pass. Repeated anonymous reads can reuse a rendered page without rebuilding navigation and access views.
 - **Inherited fields.** Select **Наследовать от родителя** in a TV definition. Override the value on a child, clear it explicitly, or resume inheritance.
+- **Field sources.** Use the page title, slug or a context setting as the live default of a text field. Select **Авто** to remove a local override.
 - **Categories.** Use **Категории** to create, move and rename nested categories. Assign elements in their editor. Search matches parent names too. Save all to publish the tree.
 - **Search** (Ctrl/Cmd+K) finds pages by ID, title, alias, body and fields, including unsaved edits. Administrators can also search element names, categories and source. Type a category in the element editor or select an existing one.
 - **Групповые действия** (Bulk actions) works on a saved workspace. Select pages to publish or unpublish, or move, trash and restore branches. Moving a branch preserves its internal tree. Restoring a branch also restores previously deleted descendants. Confirmation applies the operation immediately, in one revision.

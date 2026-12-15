@@ -676,7 +676,7 @@ impl Site {
         }
         for (name, tv) in &self.variables {
             if !name_ok(name)
-                || !matches!(tv.binding.as_str(), "" | "inherit")
+                || !tv.valid_binding()
                 || matches!(
                     name.as_str(),
                     "url" | "content" | "title" | "pagetitle" | "id" | "lang"

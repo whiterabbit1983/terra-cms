@@ -134,6 +134,10 @@ Startup and history reads decode one resource row at a time and reorder the deco
 
 Set binding to `inherit`. A local field wins even when empty. Without one, the nearest visible ancestor with an explicit value and matching TV template supplies the value. Lookup stops at a domain root, non-visible parent or after 32 hops, then uses fallback. Mirrors follow the source. Values are resolved when rendering, not copied into page records. Required-field validation uses the effective value when editing a page; parent edits do not rewrite descendants.
 
+## Dynamic text defaults
+
+Text and textarea TVs accept `title`, `slug` or `setting:KEY` as binding. Settings use the source page's branch, then global settings, then the field fallback. Missing and explicitly empty values differ. Settings are public template data, never server secrets. Substituted strings are not parsed as template code. No SQL, arbitrary file reads or expression evaluation.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

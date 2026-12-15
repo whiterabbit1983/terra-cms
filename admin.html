@@ -713,9 +713,9 @@
             changed();
             draw();
           };
-          if (tv?.binding === "inherit") {
+          if (tv?.binding) {
             const reset = row.children[2], actions = document.createElement("div");
-            reset.textContent = "Наследовать";
+            reset.textContent = tv.binding === "inherit" ? "Наследовать" : "Авто";
             const clear = document.createElement("button");
             clear.textContent = "Очистить";
             clear.onclick = () => {

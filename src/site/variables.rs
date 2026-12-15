@@ -1,5 +1,24 @@
 use super::{Page, Site, Variable};
 
+impl Variable {
+    pub(super) fn valid_binding(&self) -> bool {
+        match self.binding.as_str() {
+            "" | "inherit" => true,
+            "title" | "slug" => matches!(self.kind.as_str(), "text" | "textarea"),
+            binding => {
+                matches!(self.kind.as_str(), "text" | "textarea")
+                    && binding.strip_prefix("setting:").is_some_and(|key| {
+                        !key.is_empty()
+                            && key.len() <= 96
+                            && key
+                                .bytes()
+                                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+                    })
+            }
+        }
+    }
+}
+
 impl Site {
     // Resolve in the source's publication view without copying values into revisions.
     pub(super) fn tv_value<'a>(
@@ -10,6 +29,30 @@ impl Site {
     ) -> &'a str {
         if let Some(value) = page.fields.get(name) {
             return value;
+        }
+        match tv.binding.as_str() {
+            "title" => return &page.title,
+            "slug" => return &page.slug,
+            _ => {}
+        }
+        if let Some(key) = tv.binding.strip_prefix("setting:") {
+            for _ in 0..=32 {
+                if let Some(value) = self
+                    .context_settings
+                    .get(&page.id.to_string())
+                    .and_then(|values| values.get(key))
+                {
+                    return value;
+                }
+                if page.id == 1 {
+                    break;
+                }
+                let Some(parent) = self.pages.iter().find(|q| q.id == page.parent) else {
+                    break;
+                };
+                page = parent;
+            }
+            return self.settings.get(key).unwrap_or(&tv.fallback);
         }
         if tv.binding == "inherit" {
             for _ in 0..32 {
