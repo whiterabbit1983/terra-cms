@@ -1,0 +1,81 @@
+"""One writer, one public page process, one disposable database."""
+
+import os
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+import requests
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@contextmanager
+def serve(folder, replica=False):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith(("TERRA_", "APP_", "SESSION_"))
+    }
+    if replica:
+        env["TERRA_PUBLIC_REPLICA"] = "1"
+    base = f"http://127.0.0.1:{port}"
+    proc = subprocess.Popen(
+        [ROOT / "target/debug/terra-cms", "serve", "--port", str(port)],
+        cwd=folder,
+        env=env,
+    )
+    try:
+        for _ in range(120):
+            try:
+                requests.get(base + "/", timeout=5).raise_for_status()
+                break
+            except requests.ConnectionError:
+                assert proc.poll() is None
+                time.sleep(0.1)
+        else:
+            raise TimeoutError
+        yield base
+    finally:
+        proc.terminate()
+        proc.wait(timeout=30)
+
+
+with tempfile.TemporaryDirectory() as work:
+    folder = Path(work)
+    for name in ("demo.json", "setup.sh"):
+        shutil.copy(ROOT / name, folder)
+    subprocess.run(["sh", "setup.sh"], cwd=folder, check=True)
+    with serve(folder) as primary, serve(folder, True) as reader:
+        assert requests.get(reader + "/admin").status_code == 404
+        assert requests.get(reader + "/admin/site").status_code == 404
+        client = requests.Session()
+        api = primary + "/admin/v1"
+
+        def refresh():
+            client.headers["X-CSRF-TOKEN"] = client.get(api + "/session").json()["csrf"]
+
+        refresh()
+        client.post(
+            api + "/login",
+            json={"password": (folder / "storage/admin.key").read_text().strip()},
+        ).raise_for_status()
+        refresh()
+        assert requests.get(reader + "/about").ok
+        item = client.get(api + "/pages/2").json()
+        assert item["page"]["slug"] == "about"
+        item["page"]["title"] = "Replica marker"
+        client.post(api + "/pages", json=item | {"action": "save"}).raise_for_status()
+        assert "Replica marker" in requests.get(reader + "/about").text
+        item = client.get(api + "/pages/2").json()
+        item["page"]["published"] = False
+        client.post(api + "/pages", json=item | {"action": "save"}).raise_for_status()
+        assert requests.get(reader + "/about").status_code == 404
+        print("Replica refresh OK")

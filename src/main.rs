@@ -13,6 +13,7 @@ mod passwords;
 mod recovery;
 mod registration;
 mod render;
+mod replica;
 mod sessions;
 mod site;
 mod store;
@@ -389,13 +390,24 @@ async fn custom_error(current: &Site, status: StatusCode, host: &str) -> Option<
 }
 
 async fn page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Response {
+    if replica::enabled() && replica::refresh().await.is_err() {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            [("cache-control", "no-store")],
+        )
+            .into_response();
+    }
     let response = public_page(s, uri, headers).await;
     dashboard::response(response.status().as_u16());
     response
 }
 
 async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Response {
-    let Ok(visitor) = visitors::current(&s).await else {
+    let Ok(visitor) = (if replica::enabled() {
+        Ok(None)
+    } else {
+        visitors::current(&s).await
+    }) else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let committed = site();
@@ -582,6 +594,11 @@ async fn deliver(
 }
 
 fn web(r: &mut Router) {
+    if replica::enabled() {
+        r.get("/", page);
+        r.get("/{*path}", page);
+        return;
+    }
     r.get("/admin", admin);
     r.post("/admin/login", login);
     r.post("/admin/logout", logout);
@@ -619,10 +636,13 @@ fn web(r: &mut Router) {
 }
 
 fn main() -> ExitCode {
-    let key = fs::read_to_string("storage/admin.key").expect("Сначала выполните ./setup.sh");
-    assert!(key.trim().len() >= 24, "Слишком короткий ключ");
-    KEY.set(digest(key.trim())).unwrap();
     let _ = dotenvy::dotenv();
+    replica::configure();
+    if !replica::enabled() {
+        let key = fs::read_to_string("storage/admin.key").expect("Сначала выполните ./setup.sh");
+        assert!(key.trim().len() >= 24, "Слишком короткий ключ");
+        KEY.set(digest(key.trim())).unwrap();
+    }
     let url = std::env::var("TERRA_DATABASE_URL")
         .unwrap_or_else(|_| "sqlite://storage/terra.sqlite?mode=rwc".into());
     let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -630,23 +650,29 @@ fn main() -> ExitCode {
         .enable_all()
         .build()
         .unwrap();
-    let (store, mut initial) = runtime
-        .block_on(Store::init(&url, || {
+    let (store, mut initial) = if replica::enabled() {
+        runtime.block_on(replica::attach(&url))
+    } else {
+        runtime.block_on(Store::init(&url, || {
             serde_json::from_slice(&fs::read("storage/site.json").expect("Нет данных сайта"))
                 .expect("Ошибка JSON")
         }))
-        .expect("Не удалось открыть хранилище");
+    }
+    .expect("Не удалось открыть хранилище");
     initial.validate().expect("Ошибка в структуре сайта");
     initial.prepare_routes();
     DB.set(store).ok().unwrap();
-    runtime
-        .block_on(packages::load())
-        .expect("Ошибка загрузки пакетов");
-    mfa::configure();
-    recovery::configure();
+    if !replica::enabled() {
+        runtime
+            .block_on(packages::load())
+            .expect("Ошибка загрузки пакетов");
+        mfa::configure();
+        recovery::configure();
+    }
     files::init();
     SITE.set(RwLock::new(Arc::new(initial))).ok().unwrap();
-    if std::env::args().nth(1).is_none_or(|cmd| cmd == "serve")
+    if !replica::enabled()
+        && std::env::args().nth(1).is_none_or(|cmd| cmd == "serve")
         && !std::env::args().any(|arg| matches!(arg.as_str(), "--help" | "-h"))
     {
         runtime.spawn(jobs::worker());
