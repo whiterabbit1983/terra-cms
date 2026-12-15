@@ -59,7 +59,7 @@ A leading `!` on an evaluated template tag suppresses insertion into the shared 
 
 ## Form layouts
 
-`forms[role:template].layout` maps TV names to `{tab, label, order}`. Position is an integer from 0 to 65535. Core page controls stay in place. Hidden fields are excluded before grouping. Tab changes do not bypass server-side locks.
+`forms[role:template].layout` maps TV names to `{tab, label, order}`. Position is an integer from 0 to 65535. The optional core sequence orders six principal page controls separately. Hidden fields are excluded before grouping. Tab changes do not bypass server-side locks.
 
 ## Branch settings
 
@@ -467,6 +467,10 @@ Create a `custom` TV with `options` such as `["text","Stamp"]`. Control choices:
 ## Custom data response types
 
 Administrators can set `suffix` (dot and 1–16 lowercase ASCII letters or digits) and `mime` together. Text permits text/plain, text/csv, text/calendar, text/markdown and text/tab-separated-values. Use application/json, application/xml, application/rss+xml, application/atom+xml or application/vnd.NAME+json or +xml with matching base formats. Template output must already encode the data. JSON validation, sandbox CSP and nosniff also apply on custom URLs. No content negotiation.
+
+## Core editor field layout
+
+Use the Up/Down buttons in Forms and save the complete site. The profile's optional `core` sequence contains unique keys from title, template, parent, slug, published and menu. Omitted controls follow in default order. Homepage omits address controls. Moving a field preserves original listeners, locks and the role/template/action matching rules.
 
 ## Typed field values
 

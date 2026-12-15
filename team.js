@@ -404,6 +404,18 @@ function layoutFields(page, form) {
     );
   }
 }
+const coreFields = {
+  title: "Заголовок",
+  template: "Шаблон",
+  parent: "Родитель",
+  slug: "Псевдоним URL",
+  published: "Публикация",
+  menu: "В меню",
+};
+function coreOrder(form) {
+  return [...new Set([...(form.core || []), ...Object.keys(coreFields)])];
+}
+
 function applyForm(p) {
   const initial = baseline.pages.find((original) => original.id === p.id);
   const oldForm = initial && formFor(initial);
@@ -444,6 +456,16 @@ function applyForm(p) {
       field.children[1].setAttribute("aria-required", "true");
       field.title = "Обязательно для публикации";
     }
+  }
+  if (form.core?.length) {
+    const labels = coreOrder(form)
+      .map((k) => $(k === "title" ? "#name" : "#" + k)?.closest("label"))
+      .filter(Boolean);
+    const rows = [...document.querySelectorAll("#editor > .row")].filter(
+      (row) => labels.some((label) => label.parentElement === row),
+    );
+    for (const [i, label] of labels.entries())
+      rows[Math.floor(i / 2)].append(label);
   }
   layoutFields(p, form);
 }
@@ -942,6 +964,7 @@ function formTools() {
  <div class="row"><label>Подпись заголовка<input id="titleLabel" placeholder="Заголовок" maxlength="80"></label><label>Подпись текста<input id="contentLabel" placeholder="Содержимое" maxlength="80"></label></div>
  <label>Начальный текст новых страниц<textarea id="initialContent"></textarea></label>
  <label><input id="initialMenu" type="checkbox"> Новые страницы показывать в меню</label>
+ <h3>Порядок основных полей</h3><div id="coreOrder"></div>
  <h3>Скрыть и заблокировать</h3><div id="hiddenFields"></div>
  <h3>Дополнительные поля</h3><p>Поля без вкладки попадают в «Общие». Порядок внутри вкладки — от 0 до 65535. Подпись не меняет имя TV.</p><div id="tvRules"></div><div class="row" id="profileActions"></div><small id="profileNote"></small>`;
   const roles = $("#profileRole"),
@@ -965,9 +988,35 @@ function formTools() {
     $("#hiddenFields").append(label);
     locks[key] = box;
   }
-  let tvRules = [];
+  let tvRules = [],
+    orderFields = [];
+  function renderOrder() {
+    const area = $("#coreOrder");
+    area.replaceChildren();
+    orderFields.forEach((key, i) => {
+      const line = document.createElement("div");
+      line.className = "row";
+      line.textContent = coreFields[key];
+      area.append(line);
+      for (const delta of [-1, 1]) {
+        const direction = delta < 0 ? "Вверх" : "Вниз";
+        const b = button(line, direction, () => {
+          const next = i + delta;
+          [orderFields[next], orderFields[i]] = [
+            orderFields[i],
+            orderFields[next],
+          ];
+          renderOrder();
+        });
+        b.disabled = i + delta < 0 || i + delta >= orderFields.length;
+        b.setAttribute("aria-label", direction + " · " + coreFields[key]);
+      }
+    });
+  }
   function loadForm() {
     const form = site.forms[ref()] || {};
+    orderFields = coreOrder(form);
+    renderOrder();
     const editing = $("#profileAction").value === "update/";
     $("#initialContent").closest("label").hidden = editing;
     $("#initialMenu").closest("label").hidden = editing;
@@ -1029,6 +1078,7 @@ function formTools() {
       menu: $("#initialMenu").checked,
       content: $("#initialContent").value,
       hidden: Object.keys(locks).filter((k) => locks[k].checked),
+      core: [...orderFields],
       defaults: {},
       required: [],
       layout: {},

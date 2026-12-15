@@ -1332,6 +1332,10 @@ def management(root):
     assert client.post(url,json=entry|{"action":"save"}).status_code==403
     original_site["version"]=version
     forms=original_site["forms"] | {"create/editor":{"hidden":["published"]},"update/editor":{"hidden":["menu"]}}
+    for invalid in [["title","title"],["script"]]:
+        forms["update/editor"]["core"]=invalid
+        assert root.post(BASE+"/admin/site",json=original_site | {"forms":forms}).status_code==422
+    forms["update/editor"]["core"]=["published","title","menu","template"]
     version=root.post(BASE+"/admin/site",json=original_site | {"forms":forms}).json()
     new=dict(detail["page"],id=123456,parent=1,slug="action-profile",published=True,menu=False)
     req=dict(action="save",version=version,page=new)

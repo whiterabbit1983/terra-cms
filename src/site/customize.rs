@@ -11,6 +11,8 @@ pub(super) struct Form {
     defaults: Fields,
     required: Vec<String>,
     layout: BTreeMap<String, Placement>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    core: Vec<String>,
     menu: bool,
     content: String,
 }
@@ -49,6 +51,17 @@ impl Site {
                 || (!template.is_empty() && !self.templates.contains_key(template))
             {
                 return Err("Проверьте политику и шаблон формы.");
+            }
+            if f.core.len() > 6
+                || f.core.iter().collect::<HashSet<_>>().len() != f.core.len()
+                || f.core.iter().any(|key| {
+                    !matches!(
+                        key.as_str(),
+                        "title" | "template" | "parent" | "slug" | "published" | "menu"
+                    )
+                })
+            {
+                return Err("Проверьте порядок основных полей формы.");
             }
             if f.layout.iter().any(|(key, v)| {
                 !self.variables.get(key).is_some_and(|tv| {
