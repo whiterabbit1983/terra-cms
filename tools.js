@@ -583,7 +583,20 @@ function pageTools(p) {
   label.before(resourceRow);
   const type = $("#resourceKind");
   type.value = kind;
+  if (role === "admin" && p.id !== 1 && kind !== "weblink") {
+    const label = document.createElement("label");
+    label.innerHTML =
+      '<span>Формат страницы</span><select id="pageFormat"><option value="default">HTML без расширения</option><option value="html">HTML · .html</option><option value="txt">Текст · .txt</option><option value="xml">XML · .xml</option><option value="json">JSON · .json</option></select>';
+    resourceRow.append(label);
+    const format = $("#pageFormat");
+    format.value = p.format || "default";
+    format.onchange = () => {
+      p.format = format.value;
+      changed();
+    };
+  }
   type.onchange = () => {
+    if (type.value === "weblink" && role === "admin") p.format = "default";
     p.resource =
       type.value === "document"
         ? { type: "document" }
@@ -744,6 +757,7 @@ function pageTools(p) {
       title: p.title + " — копия",
       slug: "page-" + id,
       domain: "",
+      format: role === "admin" ? p.format : "default",
       published: false,
       audience: role === "admin" ? [...(p.audience || [])] : [],
     });

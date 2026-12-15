@@ -92,6 +92,7 @@ async function comparePage(local) {
     menu: "В меню",
     lang: "Язык",
     domain: "Домен",
+    format:"Формат страницы",
     start: "Начало показа",
     end: "Конец показа",
     resource: "Тип и источник",

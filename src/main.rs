@@ -45,7 +45,7 @@ struct Cache {
     version: u64,
     expires: u64,
     bytes: usize,
-    pages: HashMap<String, axum::body::Bytes>,
+    pages: HashMap<String, (site::routes::Format, axum::body::Bytes)>,
     generation: u64,
     started: u64,
 }
@@ -375,9 +375,9 @@ async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Re
                 ..Default::default()
             };
         }
-        if let Some(html) = cache.pages.get(&cache_key) {
+        if let Some((format, html)) = cache.pages.get(&cache_key) {
             dashboard::hit();
-            return ([("cache-control", "private, no-store")], Html(html.clone())).into_response();
+            return rendered(*format, html.clone());
         }
     }
     let current = committed.public_view(visitor.as_ref().map(|v| v.groups.as_slice()));
@@ -439,6 +439,28 @@ async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Re
     response
 }
 
+fn rendered(format: site::routes::Format, body: axum::body::Bytes) -> Response {
+    let mut response = (
+        [
+            ("content-type", format.mime()),
+            ("cache-control", "private, no-store"),
+            ("x-content-type-options", "nosniff"),
+        ],
+        body,
+    )
+        .into_response();
+    if !matches!(
+        format,
+        site::routes::Format::Default | site::routes::Format::Html
+    ) {
+        response.headers_mut().insert(
+            "content-security-policy",
+            axum::http::HeaderValue::from_static("default-src 'none'; sandbox"),
+        );
+    }
+    response
+}
+
 async fn deliver(
     current: &Site,
     p: &site::Page,
@@ -461,7 +483,7 @@ async fn deliver(
             cacheable,
         }) => {
             if !shared || !cacheable {
-                return ([("cache-control", "no-store")], Html(html)).into_response();
+                return rendered(p.format, html.into());
             }
             let html = axum::body::Bytes::from(html);
             let mut cache = CACHE.lock().unwrap();
@@ -474,9 +496,9 @@ async fn deliver(
                 && !cache.pages.contains_key(&cache_key)
             {
                 cache.bytes += size;
-                cache.pages.insert(cache_key, html.clone());
+                cache.pages.insert(cache_key, (p.format, html.clone()));
             }
-            Html(html).into_response()
+            rendered(p.format, html)
         }
         Err(msg) => {
             diagnostics::report("render", p.id, current.version, msg).await;

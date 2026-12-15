@@ -4,7 +4,7 @@ pub mod customize;
 pub mod elements;
 pub mod management;
 pub mod resources;
-mod routes;
+pub(crate) mod routes;
 mod rows;
 use crate::render;
 use pulldown_cmark::{Parser, html};
@@ -157,6 +157,8 @@ pub enum Output {
 
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
 pub struct Page {
+    #[serde(default)]
+    pub(crate) format: routes::Format,
     #[serde(default)]
     resource: Resource,
     pub id: u32,
@@ -361,7 +363,7 @@ impl Site {
             if p == q {
                 continue;
             }
-            if !scope(self, p) || !scope(next, q) || p.domain != q.domain {
+            if !scope(self, p) || !scope(next, q) || p.domain != q.domain || p.format != q.format {
                 return false;
             }
             if (p.resource != q.resource
@@ -393,6 +395,7 @@ impl Site {
                 && (!grant("create")
                     || !scope(next, q)
                     || !q.domain.is_empty()
+                    || q.format != routes::Format::Default
                     || q.deleted
                     || (q.published && !grant("publish")))
             {
@@ -528,6 +531,11 @@ impl Site {
             file.as_deref().unwrap_or(&source.content),
             external,
         )?;
+        if p.format == routes::Format::Json
+            && serde_json::from_str::<serde_json::Value>(&body).is_err()
+        {
+            return Err("Шаблон вернул некорректный JSON.");
+        }
         Ok(Output::Html {
             body,
             cacheable: file.is_none() && self.element_files.is_empty() && cacheable,
@@ -535,6 +543,7 @@ impl Site {
     }
 
     fn path<'a>(&'a self, mut p: &'a Page, preview: bool) -> Option<String> {
+        let suffix = p.format.suffix();
         let mut parts = vec![];
         let mut domain = None;
         loop {
@@ -557,7 +566,7 @@ impl Site {
         }
         parts.reverse();
         let prefix = domain.map(|d| format!("//{d}")).unwrap_or_default();
-        Some(format!("{prefix}/{}", parts.join("/")))
+        Some(format!("{prefix}/{}{suffix}", parts.join("/")))
     }
 
     pub fn find_host(&self, path: &str, host: &str) -> Option<&Page> {

@@ -100,6 +100,27 @@ def import_check(root, folder):
         ("resource","1","title",preview_site["pages"][0]["title"])]:
         bound.update(binding="",kind=kind,fallback=raw,output=output,options=["A","B"] if kind=="multiselect" else [])
         assert banner(raw)=="Banner:"+formatted
+    formats=root.get(url).json()
+    formats["pages"][0]["format"]="txt"
+    assert root.post(url,json=formats).status_code==422
+    formats["pages"][0]["format"]="default"
+    formats["pages"][1]["format"]="json"
+    formats["templates"]["Base"]='{"id":[[*id]]}'
+    formats["version"]=root.post(url,json=formats).json()
+    for _ in range(2):
+        data=requests.get(BASE+"/about.json")
+        assert data.headers["Content-Type"]=="application/json" and data.json()=={"id":2}
+        assert data.headers["X-Content-Type-Options"]=="nosniff"
+    assert requests.get(BASE+"/about").status_code==404
+    formats["templates"]["Base"]="[[~2]]"
+    formats["pages"][1]["format"]="xml"
+    formats["version"]=root.post(url,json=formats).json()
+    xml=requests.get(BASE+"/about.xml")
+    assert xml.headers["Content-Type"].startswith("application/xml") and xml.text=="/about.xml"
+    assert "sandbox" in xml.headers["Content-Security-Policy"]
+    formats["pages"][1]["format"]="json"
+    original["version"]=root.post(url,json=formats).json()
+    assert requests.get(BASE+"/about.json").status_code==500
     migrated = json.loads(dest.read_text())
     migrated["version"] = original["version"]
 
@@ -747,6 +768,9 @@ def management(root):
     assert client.post(url,json=req).status_code==422
     new["published"]=False
     req["version"]=client.post(url,json=req).json()
+    new["format"]="txt"
+    assert client.post(url,json=req).status_code==403
+    new["format"]="default"
     new["menu"]=True
     assert client.post(url,json=req).status_code==422
     original_site["version"]=req["version"]

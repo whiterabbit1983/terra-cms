@@ -7,8 +7,48 @@ pub(super) struct Redirect {
     status: u16,
 }
 
+#[derive(Serialize, Deserialize, PartialEq, Clone, Copy, Default)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Format {
+    #[default]
+    Default,
+    Html,
+    Txt,
+    Xml,
+    Json,
+}
+impl Format {
+    pub(super) fn suffix(self) -> &'static str {
+        match self {
+            Self::Default => "",
+            Self::Html => ".html",
+            Self::Txt => ".txt",
+            Self::Xml => ".xml",
+            Self::Json => ".json",
+        }
+    }
+    pub(crate) fn mime(self) -> &'static str {
+        match self {
+            Self::Default | Self::Html => "text/html; charset=utf-8",
+            Self::Txt => "text/plain; charset=utf-8",
+            Self::Xml => "application/xml; charset=utf-8",
+            Self::Json => "application/json",
+        }
+    }
+}
+
 impl Site {
     pub(super) fn validate_routes(&self) -> Result<(), &'static str> {
+        for p in &self.pages {
+            if p.format != Format::Default
+                && (p.id == 1
+                    || !p.domain.is_empty()
+                    || matches!(p.resource, Resource::Weblink(_))
+                    || self.error_pages.values().any(|id| *id == p.id))
+            {
+                return Err("Для корня, ссылок и страниц ошибок нужен стандартный формат.");
+            }
+        }
         let target = |id| {
             self.pages
                 .iter()
