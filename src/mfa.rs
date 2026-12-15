@@ -277,7 +277,11 @@ async fn change(s: Session, Json(input): Json<Change>) -> Response {
 async fn screen(s: Session) -> Response {
     (
         [("cache-control", "no-store"), ("x-frame-options", "DENY")],
-        Html(include_str!("../resources/views/mfa.html").replace("__TOKEN__", &s.token())),
+        Html(
+            include_str!("../resources/views/mfa.html")
+                .replace("__STYLE__", include_str!("../resources/css/mfa.css"))
+                .replace("__TOKEN__", &s.token()),
+        ),
     )
         .into_response()
 }

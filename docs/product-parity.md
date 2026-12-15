@@ -1,5 +1,7 @@
 # Product parity: acceptance scenarios
 
+Interface stylesheets live in `resources/css/`.
+
 Application views are grouped in `resources/views/`.
 
 The reference is the workflow in MODX Revolution, not its storage layout. A feature counts when a person can complete the task in the manager and see the expected result on the site. Matching table names, package formats and implementation details are not acceptance criteria. This is a working checklist, not a certification of full parity.

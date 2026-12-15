@@ -15,4 +15,6 @@ assert (root / "resources/js/public/submit.js").is_file()
 assert not list(root.glob("*.html"))
 for view in "account admin elements login mfa recovery sections tree".split():
     assert (root / "resources/views" / f"{view}.html").is_file()
+    assert "__STYLE__" in (root / "resources/views" / f"{view}.html").read_text()
+    assert (root / "resources/css" / f"{view}.css").stat().st_size
 print("Documentation and script layout OK")

@@ -56,7 +56,7 @@ pub fn screen(
     } else {
         "<label>Имя<input name=name required autocomplete=username autofocus></label><label>Пароль<input name=password type=password required autocomplete=current-password></label><label>Код, если включена двойная проверка<input name=code autocomplete=one-time-code></label><button>Войти</button>".into()
     };
-    let html = include_str!("../resources/views/account.html")
+    let html = include_str!("../resources/views/account.html").replace("__STYLE__",include_str!("../resources/css/account.css"))
         .replace("__TOKEN__", &s.token())
         .replace(
             "__ACTION__",

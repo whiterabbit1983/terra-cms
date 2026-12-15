@@ -342,7 +342,11 @@ async fn screen(s: Session) -> Response {
             ("x-frame-options", "DENY"),
             ("referrer-policy", "no-referrer"),
         ],
-        Html(include_str!("../resources/views/recovery.html").replace("__TOKEN__", &s.token())),
+        Html(
+            include_str!("../resources/views/recovery.html")
+                .replace("__STYLE__", include_str!("../resources/css/recovery.css"))
+                .replace("__TOKEN__", &s.token()),
+        ),
     )
         .into_response()
 }

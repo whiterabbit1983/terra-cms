@@ -110,12 +110,15 @@ async fn admin(s: Session, uri: Uri) -> Response {
             if !u.admin() {
                 return StatusCode::FORBIDDEN.into_response();
             }
-            include_str!("../resources/views/sections.html").replace(
-                "__SECTION__",
-                include_str!("../resources/js/manager/section.js"),
-            )
+            include_str!("../resources/views/sections.html")
+                .replace("__STYLE__", include_str!("../resources/css/sections.css"))
+                .replace(
+                    "__SECTION__",
+                    include_str!("../resources/js/manager/section.js"),
+                )
         } else if uri.query() == Some("elements") {
             include_str!("../resources/views/elements.html")
+                .replace("__STYLE__", include_str!("../resources/css/elements.css"))
                 .replace("__CODE__", include_str!("../resources/js/manager/code.js"))
                 .replace(
                     "__LINES__",
@@ -123,9 +126,10 @@ async fn admin(s: Session, uri: Uri) -> Response {
                 )
         } else if uri.query() == Some("tree") || (uri.query().is_none() && site().pages.len() > 250)
         {
-            include_str!("../resources/views/tree.html").to_string()
+            include_str!("../resources/views/tree.html")
+                .replace("__STYLE__", include_str!("../resources/css/tree.css"))
         } else {
-            include_str!("../resources/views/admin.html")
+            include_str!("../resources/views/admin.html").replace("__STYLE__",include_str!("../resources/css/admin.css"))
             .replace("__TABS__",include_str!("../resources/js/manager/tabs.js"))
             .replace("__CANVAS__",include_str!("../resources/js/manager/canvas.js"))
             .replace("__AUDIT__", include_str!("../resources/js/manager/audit.js"))
@@ -159,14 +163,16 @@ async fn admin(s: Session, uri: Uri) -> Response {
             .replace("__ROLE__", &u.role)
         }
     } else {
-        include_str!("../resources/views/login.html").replace(
-            "__MAIL__",
-            if recovery::configured() {
-                r#"<a href="/account/recovery?manager">Забыли пароль?</a>"#
-            } else {
-                ""
-            },
-        )
+        include_str!("../resources/views/login.html")
+            .replace("__STYLE__", include_str!("../resources/css/login.css"))
+            .replace(
+                "__MAIL__",
+                if recovery::configured() {
+                    r#"<a href="/account/recovery?manager">Забыли пароль?</a>"#
+                } else {
+                    ""
+                },
+            )
     };
     (
         [("cache-control", "no-store"), ("x-frame-options", "DENY")],

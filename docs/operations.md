@@ -1,5 +1,7 @@
 # Operations
 
+Each view embeds its matching stylesheet at build time. No static server or external stylesheet URL is needed.
+
 The eight embedded HTML views live under resources/views. Rebuild after edits; stored site templates are independent.
 
 [English](../README.md) · [Русский](../README.ru.md)
