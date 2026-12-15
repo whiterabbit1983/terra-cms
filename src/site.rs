@@ -106,6 +106,8 @@ pub struct Site {
     #[serde(default)]
     settings: Fields,
     #[serde(default)]
+    context_settings: BTreeMap<String, Fields>,
+    #[serde(default)]
     variables: BTreeMap<String, Variable>,
     #[serde(default)]
     groups: BTreeMap<String, Vec<u32>>,
@@ -188,6 +190,7 @@ impl Site {
             && self.snippets == other.snippets
             && self.plugins == other.plugins
             && self.settings == other.settings
+            && self.context_settings == other.context_settings
             && self.variables == other.variables
             && self.groups == other.groups
             && self.policies == other.policies
@@ -729,6 +732,13 @@ impl Site {
                 return Err("Этот адрес уже занят.");
             }
         }
+        if self.context_settings.iter().any(|(id, values)| {
+            !id.parse::<u32>()
+                .is_ok_and(|n| n.to_string() == *id && ids.contains(&n))
+                || !values.keys().all(name_ok)
+        }) {
+            return Err("Проверьте корни и ключи настроек контекста.");
+        }
         if self
             .groups
             .iter()
@@ -737,6 +747,26 @@ impl Site {
             return Err("Проверьте имена и корни групп ресурсов.");
         }
         Ok(())
+    }
+
+    fn effective_settings(&self, location: &Page) -> Fields {
+        let mut settings = Fields::new();
+        let mut current = Some(location);
+        while let Some(p) = current {
+            if let Some(values) = self.context_settings.get(&p.id.to_string()) {
+                for (k, v) in values {
+                    settings.entry(k.clone()).or_insert_with(|| v.clone());
+                }
+            }
+            if p.id == 1 {
+                break;
+            }
+            current = self.pages.iter().find(|q| q.id == p.parent)
+        }
+        for (k, v) in &self.settings {
+            settings.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+        settings
     }
 
     fn render(
@@ -818,7 +848,7 @@ impl Site {
             .collect();
         render::with_rows(
             &groups,
-            &json!({"template":self.templates[&p.template],"chunks":self.chunks,"menu":menu,"languages":languages,"html":body,"fields":fields,"links":links,"settings":self.settings,"snippets":self.snippets,"plugins":self.plugins}),
+            &json!({"template":self.templates[&p.template],"chunks":self.chunks,"menu":menu,"languages":languages,"html":body,"fields":fields,"links":links,"settings":self.effective_settings(location),"snippets":self.snippets,"plugins":self.plugins}),
         )
     }
 }
@@ -851,6 +881,24 @@ mod tests {
         assert!(!markdown("<script>bad()</script>").contains("<script>"));
     }
 
+    #[test]
+    fn nested_settings() {
+        let mut s = demo();
+        s.settings.insert("brand".into(), "global".into());
+        s.context_settings.insert(
+            "3".into(),
+            Fields::from([("brand".into(), "branch".into())]),
+        );
+        assert_eq!(s.effective_settings(&s.pages[3])["brand"], "branch");
+        s.context_settings
+            .insert("4".into(), Fields::from([("brand".into(), "".into())]));
+        assert_eq!(s.effective_settings(&s.pages[3])["brand"], "");
+        s.context_settings.remove("4");
+        s.pages[3].parent = 1;
+        assert_eq!(s.effective_settings(&s.pages[3])["brand"], "global");
+        s.context_settings.insert("123".into(), Fields::new());
+        assert!(s.validate().is_err());
+    }
     #[test]
     fn typed_choices_and_calendars() {
         for (kind, valid, invalid) in [

@@ -427,6 +427,72 @@ function applyForm(p) {
   layoutFields(p, form);
 }
 
+function contextTools(page) {
+  if (!panel.open) workspacePanel("Настройки ветки · #" + page.id);
+  list.replaceChildren();
+  row(
+    "Значения действуют с этой страницы и ниже. Пустое значение заменяет родительское. Для применения нажмите «Сохранить всё».",
+  );
+  const settings = site.context_settings || {};
+  const values = new Map(Object.entries(settings[page.id] || {}));
+  const inherited = new Map(
+    Object.entries(site.settings || {}).map(([k, v]) => [
+      k,
+      { v, source: "Сайт" },
+    ]),
+  );
+  let parent = site.pages.find((p) => p.id === page.parent);
+  const chain = [];
+  while (parent && !chain.includes(parent)) {
+    chain.unshift(parent);
+    parent = site.pages.find((p) => p.id === parent.parent);
+  }
+  for (const p of chain)
+    for (const [k, v] of Object.entries(settings[p.id] || {}))
+      inherited.set(k, { v, source: "#" + p.id });
+  const line = row("Ключ и значение");
+  line.insertAdjacentHTML(
+    "beforeend",
+    '<input id="contextKey" placeholder="site_name"><input id="contextValue" placeholder="Значение">',
+  );
+  function update() {
+    site.context_settings ??= {};
+    if (values.size)
+      site.context_settings[page.id] = Object.fromEntries(values);
+    else delete site.context_settings[page.id];
+    changed();
+    contextTools(page);
+  }
+  button(line, "Применить", () => {
+    const k = $("#contextKey").value.trim();
+    if (!/^[A-Za-z0-9_-]+$/.test(k))
+      throw Error("Укажите ключ латиницей без пробелов");
+    values.set(k, $("#contextValue").value);
+    update();
+  });
+  for (const k of new Set([...values.keys(), ...inherited.keys()])) {
+    const own = values.has(k);
+    const v = own ? values.get(k) : inherited.get(k).v;
+    const r = row(
+      "[[++" +
+        k +
+        "]] · " +
+        (own ? "здесь" : inherited.get(k).source) +
+        " · " +
+        v,
+    );
+    button(r, own ? "Изменить" : "Переопределить", () => {
+      $("#contextKey").value = k;
+      $("#contextValue").value = v;
+    });
+    if (own)
+      button(r, "Наследовать", () => {
+        values.delete(k);
+        update();
+      });
+  }
+}
+
 function formTools() {
   site.forms ??= {};
   list.innerHTML = `<p>Для какой команды настроить редактор? Форма конкретного шаблона заменяет общую. Скрытые поля нельзя изменить при сохранении.</p>

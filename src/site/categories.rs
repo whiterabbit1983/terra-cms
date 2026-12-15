@@ -48,6 +48,7 @@ impl Site {
         if role == "admin" {
             return;
         }
+        view["context_settings"] = json!({});
         let mut access = json!({});
         for reference in self.categories.keys() {
             let (kind, key) = reference.split_once(':').unwrap();
@@ -62,6 +63,10 @@ impl Site {
     }
 
     pub fn restore_sources(&self, next: &mut Self, role: &str) -> bool {
+        if !next.context_settings.is_empty() {
+            return false;
+        }
+        next.context_settings.clone_from(&self.context_settings);
         for reference in self.categories.keys() {
             if self.mode(reference, role) != "deny" {
                 continue;

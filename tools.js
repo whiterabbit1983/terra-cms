@@ -367,6 +367,7 @@ async function openTool(tool, title) {
             throw Error("Сначала удалите дочерние страницы");
           if (confirm("Удалить из корзины?")) {
             site.pages = site.pages.filter((x) => x.id !== p.id);
+            delete site.context_settings?.[p.id];
             changed();
             reload();
           }
@@ -649,6 +650,7 @@ function pageTools(p) {
   if (role === "admin" && baseline.pages.some((x) => x.id === p.id)) {
     button(tools, "Версии страницы", () => pageVersions(p)).id = "pageVersions";
   }
+  if(role==="admin")button(tools,"Настройки ветки",()=>contextTools(p)).id="contextSettings";
   button(tools, "Копировать", () => {
     const id = Math.max(...site.pages.map((x) => x.id)) + 1;
     site.pages.push({

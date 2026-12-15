@@ -320,6 +320,9 @@ def team_access(root, editor):
     assert editor.post(manage, json={"action": "list"}).status_code == 403
     original = root.get(url).json()
     site = root.get(url).json()
+    site["settings"]["brand"] = "Default"
+    site["context_settings"] = {"3":{"brand":"Section"}}
+    site["templates"]["Base"] += "Brand:[[++brand]]"
     site["variables"]["byline"] = dict(template="Base", kind="text", fallback="", options=[])
     site["forms"]["editor:Base"] = dict(hidden=["menu", "published"], required=["byline"],
                                         labels={"title": "Headline"}, defaults={"byline": "Staff"})
@@ -365,6 +368,10 @@ def team_access(root, editor):
     assert requests.get(BASE + "/notes", allow_redirects=False).status_code == 401
     assert requests.get(BASE + "/about").status_code == 401
     homepage = requests.get(BASE + "/").text
+    assert "Brand:Default" in homepage
+    masked = editor.get(url).json()
+    assert masked["context_settings"] == {}
+    assert editor.post(url,json=masked | {"context_settings":{"1":{"brand":"forged"}}}).status_code == 403
     # Body copy may contain a manually authored sign-in link. Generated navigation must not.
     assert "topic:a;topic:B;" in homepage
     assert '<img src="/media/42/thumb" alt="&lt;Photo&gt;">' in homepage
@@ -415,6 +422,8 @@ def team_access(root, editor):
     assert root.post(downloads, json=dict(action="assign", id=item, groups=["team"])).ok
     allowed = client.get(protected)
     assert allowed.ok and "no-store" in allowed.headers["Cache-Control"]
+    assert "Brand:Section" in allowed.text
+    assert "Brand:Default" in client.get(BASE + "/about").text
     assert client.get(BASE + "/about").ok
     assert requests.get(protected).status_code == 401
     assert 'URL:/routes' not in requests.get(BASE + "/").text

@@ -130,6 +130,12 @@ impl Site {
             &self.category_access,
             &next.category_access,
         );
+        changed(
+            &mut events,
+            "element.context",
+            &self.context_settings,
+            &next.context_settings,
+        );
         events
     }
 }

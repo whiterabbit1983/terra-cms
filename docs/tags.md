@@ -8,7 +8,7 @@ Tags are expanded in templates and chunks. Values are not reinterpreted as templ
 | `[[*heading]]` | Custom field, falling back to the page title |
 | `[[*price]]` | Page field or template variable |
 | `[[*content]]` | Sanitized formatted body |
-| `[[++site_name]]` | Site setting |
+| `[[++site_name]]` | Nearest branch setting, falling back to the site setting |
 | `[[~2]]` | Address of a published resource |
 | `[[Account]]` | Link to visitor sign-in and sign-out at /account |
 | `[[Menu]]`, `[[Languages]]` | Links in the current context or translation group |
