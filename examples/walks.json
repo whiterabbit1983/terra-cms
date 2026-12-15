@@ -1,0 +1,199 @@
+{
+  "version": 1,
+  "pages": [
+    {
+      "id": 1,
+      "parent": 0,
+      "slug": "",
+      "title": "Выходные среди сосен",
+      "template": "Home",
+      "content": "Маленькие группы, знакомые тропы и горячий чай у воды. Идём пешком, чтобы увидеть больше.",
+      "fields": {
+        "story": "[{\"type\":\"heading\",\"text\":\"Как проходит день\"},{\"type\":\"paragraph\",\"text\":\"Встречаемся у станции в 10:00. Берём дождевик и термос. К закату возвращаемся на электричку.\"},{\"type\":\"quote\",\"text\":\"За четыре часа услышали только ветер, дятла и хруст хвои.\"}]"
+      },
+      "published": true,
+      "menu": false,
+      "seo": {
+        "title": "Мхи — выходные за городом",
+        "description": "Однодневные прогулки с местным проводником."
+      }
+    },
+    {
+      "id": 2,
+      "parent": 1,
+      "slug": "walks",
+      "title": "Прогулки",
+      "template": "Catalog",
+      "content": "Выберите маршрут. Стоимость указана за человека.",
+      "fields": {},
+      "published": true,
+      "menu": true
+    },
+    {
+      "id": 3,
+      "parent": 2,
+      "slug": "shore",
+      "title": "Тихая бухта",
+      "template": "Trip",
+      "content": "По песчаной косе до старого причала. На обратном пути заглянем в рыбацкий посёлок.",
+      "fields": {
+        "distance": "7",
+        "rates": "[{\"name\":\"Полный\",\"price\":\"2200\"},{\"name\":\"Детский\",\"price\":\"900\"}]"
+      },
+      "published": true,
+      "menu": false
+    },
+    {
+      "id": 4,
+      "parent": 2,
+      "slug": "hills",
+      "title": "Северные холмы",
+      "template": "Trip",
+      "content": "Поднимаемся на гряду, откуда видно три озера. Привал на вершине.",
+      "fields": {
+        "distance": "12",
+        "rates": "[{\"name\":\"Полный\",\"price\":\"2200\"},{\"name\":\"Детский\",\"price\":\"900\"}]"
+      },
+      "published": true,
+      "menu": false
+    },
+    {
+      "id": 5,
+      "parent": 2,
+      "slug": "forest",
+      "title": "Мшистый лес",
+      "template": "Trip",
+      "content": "Зелёный ковёр под ногами, деревянные настилы и мост через ручей.",
+      "fields": {
+        "distance": "5",
+        "rates": "[{\"name\":\"Полный\",\"price\":\"2200\"},{\"name\":\"Детский\",\"price\":\"900\"}]"
+      },
+      "published": true,
+      "menu": false
+    },
+    {
+      "id": 6,
+      "parent": 1,
+      "slug": "search",
+      "title": "Поиск",
+      "template": "Find",
+      "content": "",
+      "fields": {},
+      "published": true,
+      "menu": true,
+      "seo": {
+        "noindex": true
+      }
+    },
+    {
+      "id": 7,
+      "parent": 1,
+      "slug": "contact",
+      "title": "Запись",
+      "template": "Contact",
+      "content": "Учебная форма. Используйте только вымышленные данные. Бронирования не создаются.",
+      "fields": {},
+      "published": true,
+      "menu": true
+    },
+    {
+      "id": 8,
+      "parent": 1,
+      "slug": "weekend",
+      "title": "Маршрут недели",
+      "template": "Feature",
+      "content": "",
+      "fields": {},
+      "published": true,
+      "menu": true,
+      "resource": {
+        "type": "symlink",
+        "target": "3"
+      },
+      "mirror_local": true,
+      "seo": {
+        "noindex": true
+      }
+    },
+    {
+      "id": 9,
+      "parent": 1,
+      "slug": "go",
+      "title": "Каталог",
+      "template": "Home",
+      "content": "",
+      "fields": {},
+      "published": true,
+      "menu": false,
+      "resource": {
+        "type": "weblink",
+        "target": "2"
+      },
+      "redirect_status": 301
+    }
+  ],
+  "templates": {
+    "Home": "[[$Header]]<h1>[[*title]]</h1>[[*content]]<div class=\"cards\">[[Resources? &parent=`2` &template=`Trip` &include=`distance` &tpl=`Card` &limit=`2` &paginate=`1`]]</div>[[Blocks? &field=`story`]][[$Footer]]",
+    "Catalog": "[[$Header]][[Breadcrumbs]]<h1>[[*title]]</h1>[[*content]]<div class=\"cards\">[[Resources? &parent=`2` &template=`Trip` &include=`distance` &tpl=`Card` &limit=`2` &paginate=`1`]]</div>[[$Footer]]",
+    "Trip": "[[$Header]][[Breadcrumbs]]<h1>[[*title]]</h1>[[*content]]<p>Длина: [[*distance]] км</p><h2>Билеты</h2>[[Rows? &field=`rates` &tpl=`Price` &sort=`price` &numeric=`1`]]<a href=\"/contact\">Выбрать дату →</a>[[$Footer]]",
+    "Find": "[[$Header]][[Breadcrumbs]]<h1>[[*title]]</h1>[[*content]][[Search]][[$Footer]]",
+    "Contact": "[[$Header]][[Breadcrumbs]]<h1>[[*title]]</h1>[[*content]][[Form? &name=`booking` &async=`1`]][[$Footer]]",
+    "Feature": "[[$Header]][[Breadcrumbs]]<h1>[[*title]]</h1>[[*content]]<a href=\"/walks/shore\">К программе →</a>[[$Footer]]"
+  },
+  "chunks": {
+    "Header": "<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">[[Seo]]<style>\n*{box-sizing:border-box}body{margin:auto;background:#f6f3eb;color:#153f39;max-width:1120px;padding:3vw;font:18px/1.6 system-ui}a{color:inherit;text-underline-offset:.25em}header,footer,header ul,nav{display:flex;gap:1em;align-items:center;justify-content:space-between;flex-wrap:wrap}header{border-bottom:1px solid; padding-bottom:1em}header ul{list-style:none;padding:0;margin:0}header a{text-decoration:none}header strong{letter-spacing:.25em}main{padding:3em 0;min-height:65vh}nav{justify-content:flex-start;font-size:.85em}h1,h2{font:normal clamp(38px,6vw,82px)/1.04 Georgia;max-width:18ch;letter-spacing:-.04em}h2{font-size:2em}p{max-width:60ch}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:1em;margin:2em 0}.card{display:block;color:white;padding:2em;border-radius:20px;min-height:240px;background:radial-gradient(circle at 82% 22%,#ffd292 0 7%,transparent 7.3%),linear-gradient(155deg,transparent 58%,#103d35 59%),linear-gradient(35deg,#336a55 45%,#719386 46%);text-decoration:none}.card:nth-child(even){filter:hue-rotate(-35deg)}.card h2{max-width:9ch;margin:.4em 0}blockquote{margin:2em 0;padding-left:1em;border-left:3px solid #bc6543;font:italic 1.5em Georgia}fieldset{border:0;padding:0}legend{font-size:1.6em}label{display:block;margin:1em 0}input,textarea,button{padding:.8em;font:inherit;border:1px solid;border-radius:8px}label input,label textarea{display:block;width:min(100%,540px)}button{background:#153f39;color:white;cursor:pointer}footer{border-top:1px solid;padding:1em 0}img{max-width:100%}\n</style><body><header><a href=\"/\"><strong>МХИ / 01</strong></a>[[Menu? &parent=`1` &depth=`1`]]</header><main>",
+    "Footer": "</main><footer>МХИ · Пешие выходные <a href=\"/contact\">Задать вопрос →</a></footer></body></html>",
+    "Card": "<a class=\"card\" href=\"[[+url]]\"><small>[[+tv_distance]] км</small><h2>[[+title]]</h2>Подробнее →</a>",
+    "Price": "<p>[[+name]] · [[+price]] ₽</p>"
+  },
+  "variables": {
+    "distance": {
+      "kind": "number",
+      "template": "Trip",
+      "options": [],
+      "fallback": ""
+    },
+    "rates": {
+      "kind": "repeater",
+      "template": "Trip",
+      "options": [
+        "name",
+        "price:number"
+      ],
+      "fallback": ""
+    },
+    "story": {
+      "kind": "blocks",
+      "template": "Home",
+      "options": [],
+      "fallback": ""
+    }
+  },
+  "webforms": {
+    "booking": {
+      "title": "Спросить о датах",
+      "enabled": true,
+      "message": "Спасибо! Учебная заявка принята.",
+      "fields": [
+        {
+          "key": "email",
+          "label": "Электронная почта",
+          "kind": "email",
+          "required": true
+        },
+        {
+          "key": "question",
+          "label": "Какой маршрут интересует?",
+          "kind": "textarea",
+          "required": true
+        }
+      ]
+    }
+  },
+  "crawlers": {
+    "1": {
+      "origin": "https://walks.example",
+      "robots": "User-agent: *\nDisallow: /admin"
+    }
+  }
+}

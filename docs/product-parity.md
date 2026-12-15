@@ -61,6 +61,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Collection views | Filter and sort repeaters and galleries, search their rows and exchange JSON in the editor. | Up to 100 rows per field, without nesting. |
 | Child resource table | Filtering, sorting, paging, batch selection | Full workspace data, not a remote grid |
 | Page blocks | Compose pages with heading, paragraph, quote and library image blocks. | Four fixed block types; no nested layouts or arbitrary HTML. |
+| Walks showcase | Nine resources, contact workflow and HTTP assertions | Educational seed, not a reservation system |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |
