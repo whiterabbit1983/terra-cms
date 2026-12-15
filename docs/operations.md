@@ -404,6 +404,10 @@ Choose **Подсказки расширений** on a document. The administra
 
 Check installed packages and use **Проверить совместный откат**. `rollback_group` accepts `names` of 1–16 active packages with previous manifests. No catalog is required. Review digests and versions; send the same names with the returned `approval` to swap all selected versions, validate the entire active graph and activate it. Previous means the last stored manifest, not necessarily an older version. Imported elements, settings and site data are not reverted.
 
+## Offline release management
+
+Use a dedicated operator-owned directory inaccessible for writes by the service user, e.g. `/opt/terra`. Obtain trusted binaries and SHA-256 pins independently. Run `python3 scripts/release.py /opt/terra stage ./terra-cms v1 --sha256 HASH` then `status` in place of `stage ...`. Stop all nodes, take an offline backup and run `python3 scripts/release.py /opt/terra activate v1 --sha256 HASH --expect none --backup /private/site-01 --stopped`. Subsequent activations require the current label instead of `none`. Point your service at `/opt/terra/current serve` with the original working directory. Rehearse upgrades first. The flag is an operator assertion, not process detection. Inspect startup and HTTP health before reopening. To roll back, restore compatible data, files and configuration before switching to the old slot. `start.sh` remains a development command.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

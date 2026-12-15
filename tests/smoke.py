@@ -1342,6 +1342,33 @@ def backup_check(folder, env):
         run("verify",broken)
         run("rehearse",broken,"--scratch",scratch,fail=True)
         assert not list(scratch.iterdir())
+    if not pg:
+        slots=folder/"releases"
+        slots.mkdir(mode=0o755)
+        def release(*args, fail=False):
+            r=subprocess.run(["python3",ROOT/"scripts/release.py",slots,*args],cwd=folder,
+                             stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env)
+            assert bool(r.returncode)==fail, r.stderr
+            if not fail:
+                return json.loads(r.stdout)
+        candidate=folder/"candidate"
+        def stage(label):
+            candidate.write_text(label)
+            digest=hashlib.sha256(candidate.read_bytes()).hexdigest()
+            release("stage",candidate,label,"--sha256","bad",fail=True)
+            release("stage",candidate,label,"--sha256",digest)
+            release("stage",candidate,label,"--sha256",digest,fail=True)
+            return digest
+        one,two=stage("v1"),stage("v2")
+        def activate(label,digest,expected,fail=False):
+            release("activate",label,"--sha256",digest,"--expect",expected,"--backup","bundle","--stopped",fail=fail)
+        activate("v1",one,"none")
+        activate("v2",two,"none",True)
+        activate("v2",one,"v1",True)
+        assert release("status")["active"]=="v1"
+        activate("v2",two,"v1")
+        activate("v1",one,"v2")
+        assert (slots/"current").read_text()=="v1"
     run("restore","bundle","storage",fail=True)
     if pg:
         run("restore","bundle","existing",fail=True)

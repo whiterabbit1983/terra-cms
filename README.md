@@ -113,6 +113,7 @@ The tree also supports filtering, copying, moving, sibling ordering and trash. A
 - **Document event vetoes.** Validate changes, address moves and scheduling with extension hooks.
 - **Extension editor suggestions.** Review field suggestions from enabled extensions before applying them in the editor.
 - **Group rollback.** Review and activate previous versions of several packages atomically.
+- **Offline release management.** Stage verified executable builds and switch the active release atomically.
 - **Categories.** Use **Категории** to create, move and rename nested categories. Assign elements in their editor. Search matches parent names too. Save all to publish the tree.
 - **Search** (Ctrl/Cmd+K) finds pages by ID, title, alias, body and fields, including unsaved edits. Administrators can also search element names, categories and source. Type a category in the element editor or select an existing one.
 - **Групповые действия** (Bulk actions) works on a saved workspace. Select pages to publish or unpublish, or move, trash and restore branches. Moving a branch preserves its internal tree. Restoring a branch also restores previously deleted descendants. Confirmation applies the operation immediately, in one revision.
