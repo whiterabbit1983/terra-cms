@@ -808,6 +808,20 @@ async function openTool(tool, title) {
       img.loading = "lazy";
       r.prepend(img);
       button(r, "Адрес", () => prompt("Путь к файлу", url));
+      if (file.webp?.length)
+        button(r, "Адаптивный HTML", () => {
+          const srcset = file.webp
+            .map((w) => url + "/webp/" + w + " " + w + "w")
+            .join(", ");
+          prompt(
+            "Код для шаблона или чанка. Заполните alt и уточните sizes.",
+            '<picture><source type="image/webp" srcset="' +
+              srcset +
+              '" sizes="100vw"><img loading="lazy" src="' +
+              url +
+              '" alt=""></picture>',
+          );
+        });
       if (file.x >= 0)
         for (const [kind, title] of [
           ["wide", "Широкий"],

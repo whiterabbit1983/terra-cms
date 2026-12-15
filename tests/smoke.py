@@ -867,12 +867,17 @@ def run(root):
     assert root.post(BASE+"/admin/action",json=crop | {"x":101}).status_code==422
     assert root.post(BASE+"/admin/action",json=crop).ok
     assert action(root,"media")[0]["x"]==75
+    assert action(root,"media")[0]["webp"]==[1]
+    converted=requests.get(media_url+"/webp/1")
+    assert converted.headers["Content-Type"]=="image/webp" and converted.content[8:12]==b"WEBP"
+    assert requests.get(media_url+"/webp/480").status_code==404
     for kind in ("wide","square","banner"):
         assert requests.get(media_url+"/crop/"+kind).content.startswith(b"\x89PNG")
     assert requests.get(media_url).content==base64.b64decode(image)
     action(root, "delete", id=image_id)
     assert requests.get(media_url+"/crop/wide").status_code==404
     assert requests.get(media_url+"/crop/banner").status_code==404
+    assert requests.get(media_url+"/webp/1").status_code==404
     assert requests.get(media_url).status_code == 404
     assert requests.get(media_url + "/thumb").status_code == 404
     extras(root, editor)

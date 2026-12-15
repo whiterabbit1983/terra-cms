@@ -42,6 +42,7 @@ impl Store {
         .execute(&pool)
         .await?;
         let binary = if sqlite { "BLOB" } else { "BYTEA" };
+        query(&format!("CREATE TABLE IF NOT EXISTS media_webp(id BIGINT NOT NULL REFERENCES media(id) ON DELETE CASCADE,width BIGINT NOT NULL,bytes {binary} NOT NULL,PRIMARY KEY(id,width))")).execute(&pool).await?;
         query(&format!("CREATE TABLE IF NOT EXISTS named_crops(id BIGINT NOT NULL REFERENCES media(id) ON DELETE CASCADE,name TEXT NOT NULL,bytes {binary} NOT NULL,PRIMARY KEY(id,name))")).execute(&pool).await?;
         query(&format!("CREATE TABLE IF NOT EXISTS image_crops(id BIGINT PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,x BIGINT NOT NULL,y BIGINT NOT NULL,square {binary} NOT NULL,wide {binary} NOT NULL)")).execute(&pool).await?;
         crate::diagnostics::init(&pool).await?;
@@ -121,13 +122,21 @@ impl Store {
     }
 
     pub async fn media(&self) -> Result<Vec<Value>> {
+        let mut widths = std::collections::HashMap::<i64, Vec<i64>>::new();
+        for (id, width) in
+            query_as::<_, (i64, i64)>("SELECT id,width FROM media_webp ORDER BY width")
+                .fetch_all(&self.0)
+                .await?
+        {
+            widths.entry(id).or_default().push(width)
+        }
         Ok(query_as::<_, (i64, String, i64,i64,i64)>(
             "SELECT m.id,m.name,CAST(length(m.bytes) AS BIGINT),COALESCE(c.x,-1),COALESCE(c.y,-1) FROM media m LEFT JOIN image_crops c ON c.id=m.id ORDER BY m.id DESC",
         )
         .fetch_all(&self.0)
         .await?
         .into_iter()
-        .map(|(id, name, size,x,y)| json!({"id":id,"name":name,"size":size,"x":x,"y":y}))
+        .map(|(id, name, size,x,y)| json!({"id":id,"name":name,"size":size,"x":x,"y":y,"webp":widths.get(&id)}))
         .collect())
     }
 
@@ -136,20 +145,27 @@ impl Store {
         actor: &str,
         name: &str,
         mime: &str,
-        data: &[u8],
-        thumb: &[u8],
+        upload: crate::thumbnails::Upload,
     ) -> Result<i64> {
         let mut tx = self.0.begin().await?;
         let id: i64 =
             query_scalar("INSERT INTO media(name,mime,bytes) VALUES($1,$2,$3) RETURNING id")
                 .bind(name)
                 .bind(mime)
-                .bind(data)
+                .bind(upload.bytes)
                 .fetch_one(&mut *tx)
                 .await?;
+        for (width, bytes) in upload.webp {
+            query("INSERT INTO media_webp(id,width,bytes) VALUES($1,$2,$3)")
+                .bind(id)
+                .bind(i64::from(width))
+                .bind(bytes)
+                .execute(&mut *tx)
+                .await?;
+        }
         query("INSERT INTO thumbnails(id,bytes) VALUES($1,$2)")
             .bind(id)
-            .bind(thumb)
+            .bind(upload.thumb)
             .execute(&mut *tx)
             .await?;
         crate::audit::record(&mut tx, actor, "media.upload", &format!("#{id} {name}"), 0).await?;
@@ -171,6 +187,10 @@ impl Store {
             .fetch_optional(&mut *tx)
             .await?;
         if let Some(ref name) = name {
+            query("DELETE FROM media_webp WHERE id=$1")
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
             query("DELETE FROM named_crops WHERE id=$1")
                 .bind(id)
                 .execute(&mut *tx)

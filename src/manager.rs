@@ -124,14 +124,14 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
             let Some(mime) = image_type(&bytes) else {
                 return (StatusCode::BAD_REQUEST, "Только PNG, JPEG, GIF, WebP").into_response();
             };
-            let Some((thumb, bytes)) = crate::thumbnails::prepare(bytes).await else {
+            let Some(upload) = crate::thumbnails::prepare(bytes).await else {
                 return (
                     StatusCode::UNPROCESSABLE_ENTITY,
                     "Повреждённое или слишком большое изображение",
                 )
                     .into_response();
             };
-            db().upload(&u.name, &name, mime, &bytes, &thumb)
+            db().upload(&u.name, &name, mime, upload)
                 .await
                 .map(|n| json!(n))
         }
@@ -214,7 +214,28 @@ async fn variant(Path((id, kind)): Path<(i64, String)>) -> Response {
         Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
+async fn webp(Path((id, width)): Path<(i64, i64)>) -> Response {
+    match sqlx::query_scalar::<_, Vec<u8>>("SELECT bytes FROM media_webp WHERE id=$1 AND width=$2")
+        .bind(id)
+        .bind(width)
+        .fetch_optional(&db().0)
+        .await
+    {
+        Ok(Some(bytes)) => (
+            [
+                ("content-type", "image/webp"),
+                ("x-content-type-options", "nosniff"),
+                ("cache-control", "no-cache"),
+            ],
+            bytes,
+        )
+            .into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
 pub fn routes(r: &mut Router) {
+    r.get("/media/{id}/webp/{width}", webp);
     r.get("/media/{id}/crop/{kind}", variant);
     r.get("/media/{id}/thumb", thumbnail);
     r.post("/admin/action", action);
