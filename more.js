@@ -312,7 +312,28 @@ async function packageTools(reload) {
         });
     }
   });
-  for (const pkg of await request("list")) {
+  const installed = await request("list"),
+    selected = new Set();
+  if (installed.some((p) => p.previous && p.enabled))
+    button(list, "Проверить совместный откат", async () => {
+      const names = [...selected];
+      if (!names.length) throw Error("Отметьте пакеты для отката.");
+      const { plan, approval } = await request("rollback_group", { names });
+      if (
+        !confirm(
+          "Вернуть и активировать предыдущие версии?\n" +
+            plan
+              .map(
+                (p) => p.name + " " + p.from + " → " + p.to + " · " + p.digest,
+              )
+              .join("\n"),
+        )
+      )
+        return;
+      await request("rollback_group", { names, approval });
+      await reload();
+    });
+  for (const pkg of installed) {
     const r = row(
       pkg.name +
         " " +
@@ -350,6 +371,14 @@ async function packageTools(reload) {
         });
         button(options, "Отмена", reload);
       });
+    if (pkg.previous && pkg.enabled) {
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.setAttribute("aria-label", "Совместный откат " + pkg.name);
+      cb.onchange = () =>
+        cb.checked ? selected.add(pkg.name) : selected.delete(pkg.name);
+      r.prepend(cb);
+    }
     if (pkg.previous)
       button(r, "Откатить на " + pkg.previous, async () => {
         if (

@@ -400,6 +400,10 @@ Subscribe to `update`, `move_resource` and `schedule` as described in [extension
 
 Choose **Подсказки расширений** on a document. The administrator explicitly shares the unsaved title and text with enabled `editor` guests. Results appear as plain text with per-item Apply buttons. Applying changes the buffer only. No package scripts, arbitrary controls or direct persistence.
 
+## Group rollback
+
+Check installed packages and use **Проверить совместный откат**. `rollback_group` accepts `names` of 1–16 active packages with previous manifests. No catalog is required. Review digests and versions; send the same names with the returned `approval` to swap all selected versions, validate the entire active graph and activate it. Previous means the last stored manifest, not necessarily an older version. Imported elements, settings and site data are not reverted.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

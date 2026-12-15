@@ -86,7 +86,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Extension element bundles | Review and install templates, chunks and public settings from a package. | No replacement of existing elements or automatic uninstall |
 | Extension report forms | Give administrator reports typed input controls with server-side validation. | Transient report parameters; no arbitrary database writes |
 | Multiple repositories | Browse up to four independently signed extension feeds in one catalog. | No fallback to unsigned sources or automatic rotation |
-| Coordinated upgrades | Upgrade selected active packages and their dependencies in one reviewed transaction. | Manual version selection; rollback remains per package |
+| Coordinated upgrades | Upgrade selected active packages and their dependencies in one reviewed transaction. | Manual version selection; one previous manifest per package |
 | Resource permission matrix | Narrow role grants by resource subtree with inherited action denials. | Resource branches only; not a universal object ACL |
 | Role-required MFA | Require TOTP enrollment and verification for selected manager roles. | Operator-defined policy; no automatic role provisioning |
 | Scheduled backups | Schedule verified backups with a Linux timer and a shared file-write lock. | External timer; no remote snapshot orchestration or pruning |
@@ -100,6 +100,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Document model handlers | Attach a sandboxed renderer to a document model. | Custom content rendering, not custom storage or routing |
 | Document event vetoes | Validate changes, address moves and scheduling with extension hooks. | Pre-commit checks, not asynchronous notifications |
 | Extension editor suggestions | Review field suggestions from enabled extensions before applying them in the editor. | Administrator-only; two supported fields |
+| Group rollback | Review and activate previous versions of several packages atomically. | One retained version; operator selects the group |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |
@@ -122,5 +123,5 @@ Reproduce the public behavior checks with [the HTTP suite](operations.md#verific
 - **Manager customization:** allow repositioning core controls and adding custom dashboard widgets.
 - **Access:** configurable account security policies beyond required TOTP.
 - **Media:** server-side object moves and configurable crop presets.
-- **Extensions:** automate signing-key rotation and coordinated rollback; upgrade selection remains manual.
+- **Extensions:** automate signing-key rotation and maintain longer rollback history; upgrade selection remains manual.
 - **Operations:** audit export and configurable retention; automated off-host replication and full application recovery checks.

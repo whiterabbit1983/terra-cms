@@ -6,11 +6,16 @@ pub(super) async fn run(
     actor: &str,
     digests: Vec<String>,
     approval: Option<String>,
+    rollback: bool,
 ) -> Result<Value> {
     if !(1..=16).contains(&digests.len()) {
         return Err("Выберите от 1 до 16 обновлений.");
     }
-    let mut catalog: BTreeMap<_, _> = catalog::scan().await?.into_iter().collect();
+    let mut catalog: BTreeMap<_, _> = if rollback {
+        BTreeMap::new()
+    } else {
+        catalog::scan().await?.into_iter().collect()
+    };
     let _guard = UPDATE.lock().await;
     let mut tx = db().0.begin().await.map_err(|_| "Storage error")?;
     let records =
@@ -25,21 +30,38 @@ pub(super) async fn run(
     }
     let mut selected = BTreeSet::new();
     let mut plan = vec![];
-    for digest in digests {
-        let pkg = catalog
-            .remove(&digest)
-            .ok_or("Каталог изменился или выбран дубликат.")?;
+    for key in digests {
+        let (digest, pkg) = if rollback {
+            let raw =
+                query_scalar::<_, String>("SELECT manifest FROM previous_packages WHERE name=$1")
+                    .bind(&key)
+                    .fetch_one(&mut *tx)
+                    .await
+                    .map_err(|_| "Нет предыдущей версии.")?;
+            let pkg = decode(&raw)?;
+            if pkg.name != key {
+                return Err("Invalid backup manifest");
+            }
+            (crate::store::digest(&raw), pkg)
+        } else {
+            let pkg = catalog
+                .remove(&key)
+                .ok_or("Каталог изменился или выбран дубликат.")?;
+            (key, pkg)
+        };
         let name = pkg.name.clone();
         let (version, _) = previous
             .get(&name)
             .ok_or("Пакет должен быть установлен и включён.")?;
         if !selected.insert(name.clone())
-            || !semver::Version::parse(&pkg.version)
-                .unwrap()
-                .cmp_precedence(
-                    &semver::Version::parse(version).map_err(|_| "Invalid installed version")?,
-                )
-                .is_gt()
+            || !rollback
+                && !semver::Version::parse(&pkg.version)
+                    .unwrap()
+                    .cmp_precedence(
+                        &semver::Version::parse(version)
+                            .map_err(|_| "Invalid installed version")?,
+                    )
+                    .is_gt()
         {
             return Err("Выберите по одной новой версии каждого пакета.");
         }
@@ -67,7 +89,7 @@ pub(super) async fn run(
             return Err("Циклическая зависимость.");
         }
     }
-    let token = crate::store::digest(&json!([previous, plan]).to_string());
+    let token = crate::store::digest(&json!([rollback, previous, plan]).to_string());
     let Some(approval) = approval else {
         tx.rollback().await.map_err(|_| "Storage error")?;
         return Ok(json!({"plan":plan,"approval":token}));
@@ -81,9 +103,19 @@ pub(super) async fn run(
             item["name"].as_str().unwrap(),
             item["to"].as_str().unwrap()
         );
-        crate::audit::record(&mut tx, actor, "package.upgrade", &target, 0)
-            .await
-            .map_err(|_| "Audit error")?;
+        crate::audit::record(
+            &mut tx,
+            actor,
+            if rollback {
+                "package.rollback_group"
+            } else {
+                "package.upgrade"
+            },
+            &target,
+            0,
+        )
+        .await
+        .map_err(|_| "Audit error")?;
     }
     crate::replica::bump(&mut tx)
         .await

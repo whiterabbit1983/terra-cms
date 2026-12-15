@@ -622,6 +622,14 @@ def extras(root, editor):
         assert root.post(packages,json=dict(action="upgrade",digests=pair,approval="stale")).status_code==422
         package("upgrade",digests=pair,approval=review["approval"])
         assert [p["version"] for p in package("list") if p["enabled"]]==["1.0.0","1.1.0"]
+        names=["Stamp","Bridge"]
+        undo=package("rollback_group",names=names)
+        assert [p["to"] for p in undo["plan"]]==["1.0.0","0.9.0"]
+        assert root.post(packages,json=dict(action="rollback_group",names=names,approval=review["approval"])).status_code==422
+        assert root.post(packages,json=dict(action="rollback_group",names=["Bridge","Bridge"])).status_code==422
+        package("rollback_group",names=names,approval=undo["approval"])
+        assert [p["version"] for p in package("list") if p["enabled"]]==["0.9.0","1.0.0"]
+        assert root.post(packages,json=dict(action="rollback_group",names=names,approval=undo["approval"])).status_code==422
         for name in ("Bridge","Stamp"):
             package("remove",name=name)
         bundle=next(p for p in available if p["name"]=="Bundle")

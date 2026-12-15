@@ -459,6 +459,10 @@ pub async fn load() -> Result<()> {
 pub enum Command {
     List,
     Catalog,
+    RollbackGroup {
+        names: Vec<String>,
+        approval: Option<String>,
+    },
     Upgrade {
         digests: Vec<String>,
         approval: Option<String>,
@@ -524,7 +528,10 @@ async fn update(cmd: Command, actor: &str) -> Result<Value> {
     let cmd = match cmd {
         Command::List => return installed().await,
         Command::Upgrade { digests, approval } => {
-            return upgrade::run(actor, digests, approval).await;
+            return upgrade::run(actor, digests, approval, false).await;
+        }
+        Command::RollbackGroup { names, approval } => {
+            return upgrade::run(actor, names, approval, true).await;
         }
         Command::Catalog => return catalog::list().await,
         Command::Resolve { digest, approval } => {
