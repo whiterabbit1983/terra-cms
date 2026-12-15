@@ -298,6 +298,59 @@ async fn write_resources(s: Session, req: site::resources::Request, manager: boo
 async fn commit(u: &User, old: &Site, next: Site, return_site: bool) -> Response {
     commit_with_draft(u, old, next, return_site, None).await
 }
+async fn prepare_commit(u: &User, old: &Site, next: &mut Site) -> Result<(), Response> {
+    if let Err(msg) = next.validate_change(old) {
+        return Err((StatusCode::UNPROCESSABLE_ENTITY, msg).into_response());
+    }
+    if !u.admin() && !old.permits(next, &u.role) {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Нет прав на изменение этой группы ресурсов",
+        )
+            .into_response());
+    }
+    if !u.admin()
+        && let Err(msg) = old.check_forms(next, &u.role)
+    {
+        return Err((StatusCode::UNPROCESSABLE_ENTITY, msg).into_response());
+    }
+    if old.version != next.version {
+        return Err((
+            StatusCode::CONFLICT,
+            "Сайт изменён в другой вкладке. Обновите страницу.",
+        )
+            .into_response());
+    }
+    if let Err(msg) = next.bindings(None).await {
+        diagnostics::report("elements", 0, old.version, msg).await;
+        return Err((StatusCode::UNPROCESSABLE_ENTITY, msg).into_response());
+    }
+    next.version += 1;
+    if let Err(msg) = old
+        .events(next)
+        .and_then(|_| packages::validate_lazy("save", || serde_json::to_string(next).unwrap()))
+    {
+        return Err((StatusCode::UNPROCESSABLE_ENTITY, msg).into_response());
+    }
+
+    Ok(())
+}
+
+async fn preflight(s: Session, Json(mut proposed): Json<Site>) -> Response {
+    let _guard = SAVE.lock().await;
+    let Some(u) = user(&s).await.filter(User::admin) else {
+        return StatusCode::FORBIDDEN.into_response();
+    };
+    let old = site();
+    if let Err(response) = prepare_commit(&u, &old, &mut proposed).await {
+        return response;
+    }
+    let changes = old.audit_changes(&proposed);
+    let count = changes.len();
+    let routes = proposed.link_audit();
+    ([("cache-control","no-store")],Json(serde_json::json!({"version":old.version,"count":count,"changes":changes.into_iter().take(200).collect::<Vec<_>>(),"routes":routes["routes"]}))).into_response()
+}
+
 async fn commit_with_draft(
     u: &User,
     old: &Site,
@@ -305,38 +358,8 @@ async fn commit_with_draft(
     return_site: bool,
     draft: Option<u32>,
 ) -> Response {
-    if let Err(msg) = next.validate_change(old) {
-        return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response();
-    }
-    if !u.admin() && !old.permits(&next, &u.role) {
-        return (
-            StatusCode::FORBIDDEN,
-            "Нет прав на изменение этой группы ресурсов",
-        )
-            .into_response();
-    }
-    if !u.admin()
-        && let Err(msg) = old.check_forms(&next, &u.role)
-    {
-        return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response();
-    }
-    if old.version != next.version {
-        return (
-            StatusCode::CONFLICT,
-            "Сайт изменён в другой вкладке. Обновите страницу.",
-        )
-            .into_response();
-    }
-    if let Err(msg) = next.bindings(None).await {
-        diagnostics::report("elements", 0, old.version, msg).await;
-        return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response();
-    }
-    next.version += 1;
-    if let Err(msg) = old
-        .events(&next)
-        .and_then(|_| packages::validate_lazy("save", || serde_json::to_string(&next).unwrap()))
-    {
-        return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response();
+    if let Err(response) = prepare_commit(u, old, &mut next).await {
+        return response;
     }
     if db().save(old, &mut next, &u.name, draft).await.is_err() {
         diagnostics::report("storage", 0, old.version, "Не удалось записать сайт").await;
@@ -642,6 +665,8 @@ fn web(r: &mut Router) {
         .middleware(LimitBody::megabytes(2));
     r.post("/admin/drafts", drafts::manage)
         .middleware(LimitBody::megabytes(2));
+    r.post("/admin/preflight", preflight)
+        .middleware(LimitBody::megabytes(16));
     r.post("/admin/site", save)
         .middleware(LimitBody::megabytes(16));
     r.post("/admin/resources", save_resources)

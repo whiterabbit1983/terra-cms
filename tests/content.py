@@ -87,4 +87,23 @@ with tempfile.TemporaryDirectory() as work:
         routes = action("link_audit")
         assert [2, "/about", True] in routes["routes"]
         assert routes["version"] == version
+        snapshot = owner.get(base + "/admin/site", timeout=10).json()
+
+        def verify(status):
+            r = owner.post(base + "/admin/preflight", json=snapshot, timeout=10)
+            assert r.status_code == status, r.text
+            if status == 200:
+                return r.json()
+
+        assert verify(200)["count"] == 0
+        snapshot["pages"][1]["content"] = "Preflight only"
+        assert verify(200)["count"] > 0
+        assert (
+            get()["version"] == version and get()["page"]["content"] != "Preflight only"
+        )
+        snapshot["version"] -= 1
+        verify(409)
+        snapshot["version"] = version
+        snapshot["pages"][1]["title"] = ""
+        verify(422)
     print("Content tools OK")

@@ -540,6 +540,10 @@ Administrator **Зависимости** searches keys such as chunks:Footer. Sw
 
 In a clean administrator workspace run **Проверка ссылок**. The server computes current resource paths and anonymous availability. The browser checks root-relative Markdown links, quoted href values and literal resource ID tags in templates and chunks. Document links use their own domain; shared markup uses the primary domain. Check redirects and intentional restrictions manually. No outbound requests or external crawling.
 
+## Pre-publication checks
+
+**Перед публикацией** sends the proposed site to /admin/preflight for revision, form-independent site validation, binding and pre-commit guest checks. It lists up to 200 proposed audit items, plus static warnings about anonymous links, absent chunks and media. No revision, delivery, scheduled work or public state update is created. Diagnostics may record binding errors. Results are not a lock or approval: actual save checks again.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

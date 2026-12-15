@@ -281,6 +281,49 @@ async function linksPanel() {
       button(r, "Открыть", () => openPage(+source.slice(6)));
   }
 }
+async function preflightPanel() {
+  const s = structuredClone(site);
+  row("Проверяем рабочую область…");
+  const report = JSON.parse(await api("preflight", s));
+  const files = await action("media");
+  if (!panel.open || $("#panel h2").textContent !== "Перед публикацией") return;
+  list.replaceChildren();
+  const { unused, graph } = inventory(s, files);
+  const notes = brokenLinks(s, report);
+  const known = new Set(files.map((f) => "media:" + f.id));
+  const missing = [];
+  for (const [key, links] of graph)
+    for (const edge of links) {
+      if (
+        (edge.startsWith("chunks:") &&
+          !Object.hasOwn(s.chunks, edge.slice(7))) ||
+        (edge.startsWith("media:") && !known.has(edge))
+      )
+        missing.push(key + " → " + edge);
+    }
+  row(
+    "Проверки сохранения пройдены · версия " +
+      report.version +
+      ". Изменений в журнале: " +
+      report.count +
+      ". Ничего не сохранено.",
+  );
+  row(
+    "Нет ссылок на элементы: " +
+      unused.length +
+      ". Недоступные внутренние ссылки: " +
+      notes.length +
+      ". Не найдены чанки или изображения: " +
+      missing.length +
+      ".",
+  );
+  row(
+    "Результат относится к отправленной копии. Проверьте предпросмотр и расписание отдельно.",
+  );
+  for (const m of missing.slice(0, 100)) row(m);
+  for (const [key, path] of notes.slice(0, 100)) row(key + " → " + path);
+  for (const [kind, target] of report.changes) row(kind + " · " + target);
+}
 function csvPanel() {
   if (dirty) {
     row("Сохраните изменения перед обменом.");
