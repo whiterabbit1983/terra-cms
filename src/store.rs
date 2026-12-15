@@ -42,6 +42,7 @@ impl Store {
         .execute(&pool)
         .await?;
         crate::diagnostics::init(&pool).await?;
+        crate::recovery::init(&pool).await?;
         crate::jobs::init(&pool).await?;
         crate::drafts::init(&pool).await?;
         crate::sessions::init(&pool).await?;
@@ -97,6 +98,7 @@ impl Store {
     }
 
     pub async fn revoke(&self, actor: &str, name: &str) -> Result<u64> {
+        let _guard = crate::recovery::LOCK.lock().await;
         let mut tx = self.0.begin().await?;
         let n = query("DELETE FROM accounts WHERE name=$1")
             .bind(name)
@@ -104,6 +106,7 @@ impl Store {
             .await?
             .rows_affected();
         if n > 0 {
+            crate::recovery::invalidate(&mut tx, crate::sessions::MANAGER, name, true).await?;
             crate::sessions::clear(&mut tx, crate::sessions::MANAGER, name).await?;
             crate::audit::record(&mut tx, actor, "manager.revoke", name, 0).await?;
         }

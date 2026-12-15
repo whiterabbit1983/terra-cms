@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import requests
+import mailbox_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 with socket.socket() as sock:
@@ -662,6 +663,54 @@ def run(root):
     assert editor.get(url).status_code == 401
 
 
+def recovery(root, sink):
+    url = BASE + "/account/recovery"
+
+    def csrf(client):
+        html = client.get(url).text
+        client.headers.update({"X-CSRF-TOKEN":re.search(r'"X-CSRF-TOKEN": "([^"]+)"',html)[1]})
+
+    guest = requests.Session()
+    csrf(guest)
+    assert guest.post(url,json=dict(action="request",kind="manager",name="root")).status_code == 400
+    for kind in ("manager","visitor"):
+        contact = dict(kind=kind, name="mailtest", email=kind+"@example.test")
+        if kind=="manager":
+            password = action(root,"create",name="mailtest",role="viewer")["key"]
+            owner = login(password)
+        else:
+            password = root.post(BASE + "/admin/visitors", json=dict(action="create",name="mailtest",groups=[])).json()["key"]
+            owner = requests.Session()
+            csrf(owner)
+            assert owner.post(BASE+"/account/login", json=dict(name="mailtest",password=password)).ok
+        csrf(owner)
+        bind = dict(contact, action="bind",password=password)
+        assert guest.post(url,json=bind).status_code == 403
+        assert owner.post(url,json=bind | {"password":"wrong"}).status_code == 400
+        assert owner.post(url,json=bind).ok
+        verify = mailbox_fixture.code(sink,contact["email"])
+        assert owner.post(url,json=bind).status_code == 429
+        assert owner.post(url,json=dict(contact,action="verify",code=verify)).ok
+        assert guest.post(url,json=dict(contact,action="request",name="nonexistent")).status_code == 202
+        assert guest.post(url,json=dict(contact,action="request")).status_code == 202
+        code = mailbox_fixture.code(sink,contact["email"])
+        assert guest.post(url,json=dict(contact,action="reset",code=verify)).status_code == 400
+        reset = dict(contact,action="reset",code=code)
+        response = guest.post(url,json=reset)
+        assert response.ok and "no-store" in response.headers["Cache-Control"]
+        key = response.json()["key"]
+        assert key!=password and guest.post(url,json=reset).status_code == 400
+        if kind=="manager":
+            assert owner.get(BASE + "/admin/site").status_code == 401
+            assert login(key).get(BASE + "/admin/site").ok
+            action(root,"revoke",name="mailtest")
+        else:
+            assert "mailtest" not in owner.get(BASE + "/account").text
+            assert owner.post(BASE+"/account/login",json=dict(name="mailtest",password=key)).ok
+            assert root.post(BASE+"/admin/visitors",json=dict(action="revoke",name="mailtest")).ok
+    assert sink.messages.empty()
+
+
 def main():
     subprocess.run(["cargo", "build", "--locked"], cwd=ROOT, check=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -673,6 +722,7 @@ def main():
         mount.mkdir()
         (mount / "test.txt").write_text("mount")
         env = os.environ.copy()
+        sink = mailbox_fixture.start(env)
         catalog = folder / "catalog"
         catalog.mkdir()
         if os.getenv("TERRA_TEST_WASM"):
@@ -713,6 +763,7 @@ def main():
                     root = login((folder / "storage/admin.key").read_text().strip())
                     import_check(root, folder)
                     run(root)
+                    recovery(root,sink)
                     jobs = BASE + "/admin/jobs"
                     later = root.post(jobs,json=dict(action="schedule",kind="clear",due=int(time.time())+600,period=3600)).json()["id"]
                 else:
@@ -730,6 +781,8 @@ def main():
             finally:
                 proc.terminate()
                 proc.wait(timeout=10)
+        sink.shutdown()
+        sink.server_close()
     print("Terra HTTP smoke OK")
 
 

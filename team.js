@@ -10,6 +10,11 @@ function showPassword(key, message) {
   input.select();
 }
 function passwordTools() {
+  if (__MAIL_ENABLED__)
+    list.insertAdjacentHTML(
+      "beforeend",
+      '<a href="/account/recovery?manager&bind" target="_blank" rel="noopener">Подтвердить почту для восстановления пароля</a>',
+    );
   const r = row(
     "Сохраните изменения перед сменой пароля. Все входы в панель будут завершены.",
   );

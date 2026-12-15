@@ -63,6 +63,7 @@ pub fn screen(
             if visitor.is_some() { "logout" } else { "login" },
         )
         .replace("__REGISTER__",if register {r#"<details><summary>Подать заявку на регистрацию</summary><form id="signup"><label>Имя: от трёх букв или цифр, допускаются - и _<input name="name" required minlength="3" maxlength="96" autocomplete="off"></label><button>Подать заявку</button><p role="alert"></p></form></details>"#}else{""})
+        .replace("__MAIL__",if !crate::recovery::configured(){""}else if visitor.is_some(){r#"<p><a href="/account/recovery?bind">Подтвердить почту</a></p>"#}else{r#"<p><a href="/account/recovery">Забыли пароль?</a></p>"#})
         .replace("__HEADING__", heading)
         .replace("__BODY__", &body);
     (
@@ -131,6 +132,7 @@ enum Command {
 }
 
 async fn execute(cmd: Command, actor: &str) -> sqlx::Result<Value> {
+    let _guard = crate::recovery::LOCK.lock().await;
     let mut tx = db().0.begin().await?;
     let (action, target) = match &cmd {
         Command::List => ("", "".to_owned()),
@@ -177,6 +179,7 @@ async fn execute(cmd: Command, actor: &str) -> sqlx::Result<Value> {
             Ok(json!(result.rows_affected()))
         }
         Command::Revoke { name } => {
+            crate::recovery::invalidate(pool, VISITOR, &name, true).await?;
             sessions::clear(pool, VISITOR, &name).await?;
             let result = query("DELETE FROM visitors WHERE name=$1")
                 .bind(name)

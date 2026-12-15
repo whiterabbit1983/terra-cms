@@ -99,6 +99,10 @@ async fn prune() -> Result<String> {
         .execute(&mut *tx)
         .await?
         .rows_affected();
+    query("DELETE FROM mail_codes WHERE issued<=$1")
+        .bind(now - 900)
+        .execute(&mut *tx)
+        .await?;
     let drafts = query("DELETE FROM autosaves WHERE updated<=$1")
         .bind(now - crate::drafts::TTL)
         .execute(&mut *tx)

@@ -8,6 +8,7 @@ mod jobs;
 mod manager;
 mod packages;
 mod passwords;
+mod recovery;
 mod registration;
 mod render;
 mod sessions;
@@ -99,9 +100,24 @@ async fn admin(s: Session) -> Response {
             .replace("__TOOLS__", include_str!("../tools.js"))
             .replace("__OWNER__", if u.name == "root" { "true" } else { "false" })
             .replace("__FILE_SOURCES__", &files::visible(&u.role).to_string())
+            .replace(
+                "__MAIL_ENABLED__",
+                if recovery::configured() {
+                    "true"
+                } else {
+                    "false"
+                },
+            )
             .replace("__ROLE__", &u.role)
     } else {
-        include_str!("../login.html").to_string()
+        include_str!("../login.html").replace(
+            "__MAIL__",
+            if recovery::configured() {
+                r#"<a href="/account/recovery?manager">Забыли пароль?</a>"#
+            } else {
+                ""
+            },
+        )
     };
     (
         [("cache-control", "no-store"), ("x-frame-options", "DENY")],
@@ -458,6 +474,7 @@ fn web(r: &mut Router) {
     visitors::routes(r);
     passwords::routes(r);
     registration::routes(r);
+    recovery::routes(r);
     downloads::routes(r);
     r.post("/admin/packages", packages::manage);
     r.post("/admin/files", files::manage);
@@ -489,6 +506,7 @@ fn main() -> ExitCode {
     runtime
         .block_on(packages::load())
         .expect("Ошибка загрузки пакетов");
+    recovery::configure();
     files::init();
     SITE.set(RwLock::new(Arc::new(initial))).ok().unwrap();
     if std::env::args().nth(1).is_none_or(|cmd| cmd == "serve")

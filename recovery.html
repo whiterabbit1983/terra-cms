@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Почта и доступ · Terra</title>
+  <style>
+    body {
+      background: #eef2ec;
+      color: #183d33;
+      font: 16px/1.5 system-ui;
+      margin: 0;
+      padding: 16px;
+    }
+    main {
+      max-width: 430px;
+      margin: 6vh auto;
+      background: white;
+      border-radius: 20px;
+      padding: 26px;
+    }
+    input,
+    button,
+    select {
+      box-sizing: border-box;
+      font: inherit;
+      width: 100%;
+      margin: 4px 0 14px;
+      padding: 10px;
+      border: 1px solid #ccd6cf;
+      border-radius: 9px;
+    }
+    button {
+      background: #15584c;
+      color: white;
+      cursor: pointer;
+    }
+    a {
+      color: inherit;
+    }
+  </style>
+  <main>
+    <small>◩　TERRA</small>
+    <h1>Почта и доступ</h1>
+    <form>
+      <label
+        >Действие<select id="mode">
+          <option value="request">Восстановить пароль</option>
+          <option value="bind">Подтвердить адрес почты</option>
+        </select></label
+      >
+      <label
+        >Учётная запись<select name="kind">
+          <option value="visitor">Посетитель</option>
+          <option value="manager">Сотрудник</option>
+        </select></label
+      >
+      <label>Имя<input name="name" required autocomplete="username" /></label>
+      <label
+        >Электронная почта<input
+          type="email"
+          name="email"
+          required
+          autocomplete="email"
+      /></label>
+      <label hidden
+        >Текущий пароль<input
+          name="password"
+          type="password"
+          autocomplete="current-password"
+      /></label>
+      <label hidden
+        >Код из письма<input name="code" autocomplete="one-time-code"
+      /></label>
+      <button>Отправить код</button>
+    </form>
+    <p role="status"></p>
+    <a href="/account">Личный кабинет</a> · <a href="/admin">Панель</a>
+  </main>
+  <script>
+    const form = document.querySelector("form"),
+      statusLine = document.querySelector("[role=status]"),
+      mode = document.querySelector("#mode"),
+      button = form.querySelector("button"),
+      password = form.elements.password,
+      code = form.elements.code;
+    const options = new URLSearchParams(location.search);
+    if (options.has("manager")) form.elements.kind.value = "manager";
+    if (options.has("bind")) mode.value = "bind";
+    function setup() {
+      password.parentElement.hidden = mode.value !== "bind";
+      password.required = mode.value === "bind";
+      statusLine.textContent =
+        mode.value === "bind"
+          ? "Сначала войдите в нужную учётную запись. Подтвердите новый адрес кодом из письма."
+          : "Используйте ранее подтверждённую почту. Для владельца сайта восстановление через почту недоступно.";
+    }
+    mode.onchange = setup;
+    setup();
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      button.disabled = true;
+      try {
+        const action = code.required
+          ? mode.value === "bind"
+            ? "verify"
+            : "reset"
+          : mode.value;
+        const data = Object.fromEntries(new FormData(form));
+        data.action = action;
+        const res = await fetch("/account/recovery", {
+          method: "POST",
+          headers: {
+            "X-CSRF-TOKEN": "__TOKEN__",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(data),
+        });
+        if (!res.ok)
+          throw Error(
+            res.status === 429
+              ? "Повторите через минуту."
+              : "Проверьте вход, имя, пароль или код.",
+          );
+        if (!code.required) {
+          password.value = "";
+          password.required = false;
+          password.parentElement.hidden = true;
+          mode.disabled = true;
+          form.elements.kind.onchange = () => location.reload();
+          form.elements.namedItem("name").readOnly =
+            form.elements.email.readOnly = true;
+          code.required = true;
+          code.parentElement.hidden = false;
+          code.focus();
+          statusLine.textContent =
+            "Если данные верны, на почту отправлен код. Срок действия — 15 минут.";
+          button.textContent =
+            action === "bind"
+              ? "Подтвердить адрес"
+              : "Сменить пароль и завершить все входы";
+          return;
+        }
+        const { key } = await res.json();
+        form.remove();
+        statusLine.textContent = key
+          ? "Сохраните новый пароль сейчас. Старый пароль и прежние входы недействительны."
+          : "Почта подтверждена.";
+        if (key) {
+          const input = document.createElement("input");
+          input.readOnly = true;
+          input.value = key;
+          statusLine.append(input);
+          input.select();
+        }
+      } catch (err) {
+        statusLine.textContent = err.message;
+      } finally {
+        button.disabled = false;
+      }
+    };
+  </script>
+</html>

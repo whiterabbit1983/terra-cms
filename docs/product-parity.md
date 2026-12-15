@@ -29,7 +29,7 @@ The reference is the workflow in MODX Revolution, not its storage layout. A feat
 | Schedule maintenance | Submit an immediate check, restart with a pending periodic job, verify completion and cancel the periodic job. | Fixed set of maintenance jobs; no arbitrary scripts. |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
-| Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Generated passwords; lost credentials require administrator assistance. |
+| Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |
 | Register as a visitor | Open applications, submit a name, check login is denied before approval, assign groups, then sign in. | Off by default. Manual verification and approval; no mail delivery. |
 | Disconnect a session | Sign in twice, disconnect one browser, verify the other still works. Check a visitor download after disconnection. | Administrators only; activity timestamps are approximate. |
 | Audit changes | Filter the journal by actor, object, section and date. Follow an edit to its revision, and verify that a site rollback does not erase the activity record. | Administrators only. Tracking starts on upgrade; legacy snapshots do not reconstruct past activity. |
@@ -47,7 +47,7 @@ Reproduce the public behavior checks with [the HTTP suite](operations.md#verific
 ## Remaining product gaps to verify or implement
 
 - **Manager customization:** allow repositioning core controls and adding custom dashboard widgets.
-- **Access:** provide self-service password recovery.
+- **Access:** add MFA and configurable account security policies.
 - **Media:** server-side object moves, additional image sizes and focal point cropping.
 - **Extensions:** signed external repositories and automatic dependency installation.
 - **Operations:** audit export and configurable retention; scheduled backups and recovery checks.

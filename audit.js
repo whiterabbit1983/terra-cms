@@ -63,6 +63,8 @@ async function auditPanel() {
     "system.schedule": "Планирование задачи",
     "system.cancel": "Отмена задачи",
     "system.retry": "Повтор задачи",
+    "system.verify": "Подтверждение почты",
+    "system.recover": "Восстановление пароля",
     "system.resolve": "Закрытие ошибки",
     "element.context": "Настройки ветки",
     "element.folder": "Дерево категорий",

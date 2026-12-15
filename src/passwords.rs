@@ -36,6 +36,7 @@ async fn rotate(actor: &str, kind: &str, name: &str, expected: Option<String>) -
         rand::random::<u128>(),
         rand::random::<u128>()
     );
+    let _guard = crate::recovery::LOCK.lock().await;
     let mut tx = db().0.begin().await?;
     let op = if expected.is_some() {
         "change"
@@ -52,6 +53,7 @@ async fn rotate(actor: &str, kind: &str, name: &str, expected: Option<String>) -
     if n != 1 {
         return Err(sqlx::Error::RowNotFound);
     }
+    crate::recovery::invalidate(&mut tx, kind, name, op == "reset").await?;
     sessions::clear(&mut tx, kind, name).await?;
     audit::record(&mut tx, actor, &format!("{kind}.{op}"), name, 0).await?;
     tx.commit().await?;

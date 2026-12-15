@@ -113,9 +113,15 @@ The manager uses one version-checked placement operation for a drag. It requires
 
 After 1.2 seconds without edits, the manager sends the current page title, body and fields to private storage. Not covered: new pages before first save, tree operations, element changes, permissions and publishing settings. Copies are scoped to the current manager credential and current page access. Changing the password loses access to old copies. Limit: 50 copies per credential, 1 MB per copy. They expire after seven days; expired rows are pruned on the next successful autosave. Purging a page removes its copies. Copies from other tabs remain until deleted or expired. No publication or revision is created by autosave.
 
+## Recovery email
+
+Disabled unless `TERRA_SMTP_HOST` is set. Configure `TERRA_SMTP_FROM` and, for authenticated submission, `TERRA_SMTP_USER` and `TERRA_SMTP_PASSWORD` in the private environment. Remote relays require STARTTLS (port 587 by default); only the literal loopback host `127.0.0.1` accepts plaintext SMTP for local testing. Override the port with `TERRA_SMTP_PORT`. Do not send passwords in mail.
+
+Signed-in staff (except root) and visitors can bind an email at `/account/recovery` using their current password and an emailed confirmation code. Reset requires the account type, name, exact verified email and a fresh code. Codes expire in 15 minutes. Only code digests are stored; verified addresses are personal data in the database. Mail is sent in-process and not retried on shutdown. Check diagnostics after delivery failures. Limits apply per active code and to recipient and global sending rates. Also rate-limit the route at the proxy. The HTTP tests use a private loopback SMTP sink.
+
 ## Credential rotation
 
-Staff and visitors confirm their current password to generate a replacement. For lost credentials verify the identity out of band before using the administrator reset and transfer the generated password securely. There is no email recovery. The replacement and session revocation commit together; roles and memberships are unchanged. Only the response contains the new plaintext credential. Owner rotation is offline only.
+Staff and visitors confirm their current password to generate a replacement. For lost credentials verify the identity out of band before using the administrator reset and transfer the generated password securely. An administrative reset removes the verified address. Re-enroll after signing in. The replacement and session revocation commit together; roles and memberships are unchanged. Only the response contains the new plaintext credential. Owner rotation is offline only.
 
 ## Session management
 
