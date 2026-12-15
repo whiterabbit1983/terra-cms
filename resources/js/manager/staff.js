@@ -126,6 +126,31 @@ async function staffDirectory() {
     const r = row(owner + " · " + role),
       group = select(team);
     r.append(group);
+    const set = (field, params) =>
+      apply("set", { owner, patch: { field, ...params } });
+    if (rules.deny.length) {
+      const grants = row("Временное снятие личного запрета · " + owner),
+        gate = document.createElement("select"),
+        end = document.createElement("input");
+      for (const g of rules.deny) gate.add(new Option(labels[g], g));
+      end.type = "datetime-local";
+      grants.append(gate, end);
+      button(grants, "Разрешить до", () =>
+        set("temporary", {
+          gate: gate.value,
+          until: Math.floor(new Date(end.value).getTime() / 1000),
+        }),
+      );
+      if (rules.until > Date.now() / 1000)
+        button(
+          grants,
+          "Отменить: " +
+            labels[rules.unlock] +
+            " до " +
+            new Date(rules.until * 1000).toLocaleString(),
+          () => set("temporary", { gate: "", until: 0 }),
+        );
+    }
     restrictions("Личные ограничения · " + owner, rules.deny, (deny) =>
       apply("personal", { owner, deny }),
     );

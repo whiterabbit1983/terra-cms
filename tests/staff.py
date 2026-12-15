@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import requests
@@ -124,4 +125,15 @@ with tempfile.TemporaryDirectory() as work:
         assert post("inspect", role="editor", page=1)["publish"]
         post("inspect", 422, role="missing", page=1)
         post("inspect", 404, role="admin", page=99999)
+
+        def setting(field, status=200, who="writer", **params):
+            return directory("set", status, owner=who, patch={"field": field, **params})
+
+        directory("personal", owner="writer", deny=["media", "drafts"])
+        setting("temporary", 422, gate="drafts", until=int(time.time()) + 600)
+        setting("temporary", gate="media", until=int(time.time()) + 2)
+        post("media", 200, writer, "action")
+        time.sleep(2.1)
+        post("media", 403, writer, "action")
+        directory("personal", owner="writer", deny=[])
 print("Staff OK")

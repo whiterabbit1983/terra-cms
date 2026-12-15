@@ -62,11 +62,19 @@ pub(crate) async fn restrictions(owner: &str) -> sqlx::Result<Vec<String>> {
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Rules {
+    unlock: String,
+    until: u64,
     deny: Vec<String>,
 }
 fn effective(groups: &Groups, team: &str, rules: &Rules) -> Vec<String> {
     let mut deny = inherited(groups, team);
-    deny.extend(rules.deny.clone());
+    deny.extend(
+        rules
+            .deny
+            .iter()
+            .filter(|g| rules.until <= crate::site::now() || **g != rules.unlock)
+            .cloned(),
+    );
     deny.sort();
     deny.dedup();
     deny
@@ -75,6 +83,11 @@ fn effective(groups: &Groups, team: &str, rules: &Rules) -> Vec<String> {
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Change {
     List,
+    Set {
+        owner: String,
+        token: String,
+        patch: Patch,
+    },
     Personal {
         owner: String,
         token: String,
@@ -116,6 +129,11 @@ fn matrix(role: &str, denied: &[String]) -> BTreeMap<&'static str, bool> {
             (g, grant && !denied.iter().any(|d| d == g))
         })
         .collect()
+}
+#[derive(Deserialize)]
+#[serde(tag = "field", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Patch {
+    Temporary { gate: String, until: u64 },
 }
 type Groups = BTreeMap<String, Group>;
 fn valid_path(path: &str, groups: &Groups) -> bool {
@@ -162,7 +180,8 @@ pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
                 json!({"token":token,"groups":groups,"members":members,"gates":GATES,"rights":rights}),
             ));
         }
-        Change::Personal { token, .. }
+        Change::Set { token, .. }
+        | Change::Personal { token, .. }
         | Change::Policy { token, .. }
         | Change::Create { token, .. }
         | Change::Remove { token, .. }
@@ -173,6 +192,30 @@ pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
     }
     let (event, target) = match cmd {
         Change::List => unreachable!(),
+        Change::Set { owner, patch, .. } => {
+            let Some((role, team, rules)) = members.get_mut(owner) else {
+                return Ok(Code::NOT_FOUND.into_response());
+            };
+            let event = match patch {
+                Patch::Temporary { gate, until } => {
+                    let now = crate::site::now();
+                    if !(*until == 0 && gate.is_empty()
+                        || *until > now
+                            && *until <= now + 86400 * 30
+                            && rules.deny.contains(gate)
+                            && matrix(role, &inherited(&groups, team)).get(gate.as_str())
+                                == Some(&true))
+                    {
+                        return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+                    }
+                    rules.unlock.clone_from(gate);
+                    rules.until = *until;
+                    "staff.temporary"
+                }
+            };
+            query("INSERT INTO staff_access(owner,team,data) VALUES($1,$2,$3) ON CONFLICT(owner) DO UPDATE SET data=excluded.data").bind(owner).bind(&*team).bind(serde_json::to_string(rules).unwrap()).execute(&mut *tx).await?;
+            (event, owner)
+        }
         Change::Personal { owner, deny, .. } => {
             let Some((_, team, rules)) = members.get_mut(owner) else {
                 return Ok(Code::NOT_FOUND.into_response());
@@ -180,6 +223,8 @@ pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
             if !valid(deny) {
                 return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
             }
+            rules.unlock.clear();
+            rules.until = 0;
             rules.deny.clone_from(deny);
             query("INSERT INTO staff_access(owner,team,data) VALUES($1,$2,$3) ON CONFLICT(owner) DO UPDATE SET data=excluded.data").bind(owner).bind(&*team).bind(serde_json::to_string(rules).unwrap()).execute(&mut *tx).await?;
             ("staff.personal", owner)

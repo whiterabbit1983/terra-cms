@@ -30,4 +30,8 @@ The matrix combines role-level availability, inherited and individual gates. A c
 
 Inspect evaluates one saved page against a base role, branch/context scope and denials. Returns read/edit/publish eligibility and mandatory review only, no content or session. Not a commit simulation; does not include staff gates, per-field rules or leases.
 
+## 218 · Allow expiring exceptions within personal restrictions
+
+An administrator may temporarily lift one individual denial for up to 30 days, never a group denial or the role ceiling. Set an absolute end time, or cancel. Replacing personal denials cancels the exception. Expiry is checked on each request; in-flight work may finish.
+
 <!-- next -->
