@@ -424,6 +424,10 @@ Preset changes queue previously cropped images in the same transaction. The prim
 
 Use `tests/scale.py --seconds 120 --race` with an explicit optimized binary and count. The sustained phase checks the response body and version after each edit. See [measurements](load-104.md) for reproduction and limits.
 
+## Workflow audit after stage 104
+
+Run `python3 tests/replay.py` to compare repeated imports against an initial import followed by resource-level edits. The [workflow audit](review-105.md) distinguishes new Terra tests, pinned MODX documentation and recorded live observations.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

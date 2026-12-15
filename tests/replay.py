@@ -106,6 +106,28 @@ with tempfile.TemporaryDirectory() as work:
         }
         asset = folder / "storage/public/assets/sample.txt"
         asset.parent.mkdir(parents=True, exist_ok=True)
+
+        def observe():
+            result = {}
+            for path in (
+                "/section",
+                "/section/article",
+                "/mirror",
+                "/go",
+                "/hidden",
+                "/static",
+                "/plain.txt",
+            ):
+                response = session.get(base + path, allow_redirects=False, timeout=5)
+                result[path] = (
+                    response.status_code,
+                    response.headers.get("Location"),
+                    response.headers.get("Content-Type"),
+                    response.text if response.ok else None,
+                )
+            return result
+
+        observations = []
         for stage in range(3):
             if stage == 1:
                 items[2]["content"] = "EDITED_MARKER"
@@ -137,6 +159,7 @@ with tempfile.TemporaryDirectory() as work:
             saved = session.post(url, json=data, timeout=10)
             assert saved.ok, saved.text[:200]
             version = saved.json()
+            observations.append(observe())
             assert "Banner:" + banner["value"] in get("/section")
             assert asset.read_text() in get("/static")
             assert session.get(base + "/hidden").status_code == 404
@@ -167,7 +190,42 @@ with tempfile.TemporaryDirectory() as work:
                 )
                 for path in ["/section/article", "/mirror"]:
                     assert session.get(base + path).status_code == 404
-        print("Terra comparison replay OK")
+        # Reapply only the initial import, then reproduce both edits through
+        # normal editorial endpoints. Compare HTTP observations, not SQL rows.
+        initial = json.loads((folder / "snapshot-0.json").read_text())
+        imported = {p["id"]: p for p in initial["pages"]}
+        imported[4]["mirror_local"] = True
+        imported[5]["redirect_status"] = 301
+        initial["version"] = version
+        session.post(url, json=initial, timeout=10).raise_for_status()
+        asset.write_text("FILE_MARKER")
+        assert observe() == observations[0]
+        branch = session.get(api + "/pages/2", timeout=5).json()
+        stale = session.get(api + "/pages/3", timeout=5).json()
+        branch["page"]["fields"]["banner"] = "Changed"
+        session.post(
+            api + "/pages", json=branch | {"action": "save"}, timeout=10
+        ).raise_for_status()
+        assert (
+            session.post(
+                api + "/pages", json=stale | {"action": "save"}, timeout=10
+            ).status_code
+            == 409
+        )
+        article = session.get(api + "/pages/3", timeout=5).json()
+        article["page"]["content"] = "EDITED_MARKER"
+        session.post(
+            api + "/pages", json=article | {"action": "save"}, timeout=10
+        ).raise_for_status()
+        asset.write_text("NEW_FILE_MARKER")
+        assert observe() == observations[1]
+        article = session.get(api + "/pages/3", timeout=5).json()
+        article["page"]["published"] = False
+        session.post(
+            api + "/pages", json=article | {"action": "save"}, timeout=10
+        ).raise_for_status()
+        assert observe() == observations[2]
+        print("Terra comparison replay and independent edits OK")
     finally:
         proc.terminate()
         proc.wait(timeout=25)
