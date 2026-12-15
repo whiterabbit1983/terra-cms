@@ -51,6 +51,7 @@ fn script(code: &str, data: &Value, body: String) -> Result<String, &'static str
         .map_err(|_| "Ошибка Rhai: проверьте тип результата и лимиты")
 }
 
+pub(crate) mod fragments;
 type Groups = std::collections::BTreeMap<String, Vec<Params>>;
 struct Renderer<'a> {
     listing: Option<crate::site::lists::Listing<'a>>,
@@ -190,6 +191,9 @@ impl Renderer<'_> {
                 self.arguments(&mut args, params, None)?
             }
             match name {
+                "Cache" if args.contains_key("chunk") => {
+                    self.fragment(&args["chunk"], depth, tag.trim_start().starts_with('!'))?
+                }
                 "Comments" => {
                     self.cacheable = false;
                     if let Some(l) = self.listing {

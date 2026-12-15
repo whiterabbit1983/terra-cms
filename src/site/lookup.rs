@@ -9,7 +9,7 @@ pub(super) struct Lookup {
         std::sync::Mutex<HashMap<String, std::sync::Arc<super::management::BranchIndex>>>,
     positions: OnceLock<HashMap<u32, usize>>,
     pub routes: Option<HashMap<String, u32>>,
-    stable: bool,
+    pub(super) stable: bool,
     links: OnceLock<Value>,
 }
 

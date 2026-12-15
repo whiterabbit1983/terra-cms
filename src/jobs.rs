@@ -128,6 +128,7 @@ async fn tick() -> Result<bool> {
     let result = match kind.as_str() {
         "clear" => {
             *CACHE.lock().unwrap() = Cache::default();
+            crate::render::fragments::clear();
             Ok("Кеш очищен".to_owned())
         }
         "prune" => prune().await.map_err(|_| "Ошибка очистки хранилища"),

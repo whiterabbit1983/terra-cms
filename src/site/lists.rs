@@ -17,6 +17,8 @@ pub(crate) struct PublicQuery {
     #[serde(skip)]
     pub csrf: String,
     #[serde(skip)]
+    pub shared: bool,
+    #[serde(skip)]
     pub comments: String,
 }
 
@@ -51,6 +53,9 @@ fn number(args: &Params, key: &str, default: usize, max: usize) -> Result<usize>
 }
 
 impl<'a> Listing<'a> {
+    pub(crate) fn fragments_allowed(self) -> bool {
+        self.query.shared && self.site.lookup.stable && self.site.element_files.is_empty()
+    }
     pub(crate) fn blocks(self, key: &str) -> bool {
         self.site
             .variables

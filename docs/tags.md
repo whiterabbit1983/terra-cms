@@ -107,6 +107,14 @@ Generate the tag in **Фильтры каталога**. Use up to four select, 
 
 Insert the literal `[[Comments]]` directly into a stored HTML document template, not via a chunk or deployment file. Visitors must sign in and have access to the page. Approved comments show the visitor account name and escaped text. Managers can approve or erase messages under **Комментарии**. The latest 50 approved messages are shown, without shared caching. Three submissions per visitor per minute, 2,000 characters each, 20,000 retained site-wide. Purging a page removes its thread. Removing the tag or deleting a visitor does not erase their submissions.
 
+## Fragment caching
+
+```
+[[Cache? &chunk=`Summary`]] [[!*title]]
+```
+
+A literal named chunk renders without caller parameters. The cache key includes the page, revision, render depth and package generation. An evaluated `!` tag inside, a comment section or an active public form prevents storage of that fragment. Non-cacheable neighboring tags still prevent whole-page caching. Cache hits preserve tag and call budgets. Manual and scheduled cache clears purge both caches. `fragment_hits` in the administrator dashboard response counts reuse.
+
 ## Translation keys
 
 Use `[[%nav.home]]` for a dictionary entry. With `welcome` set to `Hello {name}`, use:

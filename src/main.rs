@@ -464,6 +464,7 @@ async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Re
         .map(|q| q.0)
         .unwrap_or_default();
     query.csrf = s.token();
+    query.shared = shared;
     if current.comments_enabled(p) {
         let Ok(html) = comments::html(p.id, visitor.is_some(), &query.csrf).await else {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();

@@ -135,6 +135,18 @@ def import_check(root, folder):
     assert "page=2&amp;f1=A%26B" in requests.get(BASE+"/?f1=A%26B").text
     assert requests.get(BASE+"/?min=10").text.endswith(":3")
     assert "Нет подходящих" in requests.get(BASE+"/?f1=B").text
+    formats["chunks"]["Fragment"]="X[[*title]]"
+    formats["templates"]["Base"]="[[Cache? &chunk=`Fragment`]][[!*title]]"
+    formats["version"]=root.post(url,json=formats).json()
+    hits=action(root,"dashboard")["fragment_hits"]
+    for _ in range(2):
+        assert requests.get(BASE+"/").text.startswith("XГлавная")
+    assert action(root,"dashboard")["fragment_hits"]==hits+1
+    assert requests.get(BASE+"/?preview=no").text.startswith("XГлавная")
+    assert action(root,"dashboard")["fragment_hits"]==hits+1
+    formats["chunks"]["Fragment"]="Y[[*title]]"
+    formats["version"]=root.post(url,json=formats).json()
+    assert requests.get(BASE+"/").text.startswith("YГлавная")
     formats["templates"]["Base"]="[[Search]]"
     sample=formats["pages"][1]
     sample["content"]="Уникальная фраза [[Menu]]"
@@ -156,7 +168,8 @@ def import_check(root, folder):
     sample["audience"]=[]
     formats["webforms"]={"contact":dict(title="Contact",message="Received",enabled=True,fields=[
         dict(key="email",label="Email",kind="email",required=True)])}
-    formats["templates"]["Base"]="[[Form? &name=`contact`]]"
+    formats["chunks"]["Contact"]="[[Form? &name=`contact`]]"
+    formats["templates"]["Base"]="[[Cache? &chunk=`Contact`]]"
     formats["version"]=root.post(url,json=formats).json()
     guest=requests.Session()
     html=guest.get(BASE+"/").text

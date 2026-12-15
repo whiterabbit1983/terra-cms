@@ -151,6 +151,7 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
             }
             *CACHE.lock().unwrap() = Cache::default();
+            crate::render::fragments::clear();
             Ok(json!(true))
         }
     };
