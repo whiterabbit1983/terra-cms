@@ -37,7 +37,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Bind text defaults | Change a parent setting and see the new value without editing the child. | Text and textarea only; mirrors use the source. |
 | Format TV output | Store an ISO date and render it as day.month.year without changing editor data. | Fixed type-specific scalar formats. |
 | Separate form actions | Reject immediate publication on creation, then protect menu state on update through the API. | Action profiles replace, not merge with, shared profiles. |
-| Publish non-HTML pages | Change a page suffix, check ID links, cached MIME and rejection of malformed JSON. | Fixed type list, no custom headers. |
+| Publish non-HTML pages | Change a page suffix, check ID links, cached MIME and rejection of malformed JSON. | Restricted MIME families, no custom headers. |
 | Assign a dashboard | Grant a custom role only page counts and compare with its readable resources. | Restricted to editorial widgets, no administrative metrics. |
 | Extend a dashboard | Enable Stamp, check text including angle brackets, disable it and confirm the card disappears. | Plain text, admin only. |
 | Update a deployment file | Enable server writes, read an existing binding, edit it and reject stale edits. | Explicit administrator action; independent of revisions. |
@@ -121,6 +121,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Role workspace builder | Build ordered shortcut bars for individual manager roles. | Full workspace shortcuts, not a replacement UI |
 | Configuration transfer | Review and merge a portable configuration bundle without replacing live resources. | Administrator-only; unsigned JSON, not a deployment trust channel |
 | Controlled schema migrations | Plan and verify versioned database changes before opening a release. | Checks ledger integrity, not arbitrary drift in legacy tables |
+| Development and recovery rehearsal | Follow the [release rehearsal](docs/review-120.md) from configuration review to a restored, running site. | One build and disposable installations; not cross-release certification |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |
@@ -140,7 +141,7 @@ Reproduce the public behavior checks with [the HTTP suite](operations.md#verific
 
 ## Remaining product gaps to verify or implement
 
-- **Manager customization:** allow repositioning core controls and adding custom dashboard widgets.
+- **Manager customization:** extend layout control beyond six core fields and predefined workspace shortcuts.
 - **Access:** configurable account security policies beyond required TOTP.
 - **Media:** cross-source object moves and reconciliation after interrupted copies.
 - **Extensions:** automate signing-key rotation and maintain longer rollback history; upgrade selection remains manual.

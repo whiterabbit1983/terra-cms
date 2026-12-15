@@ -484,6 +484,10 @@ Use **Перенос конфигурации** on the source, then review the J
 
 After setup, stop all nodes and verify an offline backup. From the installation directory run the new binary with `schema plan`, `schema apply`, then `schema check`. These commands start no web server. The first ledger covers crop queue, package state, file archives and their lookup index. Existing tables are adopted with IF NOT EXISTS; verify the actual schema separately. New steps execute in a transaction with ordered SHA-256 checksums. Gaps, unknown future steps and modified checksums fail. `TERRA_SCHEMA_MODE=check` refuses pending ledger steps on writer startup; replicas always check. Default writer mode is `apply`. Legacy bootstrap still runs separately on startup. A create-enabled SQLite URL can create an empty file even for plan. Restore backups for rollback; no down migrations.
 
+## Development and recovery rehearsal
+
+Build with `cargo build --release --locked`, then run `python3 tests/operations.py`. See [the rehearsal](review-120.md) for what is checked, isolation requirements and limitations.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @contextmanager
-def serve(folder, replica=False, extra=None):
+def serve(folder, replica=False, extra=None, binary=ROOT / "target/debug/terra-cms"):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -30,7 +30,7 @@ def serve(folder, replica=False, extra=None):
         env["TERRA_PUBLIC_REPLICA"] = "1"
     base = f"http://127.0.0.1:{port}"
     proc = subprocess.Popen(
-        [ROOT / "target/debug/terra-cms", "serve", "--port", str(port)],
+        [binary, "serve", "--port", str(port)],
         cwd=folder,
         env=env,
     )
