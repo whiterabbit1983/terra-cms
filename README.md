@@ -10,6 +10,10 @@ Open **Extensions** in the full manager to browse three website themes. Install 
 
 Use component exchange to share selected templates, chunks, fields, models and preferences. Review any imported code first. [Component guide and examples](docs/components.md)
 
+## Image library
+
+Organize public images in folders, label them, filter the library and edit metadata in batches. Crop, rotate or mirror a separate copy. Check duplicate files and possible uses before replacing an original. Replacement keeps its address but changes the image wherever it appears. [Image library guide](docs/media.md)
+
 ## Personal workspace
 
 - Choose a light or dark theme, place navigation on either side or hide it. On narrow screens the editor opens first.

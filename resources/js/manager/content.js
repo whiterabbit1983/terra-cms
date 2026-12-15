@@ -227,12 +227,14 @@ function inventory(snapshot, media) {
         roots.add("chunks:" + option.split("=")[0]);
     scan("variables:" + name, v);
   }
-  for(const [name,value] of Object.entries(snapshot.settings||{}))scan("settings:"+name,value);
-  for(const [name,set] of Object.entries(snapshot.block_library||{})){
-    scan("library:"+name,set.data);
-    connect("variables:"+set.field,"library:"+name);
+  for (const [name, value] of Object.entries(snapshot.settings || {}))
+    scan("settings:" + name, value);
+  for (const [name, set] of Object.entries(snapshot.block_library || {})) {
+    scan("library:" + name, set.data);
+    connect("variables:" + set.field, "library:" + name);
   }
-  for(const template of Object.values(snapshot.themes||{}))roots.add("templates:"+template);
+  for (const template of Object.values(snapshot.themes || {}))
+    roots.add("templates:" + template);
   scan("configuration", settings);
   const inventory = [];
   for (const [type, items] of Object.entries({ templates, chunks })) {

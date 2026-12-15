@@ -79,6 +79,10 @@ Create a blocks TV called story. Use the block palette in the page editor. The i
 
 Create an `Offer` chunk (`<section>[[+title]] · [[+cost]]</section>`). In a blocks TV’s options enter `Offer=title,cost:number|Banner=body:textarea,photo:image` after creating both named chunks. Each entry adds a palette button. Built-in blocks still work. Up to 24 types with 16 optional fields each. Field types match repeaters. Only the configured chunks are dispatched; values remain escaped data.
 
+## Responsive image blocks
+
+An image entry in a blocks TV may include `"widths":"480,960,1200"` when those exact candidates exist. Choose the responsive option on a library image to populate this from its measured widths. The renderer emits a WebP source with `sizes="100vw"` plus the original image as fallback. Omitting widths preserves ordinary figure output. Cross-site transfers still need the referenced files.
+
 ## Nested column layouts
 
 Choose **+ 2 колонки** or **+ 3 колонки** in a blocks TV. Expand each column to edit its independent list. `[[Blocks]]` renders a responsive grid. The `columns` record has `left`, `right` and optional `third` keys containing serialized block lists. Columns are ordered left to right. Override `.terra-columns` in your template if needed.

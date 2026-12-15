@@ -3,7 +3,6 @@
 import base64
 import io
 import json
-from PIL import Image
 import os
 import shutil
 import subprocess
@@ -11,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 import requests
+from PIL import Image
 from replica import ROOT, serve
 
 
@@ -165,5 +165,36 @@ with tempfile.TemporaryDirectory() as work:
             current["folder"] == "Studio/Кружки"
             and current["alt"] == "Red cup"
             and current["x"] == 40
+        )
+        stale = command("replace", id=image_id, data=data)
+        action("crop", id=image_id, x=20, y=20)
+        command("replace", 409, id=image_id, data=data, approval=stale["approval"])
+        smaller = io.BytesIO()
+        Image.new("RGB", (20, 20), "yellow").save(smaller, "PNG")
+        command(
+            "replace",
+            409,
+            id=image_id,
+            data=base64.b64encode(smaller.getvalue()).decode(),
+        )
+    with serve(folder, extra=extra) as base:
+        owner = login(password)
+        assert requests.get(
+            base + f"/media/{image_id}", timeout=10
+        ).content == base64.b64decode(new)
+        assert all(
+            m["caption"] == "New" and m["tags"]
+            for m in action("media")
+            if m["id"] in ids
+        )
+        assert "Studio/Кружки" in command("folders")
+        action("delete", id=ids[1])
+        command("move", ids=[image_id], folder="")
+        command("remove", path="Studio/Кружки")
+        command("remove", path="Studio")
+        assert command("folders") == []
+        assert (
+            requests.get(base + f"/media/{ids[1]}/optimized", timeout=10).status_code
+            == 404
         )
 print("Media OK")

@@ -58,4 +58,39 @@ The administrator usage report follows the reverse dependency graph in the curre
 
 Administrators review a different same-format file, then confirm a digest bound to both originals, focus, presets and ID. Changes that lose an existing WebP width are refused. The upload hook runs before committing the replacement. Name, folder and metadata remain; focal crops, thumbnails and responsive variants are regenerated together. No binary history: back up before replacing. External caches may need purging.
 
-<!-- next -->
+## 210 · Verify media workflows and measure upload and crop operations
+
+### Reproduction
+
+Use an isolated installation, Python with Pillow and Requests, and the [Firefox prerequisites](review-180.md). From the repository root:
+
+```sh
+cargo build --locked
+python3 tests/media.py
+node tests/media.mjs
+python3 tests/browser.py --library
+cargo build --release --locked
+python3 tests/media_scale.py
+```
+
+The HTTP fixture uses a temporary SQLite installation unless explicitly given an **empty disposable** PostgreSQL database through TERRA_TEST_DATABASE_URL. It exercises permissions, folder validation, invalid batches, preserved originals, public responsive rendering, corrupted width lists, duplicate detection, modified approvals, focus changes, stale plans, regenerated crops, restart and cleanup. The browser test uses a mixed upload queue, checks transformed pixel colors, saves a resized JPEG, patches a caption and confirms replacement through the manager.
+
+### Local measurements
+
+One optimized build at c7ab0a8, one fresh SQLite writer on loopback, one authenticated session. Five sequential uploads of the same synthetic striped JPEG per size, each followed by a focus crop generating square and wide PNG variants. Timed from Python around the HTTP request, including JSON transport and database work. The sample was generated and Base64-encoded before timing. The original and wide derivative were fetched separately for checks. [Raw timings](media-210.json).
+
+| Input pixels | JPEG bytes | Median upload, ms | Median crop, ms |
+| --- | ---: | ---: | ---: |
+| 480 × 320 | 6680 | 35.36 | 21.21 |
+| 1200 × 800 | 38286 | 210.57 | 101.48 |
+| 2400 × 1600 | 150610 | 453.45 | 237.31 |
+
+The final list of 15 images took 5.47 ms and duplicate grouping with existing fingerprints took 4.16 ms, finding three groups of five. These single observations do not measure large collections or legacy fingerprint backfill. The machine was shared with other tests. Results are not a production throughput estimate, comparison against MODX, or proof of a performance improvement.
+
+### Operating boundaries
+
+- Library folders, categories and metadata are not private storage or individual access policies.
+- Administrators manage metadata and replacements. Ordinary uploads retain the existing upload permission checks. All images still have public numeric URLs.
+- Gallery filters run on the manager's downloaded records. They do not paginate large server-side lists.
+- Trust the usage report as a review aid only. Replacing a file bypasses page approval and changes all consumers. Do not mix the manager's writer with external database edits.
+- The media editor generates a new copy, not a reversible edit stack. A replacement has no built-in undo. Use the database backup for recovery.
