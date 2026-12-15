@@ -135,6 +135,36 @@ try {
       return area.children[2].textContent === name;
     }),
   );
+  await p.evaluate(() => {
+    document.querySelector("#panel").close();
+    document.querySelector('[data-tool="csv"]').click();
+  });
+  await p.waitForSelector("#panel input[type=file]");
+  await p.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.items.add(
+      new File(
+        [
+          `key,parent,slug,template,title,content
+2,1,"'inside","'Base","'Child","'Text"
+1,0,"'sectioncsv","'Base","'Parent","'Text"`,
+        ],
+        "create.csv",
+      ),
+    );
+    document.querySelector("#panel input[type=file]").files = dt.files;
+    document.querySelector("#panel input[type=number]").value = 1;
+  });
+  await click(p, "Создать из CSV");
+  await p.waitForSelector("#proposedTree summary");
+  assert(
+    await p.evaluate(
+      () =>
+        document
+          .querySelectorAll("#proposedTree summary")[1]
+          .textContent.includes("/sectioncsv/inside") && !dirty,
+    ),
+  );
   console.log("Firefox editorial and review panels OK");
 } finally {
   await b.close();

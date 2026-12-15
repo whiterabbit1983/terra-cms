@@ -90,6 +90,61 @@ function csvNew(text, site, destination) {
   }
   return rows;
 }
+function importTree(pages, destination) {
+  const children = new Map(),
+    output = [];
+  for (const p of pages) {
+    if (!children.has(p.parent)) children.set(p.parent, []);
+    children.get(p.parent).push(p);
+  }
+  const seen = new Set();
+  function visit(id, depth) {
+    for (const p of children.get(id) || []) {
+      if (depth > 32 || seen.has(p.id))
+        throw Error("Цикл или слишком глубокая ветка");
+      seen.add(p.id);
+      output.push({ p, depth });
+      visit(p.id, depth + 1);
+    }
+  }
+  visit(destination, 0);
+  if (!output.length || output.length !== pages.length)
+    throw Error("Ветка содержит недоступные узлы или цикл");
+  return output;
+}
+function renderImportTree(pages, destination, report) {
+  const entries = importTree(pages, destination);
+  const paths = new Map(report.routes.map(([id, path]) => [id, path]));
+  row(
+    "Раздел #" +
+      destination +
+      " · новых документов: " +
+      entries.length +
+      ". Проверка пройдена. Пока ничего не сохранено.",
+  );
+  const tree = document.createElement("section");
+  tree.id = "proposedTree";
+  list.append(tree);
+  for (const { p, depth } of entries) {
+    const details = document.createElement("details"),
+      item = document.createElement("summary"),
+      body = document.createElement("pre");
+    details.style.marginInlineStart = depth * 16 + "px";
+    item.textContent =
+      "#" +
+      p.id +
+      " · " +
+      p.title +
+      " · " +
+      paths.get(p.id) +
+      " · " +
+      p.template;
+    body.textContent = p.content;
+    details.append(item, body);
+    tree.append(details);
+  }
+  return entries[0].p.id;
+}
 function csvChanges(text, site) {
   const error = () => {
     throw Error("Проверьте формат CSV, версию сайта и уникальность ID");
@@ -451,15 +506,16 @@ function csvPanel() {
     const original = site,
       destination = Number(parent.value);
     const pages = csvNew(text, site, destination);
-    await api("preflight", { ...site, pages: [...site.pages, ...pages] });
+    const report = JSON.parse(
+      await api("preflight", { ...site, pages: [...site.pages, ...pages] }),
+    );
     if (!file.isConnected || dirty || original !== site) return;
     list.replaceChildren();
-    for (const p of pages)
-      row("#" + p.id + " · " + p.title + " → родитель #" + p.parent);
+    const first = renderImportTree(pages, destination, report);
     button(list, "В редактор · " + pages.length + " новых документов", () => {
       if (dirty || original !== site) throw Error("Сайт изменился");
       site.pages.push(...pages);
-      openPage(pages[0].id);
+      openPage(first);
     });
   });
   button(list, "Проверить CSV", async () => {
