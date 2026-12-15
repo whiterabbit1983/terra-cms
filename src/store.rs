@@ -259,7 +259,7 @@ mod tests {
         for _ in 0..52 {
             let prev = state.clone();
             state.version += 1;
-            db.save(&prev, &mut state, "test").await.unwrap();
+            db.save(&prev, &mut state, "test", None).await.unwrap();
         }
         assert_eq!(db.history().await.unwrap().len(), 50);
         assert!(db.revision(10).await.is_err());
@@ -275,7 +275,7 @@ mod tests {
         let prev = state.clone();
         let removed = state.pages.pop().unwrap();
         state.version += 1;
-        db.save(&prev, &mut state, "test").await.unwrap();
+        db.save(&prev, &mut state, "test", None).await.unwrap();
         assert!(db.page_revision(removed.id, 10).await.is_err());
         assert!(db.revision(prev.version).await.unwrap().pages.last() == Some(&removed));
     }
@@ -296,8 +296,8 @@ mod tests {
         assert!(db.account(&digest(&key)).await.unwrap().is_none());
         let before = site.clone();
         site.version += 1;
-        db.save(&before, &mut site, "test").await.unwrap();
-        assert!(db.save(&before, &mut site, "test").await.is_err());
+        db.save(&before, &mut site, "test", None).await.unwrap();
+        assert!(db.save(&before, &mut site, "test", None).await.is_err());
         assert_eq!(db.history().await.unwrap().len(), 2);
         assert!(db.revision(1).await.is_ok());
     }

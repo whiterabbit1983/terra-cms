@@ -204,10 +204,35 @@ impl Store {
         Ok(site)
     }
 
-    pub async fn save(&self, before: &Site, site: &mut Site, author: &str) -> Result<()> {
+    pub async fn save(
+        &self,
+        before: &Site,
+        site: &mut Site,
+        author: &str,
+        draft: Option<u32>,
+    ) -> Result<()> {
         let mut tx = self.0.begin().await?;
         let now = Self::timestamp(&mut tx).await?;
         Self::write(&mut tx, Some(before), site, author, &now).await?;
+        if let Some(id) = draft {
+            if query("DELETE FROM editorial WHERE page=$1")
+                .bind(i64::from(id))
+                .execute(&mut *tx)
+                .await?
+                .rows_affected()
+                != 1
+            {
+                return Err(Error::RowNotFound);
+            }
+            crate::audit::record(
+                &mut tx,
+                author,
+                "editorial.publish",
+                &id.to_string(),
+                site.version,
+            )
+            .await?;
+        }
         if before.crop_presets != site.crop_presets {
             query("INSERT INTO crop_queue(id,revision,attempts) SELECT id,$1,0 FROM image_crops WHERE 1=1 ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,attempts=0").bind(site.version as i64).execute(&mut *tx).await?;
         }

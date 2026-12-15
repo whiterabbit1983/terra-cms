@@ -612,7 +612,7 @@ function workspacePanel(title) {
 async function editorial(id) {
   const call = async (action, options = {}) =>
     JSON.parse(await api("editorial", { action, page: id, ...options }));
-  const { draft, live, stale } = await call("read");
+  const { draft, live, stale, publisher, actor } = await call("read");
   const token = draft?.token || "";
   workspacePanel("Рабочая версия · #" + id);
   row(
@@ -638,7 +638,39 @@ async function editorial(id) {
   content.rows = 14;
   list.append(title, content);
   const controls = row("");
-  if (!stale)
+  if (draft) {
+    row(
+      "Статус: " +
+        { draft: "Черновик", review: "На проверке", approved: "Согласован" }[
+          draft.state
+        ] +
+        (draft.reviewer ? " · " + draft.reviewer : ""),
+    );
+    const transition = (label, action) =>
+      button(controls, label, async () => {
+        if (title.value !== draft.title || content.value !== draft.content)
+          throw Error("Сначала сохраните текст");
+        if (
+          action === "publish" &&
+          (dirty || !confirm("Опубликовать согласованную версию?"))
+        )
+          throw Error("Публикация отменена. Сохраните изменения в редакторе.");
+        await call(action, { token });
+        if (action === "publish") location.reload();
+        else await editorial(id);
+      });
+    if (!stale) {
+      if (draft.state === "draft") transition("На проверку", "submit");
+      else transition("На доработку", "return");
+      if (publisher && draft.state === "review" && actor !== draft.author)
+        transition("Согласовать", "approve");
+      if (publisher && draft.state === "approved")
+        transition("Опубликовать", "publish");
+    }
+  }
+  title.readOnly = content.readOnly =
+    stale || !!(draft && draft.state !== "draft");
+  if (!title.readOnly)
     button(controls, "Сохранить черновик", async () => {
       await call("save", {
         token,

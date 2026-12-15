@@ -32,8 +32,21 @@ struct Draft {
     base: String,
     title: String,
     content: String,
+    #[serde(default)]
+    state: Stage,
+    #[serde(default)]
+    reviewer: String,
     author: String,
     ts: u64,
+}
+
+#[derive(Serialize, Deserialize, Default, PartialEq, Eq, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+enum Stage {
+    #[default]
+    Draft,
+    Review,
+    Approved,
 }
 
 fn fingerprint(page: &Page) -> String {
@@ -65,16 +78,50 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
     let draft = load(id).await?;
     let base = fingerprint(p);
     let stale = draft.as_ref().is_some_and(|d| d.base != base);
+    let publisher = u.admin()
+        || ((u.role == "editor" || site.policy(&u.role, "publish"))
+            && !site.denied(&u.role, p, "publish"));
     if req.action == "read" {
-        return Ok(([("cache-control","no-store")],Json(json!({"draft":draft,"live":{"base":base,"title":p.title,"content":p.content},"stale":stale}))).into_response());
+        return Ok(([("cache-control","no-store")],Json(json!({"publisher":publisher,"actor":u.name,"draft":draft,"live":{"base":base,"title":p.title,"content":p.content},"stale":stale}))).into_response());
     }
     if draft.as_ref().map_or("", |d| &d.token) != req.token {
         return Ok(Code::CONFLICT.into_response());
     }
     let next = match req.action.as_str() {
         "discard" if draft.is_some() => None,
+        "submit" | "return" | "approve" | "publish" => {
+            let Some(mut work) = draft.filter(|_| !stale) else {
+                return Ok(Code::CONFLICT.into_response());
+            };
+            match (work.state, req.action.as_str()) {
+                (Stage::Draft, "submit") => work.state = Stage::Review,
+                (Stage::Approved | Stage::Review, "return") => {
+                    work.state = Stage::Draft;
+                    work.reviewer.clear()
+                }
+                (Stage::Review, "approve") => {
+                    if !publisher || work.author == u.name {
+                        return Ok(Code::FORBIDDEN.into_response());
+                    }
+                    work.state = Stage::Approved;
+                    work.reviewer.clone_from(&u.name);
+                }
+                (Stage::Approved, "publish") => {
+                    if !publisher {
+                        return Ok(Code::FORBIDDEN.into_response());
+                    }
+                    let mut next = site.as_ref().clone();
+                    let q = next.pages.iter_mut().find(|q| q.id == id).unwrap();
+                    q.title = work.title;
+                    q.content = work.content;
+                    return Ok(crate::commit_with_draft(&u, &site, next, false, Some(id)).await);
+                }
+                _ => return Ok(Code::CONFLICT.into_response()),
+            }
+            Some(work)
+        }
         "save" => {
-            if req.base != base || stale {
+            if req.base != base || stale || draft.is_some_and(|d| d.state != Stage::Draft) {
                 return Ok(Code::CONFLICT.into_response());
             }
             if req.title.trim().is_empty()
@@ -94,6 +141,8 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
             }
             Some(Draft {
                 token: String::new(),
+                state: Stage::Draft,
+                reviewer: String::new(),
                 author: u.name.clone(),
                 ts: now(),
                 base,

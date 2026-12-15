@@ -290,7 +290,16 @@ async fn write_resources(s: Session, req: site::resources::Request, manager: boo
 }
 
 // Both write paths hold SAVE across validation, hooks and persistence.
-async fn commit(u: &User, old: &Site, mut next: Site, return_site: bool) -> Response {
+async fn commit(u: &User, old: &Site, next: Site, return_site: bool) -> Response {
+    commit_with_draft(u, old, next, return_site, None).await
+}
+async fn commit_with_draft(
+    u: &User,
+    old: &Site,
+    mut next: Site,
+    return_site: bool,
+    draft: Option<u32>,
+) -> Response {
     if let Err(msg) = next.validate_change(old) {
         return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response();
     }
@@ -324,7 +333,7 @@ async fn commit(u: &User, old: &Site, mut next: Site, return_site: bool) -> Resp
     {
         return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response();
     }
-    if db().save(old, &mut next, &u.name).await.is_err() {
+    if db().save(old, &mut next, &u.name, draft).await.is_err() {
         diagnostics::report("storage", 0, old.version, "Не удалось записать сайт").await;
         return (
             StatusCode::INTERNAL_SERVER_ERROR,

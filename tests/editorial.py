@@ -78,4 +78,19 @@ with tempfile.TemporaryDirectory() as work:
         assert not call("read")["draft"]
         call("save", client=editor, **data)
         assert requests.get(base + "/about", timeout=10).text == before
+
+        def token():
+            return call("read")["draft"]["token"]
+
+        call("publish", 409, token=token())
+        call("submit", client=editor, token=token())
+        call("approve", 403, editor, token=token())
+        call("save", 409, token=token(), **data)
+        call("return", token=token())
+        call("submit", client=editor, token=token())
+        call("approve", token=token())
+        assert requests.get(base + "/about", timeout=10).text == before
+        call("publish", token=token())
+        assert not call("read")["draft"]
+        assert "Private marker" in requests.get(base + "/about", timeout=10).text
     print("Editorial workflow OK")

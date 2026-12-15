@@ -492,6 +492,10 @@ Build with `cargo build --release --locked`, then run `python3 tests/operations.
 
 Open **Рабочая версия** on a published document. Its separate form starts from committed text, not unsaved workspace changes. POST /admin/editorial read, save and discard use page ID, a page fingerprint (base) for saves and a rotating draft token. All scoped editors share one copy. These are not private autosaves. A changed document blocks replacement until discard. Unpublished or trashed documents hide the copy; purge deletes it. Saving a draft does not advance the public revision.
 
+## Editorial review
+
+Use submit, return, approve and publish on /admin/editorial with the current token. The last text author cannot approve their own submission. Approval and publication require publication rights. Work under review is read-only until returned. Publication rechecks document identity, permissions and hooks, then deletes the draft in the same revision transaction. Ordinary direct edits are not routed through this optional process.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
