@@ -293,9 +293,43 @@ function fileBinding(el, code, reference) {
       text.spellcheck = false;
       text.value = state.source;
       panel.append(
-        "Файл на сервере. Запись сразу изменит сайт, без создания версии.",
+        "Запись сразу изменит сайт. Предыдущий текст сохранится в истории файла.",
         text,
       );
+      const history = document.createElement("div");
+      async function versions(before) {
+        const entries = JSON.parse(
+          await api("element", { action: "history", reference, before }),
+        );
+        history.replaceChildren();
+        if (!entries.length) history.textContent = "Нет более ранних копий.";
+        for (const [id, actor, ts] of entries) {
+          button(
+            history,
+            "№" +
+              id +
+              " · " +
+              actor +
+              " · " +
+              new Date(ts * 1000).toLocaleString(),
+            async () => {
+              const old = JSON.parse(
+                await api("element", { action: "revision", reference, id }),
+              );
+              if (
+                confirm(
+                  "Загрузить копию в редактор вместо текущего текста? Файл не изменится до записи.",
+                )
+              )
+                text.value = old.source;
+            },
+          );
+        }
+        if (entries.length === 25)
+          button(history, "Ранее", () => versions(entries.at(-1)[0]));
+      }
+      button(panel, "История файла", () => versions()).id = "fileHistory";
+      panel.append(history);
       button(panel, "Записать файл", async () => {
         if (dirty) throw Error("Сначала сохраните изменения сайта.");
         if (

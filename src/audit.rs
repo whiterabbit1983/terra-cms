@@ -20,6 +20,7 @@ pub async fn init(pool: &AnyPool, sqlite: bool) -> Result<()> {
         id {key},ts BIGINT NOT NULL,actor TEXT NOT NULL,action TEXT NOT NULL,
         target TEXT NOT NULL,revision BIGINT NOT NULL,outcome TEXT NOT NULL,search_key TEXT NOT NULL)"))
         .execute(pool).await?;
+    query("CREATE TABLE IF NOT EXISTS file_versions(id BIGINT PRIMARY KEY,reference TEXT NOT NULL,path TEXT NOT NULL,actor TEXT NOT NULL,ts BIGINT NOT NULL,source TEXT NOT NULL)").execute(pool).await?;
     query("CREATE INDEX IF NOT EXISTS audit_by_actor ON admin_audit(actor,id)")
         .execute(pool)
         .await?;
@@ -69,6 +70,22 @@ pub async fn event(actor: &str, action: &str, target: &str) -> Result<()> {
 
 // Filesystem writes cannot participate in SQL transactions. Persist intent first;
 // an interrupted operation remains visible as pending rather than a false success.
+pub async fn archive_file(actor: &str, reference: &str, path: &str, source: &str) -> Result<i64> {
+    let mut tx = db().0.begin().await?;
+    let id = insert(&mut tx, actor, "element.write", reference, 0, "pending").await?;
+    query("INSERT INTO file_versions(id,reference,path,actor,ts,source) VALUES($1,$2,$3,$4,$5,$6)")
+        .bind(id)
+        .bind(reference)
+        .bind(path)
+        .bind(actor)
+        .bind(site::now() as i64)
+        .bind(source)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(id)
+}
+
 pub async fn start_file(actor: &str, action: &str, target: &str) -> Result<i64> {
     let mut conn = db().0.acquire().await?;
     insert(&mut conn, actor, action, target, 0, "pending").await

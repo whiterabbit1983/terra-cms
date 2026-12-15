@@ -160,7 +160,7 @@ Enabled packages with a dashboard export may contribute one plain-text widget ea
 
 ## Editing deployment files
 
-Disabled by default. Set `TERRA_ELEMENT_WRITE=1` only for a dedicated private element directory where administrators are trusted to deploy markup and scripts. Save the binding first. Reopen the element, choose Open file and explicitly confirm writing. Reads and writes require an administrator and a committed binding. Checks site version, source digest, sizes and script syntax. All current bindings must be readable. Uses a sibling temporary file and atomic rename (new file owned by the service, mode 0600 on Unix). Do not use symlinks, shared mounts or simultaneous external writers. The digest check is not a distributed lock. Keep an independent backup: no file undo, autosave or history. Changes affect all bindings to the same file.
+Disabled by default. Set `TERRA_ELEMENT_WRITE=1` only for a dedicated private element directory where administrators are trusted to deploy markup and scripts. Save the binding first. Reopen the element, choose Open file and explicitly confirm writing. Reads and writes require an administrator and a committed binding. Checks site version, source digest, sizes and script syntax. All current bindings must be readable. Uses a sibling temporary file and atomic rename (new file owned by the service, mode 0600 on Unix). Do not use symlinks, shared mounts or simultaneous external writers. The digest check is not a distributed lock. Keep an independent backup: no autosave or capture of edits outside Terra. Changes affect all bindings to the same file.
 
 ## Manager context boundaries
 
@@ -435,6 +435,10 @@ Administrators can POST `history` with `key` and optional exclusive `before` to 
 ## Source comparison and restoration
 
 Open **История** in `/admin?elements`. Choose a revision to see the first differing line and read-only source. Select the destination range or insertion point in the editor and a range in the older source, then insert. Whole-text replacement requires confirmation. Saving uses the current editor version, never the historical revision number.
+
+## File source archives
+
+With administrator file editing enabled, **История файла** lists 25 pre-write copies at a time for the committed reference and path. Before replacement, Terra saves the prior source and pending audit row together. Failed attempts can also have copies. Restoring to the buffer does not write until confirmation and the usual version, syntax and digest checks. Archives survive audit expiry. Protect database access and backups accordingly.
 
 ## Typed field values
 

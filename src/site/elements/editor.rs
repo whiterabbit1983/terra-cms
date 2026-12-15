@@ -21,6 +21,14 @@ pub fn enabled() -> bool {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Command {
+    History {
+        reference: String,
+        before: Option<i64>,
+    },
+    Revision {
+        reference: String,
+        id: i64,
+    },
     Read {
         reference: String,
     },
@@ -87,11 +95,37 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
     };
     let current = site();
     let reference = match &cmd {
-        Command::Read { reference } | Command::Write { reference, .. } => reference.clone(),
+        Command::History { reference, .. }
+        | Command::Revision { reference, .. }
+        | Command::Read { reference }
+        | Command::Write { reference, .. } => reference.clone(),
     };
     let Some(path) = current.element_files.get(&reference).cloned() else {
         return StatusCode::NOT_FOUND.into_response();
     };
+    let pool = &crate::db().0;
+    let reply = |value| ([("cache-control", "private, no-store")], Json(value)).into_response();
+    if let Command::History { before, .. } = cmd {
+        return match sqlx::query_as::<_,(i64,String,i64)>("SELECT id,actor,ts FROM file_versions WHERE reference=$1 AND path=$2 AND id<$3 ORDER BY id DESC LIMIT 25").bind(&reference).bind(&path).bind(before.unwrap_or(i64::MAX)).fetch_all(pool).await{
+            Ok(rows)=>reply(json!(rows)),
+            Err(_)=>StatusCode::SERVICE_UNAVAILABLE.into_response()
+        };
+    }
+    if let Command::Revision { id, .. } = cmd {
+        return match sqlx::query_scalar::<_, String>(
+            "SELECT source FROM file_versions WHERE reference=$1 AND path=$2 AND id=$3",
+        )
+        .bind(&reference)
+        .bind(&path)
+        .bind(id)
+        .fetch_optional(pool)
+        .await
+        {
+            Ok(Some(source)) => reply(json!({"source":source})),
+            Ok(None) => StatusCode::NOT_FOUND.into_response(),
+            Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        };
+    }
     let sources = match current.bindings(None).await {
         Ok(data) => data,
         Err(msg) => return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response(),
@@ -142,7 +176,7 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
         )
             .into_response();
     }
-    let Ok(id) = audit::start_file(&admin.name, "element.write", &reference).await else {
+    let Ok(id) = audit::archive_file(&admin.name, &reference, &path, existing).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let next = digest(&source);

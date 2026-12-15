@@ -369,10 +369,15 @@ def import_check(root, folder):
     assert root.post(endpoint,json=dict(action="read",reference="../header.html")).status_code==404
     staff=login(action(root,"create",name="filetest",role="editor")["key"])
     assert staff.post(endpoint,json=read).status_code==403
+    assert staff.post(endpoint,json=read|dict(action="history")).status_code==403
     action(root,"revoke",name="filetest")
     write=root.post(endpoint,json=read).json() | dict(action="write",reference="chunks:Header",source="Saved")
     assert root.post(endpoint,json=write).ok
     assert (elements/"header.html").read_text()=="Saved"
+    file_history=root.post(endpoint,json=read|dict(action="history")).json()
+    archive=read|dict(action="revision",id=file_history[0][0])
+    assert root.post(endpoint,json=archive).json()["source"]=="One"
+    assert root.post(endpoint,json=archive|dict(reference="snippets:Code")).status_code==404
     assert requests.get(BASE+"/alias").text=="From file: Saved script"
     assert root.post(endpoint,json=write).status_code==409
     script=root.post(endpoint,json=dict(action="read",reference="snippets:Code")).json()
@@ -382,6 +387,7 @@ def import_check(root, folder):
     assert requests.get(BASE + "/files/local/header.html").status_code == 404
     migrated["element_files"] = {}
     save()
+    assert root.post(endpoint,json=archive).status_code==404
     for path, target in [("/link", "/other"), ("/outside", "https://example.org/docs")]:
         result = requests.get(BASE + path, allow_redirects=False)
         assert result.status_code == 302 and result.headers["Location"] == target
