@@ -14,4 +14,8 @@ Select 1–50 files then choose the destination folder or root. Moves are atomic
 
 Administrators can replace tags on up to 50 images. Use category:value labels, for example color:red. Tags are case-insensitively unique per image, up to 16 labels of 80 bytes. Empty arrays clear tags.
 
+## 199 · Filter media by text, folder subtree, category and format
+
+Client-side filters intersect all search terms, folder subtree, tag and MIME type. Hidden selections are cleared. The destination folder selector for moves is independent of the browsing filter.
+
 <!-- next -->

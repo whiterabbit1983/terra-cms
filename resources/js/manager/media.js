@@ -1,6 +1,76 @@
 async function library(action, data = {}) {
   return JSON.parse(await api("media", { action, ...data }));
 }
+function mediaMatch(file, text, path, tag, kind) {
+  const terms = text.trim().toLowerCase().split(/\s+/);
+  const all = [
+    file.name,
+    file.folder,
+    file.alt,
+    file.caption,
+    file.credit,
+    "#" + file.id,
+    ...file.tags,
+  ]
+    .join(" ")
+    .toLowerCase();
+  return (
+    terms.every((t) => all.includes(t)) &&
+    (path === "/" ||
+      file.folder === path ||
+      (path && file.folder.startsWith(path + "/"))) &&
+    (!tag || file.tags.includes(tag)) &&
+    (!kind || file.mime === kind)
+  );
+}
+function mediaFilters(files, folders, selection) {
+  const bar = row("Фильтры"),
+    input = document.createElement("input"),
+    count = document.createElement("output");
+  input.type = "search";
+  input.placeholder = "Название, #ID, alt или тег";
+  input.id = "mediaQuery";
+  bar.append(input);
+  function filter(label, values) {
+    const s = document.createElement("select");
+    s.setAttribute("aria-label", label);
+    s.add(new Option(label, ""));
+    for (const v of values) s.add(new Option(v, v));
+    bar.append(s);
+    return s;
+  }
+  const source = filter("Корень", folders);
+  source.add(new Option("Все папки", "/"), 0);
+  source.value = "/";
+  const tag = filter(
+    "Все теги",
+    Array.from(new Set(files.flatMap((f) => f.tags))).sort(),
+  );
+  const kind = filter(
+    "Все форматы",
+    Array.from(new Set(files.map((f) => f.mime))),
+  );
+  bar.append(count);
+  const rows = [];
+  bar.oninput = () => {
+    let n = 0;
+    for (const [file, r] of rows) {
+      r.hidden = !mediaMatch(
+        file,
+        input.value,
+        source.value,
+        tag.value,
+        kind.value,
+      );
+      if (!r.hidden) n++;
+      else if (selection.delete(file))
+        r.querySelector("input[type=checkbox]").checked = false;
+    }
+    count.textContent = n + " / " + files.length;
+  };
+  count.textContent = files.length + " / " + files.length;
+  return rows;
+}
 async function mediaPanel(reload) {
   const folders = await library("folders");
   const locationBar = row("Папки медиатеки"),
@@ -162,7 +232,9 @@ async function mediaPanel(reload) {
       if (errors.length) throw Error("Не обработаны: " + errors.join(", "));
     });
   }
-  for (const file of await action("media")) {
+  const files = await action("media"),
+    rows = mediaFilters(files, folders, selection);
+  for (const file of files) {
     const r = row(
       (file.folder ? file.folder + "/" : "") +
         file.name +
@@ -172,6 +244,8 @@ async function mediaPanel(reload) {
         (file.alt ? " · " + file.alt : "") +
         file.tags.map((t) => " #" + t).join(""),
     );
+    rows.push([file, r]);
+    r.dataset.imageId = file.id;
     if (role === "admin") {
       const pick = document.createElement("input");
       pick.type = "checkbox";
