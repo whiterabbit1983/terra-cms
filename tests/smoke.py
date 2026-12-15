@@ -1073,6 +1073,7 @@ def management(root):
     assert first["next"]==1 and "content" not in first["pages"][0]
     assert client.get(url,params={"limit":101}).status_code==400
     detail = client.get(url+"/1").json()
+    assert detail["editable"] and "pages" not in detail
     payload = dict(detail,action="save",allow_rebase=True)
     original = payload["page"]["title"]
     payload["page"]["title"] = "Temporary API title"

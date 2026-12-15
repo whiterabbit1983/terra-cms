@@ -77,6 +77,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Independent element saves | Single-source transfer, permission checks, stale-save rejection | Server still validates the complete snapshot |
 | Large sites | Indexed ID, path and stable link lookup; exercised on 10,000 pages | Full in-memory snapshots and site-wide validation remain |
 | Follow-up review | [Recorded MODX workflow replay and Terra scaling results](review-75.md) | No head-to-head performance comparison or completeness percentage |
+| Quick resource editing | Edit titles and document bodies directly in the lightweight tree. | Full server validation; no automatic merging |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |

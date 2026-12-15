@@ -139,7 +139,9 @@ async fn detail(s: Session, Path(id): Path<u32>) -> Response {
         .iter()
         .find(|p| p.id == id && site.readable(&u.role, p))
     {
-        Some(page) => reply(json!({"version":site.version,"page":page})),
+        Some(page) => reply(
+            json!({"version":site.version,"page":page,"editable":u.editor()&&site.can_draft(&u.role,id)}),
+        ),
         None => StatusCode::NOT_FOUND.into_response(),
     }
 }

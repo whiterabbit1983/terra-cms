@@ -308,6 +308,10 @@ Committed snapshots index page IDs and paths. Clones discard derived route data;
 
 See the [follow-up report](review-75.md) for isolated migration replay, benchmark commands, workloads and limitations. Do not extrapolate these development measurements to production capacity.
 
+## Quick resource editing
+
+Visit `/admin?tree`, select a page and choose **Быстрая правка**. Only the selected resource is transferred for editing. Saving applies immediately, including to published documents. A stale save returns 409 and keeps local text. Copy edits before reloading. The full editor remains available for fields, preview, recovery copies and publishing.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
