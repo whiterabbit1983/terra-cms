@@ -299,6 +299,13 @@ impl Site {
         .collect()
     }
 
+    pub(crate) fn uses_guest(&self, name: &str) -> bool {
+        self.models.values().any(|m| m.handler == name)
+            || self
+                .variables
+                .values()
+                .any(|v| v.kind == "custom" && v.options.get(1).is_some_and(|s| s == name))
+    }
     pub fn same_elements(&self, other: &Self) -> bool {
         self.templates == other.templates
             && self.chunks == other.chunks

@@ -145,4 +145,9 @@ with tempfile.TemporaryDirectory() as work:
         assert "chunks:LabelKit" in refused["conflicts"]
         post(route, plan(update=True, approval=refused["approval"]), 409)
         assert snapshot()["chunks"]["LabelKit"] == "Local"
+        install({"chunks": {"Extra": "x"}}, name="Client", requires={"Stamp": "*"})
+        post("packages", {"action": "remove", "name": "Stamp"}, 422)
+        for name in ["Client", "Dependent", "Stamp"]:
+            post("packages", {"action": "remove", "name": name})
+        assert snapshot()["chunks"]["LabelKit"] == "Local"
 print("Components OK")

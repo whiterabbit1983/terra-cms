@@ -452,7 +452,9 @@ async function packageTools(reload) {
         await reload();
       });
     button(r, "Удалить", async () => {
-      if (confirm("Удалить пакет вместе с предыдущей версией?")) {
+      const dependents=installed.filter(p=>Object.hasOwn(p.requires,pkg.name));
+      if(dependents.length)throw Error("Зависимые пакеты: "+dependents.map(p=>p.name).join(", "));
+      if (confirm("Удалить пакет, его данные и предыдущую версию? Элементы сайта и страницы останутся.")) {
         await request("remove", { name: pkg.name });
         await reload();
       }

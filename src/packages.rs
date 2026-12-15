@@ -623,6 +623,11 @@ async fn update(cmd: Command, actor: &str) -> Result<Value> {
         },
         cmd => cmd,
     };
+    let _save = if matches!(&cmd, Command::Remove { .. }) {
+        Some(crate::SAVE.lock().await)
+    } else {
+        None
+    };
     let _guard = UPDATE.lock().await;
     let mut tx = db().0.begin().await.map_err(|_| "Storage error")?;
     let (action, target) = match cmd {
@@ -665,6 +670,21 @@ async fn update(cmd: Command, actor: &str) -> Result<Value> {
             )
         }
         Command::Remove { name } => {
+            if crate::site().uses_guest(&name) {
+                return Err("Package is assigned to a document model or custom field");
+            }
+            for raw in query_scalar::<_, String>("SELECT manifest FROM packages WHERE name<>$1")
+                .bind(&name)
+                .fetch_all(&mut *tx)
+                .await
+                .map_err(|_| "Storage error")?
+            {
+                if decode(&raw)?.requires.contains_key(&name) {
+                    return Err(
+                        "Remove or replace dependent packages first, including disabled ones",
+                    );
+                }
+            }
             if query("DELETE FROM packages WHERE name=$1")
                 .bind(&name)
                 .execute(&mut *tx)

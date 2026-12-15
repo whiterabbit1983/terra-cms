@@ -30,4 +30,8 @@ The review returns conflicts including exact existing keys, missing or incompati
 
 Update mode compares each incoming definition with the previous installed manifest, not a claim of ownership. Existing keys must match the old values; newly introduced keys must be absent. File bindings block writes. Omitted definitions and all existing example pages are left alone. No automatic baseline beyond one package generation.
 
+## 188 · Protect package removal against disabled dependents and assigned handlers
+
+Removal checks all installed manifests, model handlers and custom TV validators under the writer and package locks. Resolve a cycle by replacing a disabled manifest first. Package state and rollback manifest are removed, not previously applied website components. Literal calls in templates require manual review.
+
 <!-- next -->
