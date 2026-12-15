@@ -246,9 +246,6 @@ pub fn markdown(content: &str) -> String {
 }
 
 impl Site {
-    pub(crate) fn reset_index(&mut self) {
-        self.search_index = Default::default();
-    }
     pub fn same_elements(&self, other: &Self) -> bool {
         self.templates == other.templates
             && self.chunks == other.chunks

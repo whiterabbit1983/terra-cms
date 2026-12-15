@@ -268,7 +268,6 @@ async fn write_resources(s: Session, req: site::resources::Request, manager: boo
 
 // Both write paths hold SAVE across validation, hooks and persistence.
 async fn commit(u: &User, old: &Site, mut next: Site, return_site: bool) -> Response {
-    next.reset_index();
     if let Err(msg) = next.validate() {
         return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response();
     }
@@ -311,6 +310,7 @@ async fn commit(u: &User, old: &Site, mut next: Site, return_site: bool) -> Resp
         )
             .into_response();
     }
+    next.update_index(old);
     next.prepare_routes();
     let next = Arc::new(next);
     *SITE.get().unwrap().write().unwrap() = next.clone();

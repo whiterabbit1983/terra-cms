@@ -1,10 +1,11 @@
 //! A snapshot owns one lazy index. Access and schedules are always checked on the current view.
-use super::{Resource, Site};
+use super::{Page, Resource, Site};
 use rust_stemmers::{Algorithm, Stemmer};
 use std::collections::HashMap;
 
-#[derive(Default)]
+#[derive(Clone, Default, PartialEq)]
 pub(super) struct Index {
+    counts: HashMap<u32, usize>,
     terms: HashMap<String, HashMap<u32, u16>>,
     excerpts: HashMap<u32, String>,
 }
@@ -42,20 +43,67 @@ pub(super) fn plain(content: &str) -> String {
     plain
 }
 
+fn document(p: &Page) -> Option<(&str, &str)> {
+    (!p.deleted && !p.seo.noindex && matches!(p.resource, Resource::Document))
+        .then_some((&p.title, &p.content))
+}
+
+impl Site {
+    pub(crate) fn update_index(&mut self, old: &Site) {
+        self.search_index = Default::default();
+        let Some(Some(index)) = old.search_index.get() else {
+            return;
+        };
+        let mut previous: HashMap<_, _> = old
+            .pages
+            .iter()
+            .filter_map(|p| document(p).map(|d| (p.id, d)))
+            .collect();
+        let mut changed = std::collections::HashSet::new();
+        for p in &self.pages {
+            if previous.remove(&p.id) != document(p) {
+                changed.insert(p.id);
+            }
+        }
+        changed.extend(previous.into_keys());
+        if changed.is_empty() {
+            self.search_index = old.search_index.clone();
+            return;
+        }
+        if changed.len() > 256 {
+            return;
+        }
+        let mut next = index.clone();
+        for id in &changed {
+            next.counts.remove(id);
+            next.excerpts.remove(id);
+        }
+        next.terms.retain(|_, postings| {
+            postings.retain(|id, _| !changed.contains(id));
+            !postings.is_empty()
+        });
+        let result = next.add(self.pages.iter().filter(|p| changed.contains(&p.id)));
+        let _ = self.search_index.set(result);
+    }
+}
+
 impl Index {
     pub(super) fn build(site: &Site) -> Option<Self> {
-        let mut index = Self::default();
+        Self::default().add(site.pages.iter())
+    }
+    fn add<'a>(mut self, pages: impl Iterator<Item = &'a Page>) -> Option<Self> {
         let analyzer = Tokens::new();
-        let mut remaining = 1_000_000usize;
-        for page in &site.pages {
-            if page.deleted || page.seo.noindex || !matches!(page.resource, Resource::Document) {
+        let mut remaining = 1_000_000usize.checked_sub(self.counts.values().sum())?;
+        for page in pages {
+            if document(page).is_none() {
                 continue;
             }
+            let start = remaining;
             let body = plain(&page.content);
             for (text, weight) in [(page.title.as_str(), 20), (body.as_str(), 1)] {
                 for key in analyzer.split(text) {
                     remaining = remaining.checked_sub(1)?;
-                    let score = index
+                    let score = self
                         .terms
                         .entry(key)
                         .or_default()
@@ -64,11 +112,11 @@ impl Index {
                     *score = score.saturating_add(weight);
                 }
             }
-            index
-                .excerpts
+            self.counts.insert(page.id, start - remaining);
+            self.excerpts
                 .insert(page.id, body.chars().take(200).collect());
         }
-        Some(index)
+        Some(self)
     }
     pub(super) fn matches(&self, text: &str) -> HashMap<u32, usize> {
         let analyzer = Tokens::new();
@@ -102,6 +150,26 @@ impl Index {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn incremental_equals_rebuild() {
+        let old: Site = serde_json::from_str(include_str!("../../demo.json")).unwrap();
+        old.search_index.get_or_init(|| Index::build(&old));
+        let mut next = old.clone();
+        next.pages[1].content = "New forest walks".into();
+        next.pages[2].seo.noindex = true;
+        next.pages.pop();
+        next.update_index(&old);
+        assert!(next.search_index.get().unwrap() == &Index::build(&next));
+        assert!(old.search_index.get().unwrap() == &Index::build(&old));
+        let mut same = next.clone();
+        same.pages[0].published = false;
+        same.update_index(&next);
+        assert!(std::sync::Arc::ptr_eq(
+            &next.search_index,
+            &same.search_index
+        ));
+    }
+
     #[test]
     fn russian_and_english_inflections() {
         let mut site: Site = serde_json::from_str(include_str!("../../demo.json")).unwrap();

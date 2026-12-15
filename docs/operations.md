@@ -316,6 +316,10 @@ Visit `/admin?tree`, select a page and choose **Быстрая правка**. O
 
 `/admin/v1/tree` accepts `limit` (1–100, default 50), `offset` and `version`; `total` counts only matching readable entries. The role index is built on demand for each revision and limited to eight roles. Hidden parents produce virtual roots. Text searches still scan readable titles.
 
+## Incremental search updates
+
+A warm index is shared across revisions with unchanged searchable data. Up to 256 modified, deleted or added documents trigger a copy of the postings, removal of obsolete entries and selective retokenization. Larger changes rebuild lazily on the next stem query. Publication access is evaluated at read time.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
