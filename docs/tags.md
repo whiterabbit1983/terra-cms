@@ -19,6 +19,14 @@ Tags are expanded in templates and chunks. Values are not reinterpreted as templ
 
 Use `[[Seo]]` once in the HTML head instead of a separate title. It emits escaped search and social metadata configured on the requested page.
 
+## Resource lists
+
+```
+[[Resources? &parent=`1` &depth=`2` &tpl=`Card` &sort=`title` &order=`desc` &limit=`12` &include=`price,badge`]]
+```
+
+Card: `<a href="[[+url]]">[[+title]]</a> [[+tv_price]]`. Available: id, parent, title, url, idx, slug, active and up to 16 selected TVs prefixed with `tv_`. Parent defaults to the current resource, depth 1 (max 32), limit 10 (max 100). Sort by tree (stored order), id or title; offset skips results. Filter by `template` or use `field` and `equals` together for exact TV matches before display formatting. The equals argument accepts nested scalar tags. Only visible resources of the current context participate.
+
 ## Translation keys
 
 Use `[[%nav.home]]` for a dictionary entry. With `welcome` set to `Hello {name}`, use:

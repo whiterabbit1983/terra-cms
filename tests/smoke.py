@@ -104,6 +104,17 @@ def import_check(root, folder):
         bound.update(binding="",kind=kind,fallback=raw,output=output,options=["A","B"] if kind=="multiselect" else [])
         assert banner(raw)=="Banner:"+formatted
     formats=root.get(url).json()
+    formats["chunks"]["Card"]="[[+idx]]:[[+id]]:[[+title]]:[[+tv_badge]];"
+    formats["variables"]["badge"]=dict(kind="text",template="",options=[],fallback="ok")
+    formats["pages"][1]["fields"]["badge"]="<tag>"
+    formats["templates"]["Base"]="[[Resources? &parent=`1` &depth=`2` &tpl=`Card` &include=`badge` &sort=`id` &limit=`1`]]"
+    def preview_list():
+        return root.post(BASE+"/admin/preview",json=dict(site=formats,id=1))
+    assert preview_list().text=="1:2:О проекте:&lt;tag&gt;;"
+    formats["templates"]["Base"]="[[Resources? &tpl=`Card` &field=`badge` &equals=`ok`]]"
+    assert "1:3:" in preview_list().text and "1:2:" not in preview_list().text
+    formats["templates"]["Base"]="[[Resources? &tpl=`Card` &limit=`101`]]"
+    assert preview_list().status_code==422
     formats["contexts"]={"3":{"name":"News","isolated":True}}
     assert root.post(url,json=formats).status_code==422
     formats["pages"][2]["domain"]="section.test"

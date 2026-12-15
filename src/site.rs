@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::{BTreeMap, HashSet};
 
+pub(crate) mod lists;
 mod seo;
 mod variables;
 
@@ -1058,7 +1059,14 @@ impl Site {
                 data[kind][key] = json!(value)
             }
         }
-        render::with_rows(&groups, &data)
+        render::with_context(
+            &groups,
+            &data,
+            Some(lists::Listing {
+                site: self,
+                current: location,
+            }),
+        )
     }
 }
 

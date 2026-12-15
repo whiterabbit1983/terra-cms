@@ -204,6 +204,10 @@ A symlink with `mirror_local: true` uses its own ID, title, template, translatio
 
 Configure an exact origin such as `https://example.org` without path or trailing slash. Empty disables generation. Matching uses the configured hostname, not arbitrary request headers. The root must be public. The sitemap uses the anonymous publication view, excludes web links and noindex pages, and is limited to 50,000 URLs and 50 MB. Robots rules are public instructions, not access control. Existing resources or redirects at those paths must be moved first.
 
+## Resource lists
+
+See [template examples](tags.md) for resource lists. Read-only; no raw SQL or cross-context selection.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

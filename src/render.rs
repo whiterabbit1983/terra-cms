@@ -53,6 +53,7 @@ fn script(code: &str, data: &Value, body: String) -> Result<String, &'static str
 
 type Groups = std::collections::BTreeMap<String, Vec<Params>>;
 struct Renderer<'a> {
+    listing: Option<crate::site::lists::Listing<'a>>,
     groups: &'a Groups,
     data: &'a Value,
     out: String,
@@ -178,6 +179,19 @@ impl Renderer<'_> {
                         }
                     }
                 }
+                "Resources" if args.contains_key("tpl") => {
+                    self.calls = self.calls.checked_sub(1).ok_or("Query limit")?;
+                    let chunk = d["chunks"][&args["tpl"]]
+                        .as_str()
+                        .ok_or("Нет чанка выборки.")?;
+                    self.arguments(&mut args, params, Some("equals"))?;
+                    if let Some(listing) = self.listing {
+                        for row in listing.resources(&args, &d["links"])? {
+                            self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;
+                            self.render(chunk, depth + 1, &row)?;
+                        }
+                    }
+                }
                 "Rows" if args.contains_key("field") && args.contains_key("tpl") => {
                     if let (Some(rows), Some(chunk)) = (
                         self.groups.get(&args["field"]),
@@ -268,8 +282,17 @@ fn run(data: &Value) -> Result<String, &'static str> {
     with_rows(&Groups::new(), data).map(|r| r.0)
 }
 
-pub fn with_rows(groups: &Groups, data: &Value) -> Result<(String, bool), &'static str> {
+#[cfg(test)]
+fn with_rows(groups: &Groups, data: &Value) -> Result<(String, bool), &'static str> {
+    with_context(groups, data, None)
+}
+pub(crate) fn with_context(
+    groups: &Groups,
+    data: &Value,
+    listing: Option<crate::site::lists::Listing<'_>>,
+) -> Result<(String, bool), &'static str> {
     let mut r = Renderer {
+        listing,
         groups,
         data,
         out: String::new(),
