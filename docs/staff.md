@@ -6,4 +6,8 @@ Manager accounts and their staff settings are independent of public visitor acco
 
 Use Profile for your own display name, department and bio. Administrators may open another profile under Users. Read before saving; the current token is required. Profile fields are not authentication factors. Revocation clears the profile.
 
+## 212 · Add staff names, job titles and public library avatars
+
+Profile owners and administrators can select an existing media ID, or clear the avatar. It is a public file, not a private portrait store. Deleting the image does not rewrite profiles.
+
 <!-- next -->

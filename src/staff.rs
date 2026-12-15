@@ -13,13 +13,20 @@ use sqlx::{query, query_scalar};
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Profile {
+    first: String,
+    last: String,
+    title: String,
+    avatar: Option<i64>,
     display: String,
     department: String,
     bio: String,
 }
 impl Profile {
     fn valid(&self) -> bool {
-        self.display.len() <= 128
+        [&self.first, &self.last, &self.title]
+            .iter()
+            .all(|v| v.len() <= 128 && !v.chars().any(char::is_control))
+            && self.display.len() <= 128
             && self.department.len() <= 128
             && self.bio.len() <= 2000
             && [&self.display, &self.department, &self.bio]
@@ -81,6 +88,15 @@ async fn execute(s: Session, cmd: Command) -> sqlx::Result<Response> {
     {
         if *token != current {
             return Ok(Code::CONFLICT.into_response());
+        }
+        if let Some(id) = profile.avatar
+            && query_scalar::<_, i64>("SELECT id FROM media WHERE id=$1")
+                .bind(id)
+                .fetch_optional(&mut *tx)
+                .await?
+                .is_none()
+        {
+            return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
         }
         if !profile.valid() {
             return Ok(Code::UNPROCESSABLE_ENTITY.into_response());

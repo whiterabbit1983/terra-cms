@@ -66,4 +66,21 @@ with tempfile.TemporaryDirectory() as work:
             token=state["token"],
             profile={"display": "x" * 129},
         )
+        profile.update(first="Ada", last="Example", title="Author")
+        post(
+            "save",
+            422,
+            client=writer,
+            token=state["token"],
+            profile={**profile, "avatar": 99999},
+        )
+        image = post(
+            "upload",
+            route="action",
+            name="dot.png",
+            data="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC",
+        )
+        profile["avatar"] = image
+        post("save", client=writer, token=state["token"], profile=profile)
+        assert post("read", owner="writer")["profile"] == profile
 print("Staff OK")
