@@ -178,6 +178,7 @@ The tree also supports filtering, copying, moving, sibling ordering and trash. A
 - **Source search and replacement.** Review literal replacements across selected stored sources before staging them.
 - **Workspace tabs.** Switch between open pages and sources without discarding buffered edits.
 - **Personal workspaces.** Save your open targets and recall them on another browser.
+- **Pottery studio showcase.** Explore the [six-page studio example](docs/studio.md) with a course catalog, linked sections and a booking form.
 - **Categories.** Use **Categories** to create, move and rename nested categories. Assign elements in their editor. Search matches parent names too. Save all to publish the tree.
 - **Search** (Ctrl/Cmd+K) finds pages by ID, title, alias, body and fields, including unsaved edits. Administrators can also search element names, categories and source. Type a category in the element editor or select an existing one.
 - **Bulk actions** work on a saved workspace. Select pages to publish or unpublish, or move, trash and restore branches. Moving a branch preserves its internal tree. Restoring a branch also restores previously deleted descendants. Confirmation applies the operation immediately, in one revision.

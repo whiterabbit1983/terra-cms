@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "pages": [
+    {
+      "id": 1,
+      "parent": 0,
+      "slug": "",
+      "title": "Тёплая глина",
+      "template": "Home",
+      "content": "Студия ручной керамики • Казань",
+      "fields": {
+        "story": "[{\"type\":\"@section\",\"children\":\"[{\\\"type\\\":\\\"heading\\\",\\\"text\\\":\\\"Первая встреча с глиной\\\"},{\\\"type\\\":\\\"paragraph\\\",\\\"text\\\":\\\"Не нужно уметь рисовать или лепить. Выберите занятие, наденьте удобную одежду — всё остальное есть в мастерской.\\\"}]\",\"padding\":\"medium\",\"background\":\"#f3e7d6\",\"align\":\"center\"},{\"type\":\"@shared\",\"name\":\"Запись\"}]"
+      },
+      "published": true,
+      "menu": false,
+      "lang": "ru"
+    },
+    {
+      "id": 2,
+      "parent": 1,
+      "slug": "classes",
+      "title": "Занятия",
+      "template": "Catalog",
+      "content": "Все материалы, глазури и два обжига входят в стоимость.",
+      "fields": {
+        "story": "[{\"type\":\"@container\",\"width\":\"wide\",\"children\":\"[{\\\"type\\\":\\\"columns\\\",\\\"left\\\":\\\"[{\\\\\\\"type\\\\\\\":\\\\\\\"heading\\\\\\\",\\\\\\\"text\\\\\\\":\\\\\\\"Группы до шести человек\\\\\\\"},{\\\\\\\"type\\\\\\\":\\\\\\\"paragraph\\\\\\\",\\\\\\\"text\\\\\\\":\\\\\\\"У каждого своё место, инструменты и время с мастером.\\\\\\\"}]\\\",\\\"right\\\":\\\"[{\\\\\\\"type\\\\\\\":\\\\\\\"heading\\\\\\\",\\\\\\\"text\\\\\\\":\\\\\\\"Готовность через три недели\\\\\\\"},{\\\\\\\"type\\\\\\\":\\\\\\\"paragraph\\\\\\\",\\\\\\\"text\\\\\\\":\\\\\\\"Заберите работу в студии после второго обжига.\\\\\\\"}]\\\"}]\"}]"
+      },
+      "published": true,
+      "menu": true
+    },
+    {
+      "id": 3,
+      "parent": 2,
+      "slug": "cup",
+      "title": "Чашка с характером",
+      "template": "Lesson",
+      "content": "Суббота · 11:00 · 2 часа",
+      "fields": {
+        "story": "[{\"type\":\"Plan\",\"title\":\"Ручная лепка\",\"body\":\"Поднимем стенки чашки из комка глины. Прикрепим ручку и нанесём узор ангобами.\"},{\"type\":\"@shared\",\"name\":\"Запись\"}]",
+        "cost": "2400"
+      },
+      "published": true,
+      "menu": false
+    },
+    {
+      "id": 4,
+      "parent": 2,
+      "slug": "wheel",
+      "title": "За гончарным кругом",
+      "template": "Lesson",
+      "content": "Воскресенье · 15:00 · 2,5 часа",
+      "fields": {
+        "story": "[{\"type\":\"Plan\",\"title\":\"Работа за кругом\",\"body\":\"Научимся центрировать глину, вытянем цилиндр и превратим его в небольшую вазу.\"},{\"type\":\"@shared\",\"name\":\"Запись\"}]",
+        "cost": "3200"
+      },
+      "published": true,
+      "menu": false
+    },
+    {
+      "id": 5,
+      "parent": 1,
+      "slug": "studio",
+      "title": "О мастерской",
+      "template": "Page",
+      "content": "За большими окнами старой типографии — четыре круга, печь и длинный стол.",
+      "fields": {
+        "story": "[{\"type\":\"@section\",\"padding\":\"large\",\"phone\":\"hide\",\"children\":\"[{\\\"type\\\":\\\"quote\\\",\\\"text\\\":\\\"Сначала попробуйте на ощупь. Руки запоминают форму раньше глаз.\\\"}]\"},{\"type\":\"heading\",\"text\":\"Как нас найти\"},{\"type\":\"paragraph\",\"text\":\"Учебный адрес: Казань, Гончарный переулок, 12. Вход со двора, второй этаж.\"},{\"type\":\"@shared\",\"name\":\"Запись\"}]"
+      },
+      "published": true,
+      "menu": true
+    },
+    {
+      "id": 6,
+      "parent": 1,
+      "slug": "booking",
+      "title": "Запись",
+      "template": "Contact",
+      "content": "Учебная форма. Не вводите реальные персональные данные.",
+      "fields": {
+        "story": "[{\"type\":\"paragraph\",\"text\":\"Укажите название занятия и удобную дату. Пример не бронирует места и не отправляет письмо мастеру.\"}]"
+      },
+      "published": true,
+      "menu": true
+    }
+  ],
+  "templates": {
+    "Home": "[[$Header]]<div class=\"hero\"><div><h1>[[*pagetitle]]</h1>[[*content]]<a class=\"cta\" href=\"[[~2]]\">Выбрать занятие →</a></div>[[$Vessels]]</div>[[Blocks? &field=`story`]]<div class=\"cards\">[[Resources? &parent=`2` &template=`Lesson` &include=`cost` &tpl=`Card`]]</div>[[$Footer]]",
+    "Catalog": "[[$Header]]<h1>[[*pagetitle]]</h1>[[*content]][[Blocks? &field=`story`]]<div class=\"cards\">[[Resources? &parent=`2` &template=`Lesson` &include=`cost` &tpl=`Card`]]</div>[[$Footer]]",
+    "Lesson": "[[$Header]]<h1>[[*pagetitle]]</h1>[[*content]][[Blocks? &field=`story`]]<strong>Стоимость: [[*cost]] ₽</strong>[[$Footer]]",
+    "Page": "[[$Header]]<h1>[[*pagetitle]]</h1>[[*content]][[Blocks? &field=`story`]][[$Footer]]",
+    "Contact": "[[$Header]]<h1>[[*pagetitle]]</h1>[[*content]][[Blocks? &field=`story`]][[Form? &name=`booking`]][[$Footer]]"
+  },
+  "chunks": {
+    "Header": "<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">[[Seo]]<style>\n*{box-sizing:border-box}body{margin:auto;max-width:70rem;padding:0 5vw;background:#fffcf6;color:#422a20;font:1.05rem/1.6 system-ui}header,footer,nav,nav ul{display:flex;align-items:center;justify-content:space-between;gap:1.2rem;flex-wrap:wrap}nav ul{list-style:none;padding:0}header,footer{border-block-end:1px solid #d5bdab;padding:1.4rem 0}footer{margin-top:4rem;border-block-start:1px solid #d5bdab}a{color:#88442b;text-underline-offset:.25em}header>a{font-weight:bold;letter-spacing:.08em;text-decoration:none}.hero,.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));align-items:center;gap:2rem;margin:2.5rem 0}h1,h2,blockquote{font-family:Georgia,serif;line-height:1.09;font-weight:400}h1{font-size:clamp(3rem,7vw,5.5rem);margin-bottom:1rem}h2,blockquote{font-size:2rem}.hero svg{width:100%;height:auto}.cards a,section{border-radius:1rem}.cards a{display:block;border:1px solid #d5bdab;padding:1.5rem;text-decoration:none}.cards a:hover{background:#f3e7d6}.cta,button{display:inline-block;background:#8a4028;color:white;border:0;border-radius:4rem;padding:.8rem 1.4rem;text-decoration:none;font:inherit;cursor:pointer}form{max-width:34rem}label,input,textarea{display:block;width:100%;font:inherit;margin:.5rem 0 1rem}input,textarea{padding:.5rem}\n</style><header><a href=\"/\">◒ ГЛИНА</a><nav>[[Menu]]</nav></header><main>",
+    "Vessels": "<svg viewBox=\"0 0 480 380\" role=\"img\" aria-label=\"Глиняная ваза и чаша на солнце\"><path fill=\"#f3e7d6\" d=\"M30 360V205a210 190 0 0 1 420 0v155Z\"/><circle fill=\"#e2a04b\" cx=\"313\" cy=\"111\" r=\"63\"/><ellipse fill=\"#d4b69c\" cx=\"237\" cy=\"326\" rx=\"202\" ry=\"15\"/><path fill=\"#a24e32\" d=\"M125 95h78q-17 58 13 83c65 57 29 124 0 147H112q-57-77-3-143 35-31 16-87\"/><ellipse fill=\"#69331e\" cx=\"164\" cy=\"95\" rx=\"39\" ry=\"7\"/><path fill=\"none\" stroke=\"#f4cba3\" stroke-width=\"8\" d=\"M89 223q75 33 151 0M87 244q75 33 158 0\"/><path fill=\"#52624f\" d=\"M208 229h209q-8 71-80 94h-53q-65-25-76-94\"/><ellipse fill=\"#27382c\" cx=\"312\" cy=\"229\" rx=\"105\" ry=\"14\"/></svg>",
+    "Card": "<a href=\"[[+url]]\"><h2>[[+title]]</h2>[[+tv_cost]] ₽ · Подробнее →</a>",
+    "Plan": "<section><h2>[[+title]]</h2><p>[[+body]]</p></section>",
+    "Invite": "<p><a class=\"cta\" href=\"[[~6]]\">[[+label]] →</a></p>",
+    "Footer": "</main><footer>Тёплая глина · Учебная мастерская<a href=\"[[~5]]\">Как добраться</a></footer></html>"
+  },
+  "variables": {
+    "story": {
+      "kind": "blocks",
+      "options": [
+        "Plan=title,body:textarea",
+        "Invite=label"
+      ],
+      "template": "",
+      "fallback": ""
+    },
+    "cost": {
+      "kind": "number",
+      "template": "Lesson",
+      "options": [],
+      "fallback": ""
+    }
+  },
+  "block_library": {
+    "Запись": {
+      "field": "story",
+      "data": "[{\"type\":\"Invite\",\"label\":\"Записаться в студию\"}]"
+    }
+  },
+  "webforms": {
+    "booking": {
+      "title": "Выбрать дату",
+      "enabled": true,
+      "message": "Учебная заявка принята.",
+      "fields": [
+        {
+          "key": "lesson",
+          "label": "Занятие и дата",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "key": "email",
+          "label": "Электронная почта",
+          "kind": "email",
+          "required": true
+        }
+      ]
+    }
+  }
+}

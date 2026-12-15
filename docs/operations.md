@@ -664,6 +664,10 @@ The full editor groups up to 16 open targets into pages and administrator elemen
 
 Choose Запомнить in a clean full editor and Мои вкладки to recall saved targets alongside the active one. POST /admin/desk accepts read or save with up to 16 tab/key pairs. Only references are stored, not unsaved content. Access is checked on write and recall. Account revocation and resource purge clear related entries.
 
+## Pottery studio showcase
+
+See [the studio guide](studio.md) for a disposable launch and a browser rebuild of the homepage. Manager scripts are embedded from resources/js/manager, visitor scripts from resources/js/public. Rebuild the executable after any change. Run python3 tests/layout.py to verify the README language split and root layout.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

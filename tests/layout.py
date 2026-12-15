@@ -1,0 +1,15 @@
+"""Check the documentation split and embedded JavaScript locations."""
+
+from pathlib import Path
+from unicodedata import name
+
+root = Path(__file__).resolve().parents[1]
+english = (root / "README.md").read_text(encoding="utf-8")
+russian = (root / "README.ru.md").read_text(encoding="utf-8")
+assert "(README.ru.md)" in english and "(README.md)" in russian
+assert not any("CYRILLIC" in name(c, "") for c in english)
+assert any("CYRILLIC" in name(c, "") for c in russian)
+assert not [p for p in root.iterdir() if p.suffix in {".js", ".mjs", ".cjs"}]
+assert (root / "resources/js/manager/tools.js").is_file()
+assert (root / "resources/js/public/submit.js").is_file()
+print("Documentation and script layout OK")
