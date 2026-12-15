@@ -15,6 +15,17 @@ Tags are expanded in templates and chunks. Values are not reinterpreted as templ
 | `[[$Header]]` | Reusable chunk, up to 12 nesting levels |
 | `[[@Stamp]]` | Installed extension snippet |
 
+## Translation keys
+
+Use `[[%nav.home]]` for a dictionary entry. With `welcome` set to `Hello {name}`, use:
+
+```text
+[[%welcome? &name=`[[*title]]`]]
+[[%nav.missing:default=`Home`]]
+```
+
+Lookups use the current context language, its less specific forms and finally `ru`. Substitution is single-pass and escaped. Parameter values do not execute as tags.
+
 ## Repeating fields
 
 Create a repeater TV named `cards` with options `title|price:number|photo:image`. Add this to the template:

@@ -106,6 +106,8 @@ pub struct Site {
     #[serde(default)]
     settings: Fields,
     #[serde(default)]
+    dictionaries: BTreeMap<String, Fields>,
+    #[serde(default)]
     context_settings: BTreeMap<String, Fields>,
     #[serde(default)]
     variables: BTreeMap<String, Variable>,
@@ -190,6 +192,7 @@ impl Site {
             && self.snippets == other.snippets
             && self.plugins == other.plugins
             && self.settings == other.settings
+            && self.dictionaries == other.dictionaries
             && self.context_settings == other.context_settings
             && self.variables == other.variables
             && self.groups == other.groups
@@ -562,6 +565,25 @@ impl Site {
         {
             return Err("Имена элементов: латиница, цифры, дефис или подчёркивание.");
         }
+        if self.dictionaries.iter().any(|(lang, entries)| {
+            lang.len() > 16
+                || lang.split('-').any(|part| {
+                    part.is_empty()
+                        || !part
+                            .bytes()
+                            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+                })
+                || entries.iter().any(|(k, v)| {
+                    k.is_empty()
+                        || k.len() > 100
+                        || !k
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+                        || v.len() > 16384
+                })
+        }) {
+            return Err("Проверьте код языка, ключи и длину перевода.");
+        }
         self.validate_category_access()?;
         for category in self.category_parents.keys() {
             if category.trim().is_empty()
@@ -749,6 +771,29 @@ impl Site {
         Ok(())
     }
 
+    fn dictionary(&self, lang: &str) -> Fields {
+        let mut entries = Fields::new();
+        let lang = lang.to_ascii_lowercase().replace('_', "-");
+        let mut locale = lang.as_str();
+        loop {
+            if let Some(dict) = self.dictionaries.get(locale) {
+                for (k, v) in dict {
+                    entries.entry(k.clone()).or_insert_with(|| v.clone());
+                }
+            }
+            let Some((base, _)) = locale.rsplit_once('-') else {
+                break;
+            };
+            locale = base;
+        }
+        if let Some(dict) = self.dictionaries.get("ru") {
+            for (k, v) in dict {
+                entries.entry(k.clone()).or_insert_with(|| v.clone());
+            }
+        }
+        entries
+    }
+
     fn effective_settings(&self, location: &Page) -> Fields {
         let mut settings = Fields::new();
         let mut current = Some(location);
@@ -848,7 +893,7 @@ impl Site {
             .collect();
         render::with_rows(
             &groups,
-            &json!({"template":self.templates[&p.template],"chunks":self.chunks,"menu":menu,"languages":languages,"html":body,"fields":fields,"links":links,"settings":self.effective_settings(location),"snippets":self.snippets,"plugins":self.plugins}),
+            &json!({"template":self.templates[&p.template],"chunks":self.chunks,"menu":menu,"languages":languages,"html":body,"fields":fields,"links":links,"settings":self.effective_settings(location),"dictionary":self.dictionary(lang),"snippets":self.snippets,"plugins":self.plugins}),
         )
     }
 }
@@ -881,6 +926,21 @@ mod tests {
         assert!(!markdown("<script>bad()</script>").contains("<script>"));
     }
 
+    #[test]
+    fn dictionary_fallback() {
+        let mut site = demo();
+        site.dictionaries = serde_json::from_value(
+            json!({"ru":{"a":"ru","b":"fallback"},"en":{"a":"en","c":"base"},"en-gb":{"a":"UK"}}),
+        )
+        .unwrap();
+        let dict = site.dictionary("EN_GB");
+        assert_eq!(dict["a"], "UK");
+        assert_eq!(dict["b"], "fallback");
+        assert_eq!(dict["c"], "base");
+        site.dictionaries
+            .insert("invalid locale".into(), Fields::new());
+        assert!(site.validate().is_err());
+    }
     #[test]
     fn nested_settings() {
         let mut s = demo();

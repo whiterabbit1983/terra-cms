@@ -427,6 +427,66 @@ function applyForm(p) {
   layoutFields(p, form);
 }
 
+function dictionaryTools(locale = "ru") {
+  list.replaceChildren();
+  site.dictionaries ??= {};
+  row(
+    "Язык страницы → базовый язык → ru. Вызов: [[%nav.home]]. Для применения нажмите «Сохранить всё».",
+  );
+  const line = row("Язык");
+  line.insertAdjacentHTML(
+    "beforeend",
+    '<input id="locale" placeholder="en-gb" maxlength="16"><input id="word" placeholder="nav.home" maxlength="100"><textarea id="translation" placeholder="Перевод"></textarea>',
+  );
+  $("#locale").value = locale;
+  const entries = Object.entries(site.dictionaries);
+  button(line, "Применить", () => {
+    const lang = $("#locale").value.trim().toLowerCase().replaceAll("_", "-"),
+      key = $("#word").value.trim();
+    if (
+      !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(lang) ||
+      !/^[a-zA-Z0-9_.-]+$/.test(key)
+    )
+      throw Error("Проверьте код языка и ключ");
+    const dict = Object.hasOwn(site.dictionaries, lang)
+      ? site.dictionaries[lang]
+      : {};
+    site.dictionaries = {
+      ...site.dictionaries,
+      [lang]: { ...dict, [key]: $("#translation").value },
+    };
+    changed();
+    dictionaryTools(lang);
+  });
+  const filter = row("Языки");
+  for (const [lang] of entries)
+    button(filter, lang, () => dictionaryTools(lang)).classList.toggle(
+      "active",
+      lang === locale,
+    );
+  const keys = new Set(entries.flatMap(([, dict]) => Object.keys(dict)));
+  for (const key of [...keys].sort()) {
+    const dict = Object.hasOwn(site.dictionaries, locale)
+      ? site.dictionaries[locale]
+      : {};
+    const own = Object.hasOwn(dict, key);
+    const r = row(key + " · " + (own ? dict[key] : "нет перевода"));
+    button(r, own ? "Изменить" : "Перевести", () => {
+      $("#locale").value = locale;
+      $("#word").value = key;
+      $("#translation").value = own ? dict[key] : "";
+      $("#translation").focus();
+    });
+    if (own)
+      button(r, "Удалить", () => {
+        delete dict[key];
+        if (!Object.keys(dict).length) delete site.dictionaries[locale];
+        changed();
+        dictionaryTools(locale);
+      });
+  }
+}
+
 function contextTools(page) {
   if (!panel.open) workspacePanel("Настройки ветки · #" + page.id);
   list.replaceChildren();

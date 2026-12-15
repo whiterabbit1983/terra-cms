@@ -136,6 +136,12 @@ impl Site {
             &self.context_settings,
             &next.context_settings,
         );
+        changed(
+            &mut events,
+            "element.dictionary",
+            &self.dictionaries,
+            &next.dictionaries,
+        );
         events
     }
 }

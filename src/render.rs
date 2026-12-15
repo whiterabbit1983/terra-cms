@@ -99,6 +99,8 @@ impl Renderer<'_> {
                 }
                 let value = if let Some(field) = name.strip_prefix('*') {
                     self.data["fields"][field].as_str()
+                } else if let Some(key) = name.strip_prefix('%') {
+                    self.data["dictionary"][key].as_str()
                 } else if let Some(setting) = name.strip_prefix("++") {
                     self.data["settings"][setting].as_str()
                 } else if let Some(param) = name.strip_prefix('+') {
@@ -202,6 +204,32 @@ impl Renderer<'_> {
                         self.render(chunk, depth + 1, &args)?;
                     }
                 }
+                t if t.starts_with('%') => {
+                    self.arguments(&mut args, params, None)?;
+                    let mut rest = d["dictionary"][&t[1..]].as_str().unwrap_or_default();
+                    let mut value = String::new();
+                    while let Some((prefix, tail)) = rest.split_once('{') {
+                        value.push_str(prefix);
+                        let Some((key, end)) = tail.split_once('}') else {
+                            value.push('{');
+                            rest = tail;
+                            break;
+                        };
+                        if let Some(v) = args.get(key) {
+                            value.push_str(v)
+                        } else {
+                            value.push('{');
+                            value.push_str(key);
+                            value.push('}')
+                        }
+                        if value.len() > 1_000_000 {
+                            return Err("Translation output limit");
+                        }
+                        rest = end
+                    }
+                    value.push_str(rest);
+                    self.filtered(&value, &filters)?
+                }
                 t if t.starts_with("++") => {
                     self.filtered(d["settings"][&t[2..]].as_str().unwrap_or(""), &filters)?
                 }
@@ -291,6 +319,11 @@ mod tests {
             "Item":"[[If? &value=`[[+value]]` &is=`A` &then=`First` &else=`Other`]]",
             "First":"[[+idx]]:A;","Other":"[[+idx]]:other;"}});
         assert_eq!(run(&d).unwrap(), "1:A;2:other;");
+    }
+    #[test]
+    fn translations_are_data() {
+        let d = json!({"template":"[[%hi? &name=`[[*title]]`]] [[$C? &label=`[[%word]]`]]","dictionary":{"hi":"Hello {name}","word":"<ok>"},"fields":{"title":"[[Menu]] & {name}"},"chunks":{"C":"[[+label]]"}});
+        assert_eq!(run(&d).unwrap(), "Hello [[Menu]] &amp; {name} &lt;ok&gt;")
     }
     #[test]
     fn fields_are_not_code() {

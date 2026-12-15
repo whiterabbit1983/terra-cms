@@ -56,6 +56,7 @@ async function auditPanel() {
     "element.plugin": "Плагин",
     "element.snippet": "Сниппет",
     "access.category": "Права категории",
+    "element.dictionary":"Словарь",
     "element.context":"Настройки ветки",
     "element.folder": "Дерево категорий",
     "element.category": "Категория",
