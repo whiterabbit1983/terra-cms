@@ -331,4 +331,7 @@ with tempfile.TemporaryDirectory() as work:
         team(owner, "lock")
         team(editor, "unlock", 423)
         team(owner, "unlock")
+        assert team(editor, "present")["editors"] == []
+        assert team(owner, "present")["editors"] == ["author"]
+        assert team(editor, "status")["editors"] == ["root"]
     print("Editorial workflow OK")

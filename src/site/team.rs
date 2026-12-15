@@ -14,6 +14,8 @@ use std::{
 };
 
 type Leases = HashMap<u32, (String, Instant)>;
+type Presence = HashMap<(u32, String), Instant>;
+static HERE: LazyLock<Mutex<Presence>> = LazyLock::new(Default::default);
 static LOCKS: LazyLock<Mutex<Leases>> = LazyLock::new(Default::default);
 fn active() -> std::sync::MutexGuard<'static, Leases> {
     let mut locks = LOCKS.lock().unwrap();
@@ -21,6 +23,7 @@ fn active() -> std::sync::MutexGuard<'static, Leases> {
     locks
 }
 pub fn forget(name: &str) {
+    HERE.lock().unwrap().retain(|(_, owner), _| owner != name);
     active().retain(|_, (owner, _)| name != owner)
 }
 pub fn blocked(page: u32, name: &str) -> bool {
@@ -48,7 +51,7 @@ pub async fn manage(s: Session, Json(req): Json<Request>) -> Response {
     let mut locks = active();
     let other = locks.get(&id).is_some_and(|(owner, _)| owner != &u.name);
     match req.action.as_str() {
-        "status" => {}
+        "status" | "present" => {}
         "lock" if !other => {
             if locks.len() >= 1024 && !locks.contains_key(&id) {
                 return Code::TOO_MANY_REQUESTS.into_response();
@@ -61,10 +64,22 @@ pub async fn manage(s: Session, Json(req): Json<Request>) -> Response {
         "lock" | "unlock" => return Code::LOCKED.into_response(),
         _ => return Code::BAD_REQUEST.into_response(),
     }
+    let mut here = HERE.lock().unwrap();
+    here.retain(|_, at| at.elapsed() < Duration::from_secs(75));
+    if req.action == "present" && here.len() < 4096 {
+        here.insert((id, u.name.clone()), Instant::now());
+    }
+    let mut editors: Vec<_> = here
+        .keys()
+        .filter(|(p, name)| *p == id && name != &u.name)
+        .map(|(_, name)| name)
+        .collect();
+    editors.sort();
+    editors.truncate(50);
     let lease=locks.get(&id).map(|(owner,at)|serde_json::json!({"owner":owner,"mine":owner==&u.name,"seconds":300-at.elapsed().as_secs().min(300)}));
     (
         [("cache-control", "no-store")],
-        Json(serde_json::json!({"lease":lease})),
+        Json(serde_json::json!({"lease":lease,"editors":editors})),
     )
         .into_response()
 }

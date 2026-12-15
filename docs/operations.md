@@ -580,6 +580,10 @@ Stored page pairs show changed body lines. In the lightweight source editor the 
 
 Блокировка uses POST /admin/team with page and status, lock or unlock. A temporary writer-side account lease prevents other accounts changing persisted page data or advancing the draft. Administrators may release another account’s lease. Notes, cancelling jobs, changes to other pages and ordering alone are not locked. A conflicting scheduled publication is blocked for manual review. Up to 1024 active leases.
 
+## Active document editors
+
+A visible full editor sends present to /admin/team approximately every 25 seconds. Presence expires after 75 seconds and is visible only to authorized editors of that resource. At most 4096 page/account pairs and 50 other names per response. No body, cursor or draft text is shared. Status reads do not refresh presence or renew a lease.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

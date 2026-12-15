@@ -609,9 +609,37 @@ function workspacePanel(title) {
   $("#panel h2").textContent = title;
   panel.showModal();
 }
+let presenceTimer;
+function watchEditors(parent, page) {
+  clearTimeout(presenceTimer);
+  const label = document.createElement("span");
+  label.id = "otherEditors";
+  parent.append(label);
+  async function poll() {
+    if (!label.isConnected || key !== page || tab !== "pages") return;
+    if (!document.hidden) {
+      try {
+        const { editors, lease } = JSON.parse(
+          await api("team", { action: "present", page }),
+        );
+        label.textContent = [
+          editors.length ? "Также открыли: " + editors.join(", ") : "",
+          lease ? "Блокировка: " + lease.owner : "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
+      } catch {
+        label.textContent = "";
+      }
+    }
+    if (label.isConnected) presenceTimer = setTimeout(poll, 25000);
+  }
+  presenceTimer = setTimeout(poll, 350);
+}
 async function leasePanel(page, action = "status") {
-  const { lease } = JSON.parse(await api("team", { page, action }));
+  const { lease, editors } = JSON.parse(await api("team", { page, action }));
   workspacePanel("Блокировка · #" + page);
+  if (editors.length) row("Также открыли: " + editors.join(", "));
   row(
     lease
       ? "Редактирует: " + lease.owner + " · осталось " + lease.seconds + " с"

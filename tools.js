@@ -1117,8 +1117,10 @@ function pageTools(p) {
     !p.restricted &&
     role !== "viewer" &&
     baseline?.pages.some((item) => item.id === p.id)
-  )
+  ) {
     button(resourceRow, "Блокировка", () => leasePanel(p.id)).id = "lease";
+    watchEditors(resourceRow, p.id);
+  }
   if (
     kind === "document" &&
     p.published &&
