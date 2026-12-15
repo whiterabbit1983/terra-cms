@@ -452,6 +452,10 @@ The single writer polls pending deliveries, retrying after one and three seconds
 
 On the writer set `TERRA_WEBHOOK_URL` to a trusted HTTPS receiver (literal HTTP 127.0.0.1 for tests only) and `TERRA_WEBHOOK_KEY` to a separate Base64-encoded random 32-byte key. No redirects or proxy; timeout eight seconds. Verify lowercase hex `X-Terra-Signature` as HMAC-SHA256 of `X-Terra-Time` (Unix seconds), a literal dot and raw JSON bytes. Compare in constant time, reject stale timestamps, deduplicate `id` and return 2xx. Each attempt signs a new timestamp. Pending messages are pinned to both URL and key. Never reuse production webhook configuration in restore rehearsals.
 
+## Standalone extension pages
+
+Use `/admin?sections#Stamp` or **Отдельная страница** in the sections panel. The dedicated administrator page renders enabled section names, report tables and typed query forms using the same API as the workspace. It does not retrieve the site snapshot or run package-supplied browser code.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

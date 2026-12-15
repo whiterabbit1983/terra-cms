@@ -601,6 +601,10 @@ def extras(root, editor):
         assert editor.post(BASE+"/admin/action",json=dict(action="suggestions",title="X",content="Y")).status_code==403
         assert root.post(BASE+"/admin/action",json=dict(action="suggestions",title="X"*4097,content="Y")).status_code==422
         assert action(root,"sections")==["Stamp"]
+        assert editor.get(BASE+"/admin?sections").status_code==403
+        standalone=root.get(BASE+"/admin?sections")
+        assert "function renderSection" in standalone.text and "/admin/site" not in standalone.text
+        assert "__TOKEN__" not in standalone.text and "no-store" in standalone.headers["Cache-Control"]
         assert editor.post(BASE+"/admin/action",json=dict(action="sections")).status_code==403
         assert action(root,"section",name="Stamp",query="")["rows"][0]==["render","<!-- Stamp -->"]
         assert root.post(BASE+"/admin/action",json=dict(action="section",name="Stamp",query="A"*257)).status_code==422

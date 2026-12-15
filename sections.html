@@ -1,0 +1,30 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Разделы расширений · Terra</title>
+<style>body{margin:2rem auto;width:min(92%,70rem);max-width:70rem;font:16px/1.5 system-ui;background:#f6f7f4;color:#153f39}a{color:inherit}main{padding:1rem;background:white;border-radius:1rem;overflow:auto}button,input,select{font:inherit;border:1px solid #9aafa7;padding:.45rem;border-radius:.4rem;background:white;color:inherit}button{cursor:pointer}form,.row{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;margin:.6rem 0}table{width:100%;border-collapse:collapse}th,td{padding:.6rem;border-bottom:1px solid #ddd;text-align:left;overflow-wrap:anywhere}</style>
+<a href="/admin">← Terra</a><h1>Разделы расширений</h1>
+<p role="alert"></p><nav></nav><main></main>
+<script>
+const list=document.querySelector("main"),nav=document.querySelector("nav"),message=document.querySelector("[role=alert]");
+async function api(endpoint,data){
+ const res=await fetch("/admin/"+endpoint,{method:"POST",headers:{"X-CSRF-TOKEN":"__TOKEN__","Content-Type":"application/json"},body:JSON.stringify(data)});
+ if(!res.ok)throw Error((await res.text()).slice(0,200)||"Ошибка "+res.status);
+ message.textContent="";return res.text()
+}
+function guarded(fn){return async(...args)=>{try{await fn(...args)}catch(e){message.textContent=e.message}}}
+function button(parent,label,fn){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=guarded(fn);parent.append(b);return b}
+function row(name){const div=document.createElement("div");div.className="row";div.textContent=name;list.append(div);return div}
+async function action(action,args={}){return JSON.parse(await api("action",{action,...args}))}
+__SECTION__
+async function openSection(){
+ const name=location.hash.slice(1);
+ list.replaceChildren();message.textContent="";
+ if(name)await renderSection(name,()=>location.hash="");
+ else list.textContent="Выберите раздел.";
+}
+guarded(async()=>{
+ const names=await action("sections");
+ if(!names.length){list.textContent="Нет активных разделов.";return}
+ for(const name of names){const a=document.createElement("a");a.textContent=name;a.href="#"+name;nav.append(a," ")}
+ window.onhashchange=guarded(openSection);await openSection()
+})()
+</script></html>

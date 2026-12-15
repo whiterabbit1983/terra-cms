@@ -104,7 +104,12 @@ async fn user(s: &Session) -> Option<User> {
 
 async fn admin(s: Session, uri: Uri) -> Response {
     let source = if let Some(u) = user(&s).await {
-        if uri.query() == Some("elements") {
+        if uri.query() == Some("sections") {
+            if !u.admin() {
+                return StatusCode::FORBIDDEN.into_response();
+            }
+            include_str!("../sections.html").replace("__SECTION__", include_str!("../section.js"))
+        } else if uri.query() == Some("elements") {
             include_str!("../elements.html").to_string()
         } else if uri.query() == Some("tree") || (uri.query().is_none() && site().pages.len() > 250)
         {
@@ -119,7 +124,7 @@ async fn admin(s: Session, uri: Uri) -> Response {
             .replace("__WEBFORMS__",include_str!("../webforms.js"))
             .replace("__WORKSPACE__", include_str!("../workspace.js"))
             .replace("__MORE__", include_str!("../more.js"))
-            .replace("__TOOLS__", include_str!("../tools.js"))
+            .replace("__TOOLS__", concat!(include_str!("../section.js"),"\n",include_str!("../tools.js")))
             .replace("__MFA__",if mfa::enabled(){r#"<button onclick="window.open('/account/mfa?manager','_blank','noopener')">Двойная проверка</button>"#}else{""})
             .replace("__OWNER__", if u.name == "root" { "true" } else { "false" })
             .replace("__FILE_SOURCES__", &files::visible(&u.role).to_string())
