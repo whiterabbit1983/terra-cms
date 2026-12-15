@@ -8,7 +8,8 @@ import sys
 from pathlib import Path
 
 TABLES = {
-    "site_content": "id,parent,pagetitle,alias,content,template,menuindex,hidemenu,published,deleted,pub_date,unpub_date,context_key,longtitle,description,introtext,menutitle,class_key",
+    "site_content": "id,parent,pagetitle,alias,content,template,menuindex,hidemenu,published,deleted,pub_date,unpub_date,context_key,longtitle,description,introtext,menutitle,class_key,content_type",
+    "content_type": "id,mime_type",
     "site_templates": "id,templatename,content",
     "site_htmlsnippets": "id,name,snippet",
     "site_tmplvars": "id,name,type,default_text,elements",
@@ -119,10 +120,17 @@ def convert(data, context="web", home=1):
     for r in data.get("site_tmplvar_templates", []):
         assignments.setdefault(int(r["tmplvarid"]), []).append(int(r["templateid"]))
     values = {}
+    inherited = {int(r["id"]) for r in data.get("site_tmplvars", [])
+                 if str(r.get("default_text") or "").strip().upper() == "@INHERIT"}
     for r in data.get("site_tmplvar_contentvalues", []):
         tv = tv_names.get(int(r["tmplvarid"]))
         if tv:
-            values.setdefault(int(r["contentid"]), {})[tv] = str(r["value"] or "")
+            value = str(r["value"] or "")
+            if value.strip().upper() == "@INHERIT":
+                if int(r["tmplvarid"]) in inherited:
+                    continue
+                warnings.append(f"#{r['contentid']}: review per-resource inheritance for {tv}")
+            values.setdefault(int(r["contentid"]), {})[tv] = value
     for r in data.get("site_tmplvars", []):
         i = int(r["id"])
         targets = assignments.get(i, [])
@@ -132,6 +140,10 @@ def convert(data, context="web", home=1):
         snapshot["variables"][tv_names[i]] = dict(
             template=names.get(targets[0], "") if len(targets) == 1 else "",
             fallback=str(r.get("default_text") or ""), kind=kind, options=[])
+        if i in inherited:
+            snapshot["variables"][tv_names[i]].update(binding="inherit", fallback="")
+    mime_types = {int(row["id"]): row["mime_type"].lower() for row in data.get("content_type", [])}
+    formats = {"text/plain":"txt", "text/xml":"xml", "application/xml":"xml", "application/json":"json"}
     used = set()
     for r in rows:
         i = int(r["id"])
@@ -155,12 +167,21 @@ def convert(data, context="web", home=1):
             names[template] = unique("Imported", f"Imported{template}", names.values())
             snapshot["templates"][names[template]] = "[[*content]]"
         resource = resource_target(r, ids, remap, warnings)
+        mime = mime_types.get(int(r.get("content_type") or 0), "text/html")
+        output = "default"
+        if mime != "text/html" and resource and resource["type"] != "weblink":
+            if mime in formats and i != home:
+                output = formats[mime]
+                warnings.append(f"#{i}: verify .{output} address and template output for {mime}")
+            else:
+                warnings.append(f"#{i}: unsupported content type {mime}; review unpublished draft")
+                resource = None
         content = str(r.get("content") or "") if not resource or resource["type"] == "document" else ""
         if "[[" in content:
             warnings.append(f"#{i}: move tags in body content to templates or chunks")
         snapshot["pages"].append(dict(
             id=remap(i), parent=remap(parent), title=r.get("pagetitle") or f"#{i}",
-            slug=slug, template=names[template], fields=fields, content=content,
+            slug=slug, template=names[template], fields=fields, content=content, format=output,
             resource=resource or dict(type="document"),
             published=resource is not None and bool(int(r.get("published") or 0)), menu=not int(r.get("hidemenu") or 0),
             deleted=i != home and bool(int(r.get("deleted") or 0)),

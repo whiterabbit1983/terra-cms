@@ -1,5 +1,7 @@
 # Workflow comparison with MODX Revolution 3.x
 
+For the later public HTTP and import comparison see [live MODX 3.2.4-pl results](modx-live.md). Findings below describe the earlier revision only.
+
 **Scope:** Terra revision [f3b5d10](https://github.com/whiterabbit1983/terra-cms/tree/f3b5d10) against the [official MODX documentation snapshot](https://github.com/modxorg/Docs/tree/68d9a8fdd0c5bb1bd8e810c34be057f8be06b69e/en). This is a source and documentation review backed by Terra integration tests, **not** a side-by-side run of both products. The sample is deliberately weighted toward differences. It cannot be converted into a percentage.
 
 “Covered” refers only to the stated task. “Partial” means a related workflow exists but users need to adapt it. “Gap” means the stated task is not provided. Named functions below are in [tests/smoke.py](../tests/smoke.py); paths identify implementation reviews, not automated evidence of absence.

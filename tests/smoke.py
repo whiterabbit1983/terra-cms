@@ -52,11 +52,13 @@ def import_check(root, folder):
             dict(id=4, alias="file", pagetitle="File", published=1, class_key="modStaticResource", content="article.md"),
             dict(id=6, alias="outside", pagetitle="Outside", published=1, class_key="modWebLink", content="https://example.org/docs"),
         ],
+        "content_type":[dict(id=3,mime_type="text/plain")],
         "site_templates": [dict(id=8, templatename="Original", content="[[$Header]] [[*price]] [[~1]]")],
         "site_htmlsnippets": [dict(id=7, name="Header", snippet="[[*pagetitle]]")],
-        "site_tmplvars": [dict(id=3, name="price")],
+        "site_tmplvars": [dict(id=3, name="price"),dict(id=4,name="banner",default_text="@INHERIT")],
         "site_tmplvar_contentvalues": [dict(tmplvarid=3, contentid=5, value="19")],
     }
+    fixture["site_content"].append(dict(id=9,parent=5,alias="plain",pagetitle="Plain",content_type=3,content="TEXT_MARKER",published=1))
     source = folder / "export.json"
     dest = folder / "imported.json"
     source.write_text(json.dumps(fixture))
@@ -139,6 +141,7 @@ def import_check(root, folder):
     original["version"]=root.post(url,json=formats).json()
     assert requests.get(BASE+"/about.json").status_code==500
     migrated = json.loads(dest.read_text())
+    assert migrated["variables"]["banner"]["binding"]=="inherit"
     migrated["version"] = original["version"]
 
     def save():
@@ -148,6 +151,8 @@ def import_check(root, folder):
 
     save()
     assert requests.get(BASE + "/alias").text == "Other  /other"
+    plain=requests.get(BASE+"/plain.txt")
+    assert plain.text=="TEXT_MARKER" and plain.headers["Content-Type"].startswith("text/plain")
     stats = action(root,"dashboard")
     again = requests.get(BASE+"/alias")
     assert again.text=="Other  /other" and "no-store" in again.headers["Cache-Control"]

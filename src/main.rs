@@ -337,7 +337,16 @@ async fn preview(s: Session, Json(mut input): Json<Preview>) -> Response {
         return StatusCode::NOT_FOUND.into_response();
     };
     match input.site.output(p, true).await {
-        Ok(site::Output::Html { body, .. }) => body.into_response(),
+        Ok(site::Output::Html { body, .. }) => {
+            if matches!(
+                p.format,
+                site::routes::Format::Default | site::routes::Format::Html
+            ) {
+                body.into_response()
+            } else {
+                format!("<pre>{}</pre>", render::escape(&body)).into_response()
+            }
+        }
         Ok(site::Output::Redirect(dest)) => format!(
             "<p>Перенаправление → <code>{}</code></p>",
             render::escape(&dest)

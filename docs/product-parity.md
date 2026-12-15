@@ -2,7 +2,7 @@
 
 The reference is the workflow in MODX Revolution, not its storage layout. A feature counts when a person can complete the task in the manager and see the expected result on the site. Matching table names, package formats and implementation details are not acceptance criteria. This is a working checklist, not a certification of full parity.
 
-See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, evidence and gaps. A live dual-installation comparison remains outstanding.
+See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, evidence and gaps. See also the [live MODX 3.2.4-pl comparison](modx-live.md) for a limited two-installation migration and public HTTP test.
 
 ## Resource scenarios
 
@@ -60,7 +60,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Use an object bucket | Upload a nested object, list its prefix, download through the CMS and delete it. Confirm overwrites and read-only writes fail. | Path-style S3, verified on temporary MinIO. No server-side object moves. |
 | Manage multiple sources | Configure dedicated directories, delegate writes to one role and browse another as read-only. Verify cross-source paths are rejected. | Manager permissions do not restrict downloads from public sources. |
 | Publish from a file | Choose **Из файла**, select a public text file, and publish. Replace the file without saving the page; the next visit shows the change. | Public text sources only. A missing file returns not found. The file itself does not become private. |
-| Migrate a section | Convert a sample export, load the snapshot and verify each resource type by visiting its URL. | Unsupported targets become unpublished drafts for review. Test representative real content before switching over. |
+| Migrate a section | Convert a sample export, load the snapshot and verify each resource type by visiting its URL. | Unsupported targets become unpublished drafts for review. Verified on a clean MODX installation; rehearse with representative production content. |
 
 Reproduce the public behavior checks with [the HTTP suite](operations.md#verification). The migration fixture is synthetic. Browser checks and side-by-side comparison with an existing site are separate from that suite.
 

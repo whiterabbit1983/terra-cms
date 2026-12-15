@@ -148,7 +148,7 @@ Keys may have a `create/` or `update/` prefix. Resolution: action + role + templ
 
 ## Page output types
 
-Administrators set `format` to `default` (extensionless HTML), `html`, `txt`, `xml` or `json`. Only the final segment gets a suffix. Roots, web links and custom error pages require the default. Non-HTML responses include nosniff and a restrictive sandbox. Provide a suitable template: changing the format does not convert HTML, validate XML or JSON-escape arbitrary fields. Invalid rendered JSON fails closed. Check final output including plugins. Map retired paths separately.
+Administrators set `format` to `default` (extensionless HTML), `html`, `txt`, `xml` or `json`. Only the final segment gets a suffix. Roots, web links and custom error pages require the default. Non-HTML responses include nosniff and a restrictive sandbox. For text, XML and JSON the body placeholder inserts the source without Markdown processing; preview shows escaped text. Provide a suitable template: changing the format does not convert HTML, validate XML or JSON-escape arbitrary fields. Invalid rendered JSON fails closed. Check final output including plugins. Map retired paths separately.
 
 ## Role dashboards
 

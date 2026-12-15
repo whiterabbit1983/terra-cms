@@ -997,7 +997,11 @@ impl Site {
                 }
             }
         }
-        let body = crate::packages::emit("content", markdown(content))?;
+        let body = match location.format {
+            routes::Format::Txt | routes::Format::Json | routes::Format::Xml => content.to_owned(),
+            _ => markdown(content),
+        };
+        let body = crate::packages::emit("content", body)?;
         let links: BTreeMap<_, _> = self
             .pages
             .iter()
