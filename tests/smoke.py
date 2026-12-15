@@ -532,6 +532,20 @@ def run(root):
                journal(category="file")["events"])
     assert any(e["action"] == "download.delete" for e in journal(category="download")["events"])
     assert any(e["action"] == "visitor.revoke" for e in journal(category="visitor")["events"])
+    if os.getenv("TERRA_TEST_S3"):
+        files = BASE + "/admin/files"
+        dest = dict(source="objects", path="articles/news.md")
+        put = dict(**dest, action="upload", data="U1MgdGVzdA==")
+        assert editor.post(files,json=put).status_code == 403
+        assert root.post(files,json=put).ok
+        assert not root.post(files,json=put | {"data":"b2s="}).ok
+        assert editor.post(files,json=dict(source="objects",path="",action="list")).json()["items"] == [dict(name="articles",folder=True)]
+        assert root.post(files,json=dict(source="objects",path="articles",action="list")).json()["items"] == [dict(name="news.md",folder=False)]
+        object_url = BASE + "/files/objects/articles/news.md"
+        assert requests.get(object_url).content == b"SS test"
+        assert not root.post(files,json=put | {"path":"../other.txt"}).ok
+        assert root.post(files,json=dict(**dest,action="delete")).ok
+        assert requests.get(object_url).status_code == 404
     if os.getenv("TERRA_TEST_WASM"):
         assert any(e["action"] == "package.install" for e in journal(category="package")["events"])
     reset = BASE + "/admin/reset"
@@ -571,6 +585,13 @@ def main():
             "press":dict(path="press",writable=True,writers=["editor"],readers=["writer"]),
             "archive":dict(path="archive",readers=["editor"])
         })
+        if endpoint := env.get("TERRA_TEST_S3"):
+            assert endpoint.startswith("http://127.0.0.1:")
+            sources = json.loads(env["TERRA_FILE_SOURCES"])
+            sources["objects"] = dict(writable=True, readers=["editor"], s3=dict(
+                endpoint=endpoint, bucket="terra-smoke", region="us-east-1",
+                access_key_env="AWS_ACCESS_KEY_ID", secret_key_env="AWS_SECRET_ACCESS_KEY"))
+            env["TERRA_FILE_SOURCES"] = json.dumps(sources)
         env["TERRA_DATABASE_URL"] = env.get("TERRA_TEST_DATABASE_URL", "sqlite://storage/terra.sqlite?mode=rwc")
         for first in (True, False):
             proc = subprocess.Popen(

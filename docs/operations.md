@@ -24,6 +24,18 @@ export TERRA_FILE_SOURCES='{"press":{"path":"/srv/press","writable":true,"writer
 
 Use existing, non-overlapping dedicated directories. Names use ASCII letters, digits, hyphens and underscores, up to 40 characters. Administrators can browse all sources; even administrators cannot write without `writable`. Writers may manage all files in that source regardless of resource groups. Read and write permissions govern the manager only. **All these files are public** at `/files/{source}/{path}`. Only grant write access to trusted publishers. Source definitions are separate from snapshots. Back up these directories separately.
 
+### S3-compatible buckets
+
+Use a dedicated bucket instead of `path`. Supply credentials only through private environment variables. Example `TERRA_FILE_SOURCES` value:
+
+```json
+{"assets":{"s3":{"endpoint":"https://s3.example.org","region":"us-east-1","bucket":"public-assets","access_key_env":"ASSETS_ACCESS","secret_key_env":"ASSETS_SECRET"},"writable":true,"readers":["editor"]}}
+```
+
+The application uses path-style S3 requests. Grant only ListBucket and GetObject plus PutObject and DeleteObject if required. The bucket itself need not allow anonymous access: Terra serves supported objects publicly. Never reuse a private bucket. HTTPS is required except for a local test endpoint at `http://127.0.0.1:PORT`. Uploads require conditional creation (`If-None-Match: *`); existing objects are not replaced. Folder names are inferred from key prefixes. No empty folder creation, rename or recursive delete. Use `tests/minio.sh` for an isolated integration run with Docker, AWS CLI and curl.
+
+### Local mounts
+
 Use a dedicated **public** directory for `TERRA_MEDIA_MOUNT` if enabling an external media source. Mount remote storage at the OS level first. The external source is read-only through the manager; all supported files are publicly downloadable. Never point it at the project, private documents, a home directory or a secrets directory. The writable tree is `storage/public`. Paths use letters, numbers, underscores, dots and hyphens, with no hidden segments. Uploads are limited to 1 MB; public file reads to 16 MB. The file manager accepts JPG, PNG, GIF, WebP, PDF, TXT, MD, HTML, HTM, CSV, MP3 and MP4. File-backed pages read UTF-8 TXT, MD, HTML or HTM files up to 1 MB from any configured public source and apply the usual body sanitization. The underlying file is public even if the page is a draft. Non-images download as attachments. The image library stores separate public records at `/media/{id}`.
 
 ## Editorial forms and visitor access

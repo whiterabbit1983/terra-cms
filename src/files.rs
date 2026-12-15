@@ -1,3 +1,4 @@
+mod bucket;
 use crate::user;
 use axum::{
     Json,
@@ -20,7 +21,9 @@ static SOURCES: OnceLock<BTreeMap<String, Source>> = OnceLock::new();
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct Config {
+    #[serde(default)]
     path: String,
+    s3: Option<bucket::Settings>,
     #[serde(default)]
     writable: bool,
     #[serde(default)]
@@ -28,8 +31,12 @@ struct Config {
     #[serde(default)]
     writers: Vec<String>,
 }
+enum Backend {
+    Folder(Dir),
+    Bucket(Box<object_store::aws::AmazonS3>),
+}
 struct Source {
-    dir: Dir,
+    backend: Backend,
     config: Config,
 }
 impl Source {
@@ -88,11 +95,30 @@ pub fn init() {
     }
     let mut sources = BTreeMap::new();
     let mut paths: Vec<std::path::PathBuf> = vec![];
+    let mut buckets = std::collections::BTreeSet::new();
     for (name, config) in configs {
         assert!(
             source_id(&name) && (config.writable || config.writers.is_empty()),
             "Invalid file source configuration"
         );
+        if let Some(s3) = &config.s3 {
+            assert!(
+                config.path.is_empty()
+                    && buckets.insert((
+                        s3.endpoint.trim_end_matches('/').to_owned(),
+                        s3.bucket.clone()
+                    )),
+                "Conflicting S3 source"
+            );
+            sources.insert(
+                name,
+                Source {
+                    backend: Backend::Bucket(Box::new(s3.connect())),
+                    config,
+                },
+            );
+            continue;
+        }
         let path = std::fs::canonicalize(&config.path).expect("Invalid media directory");
         assert!(
             !paths
@@ -102,13 +128,22 @@ pub fn init() {
         );
         let dir = Dir::open_ambient_dir(&path, ambient_authority()).expect("Invalid media mount");
         paths.push(path);
-        sources.insert(name, Source { dir, config });
+        sources.insert(
+            name,
+            Source {
+                backend: Backend::Folder(dir),
+                config,
+            },
+        );
     }
     assert!(SOURCES.set(sources).is_ok());
 }
 
 fn root(source: &str) -> Option<&'static Dir> {
-    Some(&SOURCES.get()?.get(source)?.dir)
+    match &SOURCES.get()?.get(source)?.backend {
+        Backend::Folder(dir) => Some(dir),
+        _ => None,
+    }
 }
 
 pub(crate) fn valid(path: &str) -> bool {
@@ -244,16 +279,19 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
         }
         _ => return StatusCode::BAD_REQUEST.into_response(),
     };
-    let result = tokio::task::spawn_blocking(move || execute(cmd)).await;
-    if let Some(id) = pending
-        && crate::audit::finish_file(id, matches!(result, Ok(Ok(_))))
+    let result = match &SOURCES.get().unwrap()[&cmd.source].backend {
+        Backend::Bucket(store) => bucket::execute(store, cmd).await,
+        Backend::Folder(_) => tokio::task::spawn_blocking(move || execute(cmd))
             .await
-            .is_err()
+            .unwrap_or_else(|_| Err(io::Error::other("File task failed"))),
+    };
+    if let Some(id) = pending
+        && crate::audit::finish_file(id, result.is_ok()).await.is_err()
     {
         eprintln!("Failed to finalize file audit event {id}");
     }
     match result {
-        Ok(Ok(value)) => Json(value).into_response(),
+        Ok(value) => Json(value).into_response(),
         _ => (
             StatusCode::BAD_REQUEST,
             "Проверьте путь, формат, размер, права и наличие файла.",
@@ -272,23 +310,28 @@ pub async fn source(key: &str) -> Option<String> {
     if !valid_source(key) {
         return None;
     }
-    let key = key.to_owned();
-    tokio::task::spawn_blocking(move || {
-        let (_, bytes) = read_bytes(&key, LIMIT)?;
-        String::from_utf8(bytes).ok()
-    })
-    .await
-    .ok()
-    .flatten()
+    String::from_utf8(read_bytes(key, LIMIT).await?.1).ok()
 }
 
-fn read_bytes(key: &str, limit: usize) -> Option<(&'static str, Vec<u8>)> {
+async fn read_bytes(key: &str, limit: usize) -> Option<(&'static str, Vec<u8>)> {
     let (source, path) = key.split_once('/')?;
     if !valid(path) {
         return None;
     }
     let mime = mime(path)?;
-    let dir = root(source)?;
+    let bytes = match &SOURCES.get()?.get(source)?.backend {
+        Backend::Bucket(store) => bucket::get(store, path, limit).await?,
+        Backend::Folder(dir) => {
+            let path = path.to_owned();
+            tokio::task::spawn_blocking(move || local_bytes(dir, &path, limit))
+                .await
+                .ok()??
+        }
+    };
+    Some((mime, bytes))
+}
+
+fn local_bytes(dir: &Dir, path: &str, limit: usize) -> Option<Vec<u8>> {
     let meta = dir.symlink_metadata(path).ok()?;
     if !meta.is_file() || meta.len() > limit as u64 {
         return None;
@@ -299,11 +342,11 @@ fn read_bytes(key: &str, limit: usize) -> Option<(&'static str, Vec<u8>)> {
         .take(limit as u64 + 1)
         .read_to_end(&mut bytes)
         .ok()?;
-    (bytes.len() <= limit).then_some((mime, bytes))
+    (bytes.len() <= limit).then_some(bytes)
 }
 
-fn read(key: &str) -> Option<Response> {
-    let (mime, bytes) = read_bytes(key, 16_000_000)?;
+async fn read(key: &str) -> Option<Response> {
+    let (mime, bytes) = read_bytes(key, 16_000_000).await?;
     let disp = if mime.starts_with("image/") {
         "inline"
     } else {
@@ -324,10 +367,8 @@ fn read(key: &str) -> Option<Response> {
 }
 
 pub async fn serve(Path(key): Path<String>) -> Response {
-    tokio::task::spawn_blocking(move || read(&key))
+    read(&key)
         .await
-        .ok()
-        .flatten()
         .unwrap_or_else(|| StatusCode::NOT_FOUND.into_response())
 }
 

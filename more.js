@@ -241,13 +241,14 @@ async function browse(source, path) {
         .includes(search.value.trim().toLowerCase());
   };
   if (fileSources[source]) {
-    button(r, "＋ Папка", async () => {
-      const name = prompt("Имя папки");
-      if (name) {
-        await request("mkdir", join(name));
-        await refresh();
-      }
-    });
+    if (!data.bucket)
+      button(r, "＋ Папка", async () => {
+        const name = prompt("Имя папки");
+        if (name) {
+          await request("mkdir", join(name));
+          await refresh();
+        }
+      });
     selectFile("Загрузить до 1 МБ", async (file) => {
       if (file.size > 1000000) throw Error("Файл больше 1 МБ");
       const result = await new Promise((ok, fail) => {
@@ -256,7 +257,11 @@ async function browse(source, path) {
         reader.onerror = () => fail(reader.error);
         reader.readAsDataURL(file);
       });
-      await request("upload", join(file.name), { data: result.split(",")[1] });
+      const dest = data.bucket
+        ? prompt("Путь объекта от корня, включая папки", join(file.name))
+        : join(file.name);
+      if (!dest) return;
+      await request("upload", dest, { data: result.split(",")[1] });
       await refresh();
     });
   }
@@ -281,14 +286,15 @@ async function browse(source, path) {
         panel.close();
       });
     }
-    if (fileSources[source]) {
-      button(r, "Переместить", async () => {
-        const dest = prompt("Новый путь от корня", full);
-        if (dest && dest !== full) {
-          await request("move", full, { dest });
-          await refresh();
-        }
-      });
+    if (fileSources[source] && (!data.bucket || !item.folder)) {
+      if (!data.bucket)
+        button(r, "Переместить", async () => {
+          const dest = prompt("Новый путь от корня", full);
+          if (dest && dest !== full) {
+            await request("move", full, { dest });
+            await refresh();
+          }
+        });
       button(r, "Удалить", async () => {
         if (confirm("Удалить без восстановления?")) {
           await request("delete", full);
