@@ -14,6 +14,7 @@ use sqlx::{query, query_scalar};
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
     Folders,
+    Duplicates,
     Metadata {
         ids: Vec<i64>,
         caption: Option<String>,
@@ -83,6 +84,33 @@ async fn execute(actor: &str, cmd: Command) -> sqlx::Result<Response> {
         .fetch_all(&mut *tx)
         .await?;
     let (event, target) = match cmd {
+        Command::Duplicates => {
+            let ids=query_scalar::<_,i64>("SELECT m.id FROM media m LEFT JOIN media_info i ON i.id=m.id WHERE i.checksum IS NULL OR i.checksum='' ORDER BY m.id LIMIT 17").fetch_all(&mut *tx).await?;
+            for id in ids.iter().take(16) {
+                let raw = query_scalar::<_, Vec<u8>>("SELECT bytes FROM media WHERE id=$1")
+                    .bind(id)
+                    .fetch_one(&mut *tx)
+                    .await?;
+                query("INSERT INTO media_info(id,width,height,optimized,checksum) VALUES($1,0,0,0,$2) ON CONFLICT(id) DO UPDATE SET checksum=excluded.checksum").bind(id).bind(crate::store::checksum(&raw)).execute(&mut *tx).await?;
+            }
+            let mut groups = std::collections::BTreeMap::<String, Vec<i64>>::new();
+            if ids.len() <= 16 {
+                for (id, key) in sqlx::query_as::<_, (i64, String)>(
+                    "SELECT id,checksum FROM media_info WHERE checksum<>'' ORDER BY id",
+                )
+                .fetch_all(&mut *tx)
+                .await?
+                {
+                    groups.entry(key).or_default().push(id);
+                }
+            }
+            tx.commit().await?;
+            let duplicates = groups
+                .into_values()
+                .filter(|v| v.len() > 1)
+                .collect::<Vec<_>>();
+            return Ok(reply(json!({"more":ids.len()>16,"groups":duplicates})));
+        }
         Command::Folders => return Ok(reply(json!(folders))),
         Command::Create { path } => {
             if !valid_path(&path)

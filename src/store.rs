@@ -5,8 +5,11 @@ use sha2::{Digest, Sha256};
 use sqlx::{AnyPool, Result, any::AnyPoolOptions, query, query_as, query_scalar};
 
 pub fn digest(text: &str) -> String {
+    checksum(text.as_bytes())
+}
+pub(crate) fn checksum(bytes: &[u8]) -> String {
     use base64::Engine;
-    base64::engine::general_purpose::STANDARD.encode(Sha256::digest(text.as_bytes()))
+    base64::engine::general_purpose::STANDARD.encode(Sha256::digest(bytes))
 }
 
 pub struct Store(pub AnyPool);
@@ -172,6 +175,7 @@ impl Store {
         upload: crate::thumbnails::Upload,
     ) -> Result<i64> {
         let mut tx = self.0.begin().await?;
+        let checksum = checksum(&upload.bytes);
         let id: i64 =
             query_scalar("INSERT INTO media(name,mime,bytes) VALUES($1,$2,$3) RETURNING id")
                 .bind(name)
@@ -179,11 +183,12 @@ impl Store {
                 .bind(upload.bytes)
                 .fetch_one(&mut *tx)
                 .await?;
-        query("INSERT INTO media_info(id,width,height,optimized,checksum) VALUES($1,$2,$3,$4,'')")
+        query("INSERT INTO media_info(id,width,height,optimized,checksum) VALUES($1,$2,$3,$4,$5)")
             .bind(id)
             .bind(i64::from(upload.width))
             .bind(i64::from(upload.height))
             .bind(i64::from(upload.optimized))
+            .bind(checksum)
             .execute(&mut *tx)
             .await?;
         for (width, bytes) in upload.webp {

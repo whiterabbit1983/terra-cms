@@ -46,4 +46,8 @@ The optional /media/ID/optimized URL returns lossless WebP when an existing cand
 
 Opt in on a chosen image block to store up to three ascending widths from its library record. The renderer emits picture, sizes=100vw and a lazy original fallback. Only numeric widths up to 1440 are accepted. Existing blocks keep the old markup. Imported values are syntax checked, not proof of available files.
 
+## 207 · Find byte-identical originals with bounded legacy fingerprinting
+
+Administrators can group original files by SHA-256. New uploads store digests immediately. The first report fills missing legacy digests 16 images per request. Similar-looking or re-encoded images need not match. The report never deletes or merges files.
+
 <!-- next -->

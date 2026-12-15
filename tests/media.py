@@ -132,4 +132,6 @@ with tempfile.TemporaryDirectory() as work:
                 [{**image, "widths": bad}]
             )
             post(site, 422, route="site")
+        assert command("duplicates") == {"groups": [ids], "more": False}
+        post({"action": "duplicates"}, 403, editor)
 print("Media OK")

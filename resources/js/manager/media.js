@@ -374,6 +374,28 @@ async function mediaPanel(reload) {
   const selection = new Set();
   if (role === "admin") {
     const bar = row("Группа · до 50 изображений");
+    button(bar, "Дубликаты", async () => {
+      let result;
+      do {
+        result = await library("duplicates");
+        if (!bar.isConnected || !panel.open) return;
+      } while (result.more);
+      list.replaceChildren();
+      button(list, "Назад", reload);
+      const names = new Map(files.map((f) => [f.id, f.name]));
+      if (!result.groups.length) row("Одинаковых файлов нет");
+      for (const ids of result.groups) {
+        const line = row("Одинаковое содержимое · " + ids.length);
+        for (const id of ids) {
+          const link = document.createElement("a");
+          link.textContent = "#" + id + " " + (names.get(id) || "");
+          link.href = "/media/" + id;
+          link.target = "_blank";
+          link.rel = "noopener";
+          line.append(link);
+        }
+      }
+    }).id = "mediaDuplicates";
     const batch = () => {
       if (!selection.size || selection.size > 50)
         throw Error("Отметьте от 1 до 50 изображений");
