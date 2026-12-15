@@ -246,6 +246,59 @@ async function copyEditor(file, reload) {
   };
   draw();
 }
+function replaceMedia(file, reload) {
+  list.replaceChildren();
+  button(list, "Назад", reload);
+  const old = new Image();
+  old.src = "/media/" + file.id;
+  old.alt = file.name;
+  list.append(old);
+  const review = document.createElement("section");
+  selectFile(
+    "Заменить " + file.name + " · тот же формат",
+    async (source) => {
+      review.replaceChildren();
+      if (source.size > 1000000) throw Error("До 1 МБ");
+      const data = await new Promise((ok, fail) => {
+        const reader = new FileReader();
+        reader.onload = () => ok(reader.result.split(",")[1]);
+        reader.onerror = () => fail(reader.error);
+        reader.readAsDataURL(source);
+      });
+      const request = { id: file.id, data },
+        plan = await library("replace", request);
+      const preview = new Image();
+      preview.src = "data:" + file.mime + ";base64," + data;
+      preview.alt = source.name;
+      preview.style = "width:auto;height:auto;max-height:40vh;max-width:100%";
+      review.replaceChildren(
+        preview,
+        document.createTextNode(
+          source.name +
+            " · " +
+            plan.width +
+            " × " +
+            plan.height +
+            " · " +
+            plan.bytes +
+            " Б",
+        ),
+      );
+      button(review, "Подтвердить замену", async () => {
+        if (
+          !confirm(
+            "Изображение изменится везде. Старая версия не сохраняется. Продолжить?",
+          )
+        )
+          return;
+        await library("replace", { ...request, approval: plan.approval });
+        await reload();
+      }).id = "confirmReplacement";
+    },
+    file.mime,
+  );
+  list.append(review);
+}
 function imageUsage(file, reload) {
   const { graph } = inventory(site, []);
   const { depth } = impact(graph, "media:" + file.id, true);
@@ -585,6 +638,10 @@ async function mediaPanel(reload) {
       button(r, "Где используется", () =>
         imageUsage(file, reload),
       ).dataset.usage = file.id;
+    if (role === "admin")
+      button(r, "Заменить файл", () =>
+        replaceMedia(file, reload),
+      ).dataset.replaceImage = file.id;
     button(r, "Адрес", () => prompt("Путь к файлу", url));
     button(r, "Оптимизированный адрес", () =>
       prompt("WebP, если меньше, иначе оригинал", url + "/optimized"),

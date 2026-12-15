@@ -54,4 +54,8 @@ Administrators can group original files by SHA-256. New uploads store digests im
 
 The administrator usage report follows the reverse dependency graph in the current workspace, including unsaved edits. A shared set may affect any page using its field. These are conservative candidates, not proof of actual rendering or absence of links. Filter to see the first 200 matches.
 
+## 209 · Replace originals and rebuild derivatives atomically at stable URLs
+
+Administrators review a different same-format file, then confirm a digest bound to both originals, focus, presets and ID. Changes that lose an existing WebP width are refused. The upload hook runs before committing the replacement. Name, folder and metadata remain; focal crops, thumbnails and responsive variants are regenerated together. No binary history: back up before replacing. External caches may need purging.
+
 <!-- next -->

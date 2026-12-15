@@ -134,4 +134,36 @@ with tempfile.TemporaryDirectory() as work:
             post(site, 422, route="site")
         assert command("duplicates") == {"groups": [ids], "more": False}
         post({"action": "duplicates"}, 403, editor)
+        image_id = ids[0]
+        action("crop", id=image_id, x=40, y=50)
+        new = png("blue")
+        args = {"id": image_id, "data": new}
+        post({"action": "replace", **args}, 403, editor)
+        command(
+            "replace", 422, id=image_id, data=base64.b64encode(gif.getvalue()).decode()
+        )
+        plan = command("replace", **args)
+        assert requests.get(url, timeout=10).content == base64.b64decode(data)
+        command(
+            "replace", 409, id=image_id, data=png("yellow"), approval=plan["approval"]
+        )
+        command("replace", **args, approval=plan["approval"])
+        assert requests.get(url, timeout=10).content == base64.b64decode(new)
+        for suffix in [
+            "/optimized",
+            "/thumb",
+            "/crop/wide",
+            "/crop/square",
+            "/webp/120",
+        ]:
+            assert Image.open(
+                io.BytesIO(requests.get(url + suffix, timeout=10).content)
+            ).convert("RGB").getpixel((0, 0)) == (0, 0, 255)
+        assert not command("duplicates")["groups"]
+        current = next(m for m in action("media") if m["id"] == image_id)
+        assert (
+            current["folder"] == "Studio/Кружки"
+            and current["alt"] == "Red cup"
+            and current["x"] == 40
+        )
 print("Media OK")

@@ -175,14 +175,25 @@ impl Store {
         upload: crate::thumbnails::Upload,
     ) -> Result<i64> {
         let mut tx = self.0.begin().await?;
-        let checksum = checksum(&upload.bytes);
         let id: i64 =
             query_scalar("INSERT INTO media(name,mime,bytes) VALUES($1,$2,$3) RETURNING id")
                 .bind(name)
                 .bind(mime)
-                .bind(upload.bytes)
+                .bind(upload.bytes.as_slice())
                 .fetch_one(&mut *tx)
                 .await?;
+        Self::derivatives(&mut tx, id, upload).await?;
+        crate::audit::record(&mut tx, actor, "media.upload", &format!("#{id} {name}"), 0).await?;
+        tx.commit().await?;
+        Ok(id)
+    }
+
+    pub(crate) async fn derivatives(
+        tx: &mut sqlx::AnyConnection,
+        id: i64,
+        upload: crate::thumbnails::Upload,
+    ) -> Result<()> {
+        let checksum = checksum(&upload.bytes);
         query("INSERT INTO media_info(id,width,height,optimized,checksum) VALUES($1,$2,$3,$4,$5)")
             .bind(id)
             .bind(i64::from(upload.width))
@@ -204,11 +215,8 @@ impl Store {
             .bind(upload.thumb)
             .execute(&mut *tx)
             .await?;
-        crate::audit::record(&mut tx, actor, "media.upload", &format!("#{id} {name}"), 0).await?;
-        tx.commit().await?;
-        Ok(id)
+        Ok(())
     }
-
     pub async fn image(&self, id: i64) -> Result<(String, Vec<u8>)> {
         query_as("SELECT mime,bytes FROM media WHERE id=$1")
             .bind(id)

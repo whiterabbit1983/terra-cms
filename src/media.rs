@@ -14,6 +14,11 @@ use sqlx::{query, query_scalar};
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
     Folders,
+    Replace {
+        id: i64,
+        data: String,
+        approval: Option<String>,
+    },
     Duplicates,
     Metadata {
         ids: Vec<i64>,
@@ -78,6 +83,120 @@ fn reply(data: Value) -> Response {
     ([("cache-control", "no-store")], Json(data)).into_response()
 }
 
+async fn replace(
+    actor: &str,
+    id: i64,
+    data: String,
+    approval: Option<String>,
+) -> sqlx::Result<Response> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let Some((name, mime, old)) = sqlx::query_as::<_, (String, String, Vec<u8>)>(
+        "SELECT name,mime,bytes FROM media WHERE id=$1",
+    )
+    .bind(id)
+    .fetch_optional(&db().0)
+    .await?
+    else {
+        return Ok(Code::NOT_FOUND.into_response());
+    };
+    let Ok(raw) = STANDARD.decode(data) else {
+        return Ok(Code::BAD_REQUEST.into_response());
+    };
+    if raw.len() > 1_000_000
+        || crate::manager::image_type(&raw) != Some(mime.as_str())
+        || raw == old
+    {
+        return Ok((
+            Code::UNPROCESSABLE_ENTITY,
+            "Нужен другой файл того же формата до 1 МБ",
+        )
+            .into_response());
+    }
+    let Some(upload) = crate::thumbnails::prepare(raw).await else {
+        return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+    };
+    let widths = query_scalar::<_, i64>("SELECT width FROM media_webp WHERE id=$1")
+        .bind(id)
+        .fetch_all(&db().0)
+        .await?;
+    if widths
+        .iter()
+        .any(|w| !upload.webp.iter().any(|(new, _)| i64::from(*new) == *w))
+    {
+        return Ok((
+            Code::CONFLICT,
+            "Изменятся адреса WebP. Выберите изображение с теми же размерами.",
+        )
+            .into_response());
+    }
+    let focus = sqlx::query_as::<_, (i64, i64)>("SELECT x,y FROM image_crops WHERE id=$1")
+        .bind(id)
+        .fetch_optional(&db().0)
+        .await?;
+    let presets = &crate::site().crop_presets;
+    let before = crate::store::checksum(&old);
+    let after = crate::store::checksum(&upload.bytes);
+    let token = crate::store::digest(
+        &serde_json::to_string(&("replace", id, &before, &after, focus, presets)).unwrap(),
+    );
+    let Some(approval) = approval else {
+        return Ok(reply(
+            json!({"approval":token,"name":name,"before":before,"after":after,"width":upload.width,"height":upload.height,"bytes":upload.bytes.len(),"focus":focus}),
+        ));
+    };
+    if approval != token {
+        return Ok(Code::CONFLICT.into_response());
+    }
+    if let Err(message) = crate::packages::validate("upload", name) {
+        return Ok((Code::UNPROCESSABLE_ENTITY, message).into_response());
+    }
+    let crops = if let Some((x, y)) = focus {
+        let Some(crops) =
+            crate::thumbnails::variants(upload.bytes.clone(), x as u32, y as u32, presets.clone())
+                .await
+        else {
+            return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+        };
+        Some(crops)
+    } else {
+        None
+    };
+    let mut tx = db().0.begin().await?;
+    query("UPDATE media SET bytes=$1 WHERE id=$2")
+        .bind(upload.bytes.as_slice())
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    for sql in [
+        "DELETE FROM media_info WHERE id=$1",
+        "DELETE FROM media_webp WHERE id=$1",
+        "DELETE FROM thumbnails WHERE id=$1",
+        "DELETE FROM crop_queue WHERE id=$1",
+        "DELETE FROM named_crops WHERE id=$1",
+    ] {
+        query(sql).bind(id).execute(&mut *tx).await?;
+    }
+    crate::store::Store::derivatives(&mut tx, id, upload).await?;
+    if let Some(crops) = crops {
+        query("UPDATE image_crops SET square=$1,wide=$2 WHERE id=$3")
+            .bind(crops.square)
+            .bind(crops.wide)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        for (name, bytes) in crops.custom {
+            query("INSERT INTO named_crops(id,name,bytes) VALUES($1,$2,$3)")
+                .bind(id)
+                .bind(name)
+                .bind(bytes)
+                .execute(&mut *tx)
+                .await?;
+        }
+    }
+    audit::record(&mut tx, actor, "media.replace", &format!("#{id}"), 0).await?;
+    tx.commit().await?;
+    Ok(reply(json!(true)))
+}
 async fn execute(actor: &str, cmd: Command) -> sqlx::Result<Response> {
     let mut tx = db().0.begin().await?;
     let folders = query_scalar::<_, String>("SELECT path FROM media_folders ORDER BY path")
@@ -110,6 +229,10 @@ async fn execute(actor: &str, cmd: Command) -> sqlx::Result<Response> {
                 .filter(|v| v.len() > 1)
                 .collect::<Vec<_>>();
             return Ok(reply(json!({"more":ids.len()>16,"groups":duplicates})));
+        }
+        Command::Replace { id, data, approval } => {
+            tx.rollback().await?;
+            return replace(actor, id, data, approval).await;
         }
         Command::Folders => return Ok(reply(json!(folders))),
         Command::Create { path } => {
