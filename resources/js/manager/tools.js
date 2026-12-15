@@ -391,6 +391,7 @@ async function openTool(tool, title) {
       row("Пароль для входа (показывается один раз)").append(field);
       field.select();
     });
+    button(list,"Активность редакции",staffActivity).id="staffActivity";
     button(list,"Группы сотрудников",staffDirectory).id="staffDirectory";
     for (const u of await action("users")) {
       const r = row(u.name + " · " + u.role);

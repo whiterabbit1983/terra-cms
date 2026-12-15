@@ -38,6 +38,7 @@ impl Profile {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
+    Activity,
     History {
         before: Option<i64>,
     },
@@ -67,6 +68,12 @@ async fn execute(s: Session, cmd: Command) -> sqlx::Result<Response> {
         return Ok(Code::UNAUTHORIZED.into_response());
     };
     let owner = match &cmd {
+        Command::Activity => {
+            if !u.admin() {
+                return Ok(Code::FORBIDDEN.into_response());
+            }
+            return Ok(reply(crate::site::editorial::activity().await?));
+        }
         Command::History { before } => {
             if !u.admin() {
                 return Ok(Code::FORBIDDEN.into_response());

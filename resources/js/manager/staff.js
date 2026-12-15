@@ -6,6 +6,34 @@ function staffPanel(title) {
   $("#panel h2").textContent = title;
   if (!panel.open) panel.showModal();
 }
+async function staffActivity() {
+  const { recent, online, tasks, total } = await staff("activity");
+  staffPanel("Активность редакции");
+  const stamp = (ts) => new Date(ts * 1000).toLocaleString();
+  button(list, "Обновить", staffActivity);
+  row("Рабочие версии: " + tasks.length + " из " + total + " · сначала сбои");
+  for (const t of tasks) {
+    const r = row(
+      "#" +
+        t.page +
+        " · " +
+        t.state +
+        " · " +
+        t.author +
+        " → " +
+        (t.assignee || "—") +
+        (t.due ? " · " + stamp(t.due) : "") +
+        (t.failed ? " · Сбой" : ""),
+    );
+    button(r, "Открыть", () => editorial(t.page));
+  }
+  row("Активные сеансы за 15 минут · до 50 сотрудников");
+  for (const [name, count, seen] of online)
+    row(name + " · " + count + " · " + stamp(seen));
+  row("Редакционные действия за 7 дней · до 100 групп");
+  for (const [name, action, count, last] of recent)
+    row(name + " · " + action + " × " + count + " · " + stamp(last));
+}
 async function staffHistory(before) {
   const events = await staff("history", { before });
   staffPanel("История прав");

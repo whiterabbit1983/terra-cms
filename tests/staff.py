@@ -204,4 +204,10 @@ with tempfile.TemporaryDirectory() as work:
         directory("personal", owner="reviewer", deny=[])
         setting("cover", substitute="", until=0)
         assert work()["cover"] is None
+        post("activity", 403, writer)
+        report = post("activity")
+        assert report["total"] == 1 and report["tasks"][0]["assignee"] == "writer"
+        assert any(a[0] == "writer" for a in report["online"])
+        assert any(a[:2] == ["root", "editorial.note"] for a in report["recent"])
+        assert "content" not in report["tasks"][0]
 print("Staff OK")

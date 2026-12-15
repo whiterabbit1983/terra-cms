@@ -573,6 +573,23 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
     Ok(Json(true).into_response())
 }
 
+pub(crate) async fn activity() -> sqlx::Result<serde_json::Value> {
+    let now = now() as i64;
+    let recent=sqlx::query_as::<_,(String,String,i64,i64)>("SELECT actor,action,COUNT(*),MAX(ts) FROM admin_audit WHERE action LIKE 'editorial.%' AND ts>=$1 AND outcome='done' GROUP BY actor,action ORDER BY MAX(ts) DESC,actor,action LIMIT 100").bind(now-7*86400).fetch_all(&db().0).await?;
+    let online=sqlx::query_as::<_,(String,i64,i64)>("SELECT account,COUNT(*),MAX(seen) FROM active_logins WHERE kind='manager' AND started>$1 AND seen>=$2 GROUP BY account ORDER BY MAX(seen) DESC,account LIMIT 50").bind(now-crate::sessions::TTL).bind(now-900).fetch_all(&db().0).await?;
+    let total = query_scalar::<_, i64>("SELECT COUNT(*) FROM editorial")
+        .fetch_one(&db().0)
+        .await?;
+    let mut tasks = vec![];
+    let mut rows=sqlx::query_as::<_,(i64,String,i64,i64)>("SELECT e.page,e.data,COALESCE(d.due,0),COALESCE(d.failed,0) FROM editorial e LEFT JOIN editorial_dates d ON e.page=d.page ORDER BY COALESCE(d.failed,0) DESC,e.page LIMIT 25").fetch(&db().0);
+    use futures_util::TryStreamExt;
+    while let Some((id, data, due, failed)) = rows.try_next().await? {
+        let d: Draft = serde_json::from_str(&data).map_err(|e| sqlx::Error::Decode(Box::new(e)))?;
+        tasks.push(json!({"page":id,"author":d.author,"assignee":d.assignee,"state":d.state,"due":due,"failed":failed!=0}));
+    }
+    Ok(json!({"recent":recent,"online":online,"tasks":tasks,"total":total}))
+}
+
 pub async fn tick() -> sqlx::Result<()> {
     let due = now() as i64;
     let Some(id) = query_scalar::<_, i64>(

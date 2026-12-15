@@ -54,4 +54,8 @@ Administrators may append up to three publishing roles per non-admin author. Sub
 
 Select a substitute for up to 90 days. Existing and new tasks keep their original assignee. An eligible substitute appears in the shared editor and receives future task notices. Eligibility is checked against the page and current gates. No chains, delegated votes, new privileges or retrospective notification replay. Cancel or wait for expiry.
 
+## 224 · Summarize editorial work, recent sessions and task failures for administrators
+
+Users → Editorial activity. Manual refresh. Shows up to 25 shared drafts with blocked schedules first, 50 accounts active over the last 15 minutes and 100 actor/action aggregates from seven days of retained editorial audit entries. Login activity is approximate, not a time sheet. No draft bodies, comments or session handles in the report.
+
 <!-- next -->
