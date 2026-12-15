@@ -2,6 +2,10 @@
 
 [English](../README.md) · [Русский](../README.ru.md)
 
+## Staff policy deployment
+
+Back up before applying the additive staff-profiles, staff-groups, staff-access and staff-cover steps. Existing accounts default to no group restrictions, no session cap or substitution, and no extra approval roles. Apply with the writer before restarting replicas. These settings live outside site revisions and configuration exports. [Staff operations and recovery boundaries](staff.md)
+
 ## Deployment of components
 
 Read [components and themes](components.md) before importing. Keep a backup before updating templates used by public pages. Package rollback does not revert site revisions, and restoring a site revision does not roll back guest binaries. Deploy the same application version on all nodes before installing format 2 packages.

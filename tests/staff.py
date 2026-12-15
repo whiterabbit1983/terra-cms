@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import requests
@@ -165,7 +166,7 @@ with tempfile.TemporaryDirectory() as work:
         def work():
             return post("read", client=writer, route="editorial", page=1)
 
-        def act(action, client=owner, status=200, **args):
+        def act(action, client=None, status=200, **args):
             draft = work()["draft"] or {}
             return post(
                 action,
@@ -210,4 +211,62 @@ with tempfile.TemporaryDirectory() as work:
         assert any(a[0] == "writer" for a in report["online"])
         assert any(a[:2] == ["root", "editorial.note"] for a in report["recent"])
         assert "content" not in report["tasks"][0]
+        directory("personal", owner="writer", deny=["direct"])
+        original = writer.get(base + "/admin/site", timeout=10).json()
+        original["pages"][0]["title"] = "Disallowed"
+        assert (
+            writer.post(base + "/admin/site", json=original, timeout=10).status_code
+            == 403
+        )
+        setting("cover", substitute="reviewer", until=end)
+        setting("block", blocked=True)
+    with serve(
+        folder,
+        extra={**extra, "TERRA_SCHEMA_MODE": "check", "TERRA_REVIEW_ROUTE": "editor"},
+    ) as base:
+        owner = login(password)
+        login(key, 401)
+        assert directory()["members"]["writer"][2]["blocked"]
+        setting("block", blocked=False)
+        writer = login(key)
+        assert work()["cover"] == "reviewer"
+        assert post("read", client=writer)["profile"]["first"] == "Ada"
+        act("submit", writer)
+        assert work()["draft"]["route"] == ["editor", "admin"]
+        act("approve", login(create("secondreviewer")))
+        act("approve")
+        act("publish")
+        assert work()["live"]["title"] == "Review"
+        post("revoke", route="action", name="writer")
+        writer = login(create("writer"))
+        assert not post("read", client=writer)["profile"]["display"]
+        data = directory()
+        assert "writer" not in data["cover"]
+        assert data["members"]["writer"][1] == ""
+        assert not data["members"]["writer"][2]["deny"]
+        second_owner = login(password)
+        token = data["token"]
+
+        def competing_change(session, gate):
+            command = {
+                "op": "personal",
+                "token": token,
+                "owner": "writer",
+                "deny": [gate],
+            }
+            return session.post(
+                base + "/admin/staff",
+                json={"action": "directory", "command": command},
+                timeout=10,
+            ).status_code
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(
+                pool.map(competing_change, [owner, second_owner], ["team", "media"])
+            )
+        assert sorted(outcomes) == [200, 409], outcomes
+        winner = ["team", "media"][outcomes.index(200)]
+        assert directory()["members"]["writer"][2]["deny"] == [winner]
+        print("Competing staff updates OK")
+        print("Staff restart, route composition and account cleanup OK")
 print("Staff OK")

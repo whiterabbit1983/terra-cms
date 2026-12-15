@@ -14,6 +14,10 @@ Use component exchange to share selected templates, chunks, fields, models and p
 
 Organize public images in folders, label them, filter the library and edit metadata in batches. Crop, rotate or mirror a separate copy. Check duplicate files and possible uses before replacing an original. Replacement keeps its address but changes the image wherever it appears. [Image library guide](docs/media.md)
 
+## Staff access
+
+Use **Profile** to edit your name, job title and avatar. Administrators can open **Users** to organize staff into nested groups, restrict manager tools, inspect a role on a page and review access changes. Assign a substitute during an absence without sharing a password or transferring approval rights. [Staff guide](docs/staff.md)
+
 ## Personal workspace
 
 - Choose a light or dark theme, place navigation on either side or hide it. On narrow screens the editor opens first.

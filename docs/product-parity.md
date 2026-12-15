@@ -2,6 +2,8 @@
 
 The reference is the workflow in MODX Revolution, not its storage layout. A feature counts when a person can complete the task in the manager and see the expected result on the site. Matching table names, package formats and implementation details are not acceptance criteria. This is a working checklist, not a certification of full parity.
 
+[Staff checks](staff.md) cover tool restrictions, advisory assignments and per-author review. Staff groups narrow a single role; this is not multiple role membership or arbitrary policy merging. Role inspection does not impersonate an account.
+
 [Manager workspace checks](review-180.md) cover personal preferences, navigation, favorites, opt-in recent targets and narrow-screen editing. English currently covers core controls, not every panel or server diagnostic.
 
 See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, evidence and gaps. See also the [live MODX 3.2.4-pl comparison](modx-live.md) for a limited two-installation migration and public HTTP test.

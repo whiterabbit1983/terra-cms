@@ -58,4 +58,10 @@ Select a substitute for up to 90 days. Existing and new tasks keep their origina
 
 Users → Editorial activity. Manual refresh. Shows up to 25 shared drafts with blocked schedules first, 50 accounts active over the last 15 minutes and 100 actor/action aggregates from seven days of retained editorial audit entries. Login activity is approximate, not a time sheet. No draft bodies, comments or session handles in the report.
 
-<!-- next -->
+## 225 · Rehearse staff policies across restarts and competing changes
+
+Run `python3 tests/staff.py` with the debug binary and a temporary installation. The same fixture can use an **empty disposable** PostgreSQL database via TERRA_TEST_DATABASE_URL. It exercises self-service isolation, role checks, cumulative restrictions, timed exceptions, caps, blocking, delegated notices, and a route change invalidating publication. Restart with strict schema checks and a global editor step; verify composition with the author's admin step and publish with two distinct approvers. Recreate an account only in the fixture to check cleanup. Two administrator sessions compete on a directory snapshot: one write succeeds, the other returns 409 and the winning restriction is verified.
+
+Run `python3 tests/browser.py --staff` with Firefox and puppeteer-core. The fixture edits a profile and creates a manager, checks a page role, assigns a group, restricts upload and checks the matrix, history and activity panel.
+
+**Operational limits.** Use unique permanent login names. Audit, approval and assignment references are names, not immutable identities. Revocation clears personal settings but not editorial history. The directory uses a content fingerprint, not a monotonic account-generation number. Reload it after membership changes. There is one authoritative writer; requests already authorized can finish. Blocking or changing a cap cannot recall data already read. The directory loads the whole staff roster; no large-organization capacity claim. This is a Terra-only workflow check.
