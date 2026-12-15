@@ -63,6 +63,7 @@ async function openTool(tool, title) {
   if (!panel.open) panel.showModal();
   const reload = () => openTool(tool, title);
   if (tool === "downloads") return downloadTools(reload);
+  if (tool === "sessions") return sessionTools(reload);
   if (tool === "audit") return auditPanel();
   if (tool === "forms") return formTools();
   if (tool === "visitors") return visitorTools(reload);

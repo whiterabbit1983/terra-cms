@@ -4,6 +4,7 @@ mod files;
 mod manager;
 mod packages;
 mod render;
+mod sessions;
 mod site;
 mod store;
 mod tags;
@@ -75,7 +76,7 @@ async fn identify(hash: &str) -> Option<User> {
 }
 
 async fn user(s: &Session) -> Option<User> {
-    identify(&s.get::<String>("token")?).await
+    identify(&sessions::credential(s, sessions::MANAGER).await.ok()??).await
 }
 
 async fn admin(s: Session) -> Response {
@@ -109,14 +110,14 @@ async fn login(s: Session, Json(input): Json<Login>) -> laravel::Result<StatusCo
         tokio::time::sleep(std::time::Duration::from_millis(650)).await;
         return Ok(StatusCode::UNAUTHORIZED);
     };
-    if audit::event(&u.name, "manager.login", "admin")
+    s.regenerate()?;
+    if sessions::start(&s, sessions::MANAGER, &u.name, hash)
         .await
         .is_err()
     {
         return Ok(StatusCode::SERVICE_UNAVAILABLE);
     }
-    s.regenerate()?;
-    s.put("token", hash);
+
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -128,7 +129,9 @@ async fn logout(s: Session) -> laravel::Result<StatusCode> {
     {
         eprintln!("Failed to record manager logout");
     }
-    s.forget("token");
+    if sessions::end(&s, sessions::MANAGER).await.is_err() {
+        eprintln!("Session registry unavailable")
+    }
     s.regenerate()?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -356,6 +359,7 @@ fn web(r: &mut Router) {
     r.get("/admin", admin);
     r.post("/admin/login", login);
     r.post("/admin/logout", logout);
+    r.post("/admin/sessions", sessions::manage);
     r.post("/admin/audit", audit::search);
     r.get("/admin/site", data);
     use laravel::http::middleware::LimitBody;

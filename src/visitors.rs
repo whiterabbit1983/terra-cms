@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{query, query_as};
 
-const SESSION_KEY: &str = "visitor_token";
+use crate::sessions::{self, VISITOR};
 
 pub struct Visitor {
     name: String,
@@ -30,7 +30,7 @@ async fn lookup(hash: &str) -> sqlx::Result<Option<Visitor>> {
 }
 
 pub async fn current(s: &Session) -> sqlx::Result<Option<Visitor>> {
-    match s.get::<String>(SESSION_KEY) {
+    match sessions::credential(s, VISITOR).await? {
         Some(token) => lookup(&token).await,
         None => Ok(None),
     }
@@ -93,12 +93,19 @@ async fn login(s: Session, Json(credentials): Json<Credentials>) -> laravel::Res
         return Ok(StatusCode::UNAUTHORIZED);
     }
     s.regenerate()?;
-    s.put(SESSION_KEY, hash);
+    if sessions::start(&s, VISITOR, credentials.name.trim(), hash)
+        .await
+        .is_err()
+    {
+        return Ok(StatusCode::SERVICE_UNAVAILABLE);
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 
 async fn logout(s: Session) -> laravel::Result<StatusCode> {
-    s.forget(SESSION_KEY);
+    if sessions::end(&s, VISITOR).await.is_err() {
+        eprintln!("Session registry unavailable")
+    }
     s.regenerate()?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -159,6 +166,7 @@ async fn execute(cmd: Command, actor: &str) -> sqlx::Result<Value> {
             Ok(json!(result.rows_affected()))
         }
         Command::Revoke { name } => {
+            sessions::clear(pool, VISITOR, &name).await?;
             let result = query("DELETE FROM visitors WHERE name=$1")
                 .bind(name)
                 .execute(pool)

@@ -18,6 +18,7 @@ async function auditPanel() {
     "resource.purge": "Удаление страницы",
     "resource.move": "Адрес или перемещение",
     "resource.reorder": "Порядок страниц",
+    "manager.disconnect": "Завершение сессии",
     "manager.login": "Вход",
     "manager.logout": "Выход",
     "manager.create": "Создание пользователя",

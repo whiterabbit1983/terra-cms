@@ -291,6 +291,13 @@ def team_access(root, editor):
     assert client.get(protected).status_code == 401
     sign_in()
     assert client.get(link).ok
+    sessions = BASE + "/admin/sessions"
+    rows = root.post(sessions, json={"action":"list"}).json()
+    active = [r for r in rows if r["kind"] == "visitor" and r["name"] == "subscriber"]
+    assert len(active) == 1
+    assert root.post(sessions, json=dict(action="revoke", id=active[0]["id"])).ok
+    assert client.get(link).status_code == 404
+    sign_in()
     visitor("revoke", name="subscriber")
     assert client.get(link).status_code == 404
     assert root.post(downloads, json=dict(action="delete", id=item)).ok
@@ -321,6 +328,19 @@ def run(root):
     viewer = login(action(root, "create", name="reader", role="viewer")["key"])
     writer_key = action(root, "create", name="writer", role="editor")["key"]
     editor = login(writer_key)
+    other = login(writer_key)
+    endpoint = BASE + "/admin/sessions"
+    assert editor.post(endpoint, json={"action":"list"}).status_code == 403
+    rows = root.post(endpoint, json={"action":"list"}).json()
+    current = next(r for r in rows if r["current"])
+    assert root.post(endpoint, json=dict(action="revoke", id=current["id"])).status_code == 409
+    writers = [r for r in rows if r["name"] == "writer"]
+    assert len(writers) == 2 and writer_key not in str(rows)
+    assert root.post(endpoint, json=dict(action="revoke", id=writers[0]["id"])).ok
+    if editor.get(BASE + "/admin/site").status_code == 401:
+        editor, other = other, editor
+    assert editor.get(BASE + "/admin/site").ok
+    assert other.get(BASE + "/admin/site").status_code == 401
     team_access(root, editor)
     resource_writes(root, editor, viewer)
     site = root.get(url).json()

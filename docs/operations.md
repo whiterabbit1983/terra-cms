@@ -25,6 +25,10 @@ Use a dedicated **public** directory for `TERRA_MEDIA_MOUNT` if enabling an exte
 - Private attachments are stored in the database, outside public sources and snapshot exports. Only administrators manage them. Use the same extensions as public files, with a single filename (no spaces or directories), up to 1,000,000 bytes. Each file requires one or more explicit visitor groups, not a wildcard. The URL `/account/download/{id}` checks visitor membership on every request and returns 404 for missing or unauthorized downloads, including manager-only sessions. Do not cache this route. Downloads are attachments, not inline previews. Revocation cannot recall copies already downloaded.
 - Membership changes are independent of site history; restoring or importing a site can replace its page restrictions. Review access before saving a restored snapshot. Treat storage/public, mounted files and the media library as public, including source files for file-backed pages.
 
+## Session management
+
+Upgrading signs out older sessions. Each manager and visitor login has its own revocable record with a 12-hour absolute lifetime. Framework or browser sessions may end sooner; closing the browser without signing out may leave an inactive record until expiry. Activity timestamps update at most once per minute. Expired records are pruned on login. Administrators may disconnect any other login; use logout for the current manager session. Revocation applies on the next request, not to in-flight responses.
+
 ## Admin audit journal
 
 The administrator-only journal starts at upgrade time and is not part of snapshot exports. It records successful manager login/logout, resource changes and ordering, changed setting and element names, access rules, account and group management, packages, media, file operations and cache resets. It does not record page bodies, field values, passwords, package binaries or file contents. Names and paths are visible to administrators. Dates are stored as Unix seconds and displayed in the browser's local time.

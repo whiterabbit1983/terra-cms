@@ -33,6 +33,7 @@ impl Store {
         ] {
             query(stmt).execute(&pool).await?;
         }
+        crate::sessions::init(&pool).await?;
         crate::audit::init(&pool, sqlite).await?;
         crate::downloads::init(&pool, sqlite).await?;
         let store = Self(pool);
@@ -91,6 +92,7 @@ impl Store {
             .await?
             .rows_affected();
         if n > 0 {
+            crate::sessions::clear(&mut tx, crate::sessions::MANAGER, name).await?;
             crate::audit::record(&mut tx, actor, "manager.revoke", name, 0).await?;
         }
         tx.commit().await?;

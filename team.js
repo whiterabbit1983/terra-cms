@@ -1,4 +1,32 @@
 // Manager roles and public visitor memberships are deliberately independent.
+async function sessionTools(reload) {
+  const format = (ts) => new Date(ts * 1000).toLocaleString("ru");
+  button(
+    row("Входы за последние 12 часов. Активность обновляется раз в минуту."),
+    "Обновить",
+    reload,
+  );
+  for (const entry of JSON.parse(await api("sessions", { action: "list" }))) {
+    const type = entry.kind === "manager" ? "Панель" : "Посетитель";
+    const r = row(
+      type +
+        " · " +
+        entry.name +
+        " · вход " +
+        format(entry.started) +
+        " · активность " +
+        format(entry.seen),
+    );
+    if (entry.current) r.append("Текущая");
+    else
+      button(r, "Завершить", async () => {
+        if (!confirm("Завершить этот вход: " + entry.name + "?")) return;
+        await api("sessions", { action: "revoke", id: entry.id });
+        await reload();
+      });
+  }
+}
+
 async function downloadTools(reload) {
   const request = async (action, args = {}) =>
     JSON.parse(await api("downloads", { action, ...args }));
