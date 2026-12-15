@@ -89,6 +89,22 @@ The administrator-only diagnostics panel retains up to 500 incident groups. It r
 
 The server polls a database-backed queue every two seconds. Up to 100 active tasks, with at most a year of advance scheduling. Fixed intervals use elapsed seconds, not calendar time. Missed intervals coalesce on restart. Failed runs retry after 30 seconds up to three attempts, then require manual retry. A running task interrupted by shutdown is eligible again after five minutes. Only idempotent built-in tasks are accepted, with at-least-once delivery. Completed and cancelled rows are pruned on scheduling. The worker runs with the serving process; no arbitrary commands or external job submissions.
 
+## Offline backups
+
+Stop Terra and freeze writes to all sources. Run from the site root with Python 3.11+ on Linux. Export the same storage variables used by the server; the utility does not parse .env. Use a private destination outside the project, all served roots and all source directories.
+
+```sh
+python3 scripts/backup.py create /private/site-01
+python3 scripts/backup.py verify /private/site-01
+python3 scripts/backup.py restore /private/site-01 /private/rehearsal
+```
+
+Default: storage/terra.sqlite; use --sqlite PATH for other local databases. For PostgreSQL use create PATH --postgres with matching pg_dump, pg_restore and createdb in PATH and standard libpq PGHOST, PGPORT, PGUSER, PGDATABASE and protected password file. Set PGDATABASE explicitly to the source during creation and to a **new** simple database name for restore. Use a dedicated database with Terra tables in public. Restore creates a fresh database and imports as the connecting user without original ownership or grants. A failed operation may leave a database requiring manual review. Never restore an untrusted dump.
+
+The directory includes database content (accounts, packages, media, private files, recovery copies and jobs, but not active logins or pending mail codes), storage/public, file-backed elements, configured catalog and filesystem sources. For each S3 source freeze and sync a separate local mirror first, then supply --mirror NAME=PATH. Remote completeness is the operator's responsibility. Symlinks and special files are rejected. The SHA-256 manifest detects accidental file changes, not malicious replacements. Encrypt and authenticate backups separately. Keep application release, configuration, owner key, certificates and secrets separately in secure storage.
+
+Reinstall the matching release into the new directory, run setup.sh for fresh secrets, reconnect the restored database and remap sources/NAME, storage/elements and catalog before serving. Upload mirrors to new private test infrastructure, not live buckets. Isolate outbound traffic; review jobs, extensions and accounts (including potentially reactivated old passwords) before startup. Check admin login, history, private downloads, page rendering and tasks on loopback before switching over. Rotate credentials and reinstate production controls before exposing the restored site.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

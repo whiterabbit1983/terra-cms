@@ -711,6 +711,57 @@ def recovery(root, sink):
     assert sink.messages.empty()
 
 
+def backup_check(folder, env):
+    pg = env["TERRA_DATABASE_URL"].startswith("postgres")
+    if pg and not env.get("TERRA_TEST_PG_BACKUP"):
+        return
+    env = env.copy()
+    tool = ["python3", ROOT/"scripts/backup.py"]
+    def run(*args, fail=False):
+        result = subprocess.run(tool + list(args), cwd=folder, env=env,
+                                stderr=subprocess.PIPE if fail else None)
+        assert bool(result.returncode) == fail, args
+
+    (folder/"press"/"backup.txt").write_text("independent")
+    run("create", "bundle", *(["--postgres"] if pg else []))
+    run("verify", "bundle")
+    run("restore","bundle","storage",fail=True)
+    if pg:
+        run("restore","bundle","existing",fail=True)
+        env["PGDATABASE"] = "terra_restored"
+        env["TERRA_DATABASE_URL"] = env["TERRA_DATABASE_URL"].rsplit("/",1)[0]+"/terra_restored"
+    run("restore","bundle","restored")
+    dest = folder/"restored"
+    assert (dest/"sources/press/backup.txt").read_text()=="independent"
+    assert not (dest/"storage/admin.key").exists() and not (dest/".env").exists()
+    (folder/"bundle/data/sources/press/backup.txt").write_text("corrupt")
+    run("verify","bundle",fail=True)
+    run("restore","bundle","broken",fail=True)
+    assert not (folder/"broken").exists()
+    for file in ("setup.sh","demo.json"):
+        shutil.copy(ROOT/file,dest)
+    subprocess.run(["sh","setup.sh"],cwd=dest,check=True)
+    env.update(TERRA_FILE_SOURCES=json.dumps({"press":{"path":"sources/press"}}),
+               TERRA_MEDIA_MOUNT="sources/external",TERRA_ELEMENT_ROOT="storage/elements",
+               TERRA_PACKAGE_CATALOG="catalog")
+    proc = subprocess.Popen([ROOT/"target/debug/terra-cms","serve","--port",str(PORT)],
+                            cwd=dest,env=env,stdout=subprocess.DEVNULL)
+    try:
+        for _ in range(100):
+            try:
+                assert requests.get(BASE+"/about",timeout=2).text.endswith("О проекте!HOOK")
+                break
+            except requests.ConnectionError:
+                time.sleep(.05)
+        else:
+            raise RuntimeError("restore startup failed")
+        owner = login((dest/"storage/admin.key").read_text().strip())
+        assert owner.post(BASE+"/admin/jobs",json={"action":"list"}).json()
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
 def main():
     subprocess.run(["cargo", "build", "--locked"], cwd=ROOT, check=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -781,6 +832,8 @@ def main():
             finally:
                 proc.terminate()
                 proc.wait(timeout=10)
+        if not env.get("TERRA_TEST_S3"):
+            backup_check(folder,env)
         sink.shutdown()
         sink.server_close()
     print("Terra HTTP smoke OK")
