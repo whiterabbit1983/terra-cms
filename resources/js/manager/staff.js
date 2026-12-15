@@ -11,6 +11,42 @@ async function staffDirectory() {
     command: { op: "list" },
   });
   staffPanel("Группы сотрудников");
+  const check = row("Проверить роль на странице"),
+    rolePick = document.createElement("select"),
+    page = document.createElement("input"),
+    result = document.createElement("output");
+  for (const name of [
+    "editor",
+    "viewer",
+    "admin",
+    ...Object.keys(site.policies || {}),
+  ])
+    rolePick.add(new Option(name, name));
+  page.type = "number";
+  page.min = 1;
+  page.value = 1;
+  page.setAttribute("aria-label", "ID страницы");
+  check.append(rolePick, page);
+  button(check, "Проверить роль", async () => {
+    result.textContent = "";
+    const role = rolePick.value,
+      id = Number(page.value);
+    const data = await staff("inspect", { role, page: id });
+    result.textContent =
+      role +
+      " #" +
+      id +
+      " · " +
+      Object.entries({
+        read: "Чтение",
+        edit: "Изменение",
+        publish: "Публикация",
+        mandatory: "Обязательная проверка",
+      })
+        .map(([k, v]) => v + ": " + (data[k] ? "да" : "нет"))
+        .join(" · ");
+  });
+  check.append(result);
   const labels = {
     media: "Медиатека",
     upload: "Загрузка",

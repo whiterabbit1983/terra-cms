@@ -26,4 +26,8 @@ Combine individual restrictions with inherited ones. Media blocks image and fold
 
 The matrix combines role-level availability, inherited and individual gates. A check means access to the feature, not every operation or object. Page scope, publication rules, form locks and source-specific writes still apply.
 
+## 217 · Inspect role scope for a page without impersonating a manager
+
+Inspect evaluates one saved page against a base role, branch/context scope and denials. Returns read/edit/publish eligibility and mandatory review only, no content or session. Not a commit simulation; does not include staff gates, per-field rules or leases.
+
 <!-- next -->

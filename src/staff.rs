@@ -38,6 +38,10 @@ impl Profile {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
+    Inspect {
+        role: String,
+        page: u32,
+    },
     Directory {
         command: access::Change,
     },
@@ -60,6 +64,19 @@ async fn execute(s: Session, cmd: Command) -> sqlx::Result<Response> {
         return Ok(Code::UNAUTHORIZED.into_response());
     };
     let owner = match &cmd {
+        Command::Inspect { role, page } => {
+            if !u.admin() {
+                return Ok(Code::FORBIDDEN.into_response());
+            }
+            let site = crate::site();
+            if !matches!(role.as_str(), "admin" | "viewer" | "editor") && !site.has_role(role) {
+                return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+            }
+            return Ok(site
+                .inspect_role(role, *page)
+                .map(reply)
+                .unwrap_or_else(|| Code::NOT_FOUND.into_response()));
+        }
         Command::Directory { command } => {
             if !u.admin() {
                 return Ok(Code::FORBIDDEN.into_response());

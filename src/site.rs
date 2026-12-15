@@ -426,6 +426,15 @@ impl Site {
         })
     }
 
+    pub(crate) fn inspect_role(&self, role: &str, id: u32) -> Option<serde_json::Value> {
+        let page = self.by_id(id)?;
+        let admin = role == "admin";
+        let grant = |action: &str| admin || role == "editor" || self.policy(role, action);
+        let edit = grant("edit") && self.can_draft(role, id);
+        Some(
+            json!({"read":self.readable(role,page),"edit":edit,"publish":edit&&grant("publish")&&!self.denied(role,page,"publish"),"mandatory":editorial::needs_review(role)}),
+        )
+    }
     fn readable(&self, role: &str, p: &Page) -> bool {
         if self.denied(role, p, "read") {
             return false;

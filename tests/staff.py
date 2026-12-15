@@ -119,4 +119,9 @@ with tempfile.TemporaryDirectory() as work:
         assert "drafts" in matrix["writer"]["inherited"]
         assert not matrix["writer"]["allowed"]["drafts"]
         assert matrix["writer"]["allowed"]["editorial"]
+        post("inspect", 403, writer, role="admin", page=1)
+        assert not post("inspect", role="viewer", page=1)["edit"]
+        assert post("inspect", role="editor", page=1)["publish"]
+        post("inspect", 422, role="missing", page=1)
+        post("inspect", 404, role="admin", page=99999)
 print("Staff OK")
