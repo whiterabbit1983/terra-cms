@@ -22,4 +22,8 @@ Format 2 examples are ordered parent-first. Parent 0 selects home; otherwise use
 
 Choose Install elements in the package list. Check the names and draft titles, then expand the source disclosure. Text-only display does not execute the submitted markup. Closing the review does not install site data.
 
+## 186 · Report collisions and unsatisfied guest requirements before provisioning
+
+The review returns conflicts including exact existing keys, missing or incompatible enabled requirements and validation failures. The server repeats checks on confirmation. This does not discover arbitrary embedded links.
+
 <!-- next -->

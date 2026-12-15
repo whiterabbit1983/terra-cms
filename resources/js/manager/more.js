@@ -416,6 +416,11 @@ async function packageTools(reload) {
         caption.textContent="Исходный код и значения";
         pre.textContent = JSON.stringify(review.bundle, null, 2);
         details.append(caption,pre);list.append(summary,details);
+        if(review.conflicts.length){
+          row("Конфликты: "+review.conflicts.join(", "));
+          button(options,"Назад",reload);
+          return;
+        }
         button(options, "Подтвердить установку", async () => {
           if (dirty) throw Error("Сохраните изменения сайта");
           await api("packages/provision", {

@@ -24,7 +24,7 @@ pub(crate) struct Bundle {
     pub(crate) settings: BTreeMap<String, String>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Example {
     title: String,
@@ -90,12 +90,21 @@ impl Bundle {
         }
         rows
     }
-    pub(crate) fn provision(self, next: &mut Site) -> bool {
-        macro_rules! apply {($($field:ident),*)=>{{
- $(if self.$field.keys().any(|key| next.$field.contains_key(key)){return false;})*
- $(next.$field.extend(self.$field);)*
- }}}
-        apply!(
+    pub(crate) fn stage(&self, next: &mut Site) -> Vec<String> {
+        let mut conflicts = vec![];
+        macro_rules! merge {
+            ($($field:ident),*) => {$(
+                for (key,value) in &self.$field {
+                    let reference=format!("{}:{key}",stringify!($field));
+                    if next.$field.contains_key(key)||next.element_files.contains_key(&reference){
+                        conflicts.push(reference);
+                    }else{
+                        next.$field.insert(key.clone(),value.clone());
+                    }
+                }
+            )*};
+        }
+        merge!(
             templates,
             chunks,
             settings,
@@ -103,7 +112,14 @@ impl Bundle {
             models,
             setting_specs
         );
-        add_examples(next, self.examples)
+        if conflicts.is_empty() {
+            if !add_examples(next, self.examples.clone()) {
+                conflicts.push("Invalid example fields or IDs".into());
+            } else if let Err(message) = next.validate() {
+                conflicts.push(message.into());
+            }
+        }
+        conflicts
     }
     pub(crate) fn valid(&self) -> bool {
         if self.format != Some(2)

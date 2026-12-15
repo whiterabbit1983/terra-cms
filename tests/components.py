@@ -117,4 +117,13 @@ with tempfile.TemporaryDirectory() as work:
             and not child["published"]
         )
         assert requests.get(base + "/lessons", timeout=5).status_code == 404
+        collision = post(route, plan())
+        assert "templates:Kit" in collision["conflicts"]
+        post(route, plan(approval=collision["approval"]), 409)
+        install(
+            {"chunks": {"Fresh": "text"}}, name="Dependent", requires={"Missing": "^1"}
+        )
+        blocked = post(route, plan(name="Dependent"))
+        assert "requires:Missing ^1" in blocked["conflicts"]
+        assert "Fresh" not in snapshot()["chunks"]
 print("Components OK")
