@@ -684,6 +684,8 @@ function pageTools(p) {
   resourceRow.innerHTML =
     '<label>Тип ресурса<select id="resourceKind"><option value="document">Документ</option><option value="weblink">Ссылка</option><option value="symlink">Зеркало</option><option value="static">Из файла</option></select></label>';
   label.before(resourceRow);
+  button(resourceRow, "Дочерние страницы", () => childrenTable(p)).id =
+    "openChildren";
   const type = $("#resourceKind");
   type.value = kind;
   if (role === "admin" && p.id !== 1 && kind !== "weblink") {

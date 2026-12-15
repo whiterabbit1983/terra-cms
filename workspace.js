@@ -647,7 +647,86 @@ function searchSite() {
   input.focus();
 }
 
-function bulkPanel() {
+function childrenTable(parent) {
+  workspacePanel("Дочерние страницы · " + parent.title);
+  const items = site.pages.filter(
+    (p) => p.parent === parent.id && !p.deleted && !p.restricted,
+  );
+  list.innerHTML =
+    '<div class="row"><input id="childSearch" type="search" placeholder="Название, адрес или шаблон"><select id="childState"><option value="">Все</option><option value="yes">Опубликованные</option><option value="no">Не опубликованы</option></select><select id="childSort"><option value="">Порядок дерева</option><option value="title">Название</option><option value="id">ID</option></select></div><table id="childTable"><thead><tr><th>Выбор</th><th>ID</th><th>Название</th><th>Адрес</th><th>Шаблон</th><th>Публикация</th></tr></thead><tbody></tbody></table>';
+  const footer = row(""),
+    chosen = new Set();
+  let start = 0;
+  const prev = button(footer, "Назад", () => {
+    start -= 25;
+    show();
+  });
+  const next = button(footer, "Далее", () => {
+    start += 25;
+    show();
+  });
+  const apply = button(footer, "Групповые действия", () => {
+    panel.close();
+    bulkPanel([...chosen]);
+  });
+  apply.id = "childBatch";
+  function show() {
+    const q = $("#childSearch").value.trim().toLowerCase(),
+      state = $("#childState").value,
+      sort = $("#childSort").value;
+    const filtered = items.filter(
+      (p) =>
+        (!state || p.published === (state === "yes")) &&
+        [p.id, p.slug, p.title, p.template].join(" ").toLowerCase().includes(q),
+    );
+    if (sort)
+      filtered.sort((a, b) =>
+        sort === "id" ? a.id - b.id : a.title.localeCompare(b.title, "ru"),
+      );
+    prev.disabled = !start;
+    next.disabled = start + 25 >= filtered.length;
+    const body = $("#childTable tbody");
+    body.replaceChildren();
+    function count() {
+      footer.querySelector("span").textContent =
+        "Найдено: " + filtered.length + " · выбрано: " + chosen.size;
+      apply.disabled = !chosen.size || dirty || $("#batch").hidden;
+      apply.title = dirty ? "Сначала сохраните изменения" : "";
+    }
+    for (const p of filtered.slice(start, start + 25)) {
+      const line = body.insertRow(),
+        cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = chosen.has(p.id);
+      cb.setAttribute("aria-label", "Выбрать " + p.title);
+      cb.onchange = () => {
+        if (cb.checked) chosen.add(p.id);
+        else chosen.delete(p.id);
+        count();
+      };
+      line.insertCell().append(cb);
+      line.insertCell().textContent = p.id;
+      button(line.insertCell(), p.title, () => {
+        panel.close();
+        $("#filter").value = "";
+        tab = "pages";
+        key = p.id;
+        draw();
+      });
+      for (const value of [p.slug, p.template, p.published ? "Да" : "Нет"])
+        line.insertCell().textContent = value;
+    }
+    count();
+  }
+  for (const id of ["childSearch", "childState", "childSort"])
+    $("#" + id).oninput = () => {
+      start = 0;
+      show();
+    };
+  show();
+}
+
+function bulkPanel(initial = []) {
   if (dirty)
     return statusText(
       "Есть несохранённые правки. Сохраните их перед групповыми действиями.",
@@ -671,7 +750,7 @@ function bulkPanel() {
     query = $("#bulkQuery"),
     all = $("#allVisible"),
     box = $("#candidates");
-  const checked = new Set();
+  const checked = new Set(initial);
   for (const p of site.pages)
     if (!p.deleted) dest.add(new Option("#" + p.id + " · " + p.title, p.id));
   const options = () => [...box.querySelectorAll("input")];
@@ -720,8 +799,11 @@ function bulkPanel() {
     count();
   }
   query.oninput = show;
+  let restoring = false;
   cmd.onchange = () => {
-    checked.clear();
+    const nextRestore = cmd.value === "restore";
+    if (restoring !== nextRestore || !initial.length) checked.clear();
+    restoring = nextRestore;
     show();
   };
   all.onchange = () => {
@@ -776,7 +858,7 @@ function bulkPanel() {
 }
 $("#savePage").onclick = savePage;
 $("#searchSite").onclick = searchSite;
-$("#batch").onclick = bulkPanel;
+$("#batch").onclick = () => bulkPanel();
 document.addEventListener("keydown", (event) => {
   if (
     !(event.ctrlKey || event.metaKey) ||
