@@ -16,7 +16,8 @@ pub async fn enqueue(
     revision: u64,
     changes: &[(&str, String)],
 ) -> Result<()> {
-    let recipients = packages::listeners();
+    let mut recipients = packages::listeners();
+    recipients.extend(crate::webhook::subscriber());
     if recipients.is_empty() {
         return Ok(());
     }
@@ -37,7 +38,11 @@ pub async fn enqueue(
 async fn tick() -> Result<bool> {
     let now = site::now() as i64;
     let Some((id,v,name,pin,body,attempts))=query_as::<_,(String,i64,String,String,String,i64)>("SELECT id,revision,recipient,pin,body,attempts FROM deliveries WHERE state='queued' AND due<=$1 AND revision<=$2 ORDER BY revision,id LIMIT 1").bind(now).bind(site().version as i64).fetch_optional(&db().0).await? else{return Ok(false)};
-    let ok = packages::notify(&name, &pin, &body);
+    let ok = if name == crate::webhook::TARGET {
+        crate::webhook::send(&pin, &body).await
+    } else {
+        packages::notify(&name, &pin, &body)
+    };
     let mut tx = db().0.begin().await?;
     if ok {
         query("DELETE FROM deliveries WHERE id=$1")

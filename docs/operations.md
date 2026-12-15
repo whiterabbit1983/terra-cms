@@ -448,6 +448,10 @@ Declare `after_commit` in an enabled package. Terra persists a delivery per subs
 
 The single writer polls pending deliveries, retrying after one and three seconds. Interrupted calls may be redelivered. Missing or changed recipients fail rather than accepting a new manifest. Administrators can review up to 100 failed/queued entries and retry or discard failed IDs via `/admin/deliveries`. Results are audited; successful rows are removed. Restore backups offline and review pending notifications before resuming the worker.
 
+## Signed commit webhooks
+
+On the writer set `TERRA_WEBHOOK_URL` to a trusted HTTPS receiver (literal HTTP 127.0.0.1 for tests only) and `TERRA_WEBHOOK_KEY` to a separate Base64-encoded random 32-byte key. No redirects or proxy; timeout eight seconds. Verify lowercase hex `X-Terra-Signature` as HMAC-SHA256 of `X-Terra-Time` (Unix seconds), a literal dot and raw JSON bytes. Compare in constant time, reject stale timestamps, deduplicate `id` and return 2xx. Each attempt signs a new timestamp. Pending messages are pinned to both URL and key. Never reuse production webhook configuration in restore rehearsals.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

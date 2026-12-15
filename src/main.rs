@@ -22,6 +22,7 @@ mod tags;
 mod thumbnails;
 mod visitors;
 mod webforms;
+mod webhook;
 
 use axum::{
     Json,
@@ -671,6 +672,7 @@ fn main() -> ExitCode {
             .expect("Ошибка загрузки пакетов");
         mfa::configure();
         recovery::configure();
+        webhook::configure();
     }
     files::init();
     SITE.set(RwLock::new(Arc::new(initial))).ok().unwrap();

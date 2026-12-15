@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @contextmanager
-def serve(folder, replica=False):
+def serve(folder, replica=False, extra=None):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -25,6 +25,7 @@ def serve(folder, replica=False):
         for k, v in os.environ.items()
         if not k.startswith(("TERRA_", "APP_", "SESSION_"))
     }
+    env.update(extra or {})
     if replica:
         env["TERRA_PUBLIC_REPLICA"] = "1"
     base = f"http://127.0.0.1:{port}"
@@ -49,48 +50,58 @@ def serve(folder, replica=False):
         proc.wait(timeout=30)
 
 
-with tempfile.TemporaryDirectory() as work:
-    folder = Path(work)
-    for name in ("demo.json", "setup.sh"):
-        shutil.copy(ROOT / name, folder)
-    subprocess.run(["sh", "setup.sh"], cwd=folder, check=True)
-    with serve(folder) as primary, serve(folder, True) as reader:
-        assert requests.get(reader + "/admin").status_code == 404
-        assert requests.get(reader + "/admin/site").status_code == 404
-        client = requests.Session()
-        api = primary + "/admin/v1"
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as work:
+        folder = Path(work)
+        for name in ("demo.json", "setup.sh"):
+            shutil.copy(ROOT / name, folder)
+        subprocess.run(["sh", "setup.sh"], cwd=folder, check=True)
+        with serve(folder) as primary, serve(folder, True) as reader:
+            assert requests.get(reader + "/admin").status_code == 404
+            assert requests.get(reader + "/admin/site").status_code == 404
+            client = requests.Session()
+            api = primary + "/admin/v1"
 
-        def refresh():
-            client.headers["X-CSRF-TOKEN"] = client.get(api + "/session").json()["csrf"]
+            def refresh():
+                client.headers["X-CSRF-TOKEN"] = client.get(api + "/session").json()[
+                    "csrf"
+                ]
 
-        refresh()
-        client.post(
-            api + "/login",
-            json={"password": (folder / "storage/admin.key").read_text().strip()},
-        ).raise_for_status()
-        refresh()
-        assert requests.get(reader + "/about").ok
-        packages = primary + "/admin/packages"
-        stamp = json.loads((ROOT / "target/packages/stamp.json").read_text())
-        client.post(
-            packages, json={"action": "install", "package": stamp}
-        ).raise_for_status()
-        for enabled in (True, False):
+            refresh()
             client.post(
-                packages, json={"action": "enable", "name": "Stamp", "enabled": enabled}
+                api + "/login",
+                json={"password": (folder / "storage/admin.key").read_text().strip()},
             ).raise_for_status()
-            assert ("<!-- Stamp -->" in requests.get(reader + "/about").text) == enabled
-        client.post(
-            primary + "/admin/action", json={"action": "clear"}
-        ).raise_for_status()
-        assert requests.get(reader + "/about").ok
-        item = client.get(api + "/pages/2").json()
-        assert item["page"]["slug"] == "about"
-        item["page"]["title"] = "Replica marker"
-        client.post(api + "/pages", json=item | {"action": "save"}).raise_for_status()
-        assert "Replica marker" in requests.get(reader + "/about").text
-        item = client.get(api + "/pages/2").json()
-        item["page"]["published"] = False
-        client.post(api + "/pages", json=item | {"action": "save"}).raise_for_status()
-        assert requests.get(reader + "/about").status_code == 404
-        print("Replica refresh OK")
+            refresh()
+            assert requests.get(reader + "/about").ok
+            packages = primary + "/admin/packages"
+            stamp = json.loads((ROOT / "target/packages/stamp.json").read_text())
+            client.post(
+                packages, json={"action": "install", "package": stamp}
+            ).raise_for_status()
+            for enabled in (True, False):
+                client.post(
+                    packages,
+                    json={"action": "enable", "name": "Stamp", "enabled": enabled},
+                ).raise_for_status()
+                assert (
+                    "<!-- Stamp -->" in requests.get(reader + "/about").text
+                ) == enabled
+            client.post(
+                primary + "/admin/action", json={"action": "clear"}
+            ).raise_for_status()
+            assert requests.get(reader + "/about").ok
+            item = client.get(api + "/pages/2").json()
+            assert item["page"]["slug"] == "about"
+            item["page"]["title"] = "Replica marker"
+            client.post(
+                api + "/pages", json=item | {"action": "save"}
+            ).raise_for_status()
+            assert "Replica marker" in requests.get(reader + "/about").text
+            item = client.get(api + "/pages/2").json()
+            item["page"]["published"] = False
+            client.post(
+                api + "/pages", json=item | {"action": "save"}
+            ).raise_for_status()
+            assert requests.get(reader + "/about").status_code == 404
+            print("Replica refresh OK")
