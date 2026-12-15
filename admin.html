@@ -536,11 +536,12 @@
       function tree() {
         const root = $("#tree");
         root.replaceChildren();
+        const filter = $("#filter").value.trim().toLowerCase();
         function item(id, name, level = 0, draft = false, category = "") {
           if (
             !(name + " " + category)
               .toLowerCase()
-              .includes($("#filter").value.trim().toLowerCase())
+              .includes(filter)
           )
             return;
           const button = document.createElement("button");
@@ -555,16 +556,20 @@
           if (tab === "pages") treeDrag(button, id);
           root.append(button);
         }
+        if (tab !== "pages") return elementTree(root, item);
+        const children = new Map();
+        for (const p of site.pages) {
+          if (p.deleted) continue;
+          if (!children.has(p.parent)) children.set(p.parent, []);
+          children.get(p.parent).push(p);
+        }
         function branch(parent, level) {
-          for (const p of site.pages.filter(
-            (p) => !p.deleted && p.parent === parent,
-          )) {
+          for (const p of children.get(parent) || []) {
             item(p.id, p.title, level, !p.published);
             branch(p.id, level + 1);
           }
         }
-        if (tab === "pages") branch(0, 0);
-        else elementTree(root, item);
+        branch(0, 0);
       }
       function draw() {
         tree();

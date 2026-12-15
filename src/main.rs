@@ -45,7 +45,9 @@ struct Cache {
     version: u64,
     expires: u64,
     bytes: usize,
-    pages: HashMap<String, String>,
+    pages: HashMap<String, axum::body::Bytes>,
+    generation: u64,
+    started: u64,
 }
 
 fn site() -> Arc<Site> {
@@ -346,7 +348,6 @@ async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Re
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let committed = site();
-    let current = committed.public_view(visitor.as_ref().map(|v| v.groups.as_slice()));
     let host = headers
         .get("host")
         .and_then(|v| v.to_str().ok())
@@ -356,6 +357,30 @@ async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Re
         .unwrap_or_default()
         .to_ascii_lowercase();
     let path = uri.path();
+    let generation = packages::generation();
+    let cache_key = format!("{host}\0{path}");
+    let started = site::now();
+    if visitor.is_none() {
+        let mut cache = CACHE.lock().unwrap();
+        if cache.version != committed.version
+            || cache.generation != generation
+            || cache.expires <= started
+            || cache.started > started
+        {
+            *cache = Cache {
+                version: committed.version,
+                generation,
+                started,
+                expires: committed.expires(started),
+                ..Default::default()
+            };
+        }
+        if let Some(html) = cache.pages.get(&cache_key) {
+            dashboard::hit();
+            return ([("cache-control", "private, no-store")], Html(html.clone())).into_response();
+        }
+    }
+    let current = committed.public_view(visitor.as_ref().map(|v| v.groups.as_slice()));
     let Some(p) = current.find_host(path, &host) else {
         if committed.find_host(path, &host).is_some() {
             let status = if visitor.is_some() {
@@ -391,8 +416,15 @@ async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Re
                     .into_response()
             });
     };
-    let cache_key = format!("{}:{host}{path}", packages::generation());
-    let mut response = deliver(&current, p, cache_key, visitor.is_none()).await;
+    let mut response = deliver(
+        &current,
+        p,
+        cache_key,
+        visitor.is_none(),
+        generation,
+        started,
+    )
+    .await;
     if matches!(
         response.status(),
         StatusCode::NOT_FOUND | StatusCode::INTERNAL_SERVER_ERROR
@@ -407,22 +439,14 @@ async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Re
     response
 }
 
-async fn deliver(current: &Site, p: &site::Page, cache_key: String, shared: bool) -> Response {
-    let now = site::now();
-    if shared {
-        let mut cache = CACHE.lock().unwrap();
-        if cache.version != current.version || cache.expires <= now {
-            *cache = Cache {
-                version: current.version,
-                expires: current.expires(),
-                ..Default::default()
-            };
-        }
-        if let Some(html) = cache.pages.get(&cache_key) {
-            dashboard::hit();
-            return Html(html.clone()).into_response();
-        }
-    }
+async fn deliver(
+    current: &Site,
+    p: &site::Page,
+    cache_key: String,
+    shared: bool,
+    generation: u64,
+    started: u64,
+) -> Response {
     match current.output(p, false).await {
         Ok(site::Output::Redirect(dest)) => (
             StatusCode::FOUND,
@@ -439,12 +463,17 @@ async fn deliver(current: &Site, p: &site::Page, cache_key: String, shared: bool
             if !shared || !cacheable {
                 return ([("cache-control", "no-store")], Html(html)).into_response();
             }
+            let html = axum::body::Bytes::from(html);
             let mut cache = CACHE.lock().unwrap();
+            let size = html.len() + cache_key.len() + 128;
             if cache.version == current.version
+                && cache.generation == generation
+                && cache.started <= started
                 && cache.expires > site::now()
-                && cache.bytes + html.len() < 32_000_000
+                && cache.bytes + size < 32_000_000
+                && !cache.pages.contains_key(&cache_key)
             {
-                cache.bytes += html.len();
+                cache.bytes += size;
                 cache.pages.insert(cache_key, html.clone());
             }
             Html(html).into_response()

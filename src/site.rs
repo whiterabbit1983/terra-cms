@@ -416,8 +416,7 @@ impl Site {
         json!({"active":active,"published":published,"total":self.pages.len(),"schedule":scheduled})
     }
 
-    pub fn expires(&self) -> u64 {
-        let t = now();
+    pub fn expires(&self, t: u64) -> u64 {
         self.pages
             .iter()
             .flat_map(|p| [p.start, p.end])

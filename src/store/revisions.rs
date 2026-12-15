@@ -2,6 +2,7 @@
 //! IDs. A resource gets a new immutable row only when its data actually changes.
 use super::Store;
 use crate::site::{Page, Site};
+use futures_util::TryStreamExt;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use sqlx::{Any, Error, Result, Transaction, query, query_as, query_scalar};
@@ -125,22 +126,41 @@ impl Store {
                 .await?;
         let mut site: Site = decode(&raw)?;
         let ids: Vec<u32> = decode(&order)?;
-        let rows:Vec<(i64,String)>=query_as(
+        let mut rows=query_as::<_,(i64,String)>(
             "SELECT r.resource_id,r.data FROM resource_versions r
              JOIN (SELECT resource_id,MAX(version) AS last_version FROM resource_versions WHERE version<=$1 GROUP BY resource_id) latest
              ON latest.resource_id=r.resource_id AND latest.last_version=r.version WHERE r.data<>''")
-             .bind(v).fetch_all(&mut **tx).await?;
-        let mut by_id: HashMap<_, _> = rows.into_iter().collect();
-        for id in ids {
-            let raw = by_id.remove(&i64::from(id)).ok_or_else(|| {
-                Error::Protocol(format!("Missing resource #{id} at revision {v}"))
-            })?;
+             .bind(v).fetch(&mut **tx);
+        // Keep only the decoded pages and a small ID-to-position index.
+        let mut positions: HashMap<_, _> = ids
+            .iter()
+            .copied()
+            .enumerate()
+            .map(|(i, id)| (id, i))
+            .collect();
+        let mut pages = Vec::with_capacity(ids.len());
+        while let Some((id, raw)) = rows.try_next().await? {
             let page: Page = decode(&raw)?;
-            if page.id != id {
+            if i64::from(page.id) != id || !positions.contains_key(&page.id) {
                 return Err(Error::Protocol("Resource identity mismatch".into()));
             }
-            site.pages.push(page)
+            pages.push(page);
         }
+        if pages.len() != ids.len() || positions.len() != ids.len() {
+            return Err(Error::Protocol(format!(
+                "Resource order mismatch at revision {v}"
+            )));
+        }
+        // Each swap puts one page in its final slot without cloning its contents.
+        for i in 0..pages.len() {
+            while pages[i].id != ids[i] {
+                let target = positions
+                    .remove(&pages[i].id)
+                    .ok_or_else(|| Error::Protocol("Duplicate ID".into()))?;
+                pages.swap(i, target);
+            }
+        }
+        site.pages = pages;
         Ok(site)
     }
 

@@ -75,6 +75,12 @@ def import_check(root, folder):
 
     save()
     assert requests.get(BASE + "/alias").text == "Other  /other"
+    stats = action(root,"dashboard")
+    again = requests.get(BASE+"/alias")
+    assert again.text=="Other  /other" and "no-store" in again.headers["Cache-Control"]
+    assert action(root,"dashboard")["hits"]==stats["hits"]+1
+    assert requests.get(BASE+"/alias",headers={"Host":"another.test"}).ok
+    assert action(root,"dashboard")["hits"]==stats["hits"]+1
     migrated["redirects"] = {"/admin/foo":dict(status=301,target=1)}
     assert root.post(url,json=migrated).status_code == 422
     migrated["redirects"] = {"/old.html":dict(status=301,target=5),"/other":dict(status=302,target=1)}

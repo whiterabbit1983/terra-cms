@@ -126,6 +126,10 @@ python3 scripts/sign_catalog.py publisher.pem index.json reviewed/*.json
 
 Pin the printed raw Base64 public key via TERRA_REPOSITORY_KEY over an independent channel. Publish only index.json and set TERRA_REPOSITORY_URL to its absolute HTTPS URL. The remote catalog replaces the local one; no fallback or redirects. Plain HTTP is permitted only on 127.0.0.1 for testing. Listing and selecting both fetch and verify the full signed payload (10 seconds, 8 MB, 64 packages). Each embedded package is covered by the signature and selected by SHA-256. A changed package requires fresh selection. The builder creates a new file valid for 24 hours; republish before expiry. Servers reject future issues and lifetimes over seven days. Maintain accurate clocks. Replay of a still-valid catalog is possible. Revocation and key rotation are manual. Direct administrator uploads and local catalogs remain trusted unsigned channels, not a signature-enforcement policy.
 
+## Snapshot and cache costs
+
+Startup and history reads decode one resource row at a time and reorder the decoded pages using a position index. The editor groups children by parent before drawing the tree. Anonymous HTML hits use shared bytes keyed by host and path before constructing the publication view. Site version, package generation and scheduled publication boundaries invalidate entries. The 32 MB accounting includes key bytes and a fixed allowance per entry, not an exact process memory bound. Authenticated visitors bypass this cache. All pages are still resident and the manager still fetches the complete snapshot. Use a single application process per database.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
