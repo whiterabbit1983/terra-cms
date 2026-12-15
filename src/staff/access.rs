@@ -65,6 +65,7 @@ pub(crate) async fn restrictions(owner: &str) -> sqlx::Result<Option<Vec<String>
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Rules {
+    review: Vec<String>,
     sessions: u8,
     blocked: bool,
     unlock: String,
@@ -138,6 +139,7 @@ fn matrix(role: &str, denied: &[String]) -> BTreeMap<&'static str, bool> {
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "field", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Patch {
+    Review { roles: Vec<String> },
     Limit { sessions: u8 },
     Block { blocked: bool },
     Temporary { gate: String, until: u64 },
@@ -152,6 +154,19 @@ pub(crate) async fn limit(conn: &mut sqlx::AnyConnection, name: &str) -> sqlx::R
         .transpose()?
         .unwrap_or_default()
         .sessions)
+}
+async fn rules_for(name: &str) -> sqlx::Result<Rules> {
+    let data = query_scalar::<_, String>("SELECT data FROM staff_access WHERE owner=$1")
+        .bind(name)
+        .fetch_optional(&db().0)
+        .await?;
+    Ok(data
+        .map(|d| parse::<Rules>(&d))
+        .transpose()?
+        .unwrap_or_default())
+}
+pub(crate) async fn review(name: &str) -> sqlx::Result<Vec<String>> {
+    Ok(rules_for(name).await?.review)
 }
 type Groups = BTreeMap<String, Group>;
 fn valid_path(path: &str, groups: &Groups) -> bool {
@@ -219,6 +234,19 @@ pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
                 return Ok(Code::NOT_FOUND.into_response());
             };
             let event = match patch {
+                Patch::Review { roles } => {
+                    if roles.len() > 3
+                        || roles.iter().any(|r| {
+                            !matches!(r.as_str(), "admin" | "editor")
+                                && !(crate::site().policy(r, "publish")
+                                    && crate::site().policy(r, "edit"))
+                        })
+                    {
+                        return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+                    }
+                    rules.review.clone_from(roles);
+                    "staff.review"
+                }
                 Patch::Limit { sessions } => {
                     if *sessions > 16 {
                         return Ok(Code::UNPROCESSABLE_ENTITY.into_response());

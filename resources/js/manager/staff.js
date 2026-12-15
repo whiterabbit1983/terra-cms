@@ -169,6 +169,20 @@ async function staffDirectory() {
       if (confirm("Завершить сеансы сверх лимита?"))
         await set("limit", { sessions: Number(cap.value) });
     });
+    button(
+      r,
+      "Проверка автора: " + (rules.review.join(" → ") || "общая"),
+      async () => {
+        const roles = prompt(
+          "Дополнительные роли после общего маршрута: до трёх через запятую. Пусто — убрать.",
+          rules.review.join(","),
+        );
+        if (roles !== null)
+          await set("review", {
+            roles: roles.trim() ? roles.split(",").map((s) => s.trim()) : [],
+          });
+      },
+    );
     if (rules.deny.length) {
       const grants = row("Временное снятие личного запрета · " + owner),
         gate = document.createElement("select"),

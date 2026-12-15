@@ -46,4 +46,8 @@ Set 1–16 manager sessions, zero for unlimited (default). A lower cap trims imm
 
 Staff history shows successful directory changes, newest first in batches of 50. New records include the applied setting, never login or approval tokens. Existing audit retention and target truncation apply. Expiry is derived from time, not a separate event; this is not rollback.
 
+## 222 · Append author-specific approval steps to the global review route
+
+Administrators may append up to three publishing roles per non-admin author. Submission uses the last text author, not the submitter or assignee. A changed route requires return and fresh review, including for scheduled publication. Configure enough distinct eligible people. This does not make review mandatory for direct commits.
+
 <!-- next -->

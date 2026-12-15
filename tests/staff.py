@@ -159,4 +159,34 @@ with tempfile.TemporaryDirectory() as work:
         assert history[0][3] == "staff.limit" and '"sessions":1' in history[0][4]
         assert post("history", before=history[0][0]) == history[1:]
         assert key not in str(history)
+        setting("review", 422, roles=["viewer"])
+        setting("review", roles=["editor", "admin"])
+
+        def work():
+            return post("read", client=writer, route="editorial", page=1)
+
+        def act(action, client=owner, status=200, **args):
+            draft = work()["draft"] or {}
+            return post(
+                action,
+                status,
+                client,
+                "editorial",
+                page=1,
+                token=draft.get("token", ""),
+                **args,
+            )
+
+        act("save", writer, base=work()["live"]["base"], title="Review", content="Text")
+        act("submit")
+        assert work()["draft"]["route"] == ["editor", "admin"]
+        act("approve", status=403)
+        act("approve", writer, 403)
+        reviewer = login(create("reviewer"))
+        act("approve", reviewer)
+        act("approve")
+        setting("review", roles=["admin"])
+        assert work()["changed_route"]
+        act("publish", status=409)
+        act("return")
 print("Staff OK")
