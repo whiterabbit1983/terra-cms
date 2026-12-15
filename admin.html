@@ -392,6 +392,8 @@
         <div id="tools">
           <button data-tool="downloads">Закрытые файлы</button>
           <button data-tool="password">Мой пароль</button>
+          <button data-tool="drafts">Автокопии</button>
+          <small id="draftState" aria-live="polite"></small>
           <button data-tool="sessions">Сессии</button>
           <button data-tool="audit">Журнал</button>
           <button data-tool="sources">Исходники</button>
@@ -457,6 +459,7 @@
       }
       function changed() {
         dirty = true;
+        scheduleDraft();
         statusText("Есть несохранённые изменения");
       }
       window.onbeforeunload = (e) => {
@@ -495,6 +498,7 @@
       __MORE__;
       __WORKSPACE__;
       __TEAM__;
+      __DRAFTS__;
       __AUDIT__;
       __REVISIONS__;
       $("#filter").oninput = tree;
@@ -748,6 +752,7 @@
         $("main").inert = true;
         try {
           site.version = Number(await api("site", site));
+          clearSavedDrafts();
           acknowledge();
           statusText("Сохранено · версия " + site.version);
         } catch (e) {

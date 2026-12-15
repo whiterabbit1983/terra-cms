@@ -442,6 +442,20 @@ def run(root):
     if editor.get(BASE + "/admin/site").status_code == 401:
         editor, other = other, editor
     assert editor.get(BASE + "/admin/site").ok
+    drafts = BASE + "/admin/drafts"
+    version = editor.get(BASE + "/admin/site").json()["version"]
+    copy = dict(title="Unsaved draft", content="Private recovery text", fields={"color":"blue"})
+    draft = dict(id=1, tab="a"*32)
+    assert viewer.post(drafts,json={"action":"list"}).status_code == 403
+    for tab in ("a"*32,"b"*32):
+        assert editor.post(drafts,json=dict(action="store", base=version, id=1, tab=tab, copy=copy)).ok
+    assert root.post(drafts,json=dict(action="read",**draft)).status_code == 404
+    assert len(editor.post(drafts,json={"action":"list"}).json()) == 2
+    assert editor.post(drafts,json=dict(action="read",**draft)).json() == copy
+    assert editor.post(drafts,json=dict(action="delete",**draft)).ok
+    assert len(editor.post(drafts,json={"action":"list"}).json()) == 1
+    assert editor.get(BASE + "/admin/site").json()["version"] == version
+    assert "Private recovery text" not in requests.get(BASE + "/").text
     assert other.get(BASE + "/admin/site").status_code == 401
     registration(root, editor)
     team_access(root, editor)

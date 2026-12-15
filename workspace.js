@@ -32,6 +32,7 @@ async function savePage() {
         allow_rebase: !keepDrafts,
       }),
     );
+    clearDraft(page.id);
     const merged = committed.version > baseline.version + 1;
     if (keepDrafts) {
       site.version = committed.version;

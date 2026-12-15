@@ -224,6 +224,18 @@ impl Site {
         }
     }
 
+    pub fn can_draft(&self, role: &str, id: u32) -> bool {
+        self.pages.iter().any(|p| {
+            p.id == id
+                && !p.deleted
+                && (matches!(role, "admin" | "editor")
+                    || self
+                        .policies
+                        .get(role)
+                        .is_some_and(|policy| self.in_group(p, policy)))
+        })
+    }
+
     fn readable(&self, role: &str, p: &Page) -> bool {
         matches!(role, "admin" | "viewer" | "editor")
             || self.policy(role, "read_all")

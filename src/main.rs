@@ -1,5 +1,6 @@
 mod audit;
 mod downloads;
+mod drafts;
 mod files;
 mod manager;
 mod packages;
@@ -87,6 +88,7 @@ async fn admin(s: Session) -> Response {
         include_str!("../admin.html")
             .replace("__AUDIT__", include_str!("../audit.js"))
             .replace("__REVISIONS__", include_str!("../revisions.js"))
+            .replace("__DRAFTS__", include_str!("../drafts.js"))
             .replace("__TEAM__", include_str!("../team.js"))
             .replace("__WORKSPACE__", include_str!("../workspace.js"))
             .replace("__MORE__", include_str!("../more.js"))
@@ -369,6 +371,8 @@ fn web(r: &mut Router) {
     r.post("/admin/audit", audit::search);
     r.get("/admin/site", data);
     use laravel::http::middleware::LimitBody;
+    r.post("/admin/drafts", drafts::manage)
+        .middleware(LimitBody::megabytes(2));
     r.post("/admin/site", save)
         .middleware(LimitBody::megabytes(16));
     r.post("/admin/resources", save_resources)

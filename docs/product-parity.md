@@ -7,6 +7,7 @@ The reference is the workflow in MODX Revolution, not its storage layout. A feat
 | User goal | Acceptance check | Current boundary |
 | --- | --- | --- |
 | Publish a document | Create a child, preview it and save just that page. Other unsaved edits must not appear on the site. | New parents and templates must already exist. Save all still commits the whole workspace. |
+| Recover unsaved edits | Edit an existing page, wait for the recovery indicator, sign in again and compare the private copy. Check that the public response and site version did not change. | Title, body and fields only. Requires connectivity. |
 | Restore one page | Compare a saved page version, select just the body, apply and save. Verify that newer title edits and other pages remain intact. | Administrators only. Publication, hierarchy, domain and access controls are not restored from the individual page. |
 | Edit concurrently | Save independent pages in two tabs, then edit the same field on both sides. Choose a value in the comparison and verify nothing is published until the next save. | Automatic rebasing requires a retained base revision, unchanged page and elements, and no unrelated local edits. Additional fields are compared as a group. |
 | Manage branches | Move nested selections, publish or hide selected pages, trash a branch and restore it. A denied change or invalid destination must prevent the entire write. | Bulk actions require a clean workspace. Home is excluded. Restoration includes previously trashed descendants. |

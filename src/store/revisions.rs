@@ -103,6 +103,10 @@ impl Store {
         }
         // A tombstone separates a future reuse of an ID from its previous lifetime.
         for id in previous.keys() {
+            query("DELETE FROM autosaves WHERE page=$1")
+                .bind(i64::from(*id))
+                .execute(&mut **tx)
+                .await?;
             query("INSERT INTO resource_versions(resource_id,version,created,author,data) VALUES($1,$2,$3,'system','')")
                 .bind(i64::from(*id)).bind(version).bind(created).execute(&mut **tx).await?;
         }

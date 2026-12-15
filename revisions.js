@@ -23,11 +23,15 @@ async function pageVersions(page, before) {
     );
 }
 
-function compareRevision(page, old, version) {
+function compareRevision(page, old, version, back = null) {
   list.replaceChildren();
-  button(list, "← Все версии", () => pageVersions(page));
+  button(
+    list,
+    back ? "← Автокопии" : "← Все версии",
+    back || (() => pageVersions(page)),
+  );
   row(
-    "Версия №" +
+    (back ? "Автокопия на основе версии №" : "Версия №") +
       version +
       " и открытая страница. Отметьте поля для восстановления. Доступ, адрес, родитель и публикация сохраняются.",
   );
@@ -42,6 +46,7 @@ function compareRevision(page, old, version) {
   };
   const changes = [];
   for (const [key, label] of Object.entries(labels)) {
+    if (!Object.hasOwn(old, key)) continue;
     if (JSON.stringify(old[key]) === JSON.stringify(page[key])) continue;
     const r = row(label),
       check = document.createElement("input");
@@ -81,4 +86,6 @@ function compareRevision(page, old, version) {
       "Загружены поля версии №" + version + ". Проверьте и сохраните страницу.",
     );
   }).id = "applyRevision";
+  list.children[1].after($("#applyRevision"));
+  panel.scrollTop=0;
 }
