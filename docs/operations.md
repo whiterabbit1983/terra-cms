@@ -188,6 +188,10 @@ For a new catalog package use **С зависимостями**. The resolver tr
 
 Use `/admin?tree` to browse and `/admin?workspace` for the full editor. The lightweight view is the default above 250 resources. GET `/admin/v1/tree` takes parent (0 for accessible roots), offset, version and optional title or #ID query q. It returns up to 50 entries (ID, title and child indicator) and next offset. Readable children of hidden parents appear at the virtual root. Opening a resource fetches just that record. Editing still loads the complete workspace; the server retains the site in memory and scans for accessible pages.
 
+## Mirror presentation
+
+A symlink with `mirror_local: true` uses its own ID, title, template, translations and TVs. The body still comes from the resolved document or file. The default remains source presentation. Both modes check the full reference chain and use the destination context. Resource locks and publishing grants apply.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

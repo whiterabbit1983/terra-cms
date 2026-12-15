@@ -644,6 +644,7 @@ function pageTools(p) {
   }
   type.onchange = () => {
     if (type.value === "weblink" && role === "admin") p.format = "default";
+    p.mirror_local = false;
     p.resource =
       type.value === "document"
         ? { type: "document" }
@@ -694,7 +695,20 @@ function pageTools(p) {
       changed();
     };
     label.hidden = true;
-    $("#template").parentElement.hidden = kind !== "static";
+    if (kind === "symlink") {
+      const choice = document.createElement("label");
+      choice.innerHTML =
+        '<span>Оформление зеркала</span><select id="mirrorMode"><option value="source">Как у источника</option><option value="local">Свой заголовок, шаблон и поля</option></select>';
+      resourceRow.append(choice);
+      const mode = $("#mirrorMode");
+      mode.value = p.mirror_local ? "local" : "source";
+      mode.onchange = () => {
+        p.mirror_local = mode.value === "local";
+        changed();
+        draw();
+      };
+    }
+    $("#template").parentElement.hidden = kind !== "static" && !p.mirror_local;
   }
   const meta = document.createElement("div");
   meta.className = "row";

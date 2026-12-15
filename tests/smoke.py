@@ -151,6 +151,16 @@ def import_check(root, folder):
 
     save()
     assert requests.get(BASE + "/alias").text == "Other  /other"
+    mirror=next(p for p in migrated["pages"] if p["slug"]=="alias")
+    mirror["mirror_local"]=True
+    mirror["fields"]["price"]="99"
+    migrated["templates"]["Local"]="[[*pagetitle]] [[*price]] [[*url]] [[*content]]"
+    mirror["template"]="Local"
+    save()
+    assert requests.get(BASE+"/alias").text.startswith("Alias 99 /alias")
+    mirror["mirror_local"]=False
+    save()
+    assert requests.get(BASE+"/alias").text=="Other  /other"
     plain=requests.get(BASE+"/plain.txt")
     assert plain.text=="TEXT_MARKER" and plain.headers["Content-Type"].startswith("text/plain")
     stats = action(root,"dashboard")

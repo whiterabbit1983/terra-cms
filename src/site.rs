@@ -167,6 +167,8 @@ pub struct Page {
     pub(crate) format: routes::Format,
     #[serde(default)]
     resource: Resource,
+    #[serde(default)]
+    mirror_local: bool,
     pub id: u32,
     parent: u32,
     slug: String,
@@ -304,6 +306,7 @@ impl Site {
             if !self.readable(role, p) {
                 view["pages"][i]["content"] = json!("");
                 view["pages"][i]["resource"] = json!(Resource::Document);
+                view["pages"][i]["mirror_local"] = json!(false);
                 view["pages"][i]["fields"] = json!({});
                 view["pages"][i]["restricted"] = json!(true);
             }
@@ -316,11 +319,15 @@ impl Site {
             if let Some(p) = self.pages.iter().find(|p| p.id == q.id)
                 && !self.readable(role, p)
             {
-                if !q.content.is_empty() || !q.fields.is_empty() || q.resource != Resource::Document
+                if !q.content.is_empty()
+                    || !q.fields.is_empty()
+                    || q.resource != Resource::Document
+                    || q.mirror_local
                 {
                     return false;
                 }
                 q.resource.clone_from(&p.resource);
+                q.mirror_local = p.mirror_local;
                 q.content.clone_from(&p.content);
                 q.fields.clone_from(&p.fields);
             }
@@ -393,6 +400,7 @@ impl Site {
                 return false;
             }
             if (p.resource != q.resource
+                || p.mirror_local != q.mirror_local
                 || p.published != q.published
                 || p.start != q.start
                 || p.end != q.end
@@ -555,9 +563,10 @@ impl Site {
         } else {
             None
         };
-        let external = self.bindings(Some(&source.template)).await?;
+        let presentation = if p.mirror_local { p } else { source };
+        let external = self.bindings(Some(&presentation.template)).await?;
         let (body, cacheable) = self.render(
-            source,
+            presentation,
             p,
             file.as_deref().unwrap_or(&source.content),
             external,
@@ -860,6 +869,9 @@ impl Site {
                 {
                     return Err("Значение поля не соответствует типу TV.");
                 }
+            }
+            if p.mirror_local && !matches!(p.resource, Resource::Symlink(_)) {
+                return Err("Собственное оформление доступно только зеркалам.");
             }
             self.target(p, true)?;
             if !paths.insert(

@@ -316,7 +316,10 @@ function newPageDefaults(page, copy = false) {
     if (locks.includes("menu")) page.menu = !!form.menu;
     if (locks.includes("schedule")) page.start = page.end = 0;
     if (locks.includes("lang")) page.lang = "";
-    if (locks.includes("resource")) page.resource = { type: "document" };
+    if (locks.includes("resource")) {
+      page.resource = { type: "document" };
+      page.mirror_local = false;
+    }
     for (const k of Object.keys(page.fields)) {
       if (locks.includes("custom") && !Object.hasOwn(site.variables, k))
         delete page.fields[k];
