@@ -86,6 +86,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Extension element bundles | Review and install templates, chunks and public settings from a package. | No replacement of existing elements or automatic uninstall |
 | Extension report forms | Give administrator reports typed input controls with server-side validation. | Transient report parameters; no arbitrary database writes |
 | Multiple repositories | Browse up to four independently signed extension feeds in one catalog. | No fallback to unsigned sources or automatic rotation |
+| Coordinated upgrades | Upgrade selected active packages and their dependencies in one reviewed transaction. | Manual version selection; rollback remains per package |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |
@@ -108,5 +109,5 @@ Reproduce the public behavior checks with [the HTTP suite](operations.md#verific
 - **Manager customization:** allow repositioning core controls and adding custom dashboard widgets.
 - **Access:** enforce role-wide MFA and configurable account security policies.
 - **Media:** server-side object moves and configurable crop presets.
-- **Extensions:** multiple repositories, coordinated upgrades and signing-key rotation.
+- **Extensions:** automate signing-key rotation and coordinated rollback; upgrade selection remains manual.
 - **Operations:** audit export and configurable retention; scheduled backups and recovery checks.

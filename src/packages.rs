@@ -353,6 +353,7 @@ pub fn validate(event: &str, body: String) -> Result<()> {
 mod catalog;
 pub mod provision;
 mod resolve;
+mod upgrade;
 use serde_json::Value;
 use sqlx::{AnyConnection, query, query_as, query_scalar};
 
@@ -404,6 +405,10 @@ pub async fn load() -> Result<()> {
 pub enum Command {
     List,
     Catalog,
+    Upgrade {
+        digests: Vec<String>,
+        approval: Option<String>,
+    },
     Resolve {
         digest: String,
         approval: Option<String>,
@@ -464,6 +469,9 @@ async fn replace(conn: &mut AnyConnection, p: Package) -> Result<()> {
 async fn update(cmd: Command, actor: &str) -> Result<Value> {
     let cmd = match cmd {
         Command::List => return installed().await,
+        Command::Upgrade { digests, approval } => {
+            return upgrade::run(actor, digests, approval).await;
+        }
         Command::Catalog => return catalog::list().await,
         Command::Resolve { digest, approval } => {
             return resolve::run(actor, digest, approval).await;

@@ -220,6 +220,31 @@ async function packageTools(reload) {
       row(
         "Каталог пуст. Настройте TERRA_PACKAGE_CATALOG или TERRA_REPOSITORY_URL на сервере.",
       );
+    const upgrades = new Set();
+    if (entries.some((p) => p.newer))
+      button(list, "Проверить совместное обновление", async () => {
+        const digests = [...upgrades];
+        if (!digests.length)
+          throw Error("Отметьте версии включённых пакетов и их зависимостей.");
+        const { plan, approval } = await request("upgrade", { digests });
+        const report = plan
+          .map(
+            (p) =>
+              p.name +
+              " " +
+              p.from +
+              " → " +
+              p.to +
+              " · " +
+              (p.repository || "локальный") +
+              "\n" +
+              p.digest,
+          )
+          .join("\n");
+        if (!confirm("Обновить и сразу активировать код?\n" + report)) return;
+        await request("upgrade", { digests, approval });
+        await reload();
+      });
     for (const pkg of entries) {
       const r = row(
         pkg.name +
@@ -252,6 +277,17 @@ async function packageTools(reload) {
           await reload();
         },
       );
+      if (pkg.newer) {
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.setAttribute(
+          "aria-label",
+          "Включить в план " + pkg.name + " " + pkg.version,
+        );
+        cb.onchange = () =>
+          cb.checked ? upgrades.add(pkg.digest) : upgrades.delete(pkg.digest);
+        r.prepend(cb);
+      }
       if (!pkg.current && Object.keys(pkg.requires || {}).length)
         button(r, "С зависимостями", async () => {
           const { plan, approval } = await request("resolve", {

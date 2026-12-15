@@ -344,6 +344,10 @@ In **Разделы расширений**, select an enabled extension, fill th
 
 Set `TERRA_REPOSITORIES` to a JSON array, for example `[{"name":"core","url":"https://repo.example/index.json","key":"BASE64_PUBLIC_KEY"}]`. Unset `TERRA_REPOSITORY_URL` when using this form. Each feed requires an independently pinned key and the same expiry rules. A failed feed or a name claimed by two feeds blocks the entire catalog. Use only mutually trusted feeds: dependency resolution spans all of them. Combined limits: 64 packages and 8 MB.
 
+## Coordinated upgrades
+
+Check one newer version per enabled package, including any needed dependency upgrades, and choose **Проверить совместное обновление**. The first request stages changes then rolls them back after validating the complete enabled graph. Confirmation rechecks digests and the installed set, commits and **activates** the selected code together. Back up first. Unlike ordinary replacement this command does not leave packages disabled. Newly required packages must be installed and enabled separately.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

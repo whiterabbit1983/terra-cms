@@ -588,6 +588,20 @@ def extras(root, editor):
         package("remove",name="Dependent")
         package("remove", name="Stamp")
         assert package("list") == []
+        package("install",package=pkg)
+        package("install",package=dependent|dict(name="Bridge",version="0.9.0"))
+        for name in ("Stamp","Bridge"):
+            package("enable", name=name, enabled=True)
+        pair=[stamp["digest"],next(p["digest"] for p in available if p["name"]=="Bridge" and p["version"]=="1.0.0")]
+        invalid=next(p["digest"] for p in available if p["name"]=="Bridge" and p["version"]=="1.2.0")
+        assert root.post(packages,json=dict(action="upgrade",digests=[pair[0],invalid])).status_code==422
+        review=package("upgrade",digests=pair)
+        assert [p["version"] for p in package("list")]==["0.9.0","1.0.0"]
+        assert root.post(packages,json=dict(action="upgrade",digests=pair,approval="stale")).status_code==422
+        package("upgrade",digests=pair,approval=review["approval"])
+        assert [p["version"] for p in package("list") if p["enabled"]]==["1.0.0","1.1.0"]
+        for name in ("Bridge","Stamp"):
+            package("remove",name=name)
         bundle=next(p for p in available if p["name"]=="Bundle")
         plan=package("resolve",digest=bundle["digest"])
         assert [p["name"] for p in plan["plan"]]==["Stamp","Bridge","Bundle"]
