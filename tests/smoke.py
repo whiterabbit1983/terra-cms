@@ -212,6 +212,42 @@ def resource_writes(root, editor, viewer):
     assert root.post(snapshot, json=original).ok
 
 
+def registration(root, editor):
+    admin = BASE + "/admin/registration"
+    submit = BASE + "/account/register"
+    assert editor.post(admin, json={"action": "list"}).status_code == 403
+    client = requests.Session()
+    def account():
+        text = client.get(BASE + "/account").text
+        client.headers.update({"X-CSRF-TOKEN": re.search(r'"X-CSRF-TOKEN": "([^"]+)"', text)[1]})
+        return text
+    def configure(enabled):
+        assert root.post(admin, json=dict(action="configure", enabled=enabled)).ok
+    name = "Клиент"
+    assert 'id="signup"' not in account()
+    assert client.post(submit, json=dict(name=name)).status_code == 403
+    configure(True)
+    assert 'id="signup"' in account()
+    assert client.post(submit, json=dict(name=name, groups=["team"])).status_code == 422
+    assert client.post(submit, json=dict(name="a")).status_code == 400
+    res = client.post(submit, json=dict(name=name))
+    assert res.status_code == 201 and "no-store" in res.headers["Cache-Control"]
+    creds = dict(name=name, password=res.json()["key"])
+    assert client.post(submit, json=dict(name="another")).status_code == 429
+    assert client.post(BASE + "/account/login", json=creds).status_code == 401
+    configure(False)
+    pending = root.post(admin, json=dict(action="list")).json()
+    assert len(pending["items"]) == 1 and creds["password"] not in str(pending)
+    item = pending["items"][0]["id"]
+    assert root.post(admin, json=dict(action="approve", id=item, groups=["*"])).status_code == 400
+    assert root.post(admin, json=dict(action="approve", id=item, groups=["team"])).ok
+    assert root.post(admin, json=dict(action="reject", id=item)).status_code == 409
+    assert client.post(BASE + "/account/login", json=creds).status_code == 204
+    assert name in account()
+    assert client.get(BASE + "/admin/site").status_code == 401
+    assert root.post(BASE + "/admin/visitors", json=dict(action="revoke", name=name)).ok
+
+
 def team_access(root, editor):
     url = BASE + "/admin/site"
     manage = BASE + "/admin/visitors"
@@ -353,6 +389,7 @@ def run(root):
         editor, other = other, editor
     assert editor.get(BASE + "/admin/site").ok
     assert other.get(BASE + "/admin/site").status_code == 401
+    registration(root, editor)
     team_access(root, editor)
     resource_writes(root, editor, viewer)
     site = root.get(url).json()

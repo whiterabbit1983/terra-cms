@@ -64,6 +64,8 @@ Under **Формы** (Forms), choose an editorial role and optionally a template
 2. On the section root, use **Доступ посетителей** to require sign-in or select **Указанные группы** and enter `partners`. Save the page. Children inherit the rule; their own rules can narrow access further.
 3. Open a child page in a private window. Sign in there to continue, or visit [the account page](http://127.0.0.1:8000/account). Add `[[Account]]` to an existing header for a permanent sign-in and sign-out link.
 
+Optional registration is off by default. In **Посетители**, choose **Открыть регистрацию** to accept applications at `/account`. Applicants save their generated password once but cannot sign in until approved. Verify the applicant independently before granting access, even without groups. Closing registration stops new submissions without removing pending ones.
+
 Group changes and revocations apply on the next request. This protects pages, not media: files and images remain public at their direct URLs. Do not store confidential documents in the public file manager.
 
 For restricted attachments, open **Закрытые файлы** (Private files), select a file up to 1 MB, specify visitor groups separated by commas and upload. Copy the resulting link into a page. Visitors must sign in at `/account` and belong to at least one listed group. File permissions are independent of page permissions. Changing the groups or deleting a file takes effect immediately.

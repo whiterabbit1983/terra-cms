@@ -34,6 +34,7 @@ impl Store {
             query(stmt).execute(&pool).await?;
         }
         crate::sessions::init(&pool).await?;
+        crate::registration::init(&pool).await?;
         crate::audit::init(&pool, sqlite).await?;
         crate::downloads::init(&pool, sqlite).await?;
         let store = Self(pool);

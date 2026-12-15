@@ -36,7 +36,12 @@ pub async fn current(s: &Session) -> sqlx::Result<Option<Visitor>> {
     }
 }
 
-pub fn screen(s: &Session, visitor: Option<&Visitor>, status: StatusCode) -> Response {
+pub fn screen(
+    s: &Session,
+    visitor: Option<&Visitor>,
+    status: StatusCode,
+    register: bool,
+) -> Response {
     let heading = match status {
         StatusCode::UNAUTHORIZED => "Войдите для просмотра страницы",
         StatusCode::FORBIDDEN => "Нет доступа к этому разделу",
@@ -57,6 +62,7 @@ pub fn screen(s: &Session, visitor: Option<&Visitor>, status: StatusCode) -> Res
             "__ACTION__",
             if visitor.is_some() { "logout" } else { "login" },
         )
+        .replace("__REGISTER__",if register {r#"<details><summary>Подать заявку на регистрацию</summary><form id="signup"><label>Имя: от трёх букв или цифр, допускаются - и _<input name="name" required minlength="3" maxlength="96" autocomplete="off"></label><button>Подать заявку</button><p role="alert"></p></form></details>"#}else{""})
         .replace("__HEADING__", heading)
         .replace("__BODY__", &body);
     (
@@ -72,7 +78,12 @@ pub fn screen(s: &Session, visitor: Option<&Visitor>, status: StatusCode) -> Res
 
 async fn account(s: Session) -> Response {
     match current(&s).await {
-        Ok(v) => screen(&s, v.as_ref(), StatusCode::OK),
+        Ok(v) => screen(
+            &s,
+            v.as_ref(),
+            StatusCode::OK,
+            v.is_none() && crate::registration::enabled().await.unwrap_or(false),
+        ),
         Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }

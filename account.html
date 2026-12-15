@@ -65,9 +65,46 @@
         __BODY__
         <p role="alert"></p>
       </form>
+      __REGISTER__
       <a href="/">← На главную</a>
     </main>
     <script>
+      const signup = document.querySelector("#signup");
+      if (signup)
+        signup.onsubmit = async (e) => {
+          e.preventDefault();
+          const button = signup.querySelector("button");
+          button.disabled = true;
+          try {
+            const name = signup.elements.namedItem("name").value.trim();
+            const res = await fetch("/account/register", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-CSRF-TOKEN": "__TOKEN__",
+              },
+              body: JSON.stringify({ name }),
+            });
+            if (!res.ok)
+              throw Error(
+                {
+                  400: "Проверьте имя",
+                  403: "Регистрация закрыта",
+                  409: "Имя занято или очередь заполнена",
+                  429: "Повторите через пять секунд",
+                }[res.status] || "Не удалось отправить заявку",
+              );
+            const { key } = await res.json();
+            signup.innerHTML =
+              '<p>Вход станет доступен после одобрения. Сохраните пароль сейчас: он больше не будет показан.</p><input readonly aria-label="Пароль">';
+            signup.querySelector("input").value = key;
+            signup.querySelector("input").select();
+            document.querySelector("[name=name]").value = name;
+          } catch (e) {
+            button.disabled = false;
+            signup.querySelector("p").textContent = e.message;
+          }
+        };
       const rotate = document.querySelector("#rotate");
       if (rotate)
         rotate.onclick = async () => {

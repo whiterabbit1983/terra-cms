@@ -4,6 +4,7 @@ mod files;
 mod manager;
 mod packages;
 mod passwords;
+mod registration;
 mod render;
 mod sessions;
 mod site;
@@ -298,7 +299,7 @@ async fn page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Response 
             } else {
                 StatusCode::UNAUTHORIZED
             };
-            return visitors::screen(&s, visitor.as_ref(), status);
+            return visitors::screen(&s, visitor.as_ref(), status, false);
         }
         return (StatusCode::NOT_FOUND, "Страница не найдена").into_response();
     };
@@ -374,6 +375,7 @@ fn web(r: &mut Router) {
     manager::routes(r);
     visitors::routes(r);
     passwords::routes(r);
+    registration::routes(r);
     downloads::routes(r);
     r.post("/admin/packages", packages::manage);
     r.post("/admin/files", files::manage);

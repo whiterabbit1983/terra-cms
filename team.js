@@ -183,6 +183,46 @@ function pageAudience(page, anchor) {
   block.append(hint);
 }
 
+async function registrationTools(reload) {
+  const request = async (action, args = {}) =>
+    JSON.parse(await api("registration", { action, ...args }));
+  const { enabled, items } = await request("list");
+  const header = row(
+    "Заявки через /account: " +
+      (enabled ? "открыты" : "закрыты") +
+      " · ожидают: " +
+      items.length,
+  );
+  button(
+    header,
+    enabled ? "Закрыть регистрацию" : "Открыть регистрацию",
+    async () => {
+      await request("configure", { enabled: !enabled });
+      await reload();
+    },
+  ).id = "registrationToggle";
+  if (items.length)
+    row(
+      "Проверьте личность заявителя до одобрения. Даже без групп посетитель получит доступ к разделам для всех вошедших.",
+    );
+  for (const { id, name, created } of items) {
+    const r = row(name + " · " + new Date(created * 1000).toLocaleString("ru"));
+    const input = document.createElement("input");
+    input.placeholder = "Группы через запятую";
+    r.append(input);
+    button(r, "Одобрить", async () => {
+      if (!confirm("Разрешить вход: " + name + "?")) return;
+      await request("approve", { id, groups: groupNames(input.value) });
+      await reload();
+    });
+    button(r, "Отклонить", async () => {
+      if (!confirm("Удалить заявку: " + name + "?")) return;
+      await request("reject", { id });
+      await reload();
+    });
+  }
+}
+
 async function visitorTools(reload) {
   const request = async (action, args = {}) =>
     JSON.parse(await api("visitors", { action, ...args }));
@@ -193,6 +233,7 @@ async function visitorTools(reload) {
     "beforeend",
     '<div id="invite" class="row"><input id="visitorName" placeholder="Имя для входа" autocomplete="off"><input id="visitorGroups" placeholder="Группы через запятую"></div>',
   );
+  await registrationTools(reload);
   const invite = $("#invite");
   button(invite, "Создать", async () => {
     const name = $("#visitorName").value.trim();
