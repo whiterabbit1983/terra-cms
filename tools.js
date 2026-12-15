@@ -574,6 +574,7 @@ async function openTool(tool, title) {
   if (tool === "diagnostics") return diagnosticsTools(reload);
   if (tool === "jobs") return jobTools(reload);
   if (tool === "dashboard") return dashboard(reload);
+  if (tool === "branches") return branchPanel();
   if (tool === "notices") return noticePanel();
   if (tool === "preflight") return preflightPanel();
   if (tool === "links") return linksPanel();

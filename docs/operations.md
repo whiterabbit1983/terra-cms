@@ -596,6 +596,10 @@ Administrator CSV creation uses key,parent,slug,template,title,content. Use uniq
 
 CSV creation runs site preflight with the proposed rows, then displays a parent-first tree. Expand each row to inspect the proposed body. Close without making changes or explicitly stage the set, opening the first root. Invalid parents, cycles, conflicting routes and unavailable templates prevent staging.
 
+## Branch exports
+
+Administrator tool Перенос веток sends export to /admin/v1/branches with version and roots. Select 1–32 disjoint branches, 256 resources and 8 MB total. Uses site order and includes unpublished content. Trash is skipped; domain roots, the homepage and visitor-restricted branches are not exportable. Protect exports like site backups. Templates, TV definitions, user accounts, access rules, discussions and media files are not included.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

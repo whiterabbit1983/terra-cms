@@ -161,6 +161,7 @@ The tree also supports filtering, copying, moving, sibling ordering and trash. A
 - **Drag-sort editor forms.** Drag core controls and variable rows into the desired form order.
 - **Create documents from CSV.** Create unpublished document trees from a separate CSV format.
 - **Import tree preview.** Review the proposed hierarchy and server-calculated paths before staging imported resources.
+- **Branch exports.** Download non-overlapping resource branches in a portable JSON bundle.
 - **Categories.** Use **Категории** to create, move and rename nested categories. Assign elements in their editor. Search matches parent names too. Save all to publish the tree.
 - **Search** (Ctrl/Cmd+K) finds pages by ID, title, alias, body and fields, including unsaved edits. Administrators can also search element names, categories and source. Type a category in the element editor or select an existing one.
 - **Групповые действия** (Bulk actions) works on a saved workspace. Select pages to publish or unpublish, or move, trash and restore branches. Moving a branch preserves its internal tree. Restoring a branch also restores previously deleted descendants. Confirmation applies the operation immediately, in one revision.

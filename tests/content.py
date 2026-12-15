@@ -114,4 +114,24 @@ with tempfile.TemporaryDirectory() as work:
         snapshot["version"] = version
         snapshot["pages"][1]["title"] = ""
         verify(422)
+
+        def branches(status=200, **args):
+            r = owner.post(
+                base + "/admin/v1/branches",
+                json={"action": "export", "version": version, **args},
+                timeout=10,
+            )
+            assert r.status_code == status, r.text
+            if status == 200:
+                return r.json()
+
+        branches(422, roots=[3, 4])
+        branches(422, roots=[1])
+        branches(409, roots=[2], version=version - 1)
+        bundle = branches(roots=[3, 5])
+        assert [(p["id"], p["parent"]) for p in bundle["pages"]] == [
+            (3, 0),
+            (4, 3),
+            (5, 0),
+        ]
     print("Content tools OK")

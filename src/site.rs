@@ -1,4 +1,5 @@
 mod audit;
+pub mod branches;
 mod categories;
 pub mod customize;
 pub mod editorial;

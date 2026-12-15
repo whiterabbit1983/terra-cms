@@ -447,6 +447,33 @@ async function preflightPanel() {
   for (const [key, path] of notes.slice(0, 100)) row(key + " → " + path);
   for (const [kind, target] of report.changes) row(kind + " · " + target);
 }
+function branchPanel() {
+  if (dirty) {
+    row("Сохраните изменения перед переносом");
+    return;
+  }
+  row(
+    "До 32 веток и 256 ресурсов. В файл попадут и неопубликованные документы. Храните его в закрытом месте.",
+  );
+  const ids = document.createElement("input");
+  ids.placeholder = "ID корней через запятую";
+  list.append(ids);
+  button(list, "Выгрузить ветки", async () => {
+    const roots = ids.value.split(",").map((s) => Number(s.trim()));
+    const data = await api("v1/branches", {
+      action: "export",
+      version: site.version,
+      roots,
+    });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob([data], { type: "application/json" }),
+    );
+    a.download = "branches-" + site.version + ".json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+}
 function csvPanel() {
   if (dirty) {
     row("Сохраните изменения перед обменом.");
