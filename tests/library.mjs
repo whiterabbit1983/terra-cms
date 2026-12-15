@@ -26,8 +26,10 @@ try {
  await p.waitForSelector("#mediaQuery");
  await p.evaluate(()=>{
  const input=document.querySelector("#list input[type=file]");
- const data=Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC"),c=>c.charCodeAt(0));
- const transfer=new DataTransfer();
+ const canvas=document.createElement("canvas");canvas.width=120;canvas.height=80;
+ const ctx=canvas.getContext("2d");ctx.fillStyle="red";ctx.fillRect(0,0,60,80);ctx.fillStyle="blue";ctx.fillRect(60,0,60,80);
+ const data=Uint8Array.from(atob(canvas.toDataURL().split(",")[1]),c=>c.charCodeAt(0));
+  const transfer=new DataTransfer();
  for(const name of ["one","broken","two"])transfer.items.add(new File([name==="broken"?"bad":data],name+".png",{type:"image/png"}));
  input.files=transfer.files;input.dispatchEvent(new Event("change"));
  });
@@ -36,5 +38,10 @@ try {
  assert.match(await p.$eval("#uploadReport",el=>el.textContent),/broken.png · ошибка/);
  await p.type("#mediaQuery","one");
  assert.equal(await p.$$eval("[data-image-id]:not([hidden])",rows=>rows.length),1);
+await click("[data-copy-image]");
+await p.waitForSelector("#copyW");
+const size=await p.evaluate(()=>{const w=document.querySelector("#copyW");w.value=60;w.dispatchEvent(new Event("input"));return document.querySelector("#copyPreview").width});
+assert.equal(size,60);
+await click("#saveCopy");await p.waitForFunction(()=>document.querySelectorAll("[data-image-id]").length===3);
  console.log("Firefox library OK");
 }finally{await b.close()}

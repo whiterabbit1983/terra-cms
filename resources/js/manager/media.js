@@ -71,6 +71,130 @@ function mediaFilters(files, folders, selection) {
   count.textContent = files.length + " / " + files.length;
   return rows;
 }
+async function copyEditor(file, reload) {
+  const image = new Image();
+  image.src = "/media/" + file.id;
+  await image.decode();
+  const W = image.naturalWidth,
+    H = image.naturalHeight;
+  list.replaceChildren();
+  const header = row(
+    "Выделите прямоугольник или введите координаты в пикселях. Сохраняется новый статичный файл, оригинал не меняется.",
+  );
+  button(header, "Назад", reload);
+  const frame = document.createElement("div"),
+    outline = document.createElement("div"),
+    canvas = document.createElement("canvas"),
+    summary = document.createElement("output");
+  frame.style =
+    "position:relative;width:fit-content;max-width:100%;touch-action:none;cursor:crosshair";
+  image.style =
+    "width:auto;height:auto;max-width:100%;max-height:40vh;display:block";
+  image.draggable = false;
+  outline.style =
+    "position:absolute;border:2px solid white;outline:1px solid black;pointer-events:none;box-shadow:inset 0 0 0 1px black";
+  canvas.style =
+    "display:block;max-width:100%;max-height:35vh;margin:12px auto";
+  canvas.id = "copyPreview";
+  frame.append(image, outline);
+  list.append(frame);
+  const controls = row("Кадр");
+  function number(id, label, initial, max) {
+    const input = document.createElement("input"),
+      wrap = document.createElement("label");
+    input.type = "number";
+    input.min = 0;
+    input.max = max;
+    input.id = "copy" + id;
+    input.value = initial;
+    input.oninput = draw;
+    wrap.append(label, input);
+    controls.append(wrap);
+    return input;
+  }
+  const left = number("X", "X", 0, W - 1),
+    top = number("Y", "Y", 0, H - 1),
+    width = number("W", "Ширина", W, W),
+    height = number("H", "Высота", H, H);
+  const save = button(header, "Сохранить копию", async () => {
+    if (!draw()) return;
+    const encoded = canvas.toDataURL("image/png").split(",")[1];
+    if (!encoded || encoded.length > 1333336)
+      throw Error("Уменьшите кадр: максимум 1 МБ");
+    save.disabled = true;
+    try {
+      await action("upload", {
+        name: "copy-" + file.id + ".png",
+        data: encoded,
+      });
+      await reload();
+    } finally {
+      save.disabled = false;
+    }
+  });
+  save.id = "saveCopy";
+  list.append(summary, canvas);
+  function draw() {
+    const [x, y, w, h] = [left, top, width, height].map(
+      (el) => el.valueAsNumber,
+    );
+    const valid =
+      [x, y, w, h].every(Number.isInteger) &&
+      x >= 0 &&
+      y >= 0 &&
+      w > 0 &&
+      h > 0 &&
+      x + w <= W &&
+      y + h <= H;
+    save.disabled = canvas.hidden = !valid || w * h > 4000000;
+    outline.hidden = !valid;
+    if (valid)
+      Object.assign(outline.style, {
+        left: (x / W) * 100 + "%",
+        top: (y / H) * 100 + "%",
+        width: (w / W) * 100 + "%",
+        height: (h / H) * 100 + "%",
+      });
+    if (save.disabled) {
+      summary.textContent = "Проверьте границы и размер (до 4 Мп)";
+      return false;
+    }
+    summary.textContent = w + " × " + h;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(image, x, y, w, h, 0, 0, w, h);
+    return true;
+  }
+  function point(e) {
+    const b = image.getBoundingClientRect();
+    return [
+      Math.max(
+        0,
+        Math.min(W, Math.round(((e.clientX - b.left) * W) / b.width)),
+      ),
+      Math.max(
+        0,
+        Math.min(H, Math.round(((e.clientY - b.top) * H) / b.height)),
+      ),
+    ];
+  }
+  let origin;
+  frame.onpointerdown = (e) => {
+    origin = point(e);
+    frame.setPointerCapture(e.pointerId);
+  };
+  frame.onpointermove = (e) => {
+    if (!frame.hasPointerCapture(e.pointerId) || !origin) return;
+    const [x, y] = point(e);
+    left.value = Math.min(x, origin[0]);
+    top.value = Math.min(y, origin[1]);
+    width.value = Math.abs(x - origin[0]);
+    height.value = Math.abs(y - origin[1]);
+    draw();
+  };
+  draw();
+}
 async function mediaPanel(reload) {
   const folders = await library("folders");
   const locationBar = row("Папки медиатеки"),
@@ -336,6 +460,10 @@ async function mediaPanel(reload) {
     img.src = url + "/thumb";
     img.loading = "lazy";
     r.prepend(img);
+    if (role === "admin")
+      button(r, "Обрезать копию", () =>
+        copyEditor(file, reload),
+      ).dataset.copyImage = file.id;
     button(r, "Адрес", () => prompt("Путь к файлу", url));
     if (file.webp?.length)
       button(r, "Адаптивный HTML", () => {

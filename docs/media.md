@@ -26,4 +26,8 @@ Select or drop up to 100 images, at most 1 MB each. The queue uploads sequential
 
 Only checked fields change. Explicit empty strings clear values. The limits are 2048 bytes for caption, 256 for credit and 512 for alt. Existing document content and the original file are untouched.
 
+## 202 · Crop a visual selection into an independent image
+
+Administrators can drag a rectangle or enter pixel coordinates, review the result and save a separate static PNG through the existing upload validator. Browser canvas output is capped at four megapixels and the server still checks the 1 MB limit. Animated images produce a single frame. Focal crop presets remain independent.
+
 <!-- next -->
