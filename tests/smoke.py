@@ -102,6 +102,15 @@ def import_check(root, folder):
         result = requests.get(BASE + path, allow_redirects=False)
         assert result.status_code == 302 and result.headers["Location"] == target
     assert requests.get(BASE + "/file").status_code == 404
+    assert requests.get(BASE + "/file?private=not-for-log").status_code == 404
+    diag = BASE + "/admin/diagnostics"
+    entries = root.post(diag,json={"action":"list"}).json()
+    assert "not-for-log" not in str(entries)
+    event = next(e for e in entries if e["area"] == "render")
+    assert event["hits"] == 2 and event["page"] == 4
+    resolve = dict(action="resolve",id=event["id"],hits=2)
+    assert root.post(diag,json=resolve | {"hits":1}).status_code == 409
+    assert root.post(diag,json=resolve).ok
     file = folder / "storage/public/article.md"
     file.write_text("**First**")
     assert "<strong>First</strong>" in requests.get(BASE + "/file").text
@@ -590,6 +599,7 @@ def run(root):
         return res.json()
 
     assert editor.post(BASE + "/admin/action",json=dict(action="dashboard")).status_code == 403
+    assert editor.post(BASE + "/admin/diagnostics",json={"action":"list"}).status_code == 403
     before = action(root,"dashboard")
     requests.get(BASE + "/unknown-route")
     after = action(root,"dashboard")

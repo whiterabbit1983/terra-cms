@@ -81,6 +81,10 @@ The public page handler accepts exact ASCII paths without query strings, reserve
 
 The administrator dashboard reports committed data. Published counts refer to the flag, not current visibility. Public page requests, cache hits, 404 and 5xx counters are in memory since process start, not unique visitors. The browser stores only hidden widget preferences.
 
+## Diagnostics
+
+The administrator-only diagnostics panel retains up to 500 incident groups. It records fixed error messages for page rendering, previews, element binding checks, package operations and site writes. No query strings, credentials or body data are included. Failure to record falls back to stderr. This complements rather than replaces application and web-server logs.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

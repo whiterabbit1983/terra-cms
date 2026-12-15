@@ -1,5 +1,6 @@
 mod audit;
 mod dashboard;
+mod diagnostics;
 mod downloads;
 mod drafts;
 mod files;
@@ -236,6 +237,7 @@ async fn commit(u: &User, old: &Site, mut next: Site, return_site: bool) -> Resp
             .into_response();
     }
     if let Err(msg) = next.bindings(None).await {
+        diagnostics::report("elements", 0, old.version, msg).await;
         return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response();
     }
     next.version += 1;
@@ -247,6 +249,7 @@ async fn commit(u: &User, old: &Site, mut next: Site, return_site: bool) -> Resp
         return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response();
     }
     if db().save(old, &mut next, &u.name).await.is_err() {
+        diagnostics::report("storage", 0, old.version, "Не удалось записать сайт").await;
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
             "Не удалось записать сайт",
@@ -292,7 +295,10 @@ async fn preview(s: Session, Json(mut input): Json<Preview>) -> Response {
             render::escape(&dest)
         )
         .into_response(),
-        Err(msg) => (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response(),
+        Err(msg) => {
+            diagnostics::report("preview", p.id, input.site.version, msg).await;
+            (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response()
+        }
     }
 }
 
@@ -418,8 +424,14 @@ async fn deliver(current: &Site, p: &site::Page, cache_key: String, shared: bool
             }
             Html(html).into_response()
         }
-        Err(files::UNAVAILABLE) => (StatusCode::NOT_FOUND, "Страница не найдена").into_response(),
-        Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, "Ошибка шаблона").into_response(),
+        Err(msg) => {
+            diagnostics::report("render", p.id, current.version, msg).await;
+            if msg == files::UNAVAILABLE {
+                (StatusCode::NOT_FOUND, "Страница не найдена").into_response()
+            } else {
+                (StatusCode::INTERNAL_SERVER_ERROR, "Ошибка шаблона").into_response()
+            }
+        }
     }
 }
 
@@ -429,6 +441,7 @@ fn web(r: &mut Router) {
     r.post("/admin/logout", logout);
     r.post("/admin/sessions", sessions::manage);
     r.post("/admin/audit", audit::search);
+    r.post("/admin/diagnostics", diagnostics::manage);
     r.get("/admin/site", data);
     use laravel::http::middleware::LimitBody;
     r.post("/admin/drafts", drafts::manage)

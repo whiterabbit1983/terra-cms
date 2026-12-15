@@ -1,3 +1,48 @@
+async function diagnosticsTools(reload) {
+  const request = async (data) => JSON.parse(await api("diagnostics", data));
+  const entries = await request({ action: "list" });
+  const header = row("Повторы одной ошибки в одной версии объединяются.");
+  const input = document.createElement("input");
+  input.type = "search";
+  input.placeholder = "Поиск по ошибке, версии или #ID";
+  header.append(input);
+  button(header, "Обновить", reload);
+  const areas = {
+    render: "Страница",
+    preview: "Предпросмотр",
+    storage: "Хранилище",
+    elements: "Файловые элементы",
+    packages: "Расширения",
+  };
+  const format = (ts) => new Date(ts * 1000).toLocaleString("ru");
+  for (const event of entries) {
+    const r = row(
+      (areas[event.area] || event.area) +
+        (event.page ? " #" + event.page : "") +
+        " · версия " +
+        event.revision +
+        " · " +
+        event.message +
+        " · ×" +
+        event.hits +
+        " · " +
+        format(event.last),
+    );
+    r.title = "Впервые: " + format(event.first);
+    button(r, "Закрыть ошибку", async () => {
+      await request({ action: "resolve", id: event.id, hits: event.hits });
+      await reload();
+    });
+  }
+  input.oninput = () => {
+    for (const r of list.children)
+      if (r !== header)
+        r.hidden = !r.textContent
+          .toLowerCase()
+          .includes(input.value.toLowerCase().trim());
+  };
+  if (!entries.length) row("Нет зарегистрированных ошибок.");
+}
 async function dashboard(reload) {
   const stats = await action("dashboard");
   const head = row(

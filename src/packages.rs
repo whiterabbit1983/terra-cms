@@ -385,6 +385,9 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
     };
     match update(cmd, &u.name).await {
         Ok(v) => Json(v).into_response(),
-        Err(e) => (StatusCode::UNPROCESSABLE_ENTITY, e).into_response(),
+        Err(e) => {
+            crate::diagnostics::report("packages", 0, crate::site().version, e).await;
+            (StatusCode::UNPROCESSABLE_ENTITY, e).into_response()
+        }
     }
 }
