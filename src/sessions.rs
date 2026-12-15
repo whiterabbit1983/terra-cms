@@ -28,6 +28,10 @@ fn handle(s: &Session, kind: &str) -> Option<String> {
         .map(|v| digest(&v))
 }
 
+pub async fn trim(conn: &mut AnyConnection, name: &str, keep: u8) -> Result<()> {
+    query("DELETE FROM active_logins WHERE kind='manager' AND account=$1 AND id NOT IN (SELECT id FROM active_logins WHERE kind='manager' AND account=$1 ORDER BY started DESC,id DESC LIMIT $2)").bind(name).bind(i64::from(keep)).execute(conn).await?;
+    Ok(())
+}
 pub async fn start(s: &Session, kind: &str, name: &str, hash: String) -> Result<()> {
     let nonce = format!(
         "{:032x}{:032x}",
@@ -41,6 +45,12 @@ pub async fn start(s: &Session, kind: &str, name: &str, hash: String) -> Result<
         .bind(handle(s, kind).unwrap_or_default())
         .execute(&mut *tx)
         .await?;
+    if kind == MANAGER {
+        let limit = crate::staff::access::limit(&mut tx, name).await?;
+        if limit > 0 {
+            trim(&mut tx, name, limit - 1).await?
+        }
+    }
     query("INSERT INTO active_logins(id,kind,account,started,seen) VALUES($1,$2,$3,$4,$4)")
         .bind(digest(&nonce))
         .bind(kind)

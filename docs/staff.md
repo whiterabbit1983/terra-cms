@@ -38,4 +38,8 @@ An administrator may temporarily lift one individual denial for up to 30 days, n
 
 Block a non-admin to deny password login, invalidate manager sessions and clear presence/leases. Profiles, group memberships and credentials remain. Unblocking requires fresh login. This is not a visitor ban, credential rotation or cancellation of previously scheduled work.
 
+## 220 · Enforce per-account session limits during login and administration
+
+Set 1–16 manager sessions, zero for unlimited (default). A lower cap trims immediately. A successful new login takes priority over old sessions; ties among older ones use registry ID. Manager login and administration share the account lock. Visitor sessions are unaffected.
+
 <!-- next -->

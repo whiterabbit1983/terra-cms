@@ -65,6 +65,7 @@ pub(crate) async fn restrictions(owner: &str) -> sqlx::Result<Option<Vec<String>
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Rules {
+    sessions: u8,
     blocked: bool,
     unlock: String,
     until: u64,
@@ -137,8 +138,20 @@ fn matrix(role: &str, denied: &[String]) -> BTreeMap<&'static str, bool> {
 #[derive(Deserialize)]
 #[serde(tag = "field", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Patch {
+    Limit { sessions: u8 },
     Block { blocked: bool },
     Temporary { gate: String, until: u64 },
+}
+pub(crate) async fn limit(conn: &mut sqlx::AnyConnection, name: &str) -> sqlx::Result<u8> {
+    let data = query_scalar::<_, String>("SELECT data FROM staff_access WHERE owner=$1")
+        .bind(name)
+        .fetch_optional(conn)
+        .await?;
+    Ok(data
+        .map(|d| parse::<Rules>(&d))
+        .transpose()?
+        .unwrap_or_default()
+        .sessions)
 }
 type Groups = BTreeMap<String, Group>;
 fn valid_path(path: &str, groups: &Groups) -> bool {
@@ -206,6 +219,16 @@ pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
                 return Ok(Code::NOT_FOUND.into_response());
             };
             let event = match patch {
+                Patch::Limit { sessions } => {
+                    if *sessions > 16 {
+                        return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+                    }
+                    rules.sessions = *sessions;
+                    if *sessions > 0 {
+                        crate::sessions::trim(&mut tx, owner, *sessions).await?
+                    }
+                    "staff.limit"
+                }
                 Patch::Block { blocked } => {
                     rules.blocked = *blocked;
                     if *blocked {

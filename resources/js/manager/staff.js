@@ -142,6 +142,15 @@ async function staffDirectory() {
       )
         await set("block", { blocked: !rules.blocked });
     });
+    const cap = document.createElement("select");
+    cap.add(new Option("Сеансы без лимита", "0"));
+    for (let i = 1; i <= 16; i++) cap.add(new Option("Сеансы: " + i, i));
+    cap.value = rules.sessions;
+    r.append(cap);
+    button(r, "Лимит сеансов", async () => {
+      if (confirm("Завершить сеансы сверх лимита?"))
+        await set("limit", { sessions: Number(cap.value) });
+    });
     if (rules.deny.length) {
       const grants = row("Временное снятие личного запрета · " + owner),
         gate = document.createElement("select"),
