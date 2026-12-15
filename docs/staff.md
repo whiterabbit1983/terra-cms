@@ -14,4 +14,8 @@ Profile owners and administrators can select an existing media ID, or clear the 
 
 Users → Staff groups. One assignment per account, up to 128 groups and eight levels. Remove only empty leaves. Commands carry a directory snapshot token and are administrator-only. This is separate from visitor memberships and page resource groups.
 
+## 214 · Enforce inherited staff group restrictions on manager requests
+
+Group restrictions are cumulative denials, never a new role. A child cannot undo an ancestor denial. Gates: upload (library uploads), files (public file manager), editorial (shared workflow including calendar). Existing sessions re-evaluate them per request. Public reads, role scope and visitor rules are unchanged.
+
 <!-- next -->

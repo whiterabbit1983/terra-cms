@@ -7,7 +7,7 @@ function staffPanel(title) {
   if (!panel.open) panel.showModal();
 }
 async function staffDirectory() {
-  const { groups, members, token } = await staff("directory", {
+  const { groups, members, token, gates } = await staff("directory", {
     command: { op: "list" },
   });
   staffPanel("Группы сотрудников");
@@ -15,6 +15,24 @@ async function staffDirectory() {
     await staff("directory", { command: { op, token, ...params } });
     await staffDirectory();
   }
+  function restrictions(label, deny, save) {
+    const r = row(label),
+      inputs = gates.map((g) => {
+        const box = document.createElement("input"),
+          l = document.createElement("label");
+        box.type = "checkbox";
+        box.checked = deny.includes(g);
+        box.value = g;
+        l.append(box, "Запретить " + g);
+        r.append(l);
+        return box;
+      });
+    button(r, "Записать запреты", () =>
+      save(inputs.filter((b) => b.checked).map((b) => b.value)),
+    );
+  }
+  for (const [path, group] of Object.entries(groups))
+    restrictions(path, group.deny, (deny) => apply("policy", { path, deny }));
   const select = (team) => {
     const el = document.createElement("select");
     el.add(new Option("Без группы", ""));

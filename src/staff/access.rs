@@ -3,7 +3,54 @@ use std::collections::BTreeMap;
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-struct Group {}
+struct Group {
+    deny: Vec<String>,
+}
+const GATES: &[&str] = &["upload", "files", "editorial"];
+fn valid(deny: &[String]) -> bool {
+    deny.len() <= GATES.len()
+        && deny
+            .iter()
+            .enumerate()
+            .all(|(i, g)| GATES.contains(&g.as_str()) && !deny[..i].contains(g))
+}
+fn inherited(groups: &Groups, team: &str) -> Vec<String> {
+    let mut deny = vec![];
+    let mut path = team;
+    while !path.is_empty() {
+        if let Some(group) = groups.get(path) {
+            for g in &group.deny {
+                if !deny.contains(g) {
+                    deny.push(g.clone())
+                }
+            }
+        }
+        path = path.rsplit_once('/').map_or("", |p| p.0);
+    }
+    deny
+}
+pub(crate) async fn restrictions(owner: &str) -> sqlx::Result<Vec<String>> {
+    let Some((team, data)) =
+        sqlx::query_as::<_, (String, String)>("SELECT team,data FROM staff_access WHERE owner=$1")
+            .bind(owner)
+            .fetch_optional(&db().0)
+            .await?
+    else {
+        return Ok(vec![]);
+    };
+    let _rules = parse::<Rules>(&data)?;
+    let mut groups = Groups::new();
+    if !team.is_empty() {
+        for (path, data) in
+            sqlx::query_as::<_, (String, String)>("SELECT path,data FROM staff_groups")
+                .fetch_all(&db().0)
+                .await?
+        {
+            groups.insert(path, parse(&data)?);
+        }
+    }
+    Ok(inherited(&groups, &team))
+}
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Rules {}
@@ -11,6 +58,11 @@ struct Rules {}
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Change {
     List,
+    Policy {
+        token: String,
+        path: String,
+        deny: Vec<String>,
+    },
     Create {
         path: String,
         token: String,
@@ -57,10 +109,11 @@ pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
     let expected = match cmd {
         Change::List => {
             return Ok(reply(
-                json!({"token":token,"groups":groups,"members":members}),
+                json!({"token":token,"groups":groups,"members":members,"gates":GATES}),
             ));
         }
-        Change::Create { token, .. }
+        Change::Policy { token, .. }
+        | Change::Create { token, .. }
         | Change::Remove { token, .. }
         | Change::Assign { token, .. } => token,
     };
@@ -69,6 +122,17 @@ pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
     }
     let (event, target) = match cmd {
         Change::List => unreachable!(),
+        Change::Policy { path, deny, .. } => {
+            if !groups.contains_key(path) || !valid(deny) {
+                return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+            }
+            query("UPDATE staff_groups SET data=$1 WHERE path=$2")
+                .bind(json!({"deny":deny}).to_string())
+                .bind(path)
+                .execute(&mut *tx)
+                .await?;
+            ("staff.policy", path)
+        }
         Change::Create { path, .. } => {
             if groups.len() >= 128 || !valid_path(path, &groups) || groups.contains_key(path) {
                 return Ok(Code::UNPROCESSABLE_ENTITY.into_response());

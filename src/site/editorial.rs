@@ -257,7 +257,10 @@ pub async fn publication(
 }
 async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
     let _guard = crate::SAVE.lock().await;
-    let Some(u) = crate::user(&s).await.filter(|u| u.editor()) else {
+    let Some(u) = crate::user(&s)
+        .await
+        .filter(|u| u.editor() && u.allows("editorial"))
+    else {
         return Ok(Code::FORBIDDEN.into_response());
     };
     let site = crate::site();
@@ -596,6 +599,7 @@ pub async fn tick() -> sqlx::Result<()> {
         let p = next.pages.iter_mut().find(|p| p.id == page).unwrap();
         work.apply(p);
         let actor = crate::User {
+            restrictions: vec![],
             name: "system.editorial".into(),
             role: "admin".into(),
         };

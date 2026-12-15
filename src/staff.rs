@@ -1,5 +1,5 @@
 //! Manager profiles are deliberately separate from credentials and visitor records.
-mod access;
+pub(crate) mod access;
 use crate::{audit, db, user};
 use axum::{
     Json,

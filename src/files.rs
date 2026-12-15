@@ -258,6 +258,9 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
     let Some(u) = user(&s).await else {
         return StatusCode::FORBIDDEN.into_response();
     };
+    if !u.allows("files") {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     let Some(write) = SOURCES
         .get()
         .unwrap()

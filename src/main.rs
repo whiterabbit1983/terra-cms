@@ -68,10 +68,14 @@ fn db() -> &'static Store {
 }
 
 struct User {
+    restrictions: Vec<String>,
     name: String,
     role: String,
 }
 impl User {
+    fn allows(&self, gate: &str) -> bool {
+        !self.restrictions.iter().any(|g| g == gate)
+    }
     fn admin(&self) -> bool {
         self.role == "admin"
     }
@@ -83,6 +87,7 @@ impl User {
 async fn identify(hash: &str) -> Option<User> {
     if hash == KEY.get().unwrap() {
         return Some(User {
+            restrictions: vec![],
             name: "root".into(),
             role: "admin".into(),
         });
@@ -92,11 +97,19 @@ async fn identify(hash: &str) -> Option<User> {
         .ok()
         .flatten()
         .filter(|(_, r)| matches!(r.as_str(), "admin" | "viewer" | "editor") || site().has_role(r))
-        .map(|(name, role)| User { name, role })
+        .map(|(name, role)| User {
+            name,
+            role,
+            restrictions: vec![],
+        })
 }
 
 async fn manager_identity(s: &Session) -> Option<User> {
-    identify(&sessions::credential(s, sessions::MANAGER).await.ok()??).await
+    let mut u = identify(&sessions::credential(s, sessions::MANAGER).await.ok()??).await?;
+    if !u.admin() {
+        u.restrictions = staff::access::restrictions(&u.name).await.ok()?
+    }
+    Some(u)
 }
 async fn user(s: &Session) -> Option<User> {
     let u = manager_identity(s).await?;

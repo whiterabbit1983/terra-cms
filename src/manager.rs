@@ -96,7 +96,8 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
     let allowed = match op {
         Action::Media | Action::Format { .. } => true,
         Action::Upload { .. } => {
-            u.admin() || u.role == "editor" || site().policy(&u.role, "upload")
+            u.allows("upload")
+                && (u.admin() || u.role == "editor" || site().policy(&u.role, "upload"))
         }
         _ => u.admin(),
     };

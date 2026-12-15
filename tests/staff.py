@@ -98,4 +98,10 @@ with tempfile.TemporaryDirectory() as work:
         directory("remove", 409, path="News/Local")
         directory("remove", 409, path="News")
         assert directory()["members"]["writer"][1] == "News/Local"
+        directory("policy", 422, path="News", deny=["typo"])
+        directory("policy", path="News", deny=["editorial", "upload"])
+        post("read", 403, writer, "editorial", page=1)
+        post("upload", 403, writer, "action", name="dot.png", data="broken")
+        directory("policy", path="News", deny=[])
+        post("read", 200, writer, "editorial", page=1)
 print("Staff OK")
