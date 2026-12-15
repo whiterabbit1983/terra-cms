@@ -6,7 +6,10 @@ The reference is the workflow in MODX Revolution, not its storage layout. A feat
 
 | User goal | Acceptance check | Current boundary |
 | --- | --- | --- |
-| Publish a document | Create a child, edit text, preview it, publish and visit its nested address. | Saving commits the full site snapshot. |
+| Publish a document | Create a child, preview it and save just that page. Other unsaved edits must not appear on the site. | New parents and templates must already exist. Save all still commits the whole workspace. |
+| Edit concurrently | Save independent pages in two tabs, then edit the same field on both sides. Choose a value in the comparison and verify nothing is published until the next save. | Automatic rebasing requires a retained base revision, unchanged page and elements, and no unrelated local edits. Additional fields are compared as a group. |
+| Manage branches | Move nested selections, publish or hide selected pages, trash a branch and restore it. A denied change or invalid destination must prevent the entire write. | Bulk actions require a clean workspace. Home is excluded. Restoration includes previously trashed descendants. |
+| Find and group elements | Assign a category to a template. Search by category, source, resource ID or unsaved body text and open the result without losing other drafts. | Flat categories, grouped within each element type. Search covers active pages and, for administrators, templates, chunks, snippets, plugins and settings. |
 | Redirect visitors | Select **Ссылка**, enter a page ID and publish. Move the target; the redirect follows it. Preview shows the destination without navigating. | Temporary redirect; external destinations must use HTTP or HTTPS. |
 | Reuse one article in another section | Select **Зеркало**, choose a source, publish, then change the original. The second URL shows the updated original without redirecting. | Source body, fields and template; mirror URL and navigation context. Mirrors cannot point at redirects. |
 | Remove a linked source | Unpublish the source or a parent. Internal redirects and mirrors return not found. Republish to restore the references. | Resolve references before permanently removing the target. |
@@ -17,8 +20,7 @@ Reproduce the public behavior checks with [the HTTP suite](operations.md#verific
 
 ## Remaining product gaps to verify or implement
 
-- **Editing:** save one resource without committing unrelated edits; resolve concurrent changes per resource; bulk move, publish, unpublish and restore selected branches.
-- **Manager customization:** give different editorial teams tailored forms, hidden fields and default values. Organize elements in categories and search across resources and elements.
+- **Manager customization:** give different editorial teams tailored forms, hidden fields and default values. Add nested element categories and category-level permissions.
 - **Access:** restrict a public section to signed-in visitors and verify inherited access to descendants. Manager editing restrictions alone do not provide this.
 - **Media:** organize folders in a writable remote source and apply source-specific user permissions. The external source currently supports browsing only.
 - **Extensions:** discover and update packages from a catalog, check dependencies, and roll back an update from the manager. Local package installation does not cover this workflow.

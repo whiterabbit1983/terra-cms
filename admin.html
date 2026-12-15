@@ -244,6 +244,15 @@
         max-height: 85vh;
         padding: 24px;
       }
+      #panel pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: 160px;
+        overflow: auto;
+        background: #f4f6f3;
+        padding: 10px;
+        border-radius: 6px;
+      }
       #panel .row {
         padding-block: 12px;
         border-bottom: 1px solid #eee;
@@ -269,6 +278,36 @@
       #rich img {
         max-width: 100%;
       }
+      .category {
+        display: block;
+        font-weight: 650;
+        margin-top: 12px;
+        overflow-wrap: anywhere;
+      }
+      #candidates,
+      #results {
+        max-height: 37vh;
+        overflow: auto;
+      }
+      #candidates label {
+        display: block;
+        padding: 7px;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+      }
+      #candidates label:hover {
+        background: #f4f6f3;
+      }
+      #bulkError {
+        color: #aa432e;
+      }
+      #query {
+        width: 100%;
+      }
+      #batch {
+        width: 100%;
+        margin-bottom: 14px;
+      }
       #filter {
         width: 100%;
         margin-bottom: 10px;
@@ -278,6 +317,8 @@
   <body>
     <header>
       <b>◩ TERRA</b><span>Управление сайтом</span><span class="spacer"></span
+      ><button id="searchSite" title="Поиск по всему сайту">
+        Поиск · Ctrl K</button
       ><a href="/" target="_blank" rel="noopener">Открыть сайт ↗</a
       ><button id="logout">Выйти</button>
     </header>
@@ -294,6 +335,7 @@
         <input id="filter" type="search" placeholder="Поиск по дереву" />
         <div id="tree"></div>
         <button id="add">＋ Создать</button>
+        <button id="batch">Групповые действия</button>
         <small>● Зелёный — опубликовано<br />● Жёлтый — черновик</small>
         <div id="tools">
           <button data-tool="packages">Расширения</button>
@@ -312,7 +354,14 @@
         <div class="actions">
           <h1 id="title"></h1>
           <span class="spacer"></span><button id="preview">Предпросмотр</button
-          ><button class="primary" id="save">Сохранить всё</button>
+          ><button
+            class="primary"
+            id="savePage"
+            title="Сохранить только открытую страницу · Ctrl S"
+          >
+            Сохранить страницу
+          </button>
+          <button id="save">Сохранить всё</button>
         </div>
         <span id="status" role="status"></span>
         <article id="editor"></article>
@@ -370,24 +419,28 @@
                 body: JSON.stringify(data),
               },
         );
-        if (!res.ok)
-          throw Error(
+        if (!res.ok) {
+          const error = Error(
             [401, 419].includes(res.status)
               ? "Сессия истекла. Войдите заново."
               : (await res.text()).slice(0, 200),
           );
+          error.status = res.status;
+          throw error;
+        }
         return res.text();
       }
       const role = "__ROLE__";
       __TOOLS__;
       __MORE__;
+      __WORKSPACE__;
       $("#filter").oninput = tree;
       function tree() {
         const root = $("#tree");
         root.replaceChildren();
-        function item(id, name, level = 0, draft = false) {
+        function item(id, name, level = 0, draft = false, category = "") {
           if (
-            !name
+            !(name + " " + category)
               .toLowerCase()
               .includes($("#filter").value.trim().toLowerCase())
           )
@@ -412,7 +465,7 @@
           }
         }
         if (tab === "pages") branch(0, 0);
-        else Object.keys(site[tab]).forEach((k) => item(k, k));
+        else elementTree(root, item);
       }
       function draw() {
         tree();
@@ -435,6 +488,10 @@
         const p = site.pages.find((x) => x.id === key);
         $("#title").textContent = page ? p.title : key || "Нет элементов";
         $("#add").disabled = Boolean(p?.restricted);
+        $("#savePage").hidden =
+          !page || $("#save").hidden || Boolean(p?.restricted);
+        $("#batch").hidden = !page || $("#save").hidden;
+        $("#save").classList.toggle("primary", !page);
         if (p?.restricted) {
           el.textContent =
             "Эта страница вне доступной группы. Выберите страницу своей группы в дереве.";
@@ -462,6 +519,7 @@
               tab === "settings" ? "Значение" : "Код Rhai";
             el.querySelector("small").textContent = help;
           }
+          categoryField(el);
           const code = el.querySelector("textarea");
           code.value = site[tab][key];
           code.oninput = () => {
@@ -476,6 +534,7 @@
               return statusText("Шаблон используется на сайте", true);
             if (confirm("Удалить " + key + "?")) {
               delete site[tab][key];
+              delete site.categories[tab + ":" + key];
               key = Object.keys(site[tab])[0];
               changed();
               draw();
@@ -639,7 +698,7 @@
         $("main").inert = true;
         try {
           site.version = Number(await api("site", site));
-          dirty = false;
+          acknowledge();
           statusText("Сохранено · версия " + site.version);
         } catch (e) {
           statusText(e.message, true);
@@ -665,6 +724,7 @@
       api("site")
         .then((raw) => {
           site = JSON.parse(raw);
+          acknowledge();
           permissions();
           draw();
           $("main").inert = false;

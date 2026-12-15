@@ -97,7 +97,8 @@ def extras(root, editor):
     url = BASE + "/admin/site"
     snapshot = root.get(url).json()
     snapshot["groups"] = {"news": [3]}
-    snapshot["policies"] = {"writer": {"groups": ["news"], "grants": ["edit"]}}
+    snapshot["policies"] = {"writer": {"groups": ["news"], "grants": ["edit", "publish"]}}
+    snapshot["categories"] = {"templates:Base": "Layout"}
     snapshot["pages"][2]["domain"] = "news.test"
     snapshot["pages"][3]["slug"] = "pines"
     assert root.post(url, json=snapshot).ok
@@ -107,6 +108,11 @@ def extras(root, editor):
     site = writer.get(url).json()
     assert site["pages"][0]["restricted"] and site["pages"][0]["content"] == ""
     assert site["pages"][3]["content"]
+    assert site["categories"]["templates:Base"] == "Layout"
+    res = writer.post(BASE + "/admin/resources", json=dict(version=site["version"], action="batch",
+                                                          command="unpublish", ids=[2, 4]))
+    assert res.status_code == 403
+    assert root.get(url).json()["version"] == site["version"]
     site["pages"][3]["title"] = "Allowed"
     assert writer.post(url, json=site).ok
     assert root.get(url).json()["pages"][0]["content"] == snapshot["pages"][0]["content"]
@@ -147,12 +153,57 @@ def extras(root, editor):
         assert package("list") == []
 
 
+def resource_writes(root, editor, viewer):
+    url = BASE + "/admin/resources"
+    snapshot = BASE + "/admin/site"
+    original = root.get(snapshot).json()
+    base = original["version"]
+
+    def change(client, version, status=200, **values):
+        res = client.post(url, json=dict(version=version, **values), timeout=5)
+        assert res.status_code == status, (res.status_code, res.text[:200])
+        if status == 200:
+            return res.json()
+
+    first = dict(original["pages"][1], title="Editorial A")
+    second = dict(original["pages"][2], title="Editorial B")
+    change(viewer, base, 403, action="save", page=first)
+    a = change(editor, base, action="save", page=first)
+    assert a["pages"][2] == original["pages"][2]
+    change(editor, base, 409, action="save", page=second)
+    both = change(root, base, action="save", page=second, allow_rebase=True)
+    assert both["pages"][1]["title"] == "Editorial A"
+    assert both["pages"][2]["title"] == "Editorial B"
+    change(editor, base, 409, action="save", page=first, allow_rebase=True)
+    v = both["version"]
+    change(editor, v, 422, action="batch", command="move", ids=[2, 3], parent=4)
+    change(viewer, v, 403, action="batch", command="trash", ids=[2, 3])
+    assert root.get(snapshot).json() == both
+    trashed = change(root, v, action="batch", command="trash", ids=[2, 3])
+    assert all(p["deleted"] for p in trashed["pages"] if p["id"] in [2, 3, 4])
+    change(editor, v, 409, action="batch", command="restore", ids=[2, 3])
+    restored = change(editor, v+1, action="batch", command="restore", ids=[2, 3])
+    assert restored["pages"] == both["pages"]
+    hidden = change(editor, v+2, action="batch", command="unpublish", ids=[2, 3])
+    assert not any(p["published"] for p in hidden["pages"] if p["id"] in [2, 3])
+    assert requests.get(BASE + "/routes/pines").status_code == 404
+    shown = change(root, v+3, action="batch", command="publish", ids=[2, 3])
+    assert requests.get(BASE + "/routes/pines").ok
+    extra = dict(first, id=6, slug="new", title="New")
+    created = change(editor, shown["version"], action="save", page=extra)
+    assert created["pages"][-1] == extra
+    original["version"] = created["version"]
+    assert root.post(snapshot, json=original).ok
+
+
 def run(root):
     url = BASE + "/admin/site"
     assert requests.get(url).status_code == 401
     site = root.get(url).json()
     viewer = login(action(root, "create", name="reader", role="viewer")["key"])
     editor = login(action(root, "create", name="writer", role="editor")["key"])
+    resource_writes(root, editor, viewer)
+    site = root.get(url).json()
     assert viewer.post(url, json=site).status_code == 403
     assert editor.post(BASE + "/admin/action", json={"action": "users"}).status_code == 403
     assert editor.post(url, json=dict(site, templates={})).status_code == 403

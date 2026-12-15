@@ -22,9 +22,15 @@ Open the [demo site](http://127.0.0.1:8000/) or the [manager](http://127.0.0.1:8
 2. Enter a title and body, choose a template, and set any custom fields. You can switch between source and visual editing. Visual edits convert the body to formatted markup.
 3. Choose **Предпросмотр** (Preview). This shows unsaved changes without making the page public.
 4. Choose **Опубликовано** (Published) or leave the page as a draft. Optional start and end times use your browser's local time. Hiding a parent hides its descendants.
-5. Click **Сохранить всё** (Save all). This saves the whole site, not just the current page. If another tab saved first, copy your edits before reloading.
+5. Click **Сохранить страницу** (Save page, Ctrl/Cmd+S) to commit just this page. Other drafts stay in the current tab. **Сохранить всё** (Save all) commits the whole workspace, including templates, categories and sibling order. Save new parent pages and templates before pages that depend on them.
 
 The tree also supports filtering, copying, moving, sibling ordering and trash. **История** (History) retains 50 site snapshots. Loading one replaces the editor state; save again to apply it. Accounts, installed extensions and files change separately and are not restored by page history.
+
+### Working across sections
+
+- **Search** (Ctrl/Cmd+K) finds pages by ID, title, alias, body and fields, including unsaved edits. Administrators can also search element names, categories and source. Type a category in the element editor or select an existing one.
+- **Групповые действия** (Bulk actions) works on a saved workspace. Select pages to publish or unpublish, or move, trash and restore branches. Moving a branch preserves its internal tree. Restoring a branch also restores previously deleted descendants. Confirmation applies the operation immediately, in one revision.
+- **Concurrent edits.** With no other local edits, changes to different pages can be saved independently. If two people edit the same page, review the comparison and choose between conflicting values. Merging updates your editor, not the live site. If other drafts are open or the page is no longer available, copy your changes before reloading.
 
 ### Resource types
 

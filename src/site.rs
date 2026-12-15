@@ -1,3 +1,4 @@
+pub mod resources;
 use crate::render;
 use pulldown_cmark::{Parser, html};
 use serde::{Deserialize, Serialize};
@@ -6,7 +7,7 @@ use std::collections::{BTreeMap, HashSet};
 
 type Fields = BTreeMap<String, String>;
 
-#[derive(Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
 struct Variable {
     template: String,
     kind: String,
@@ -29,13 +30,13 @@ impl Variable {
     }
 }
 
-#[derive(Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
 struct Policy {
     groups: Vec<String>,
     grants: Vec<String>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct Site {
     pub version: u64,
     pub pages: Vec<Page>,
@@ -53,6 +54,8 @@ pub struct Site {
     groups: BTreeMap<String, Vec<u32>>,
     #[serde(default)]
     policies: BTreeMap<String, Policy>,
+    #[serde(default)]
+    categories: Fields,
 }
 
 #[derive(Deserialize, Serialize, Default, PartialEq, Clone)]
@@ -70,7 +73,7 @@ pub enum Output {
     Html { body: String, cacheable: bool },
 }
 
-#[derive(Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
 pub struct Page {
     #[serde(default)]
     resource: Resource,
@@ -118,6 +121,7 @@ impl Site {
             && self.variables == other.variables
             && self.groups == other.groups
             && self.policies == other.policies
+            && self.categories == other.categories
     }
 
     pub fn has_role(&self, name: &str) -> bool {
@@ -465,6 +469,26 @@ impl Site {
             .all(name_ok)
         {
             return Err("Имена элементов: латиница, цифры, дефис или подчёркивание.");
+        }
+        for (reference, category) in &self.categories {
+            let Some((kind, name)) = reference.split_once(':') else {
+                return Err("Проверьте ссылку на элемент категории.");
+            };
+            let items = match kind {
+                "templates" => &self.templates,
+                "chunks" => &self.chunks,
+                "snippets" => &self.snippets,
+                "plugins" => &self.plugins,
+                "settings" => &self.settings,
+                _ => return Err("Неизвестный тип элемента категории."),
+            };
+            if !items.contains_key(name)
+                || category.trim().is_empty()
+                || category.chars().count() > 80
+                || category.chars().any(char::is_control)
+            {
+                return Err("Проверьте название категории и привязанный элемент.");
+            }
         }
         if self.plugins.len() > 12 || self.snippets.len() > 64 {
             return Err("Лимит: 12 плагинов и 64 сниппета");

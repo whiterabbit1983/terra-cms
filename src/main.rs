@@ -78,6 +78,7 @@ async fn user(s: &Session) -> Option<User> {
 async fn admin(s: Session) -> Response {
     let source = if let Some(u) = user(&s).await {
         include_str!("../admin.html")
+            .replace("__WORKSPACE__", include_str!("../workspace.js"))
             .replace("__MORE__", include_str!("../more.js"))
             .replace("__TOOLS__", include_str!("../tools.js"))
             .replace("__ROLE__", &u.role)
@@ -134,6 +135,43 @@ async fn save(s: Session, Json(mut next): Json<Site>) -> Response {
     {
         return StatusCode::FORBIDDEN.into_response();
     }
+    commit(&u, &old, next, false).await
+}
+
+async fn save_resources(s: Session, Json(req): Json<site::resources::Request>) -> Response {
+    use site::resources::Operation;
+    let _guard = SAVE.lock().await;
+    let Some(u) = user(&s).await else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    if !u.editor() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let old = site();
+    if old.version != req.version {
+        let mut safe = false;
+        if let Operation::Save {
+            page,
+            allow_rebase: true,
+        } = &req.operation
+            && let Ok(raw) = db().revision(req.version).await
+            && let Ok(base) = serde_json::from_str::<Site>(&raw)
+        {
+            safe = old.can_rebase(&base, page.id);
+        }
+        if !safe {
+            return (StatusCode::CONFLICT,"Конфликт версий. Правки остались в редакторе. Скопируйте их перед обновлением страницы.").into_response();
+        }
+    }
+    let mut next = (*old).clone();
+    if let Err(e) = next.apply_resources(req.operation) {
+        return (StatusCode::UNPROCESSABLE_ENTITY, e).into_response();
+    }
+    commit(&u, &old, next, true).await
+}
+
+// Both write paths hold SAVE across validation, hooks and persistence.
+async fn commit(u: &User, old: &Site, mut next: Site, return_site: bool) -> Response {
     if let Err(msg) = next.validate() {
         return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response();
     }
@@ -173,9 +211,17 @@ async fn save(s: Session, Json(mut next): Json<Site>) -> Response {
         )
             .into_response();
     }
-    let version = next.version;
-    *SITE.get().unwrap().write().unwrap() = Arc::new(next);
-    Json(version).into_response()
+    let next = Arc::new(next);
+    *SITE.get().unwrap().write().unwrap() = next.clone();
+    if return_site {
+        (
+            [("cache-control", "no-store")],
+            Json(next.manager_view(&u.role)),
+        )
+            .into_response()
+    } else {
+        Json(next.version).into_response()
+    }
 }
 
 #[derive(Deserialize)]
@@ -274,6 +320,7 @@ fn web(r: &mut Router) {
     r.post("/admin/logout", logout);
     r.get("/admin/site", data);
     r.post("/admin/site", save);
+    r.post("/admin/resources", save_resources);
     r.post("/admin/preview", preview);
     manager::routes(r);
     r.post("/admin/packages", packages::manage);

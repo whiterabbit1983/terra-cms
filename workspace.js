@@ -1,0 +1,408 @@
+// The last acknowledged site and local drafts are intentionally separate.
+let baseline;
+function acknowledge() {
+  baseline = structuredClone(site);
+  dirty = false;
+}
+function hasOtherEdits(id) {
+  // A page write never reorders existing siblings; that belongs to Save all.
+  const projected = site.pages.filter((p) => p.id !== id);
+  const old = baseline.pages.find((p) => p.id === id);
+  if (old) {
+    const index = site.pages.findIndex((p) => p.id === id);
+    projected.splice(index, 0, old);
+  }
+  return (
+    JSON.stringify({ ...site, pages: projected }) !== JSON.stringify(baseline)
+  );
+}
+
+async function savePage() {
+  const page = site.pages.find((p) => p.id === key);
+  if (!page || page.restricted || tab !== "pages" || $("#savePage").hidden)
+    return;
+  const keepDrafts = hasOtherEdits(page.id);
+  $("main").inert = true;
+  try {
+    const committed = JSON.parse(
+      await api("resources", {
+        action: "save",
+        version: baseline.version,
+        page,
+        allow_rebase: !keepDrafts,
+      }),
+    );
+    const merged = committed.version > baseline.version + 1;
+    if (keepDrafts) {
+      site.version = committed.version;
+      baseline.version = committed.version;
+      const i = baseline.pages.findIndex((p) => p.id === page.id);
+      if (i < 0) baseline.pages.push(structuredClone(page));
+      else baseline.pages[i] = structuredClone(page);
+    } else {
+      site = structuredClone(committed);
+      baseline = committed;
+    }
+    dirty = keepDrafts;
+    draw();
+    statusText(
+      "Страница сохранена · версия " +
+        site.version +
+        (keepDrafts
+          ? ". Другие правки ещё не сохранены."
+          : merged
+            ? ". Изменения других страниц загружены."
+            : ""),
+    );
+  } catch (e) {
+    statusText(e.message, true);
+    if (e.status === 409 && !keepDrafts) {
+      try {
+        await comparePage(page);
+      } catch (failure) {
+        statusText(failure.message, true);
+      }
+    }
+  } finally {
+    $("main").inert = false;
+  }
+}
+
+// Three-way comparison: changes made on only one side are unambiguous.
+// Conflicting values require explicit choices; applying them never publishes.
+async function comparePage(local) {
+  const before = baseline.pages.find((p) => p.id === local.id);
+  if (!before) return;
+  const latest = JSON.parse(await api("site"));
+  const remote = latest.pages.find((p) => p.id === local.id);
+  if (!remote || remote.restricted || remote.deleted) return;
+  workspacePanel("Сравнение версий · #" + local.id);
+  row(
+    "Разные поля объединятся автоматически. Выберите значение для каждого конфликта. Сайт не изменится до сохранения.",
+  );
+  const merged = structuredClone(remote);
+  const fields = {
+    title: "Заголовок",
+    slug: "Адрес",
+    template: "Шаблон",
+    content: "Содержимое",
+    published: "Опубликовано",
+    parent: "Родитель",
+    menu: "В меню",
+    lang: "Язык",
+    domain: "Домен",
+    start: "Начало показа",
+    end: "Конец показа",
+    resource: "Тип и источник",
+    fields: "Дополнительные поля",
+  };
+  const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const choices = [];
+  for (const [k, name] of Object.entries(fields)) {
+    if (equal(local[k], before[k]) || equal(local[k], remote[k])) continue;
+    if (equal(remote[k], before[k])) {
+      merged[k] = local[k];
+      row(name + " — применится ваша правка");
+      continue;
+    }
+    const select = document.createElement("select");
+    select.add(new Option("Выберите значение", ""));
+    select.add(new Option("Моё", "mine"));
+    select.add(new Option("На сервере", "server"));
+    row(name).append(select);
+    choices.push({ k, select });
+    for (const [label, value] of [
+      ["Моё", local[k]],
+      ["На сервере", remote[k]],
+    ]) {
+      const pre = document.createElement("pre");
+      pre.textContent =
+        label +
+        ": " +
+        (typeof value === "string" ? value : JSON.stringify(value, null, 2));
+      list.append(pre);
+    }
+  }
+  const apply = button(list, "Объединить в редакторе", () => {
+    for (const { k, select } of choices) {
+      if (!select.value) throw Error("Выберите значение для каждого конфликта");
+      merged[k] = select.value === "mine" ? local[k] : remote[k];
+    }
+    baseline = latest;
+    site = structuredClone(latest);
+    site.pages[site.pages.findIndex((p) => p.id === local.id)] = merged;
+    panel.close();
+    permissions();
+    draw();
+    changed();
+    statusText("Версии объединены. Проверьте результат и сохраните страницу.");
+  });
+  apply.id = "resolve";
+}
+
+function categoryField(el) {
+  site.categories ??= {};
+  const reference = tab + ":" + key;
+  const field = document.createElement("label");
+  field.textContent = "Категория";
+  const input = document.createElement("input"),
+    options = document.createElement("datalist");
+  options.id = "categories";
+  input.id = "category";
+  input.setAttribute("list", options.id);
+  input.maxLength = 80;
+  input.placeholder = "Без категории";
+  input.value = site.categories[reference] || "";
+  for (const name of new Set(Object.values(site.categories)))
+    options.append(new Option(name, name));
+  input.oninput = () => {
+    if (input.value.trim()) site.categories[reference] = input.value.trim();
+    else delete site.categories[reference];
+    changed();
+    tree();
+  };
+  field.append(input, options);
+  el.prepend(field);
+}
+
+function elementTree(root, item) {
+  const groups = new Map();
+  for (const name of Object.keys(site[tab])) {
+    const category = site.categories?.[tab + ":" + name] || "Без категории";
+    if (!groups.has(category)) groups.set(category, []);
+    groups.get(category).push(name);
+  }
+  for (const category of [...groups.keys()].sort((a, b) =>
+    a.localeCompare(b, "ru"),
+  )) {
+    const heading = document.createElement("small");
+    heading.className = "category";
+    heading.textContent = category;
+    root.append(heading);
+    for (const name of groups.get(category))
+      item(name, name, 0, false, category);
+    if (!heading.nextElementSibling) heading.remove();
+  }
+}
+
+function workspacePanel(title) {
+  list.replaceChildren();
+  $("#panel h2").textContent = title;
+  panel.showModal();
+}
+function searchSite() {
+  workspacePanel("Поиск по сайту");
+  list.innerHTML =
+    '<input id="query" type="search" placeholder="ID, адрес, содержимое, категория или имя"><p id="count"></p><div id="results"></div>';
+  const entries = [];
+  for (const p of site.pages) {
+    if (p.deleted || p.restricted) continue;
+    const label = "#" + p.id + " · " + p.title;
+    entries.push({
+      label,
+      section: "pages",
+      id: p.id,
+      body: [
+        label,
+        p.slug,
+        p.content,
+        p.template,
+        p.resource?.target,
+        ...Object.keys(p.fields),
+        ...Object.values(p.fields),
+      ]
+        .join(" ")
+        .toLowerCase(),
+    });
+  }
+  if (role === "admin") {
+    for (const node of document.querySelectorAll("nav [data-tab]")) {
+      const section = node.dataset.tab;
+      if (section === "pages") continue;
+      for (const [id, value] of Object.entries(site[section])) {
+        const category = site.categories?.[section + ":" + id];
+        const label = [node.textContent.trim(), category, id]
+          .filter(Boolean)
+          .join(" · ");
+        entries.push({
+          label,
+          section,
+          id,
+          body: (label + " " + value).toLowerCase(),
+        });
+      }
+    }
+  }
+  const input = $("#query"),
+    results = $("#results");
+  function refresh() {
+    results.replaceChildren();
+    const terms = input.value.toLowerCase().trim().split(/\s+/);
+    const matches = entries.filter((item) =>
+      terms.every((t) => item.body.includes(t)),
+    );
+    $("#count").textContent = "Найдено: " + matches.length;
+    for (const hit of matches) {
+      button(results, hit.label, () => {
+        panel.close();
+        $("#filter").value = "";
+        tab = hit.section;
+        key = hit.id;
+        draw();
+      }).className = "item";
+    }
+  }
+  input.oninput = refresh;
+  input.onkeydown = (e) => {
+    if (e.key === "Enter") results.firstElementChild?.click();
+  };
+  refresh();
+  input.focus();
+}
+
+function bulkPanel() {
+  if (dirty)
+    return statusText(
+      "Есть несохранённые правки. Сохраните их перед групповыми действиями.",
+      true,
+    );
+  workspacePanel("Групповые действия");
+  list.innerHTML = `
+    <div class="row"><select id="command" aria-label="Действие">
+      <option value="publish">Опубликовать</option><option value="unpublish">Снять с публикации</option>
+      <option value="move">Переместить ветки</option><option value="trash">В корзину с потомками</option>
+      <option value="restore">Восстановить с потомками</option>
+    </select><select id="destination" aria-label="Новый родитель"></select></div>
+    <p id="explain"></p>
+    <div class="row"><input id="bulkQuery" type="search" placeholder="Название или ID"><label><input id="allVisible" type="checkbox"> Все найденные</label></div>
+    <div id="candidates"></div>
+    <div class="row"><span id="selection" class="spacer"></span><button class="primary" id="apply">Применить</button></div>
+    <p id="bulkError" role="alert"></p>`;
+  const cmd = $("#command"),
+    dest = $("#destination"),
+    apply = $("#apply"),
+    query = $("#bulkQuery"),
+    all = $("#allVisible"),
+    box = $("#candidates");
+  const checked = new Set();
+  for (const p of site.pages)
+    if (!p.deleted) dest.add(new Option("#" + p.id + " · " + p.title, p.id));
+  const options = () => [...box.querySelectorAll("input")];
+  function count() {
+    const visible = options();
+    all.checked = !!visible.length && visible.every((el) => el.checked);
+    all.indeterminate = !all.checked && visible.some((el) => el.checked);
+    apply.disabled = !checked.size;
+    $("#selection").textContent = "Выбрано: " + checked.size;
+    $("#bulkError").textContent = "";
+  }
+  function show() {
+    box.replaceChildren();
+    dest.hidden = cmd.value !== "move";
+    $("#explain").textContent =
+      {
+        move: "Родители и потомки перемещаются вместе. Вложенность сохраняется.",
+        trash: "В корзину попадут все потомки выбранных страниц.",
+        restore: "Восстановятся все потомки, включая ранее удалённые.",
+      }[cmd.value] ||
+      "Меняется только флаг публикации отмеченных страниц. Расписание сохраняется.";
+    const term = query.value.trim().toLowerCase();
+    for (const p of site.pages) {
+      const title = "#" + p.id + " · " + p.title;
+      if (
+        p.id === 1 ||
+        p.restricted ||
+        !!p.deleted !== (cmd.value === "restore") ||
+        !title.toLowerCase().includes(term)
+      )
+        continue;
+      const label = document.createElement("label"),
+        cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.value = p.id;
+      cb.checked = checked.has(p.id);
+      cb.onchange = () => {
+        if (cb.checked) checked.add(p.id);
+        else checked.delete(p.id);
+        count();
+      };
+      label.append(cb, " " + title);
+      box.append(label);
+    }
+    if (!box.children.length) box.textContent = "Нет подходящих страниц";
+    count();
+  }
+  query.oninput = show;
+  cmd.onchange = () => {
+    checked.clear();
+    show();
+  };
+  all.onchange = () => {
+    for (const el of options()) {
+      el.checked = all.checked;
+      if (el.checked) checked.add(+el.value);
+      else checked.delete(+el.value);
+    }
+    count();
+  };
+  apply.onclick = async () => {
+    if (
+      !checked.size ||
+      !confirm(
+        cmd.selectedOptions[0].textContent +
+          " · выбрано: " +
+          checked.size +
+          "? Изменения применятся сразу.",
+      )
+    )
+      return;
+    panel.inert = true;
+    $("main").inert = true;
+    panel.oncancel = (e) => e.preventDefault();
+    try {
+      const data = {
+        action: "batch",
+        version: site.version,
+        ids: [...checked],
+        command: cmd.value,
+        parent: Number(dest.value),
+      };
+      site = JSON.parse(await api("resources", data));
+      acknowledge();
+      panel.close();
+      if (
+        tab === "pages" &&
+        !site.pages.some((p) => p.id === key && !p.deleted)
+      )
+        key = 1;
+      draw();
+      statusText("Групповое действие выполнено · версия " + site.version);
+    } catch (e) {
+      $("#bulkError").textContent = e.message;
+    } finally {
+      panel.inert = false;
+      $("main").inert = false;
+      panel.oncancel = null;
+    }
+  };
+  show();
+}
+$("#savePage").onclick = savePage;
+$("#searchSite").onclick = searchSite;
+$("#batch").onclick = bulkPanel;
+document.addEventListener("keydown", (event) => {
+  if (
+    !(event.ctrlKey || event.metaKey) ||
+    $("main").inert ||
+    document.querySelector("dialog[open]")
+  )
+    return;
+  if (event.code === "KeyK") {
+    event.preventDefault();
+    searchSite();
+  }
+  if (event.code === "KeyS" && !$("#savePage").hidden) {
+    event.preventDefault();
+    savePage();
+  }
+});
