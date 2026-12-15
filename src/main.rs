@@ -706,6 +706,7 @@ fn main() -> ExitCode {
         runtime
             .block_on(packages::load())
             .expect("Ошибка загрузки пакетов");
+        site::editorial::configure();
         mfa::configure();
         recovery::configure();
         webhook::configure();

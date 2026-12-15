@@ -496,6 +496,10 @@ Open **Рабочая версия** on a published document. Its separate form 
 
 Use submit, return, approve and publish on /admin/editorial with the current token. The last text author cannot approve their own submission. Approval and publication require publication rights. Work under review is read-only until returned. Publication rechecks document identity, permissions and hooks, then deletes the draft in the same revision transaction. Ordinary direct edits are not routed through this optional process.
 
+## Role-based review transitions
+
+Set `TERRA_REVIEW_ROLES` to JSON such as `{"publish":["admin"],"discard":["admin"]}`. Keys save, submit, return, approve, publish and discard restrict the corresponding action on a working copy. Missing keys retain standard permissions; empty lists disable the action even for administrators. Restart after changes. Invalid action names stop startup. Review and approved states lock text; return unlocks it and clears the approval.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

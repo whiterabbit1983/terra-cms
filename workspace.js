@@ -612,7 +612,7 @@ function workspacePanel(title) {
 async function editorial(id) {
   const call = async (action, options = {}) =>
     JSON.parse(await api("editorial", { action, page: id, ...options }));
-  const { draft, live, stale, publisher, actor } = await call("read");
+  const { draft, live, stale, publisher, actor, allowed } = await call("read");
   const token = draft?.token || "";
   workspacePanel("Рабочая версия · #" + id);
   row(
@@ -647,6 +647,7 @@ async function editorial(id) {
         (draft.reviewer ? " · " + draft.reviewer : ""),
     );
     const transition = (label, action) =>
+      allowed.includes(action) &&
       button(controls, label, async () => {
         if (title.value !== draft.title || content.value !== draft.content)
           throw Error("Сначала сохраните текст");
@@ -669,7 +670,7 @@ async function editorial(id) {
     }
   }
   title.readOnly = content.readOnly =
-    stale || !!(draft && draft.state !== "draft");
+    !allowed.includes("save") || stale || !!(draft && draft.state !== "draft");
   if (!title.readOnly)
     button(controls, "Сохранить черновик", async () => {
       await call("save", {
@@ -680,7 +681,7 @@ async function editorial(id) {
       });
       await editorial(id);
     });
-  if (draft)
+  if (draft && allowed.includes("discard"))
     button(controls, "Удалить черновик", async () => {
       if (confirm("Удалить общую рабочую версию?")) {
         await call("discard", { token });

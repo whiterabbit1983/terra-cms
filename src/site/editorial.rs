@@ -49,6 +49,33 @@ enum Stage {
     Approved,
 }
 
+type Rules = std::collections::BTreeMap<String, Vec<String>>;
+static RULES: std::sync::OnceLock<Rules> = std::sync::OnceLock::new();
+const ACTIONS: [&str; 6] = ["save", "submit", "return", "approve", "publish", "discard"];
+pub fn configure() {
+    if let Some(raw) = std::env::var_os("TERRA_REVIEW_ROLES") {
+        let rules: Rules = serde_json::from_str(raw.to_str().expect("Invalid review roles"))
+            .expect("Invalid TERRA_REVIEW_ROLES");
+        assert!(
+            rules
+                .iter()
+                .all(|(name, roles)| ACTIONS.contains(&name.as_str())
+                    && roles.iter().all(|role| !role.is_empty()
+                        && role
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b)))),
+            "Invalid TERRA_REVIEW_ROLES"
+        );
+        RULES.set(rules).unwrap();
+    }
+}
+
+fn allowed(action: &str, role: &str) -> bool {
+    RULES
+        .get()
+        .and_then(|r| r.get(action))
+        .is_none_or(|roles| roles.iter().any(|r| r == role))
+}
 fn fingerprint(page: &Page) -> String {
     digest(&serde_json::to_string(page).unwrap())
 }
@@ -82,7 +109,10 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
         || ((u.role == "editor" || site.policy(&u.role, "publish"))
             && !site.denied(&u.role, p, "publish"));
     if req.action == "read" {
-        return Ok(([("cache-control","no-store")],Json(json!({"publisher":publisher,"actor":u.name,"draft":draft,"live":{"base":base,"title":p.title,"content":p.content},"stale":stale}))).into_response());
+        return Ok(([("cache-control","no-store")],Json(json!({"allowed":ACTIONS.into_iter().filter(|a|allowed(a,&u.role)).collect::<Vec<_>>(),"publisher":publisher,"actor":u.name,"draft":draft,"live":{"base":base,"title":p.title,"content":p.content},"stale":stale}))).into_response());
+    }
+    if !allowed(&req.action, &u.role) {
+        return Ok(Code::FORBIDDEN.into_response());
     }
     if draft.as_ref().map_or("", |d| &d.token) != req.token {
         return Ok(Code::CONFLICT.into_response());

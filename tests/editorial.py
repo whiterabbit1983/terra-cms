@@ -68,9 +68,11 @@ with tempfile.TemporaryDirectory() as work:
         call("save", client=editor, **data)
         call("save", 409, **data)
         assert requests.get(base + "/about", timeout=10).text == before
-    with serve(folder) as base:
+    rules = {"TERRA_REVIEW_ROLES": '{"publish":["admin"],"discard":["admin"]}'}
+    with serve(folder, extra=rules) as base:
         owner = login(password)
         editor = login(editor_key)
+        assert "publish" not in call("read", client=editor)["allowed"]
         draft = call("read")["draft"]
         assert draft["content"] == "Private marker" and draft["author"] == "author"
         call("discard", 409, token="old")
@@ -90,6 +92,8 @@ with tempfile.TemporaryDirectory() as work:
         call("submit", client=editor, token=token())
         call("approve", token=token())
         assert requests.get(base + "/about", timeout=10).text == before
+        call("publish", 403, editor, token=token())
+        call("discard", 403, editor, token=token())
         call("publish", token=token())
         assert not call("read")["draft"]
         assert "Private marker" in requests.get(base + "/about", timeout=10).text
