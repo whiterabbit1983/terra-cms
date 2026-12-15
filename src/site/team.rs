@@ -67,19 +67,22 @@ pub enum Group {
     #[default]
     Open,
     Favorites,
+    Recent,
 }
 impl Group {
     fn start(&self) -> i64 {
         match self {
             Self::Open => 0,
             Self::Favorites => 16,
+            Self::Recent => 32,
         }
     }
 }
 fn valid_choice(key: &str, value: &str) -> bool {
     matches!(
         (key, value),
-        ("language", "ru" | "en")
+        ("recent", "on" | "off")
+            | ("language", "ru" | "en")
             | ("sidebar", "open" | "closed")
             | ("layout", "left" | "wide" | "right" | "right-wide")
             | ("theme", "light" | "dark")
@@ -130,7 +133,18 @@ async fn personal(s: Session, cmd: Desk) -> sqlx::Result<Response> {
         }
         Desk::Save { tabs, group } => {
             let start = group.start();
-            if start == 0 && tabs.iter().any(|t| matches!(t, Target::Tools(_))) {
+            if start == 32 && !tabs.is_empty() {
+                let active = sqlx::query_scalar::<_, String>(
+                    "SELECT choice FROM manager_preferences WHERE owner=$1 AND attribute='recent'",
+                )
+                .bind(&u.name)
+                .fetch_optional(&mut *tx)
+                .await?;
+                if active.as_deref() != Some("on") {
+                    return Ok(Code::FORBIDDEN.into_response());
+                }
+            }
+            if start != 16 && tabs.iter().any(|t| matches!(t, Target::Tools(_))) {
                 return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
             }
             if tabs.len() > 16 || !tabs.iter().all(|t| t.accessible(&site, &u)) {

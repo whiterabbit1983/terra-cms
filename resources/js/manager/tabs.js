@@ -30,6 +30,7 @@ function drawTabs() {
     drawTabs();
   }).id = "recallTabs";
   const current = { tab, key };
+  recordRecent(current);
   opened = opened.filter((item) => tabLabel(item) !== null);
   if (
     tabLabel(current) !== null &&

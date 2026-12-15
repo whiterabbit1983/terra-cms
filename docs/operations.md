@@ -1,5 +1,7 @@
 # Operations
 
+Recording is off by default. Clean full-editor navigation updates an account-specific reference list. Stop and clear are separate. Concurrent browser windows can replace each other's lists. This is not an audit log.
+
 The Favorites panel stores up to 16 references in its own manager_tabs position range. Pin the current target in a clean workspace or pick a tool. Tool shortcuts are filtered by current UI visibility and never grant rights. Saving replaces the list.
 
 Ctrl+K retains site search and lists accessible navigation commands. Prefix with > for commands only. Arrow Down and Enter select. Results show the first 100 matching content items. Cache clearing and import are excluded.

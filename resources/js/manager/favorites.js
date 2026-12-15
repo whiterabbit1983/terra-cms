@@ -54,3 +54,58 @@ async function favorites() {
   }
 }
 $("#favorites").onclick = guarded(favorites);
+let lastRecent = "",
+  recentQueue = Promise.resolve();
+function recordRecent(item) {
+  if (choices.recent !== "on" || !tabLabel(item) || dirty) return;
+  const signature = JSON.stringify(item);
+  if (signature === lastRecent) return;
+  lastRecent = signature;
+  recentQueue = recentQueue
+    .then(async () => {
+      const items = JSON.parse(
+        await api("desk", { action: "read", group: "recent" }),
+      );
+      const tabs = [
+        item,
+        ...items.filter((t) => t.tab !== item.tab || t.key !== item.key),
+      ].slice(0, 16);
+      await api("desk", { action: "save", group: "recent", tabs });
+    })
+    .catch(() => {
+      lastRecent = "";
+    });
+}
+async function recentPanel() {
+  await recentQueue;
+  const items = JSON.parse(
+    await api("desk", { action: "read", group: "recent" }),
+  );
+  workspacePanel(isEnglish ? "Recent" : "Недавние");
+  const enabled = choices.recent === "on";
+  button(
+    list,
+    enabled
+      ? isEnglish
+        ? "Stop recording"
+        : "Не записывать"
+      : isEnglish
+        ? "Start recording"
+        : "Записывать",
+    async () => {
+      await prefer("recent", enabled ? "off" : "on");
+      if (!enabled) recordRecent({ tab, key });
+      panel.close();
+      await recentPanel();
+    },
+  ).id = "recordRecent";
+  button(list, isEnglish ? "Clear history" : "Очистить историю", async () => {
+    await api("desk", { action: "save", group: "recent", tabs: [] });
+    panel.close();
+    await recentPanel();
+  }).id = "clearRecent";
+  for (const t of items)
+    if (tabLabel(t))
+      button(list, tabLabel(t), () => visitTarget(t)).dataset.recent = t.tab;
+}
+$("#recent").onclick = guarded(recentPanel);

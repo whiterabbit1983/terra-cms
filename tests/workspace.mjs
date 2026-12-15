@@ -85,6 +85,17 @@ try {
   await p.click("#pinTool");
   await p.waitForSelector("[data-favorite=tools]");
   await p.keyboard.press("Escape");
+  await p.click("#recent");
+  await p.waitForSelector("#recordRecent");
+  await p.click("#recordRecent");
+  await p.waitForSelector("[data-recent=chunks]");
+  await p.click("#clearRecent");
+  await p.waitForFunction(
+    () =>
+      document.querySelector("#clearRecent") &&
+      !document.querySelector("[data-recent]"),
+  );
+  await p.keyboard.press("Escape");
   console.log("Workspace OK");
 } finally {
   await b.close();
