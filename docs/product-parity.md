@@ -122,7 +122,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Configuration transfer | Review and merge a portable configuration bundle without replacing live resources. | Administrator-only; unsigned JSON, not a deployment trust channel |
 | Controlled schema migrations | Plan and verify versioned database changes before opening a release. | Checks ledger integrity, not arbitrary drift in legacy tables |
 | Development and recovery rehearsal | Follow the [release rehearsal](review-120.md) from configuration review to a restored, running site. | One build and disposable installations; not cross-release certification |
-| Shared working copies | Keep an editorial title and body separate from the published document. | Title and body only; normal direct saves remain available |
+| Shared working copies | Keep an editorial title and body separate from the published document. | Includes fields and SEO; direct saves depend on the review policy |
 | Editorial review | Submit a working copy, return it for edits or approve and publish it. | Not a mandatory site-wide approval gate |
 | Role-based review transitions | Restrict individual workflow actions by role. | Fixed state graph, no arbitrary processor code |
 | Editorial assignments | Assign an editor and discuss a working copy privately within its editorial team. | Advisory assignment, not a permission grant or exclusive lock |
@@ -130,7 +130,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Scheduled editorial publication | Schedule an approved copy and cancel a pending replacement. | One task per document; approximate time, no change to the page visibility window |
 | Scheduled text rollback | Prepare a previous document revision for approval and timed restoration. | Not a rollback of the complete resource or site |
 | Batch TV updates | Set or reset one template variable on a selection of resources. | Raw values, no per-page expressions |
-| Resource CSV exchange | Review spreadsheet changes to existing document titles and bodies before saving. | No creation, deletion or transfer between sites; strict dialect |
+| Resource CSV exchange | Review spreadsheet changes to existing document titles and bodies before saving. | Separate format for creation; no deletion or cross-site update by ID |
 | Batch image maintenance | Refresh selected crops and set shared alternative text for subsequent insertions. | No EXIF editing; regeneration is per image, not one transaction |
 | Unused source candidates | Find templates, chunks and library images that may no longer be in use. | Library images only, not filesystem buckets; no automatic deletion |
 | Dependency explorer | Inspect direct and indirect dependencies, reverse usage and cycles. | Static workspace sources, no runtime script analysis |
@@ -151,6 +151,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Import tree preview | Review the proposed hierarchy and server-calculated paths before staging imported resources. | Computed paths are previews, not published URLs |
 | Branch exports | Download non-overlapping resource branches in a portable JSON bundle. | Unsigned content, not a complete site archive |
 | Reviewed branch import | Import reviewed branches with fresh resource IDs and unpublished defaults. | No media copying, inline link rewriting or access-rule migration |
+| Cross-installation editorial rehearsal | Follow the [two-installation rehearsal](review-150.md) from review to transfer and publication. | Two disposable sites, separate writers and databases |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |

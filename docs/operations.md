@@ -494,7 +494,7 @@ Open **Рабочая версия** on a published document. Its separate form 
 
 ## Editorial review
 
-Use submit, return, approve and publish on /admin/editorial with the current token. The last text author cannot approve their own submission. Approval and publication require publication rights. Work under review is read-only until returned. Publication rechecks document identity, permissions and hooks, then deletes the draft in the same revision transaction. Ordinary direct edits are not routed through this optional process.
+Use submit, return, approve and publish on /admin/editorial with the current token. The last text author cannot approve their own submission. Approval and publication require publication rights. Work under review is read-only until returned. Publication rechecks document identity, permissions and hooks, then deletes the draft in the same revision transaction. Direct edits bypass this process by default; TERRA_REQUIRED_REVIEW can restrict them for selected roles.
 
 ## Role-based review transitions
 
@@ -603,6 +603,10 @@ Administrator tool Перенос веток sends export to /admin/v1/branches 
 ## Reviewed branch import
 
 Administrator POST /admin/v1/branches import accepts version, parent and bundle. Inspect ids, pages and routes and repeat with approval. The normalized plan is bound to the target version; the normal commit validates again. Parent IDs, internal mirror and numeric redirect targets and resource TV values are remapped; outside references in these locations are rejected. Static resources are not supported. Publication, menu, schedules and translation associations are cleared. Check trusted source markup, embedded URLs, metadata, assets, templates, layouts, model settings and target permissions separately.
+
+## Cross-installation editorial rehearsal
+
+See [the two-site rehearsal](review-150.md) for reproduction and the operator checklist. Run python3 tests/promotion.py after building the debug executable.
 
 ## Typed field values
 

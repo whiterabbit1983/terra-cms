@@ -165,6 +165,42 @@ try {
           .textContent.includes("/sectioncsv/inside") && !dirty,
     ),
   );
+  await p.evaluate(async () => {
+    document.querySelector("#panel").close();
+    const data = await api("v1/branches", {
+      action: "export",
+      version: site.version,
+      roots: [3],
+    });
+    document.querySelector('[data-tool="branches"]').click();
+    const dt = new DataTransfer();
+    dt.items.add(new File([data], "review.json"));
+    document.querySelector("#panel input[type=file]").files = dt.files;
+    document.querySelector("#panel input[type=number]").value = 2;
+  });
+  await click(p, "Проверить перенос");
+  await p.waitForFunction(() =>
+    document
+      .querySelector("#proposedTree")
+      ?.textContent.includes("/about/routes/pines"),
+  );
+  await click(p, "Сохранить ветки");
+  await p.waitForFunction(
+    () => !document.querySelector("#panel").open && site.pages.length === 7,
+  );
+  assert(
+    await p.evaluate(
+      () => site.pages.at(-1).parent === 6 && !site.pages.at(-1).published,
+    ),
+  );
+  await p.evaluate(() =>
+    document.querySelector('[data-tool="notices"]').click(),
+  );
+  await p.waitForFunction(() =>
+    document
+      .querySelector("#panel")
+      .textContent.includes("Материал на проверке"),
+  );
   console.log("Firefox editorial and review panels OK");
 } finally {
   await b.close();
