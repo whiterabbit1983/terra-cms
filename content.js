@@ -90,6 +90,9 @@ function inventory(snapshot, media) {
     const key = "pages:" + p.id;
     roots.add(key);
     connect(key, "templates:" + p.template);
+    for (const field of Object.keys(p.fields || {}))
+      if (Object.hasOwn(variables || {}, field))
+        connect(key, "variables:" + field);
     scan(key, p);
   }
   for (const [name, v] of Object.entries(models || {}))
@@ -107,6 +110,21 @@ function inventory(snapshot, media) {
     for (const [name, source] of Object.entries(items)) {
       const key = type + ":" + name;
       inventory.push(key);
+      if (!graph.has(key)) graph.set(key, new Set());
+      for (const m of source.matchAll(/\[\[!?(\+\+|\*|~|@)?([\w-]+)/g)) {
+        const type =
+          { "++": "settings", "*": "variables", "~": "pages", "@": "packages" }[
+            m[1]
+          ] || "snippets";
+        if (type === "variables" && !Object.hasOwn(variables || {}, m[2]))
+          continue;
+        if (
+          type === "snippets" &&
+          !Object.hasOwn(snapshot.snippets || {}, m[2])
+        )
+          continue;
+        connect(key, type + ":" + m[2]);
+      }
       scan(key, source);
       for (const m of source.matchAll(
         /\[\[!?\$([\w-]+)|&(?:tpl|activeTpl|chunk|then|else)\s*=\s*\x60([\w-]+)\x60/g,
@@ -149,6 +167,62 @@ async function unusedPanel() {
     }
   };
   query.oninput();
+}
+function impact(graph, key, reverse = false) {
+  const links = reverse ? new Map() : graph;
+  if (reverse)
+    for (const [a, edges] of graph)
+      for (const b of edges) {
+        if (!links.has(b)) links.set(b, new Set());
+        links.get(b).add(a);
+      }
+  const depth = new Map([[key, 0]]);
+  let cycle = false;
+  for (const [a, d] of depth)
+    for (const b of links.get(a) || []) {
+      if (b === key) cycle = true;
+      if (!depth.has(b)) depth.set(b, d + 1);
+    }
+  depth.delete(key);
+  return { depth, cycle };
+}
+function impactPanel() {
+  const { graph } = inventory(site, []);
+  const keys = new Set(graph.keys());
+  for (const edges of graph.values()) for (const k of edges) keys.add(k);
+  const search = document.createElement("input"),
+    results = document.createElement("div");
+  search.placeholder = "Например, chunks:Footer";
+  list.append(search, results);
+  function report(key, reverse) {
+    search.value = key;
+    results.replaceChildren();
+    const { depth, cycle } = impact(graph, key, reverse);
+    const p = document.createElement("p");
+    p.textContent =
+      (reverse ? "Где используется: " : "Зависит от: ") +
+      depth.size +
+      (cycle ? " · есть цикл" : "") +
+      " · первые 200, число означает расстояние";
+    results.append(p);
+    button(results, reverse ? "Зависит от" : "Где используется", () =>
+      report(key, !reverse),
+    );
+    let i = 0;
+    for (const [target, d] of depth) {
+      if (i++ >= 200) break;
+      button(results, d + " · " + target, () => report(target, reverse));
+    }
+  }
+  search.oninput = () => {
+    results.replaceChildren();
+    for (const k of keys)
+      if (k.toLowerCase().includes(search.value.toLowerCase())) {
+        button(results, k, () => report(k, true));
+        if (results.childElementCount >= 100) break;
+      }
+  };
+  search.oninput();
 }
 function csvPanel() {
   if (dirty) {

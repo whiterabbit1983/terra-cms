@@ -33,4 +33,20 @@ const report = ctx.inventory(fixture, [{ id: 1 }, { id: 12 }]);
 assert.deepEqual([...report.unused], ["templates:Old", "chunks:Z", "media:1"]);
 assert(report.reachable.has("chunks:B"));
 console.log("Unused candidates OK");
+const upstream = ctx.impact(report.graph, "chunks:B", true);
+assert.equal(upstream.depth.get("pages:1"), 3);
+assert.equal(ctx.impact(report.graph, "chunks:Z").cycle, true);
+const extra = ctx.inventory(
+  {
+    ...fixture,
+    templates: { Base: "[[++hello]][[~2]][[@Stamp]][[Hello]]" },
+    snippets: { Hello: "ok" },
+  },
+  [],
+);
+assert.deepEqual(
+  [...extra.graph.get("templates:Base")],
+  ["settings:hello", "pages:2", "packages:Stamp", "snippets:Hello"],
+);
+console.log("Impact paths OK");
 console.log("CSV review OK");

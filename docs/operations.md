@@ -532,6 +532,10 @@ Select 1–50 library images as administrator. **Описание alt** stores u
 
 Administrator **Неиспользуемые элементы** checks the workspace, including unpublished and trashed resources. Templates attached to pages, models and TVs, and block chunks are starting points. Literal chunk calls and common chunk arguments are followed recursively. Media IDs are searched separately in stored strings including field JSON. Bound elements are excluded from candidates. This is a review list, not proof: inspect scripts, external files, private drafts, old revisions, cached pages and off-site links before deleting anything.
 
+## Dependency explorer
+
+Administrator **Зависимости** searches keys such as chunks:Footer. Switch direction and follow a result. Breadth-first traversal shows shortest distances, identifies paths back to the selected node and displays up to 200 results at a time. Literal TV references, settings, resource IDs, snippets and package tags supplement the chunk and image inventory. Graph edges are references, not proof of execution.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
