@@ -616,6 +616,10 @@ Drag a block legend within its current list, including a column. The drop moves 
 
 Choose Блоки в макете in the top-level blocks field. The sandboxed frame uses the normal page preview endpoint, including custom sections and templates. Use refresh after edits. The template must actually render the field with Blocks.
 
+## Nested block groups
+
+Blocks support @section and @container with children encoded as a JSON list string. They render as section and div. Groups and columns share a maximum of two layout levels and 100 total rows per field. Existing custom section names remain valid.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

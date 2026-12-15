@@ -56,6 +56,20 @@ try {
       return JSON.parse(site.pages[0].fields.story)[0].text === "Second";
     }),
   );
+  await p.evaluate(() =>
+    document.querySelector('[data-block="@section"]').click(),
+  );
+  await p.evaluate(() =>
+    document.querySelector('.repeat details [data-block="columns2"]').click(),
+  );
+  assert(
+    await p.evaluate(async () => {
+      const result = await api("preview", { site, id: key });
+      return result.includes(
+        '<section class="terra-group"><div class="terra-columns"',
+      );
+    }),
+  );
   await p.evaluate(() => document.querySelector(".previewBlocks").click());
   await p.waitForFunction(() =>
     document

@@ -133,6 +133,19 @@ impl Renderer<'_> {
         for row in rows {
             self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;
             let tag = match row["type"].as_str() {
+                "@section" | "@container" => {
+                    let tag = if row["type"] == "@section" {
+                        "section"
+                    } else {
+                        "div"
+                    };
+                    let children: Vec<Params> =
+                        serde_json::from_str(&row["children"]).map_err(|_| "Проверьте секцию")?;
+                    self.push(&format!("<{tag} class=\"terra-group\">"))?;
+                    self.render_blocks(&children, depth + 1)?;
+                    self.push(&format!("</{tag}>"))?;
+                    continue;
+                }
                 "columns" => {
                     self.push(r#"<div class="terra-columns" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem">"#)?;
                     for key in ["left", "right", "third"] {

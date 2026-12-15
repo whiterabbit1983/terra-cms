@@ -103,6 +103,9 @@ impl Variable {
             let sections = self.sections()?;
             for row in &rows {
                 match row.get("type")?.as_str() {
+                    "@section" | "@container" if depth < 2 && row.len() == 2 => {
+                        self.rows_at(row.get("children")?, depth + 1, remaining)?;
+                    }
                     "columns" if depth < 2 && (3..=4).contains(&row.len()) => {
                         for key in ["left", "right", "third"].iter().take(row.len() - 1) {
                             self.rows_at(row.get(*key)?, depth + 1, remaining)?;

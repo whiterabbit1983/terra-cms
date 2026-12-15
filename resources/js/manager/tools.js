@@ -54,6 +54,7 @@ function repeatControl(tv, value, set, depth = 0) {
           "left",
           "right",
           "third",
+          "children",
         ]
       : gallery
         ? ["photo:image", "alt", "caption"]
@@ -188,15 +189,23 @@ function repeatControl(tv, value, set, depth = 0) {
         card.append(img);
       }
       let preview;
-      const layout = blocks && fields.type === "columns";
+      const group = blocks && ["@section", "@container"].includes(fields.type);
+      const layout = group || (blocks && fields.type === "columns");
       if (layout) {
-        title.textContent = "Колонки " + (i + 1);
+        title.textContent =
+          (group
+            ? fields.type === "@section"
+              ? "Секция "
+              : "Контейнер "
+            : "Колонки ") +
+          (i + 1);
         if (depth < 2) {
-          for (const k of ["left", "right", "third"]) {
+          for (const k of group ? ["children"] : ["left", "right", "third"]) {
             if (!Object.hasOwn(fields, k)) continue;
             const section = document.createElement("details");
             const summary = document.createElement("summary");
             summary.textContent = {
+              children: "Содержимое",
               left: "Первая колонка",
               right: "Вторая колонка",
               third: "Третья колонка",
@@ -385,6 +394,16 @@ function repeatControl(tv, value, set, depth = 0) {
           update();
         }).dataset.block = type;
       }
+      if (depth < 2)
+        for (const [type, label] of [
+          ["@section", "Секция"],
+          ["@container", "Контейнер"],
+        ]) {
+          button(box, "+ " + label, () => {
+            rows.push({ type, children: "[]" });
+            update();
+          }).dataset.block = type;
+        }
       if (depth < 2)
         for (const n of [2, 3]) {
           button(box, "+ " + n + " колонки", () => {
