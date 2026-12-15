@@ -201,6 +201,7 @@ impl Site {
             Operation::Batch { ids, parent, .. } => {
                 ids.iter().all(|id| allowed(*id)) && parent.is_none_or(allowed)
             }
+            Operation::Tv { ids, .. } => ids.iter().all(|id| self.can_draft(role, *id)),
             Operation::Place { id, target, .. } => allowed(*id) && allowed(*target),
         }
     }

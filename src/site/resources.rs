@@ -18,6 +18,12 @@ pub enum Operation {
         #[serde(default)]
         allow_rebase: bool,
     },
+    Tv {
+        ids: Vec<u32>,
+        name: String,
+        value: Option<String>,
+        reset: bool,
+    },
     Place {
         id: u32,
         target: u32,
@@ -61,6 +67,46 @@ impl Site {
 
     pub fn apply_resources(&mut self, operation: Operation) -> Result<(), &'static str> {
         match operation {
+            Operation::Tv {
+                ids,
+                name,
+                value,
+                reset,
+            } => {
+                let Some(tv) = self.variables.get(&name) else {
+                    return Err("Неизвестное поле");
+                };
+                if ids.is_empty()
+                    || ids.len() > 256
+                    || reset == value.is_some()
+                    || value
+                        .as_ref()
+                        .is_some_and(|s| s.len().saturating_mul(ids.len()) > 2_000_000)
+                {
+                    return Err("Проверьте значение и объём изменений");
+                }
+                let mut pending: HashSet<_> = ids.iter().copied().collect();
+                if pending.len() != ids.len() {
+                    return Err("Повторяющийся ID");
+                }
+                for p in &mut self.pages {
+                    if !pending.remove(&p.id) {
+                        continue;
+                    }
+                    if p.deleted || (!tv.template.is_empty() && tv.template != p.template) {
+                        return Err("Поле неприменимо к выбранной странице");
+                    }
+                    if let Some(v) = &value {
+                        p.fields.insert(name.clone(), v.clone());
+                    } else {
+                        p.fields.remove(&name);
+                    }
+                }
+                if !pending.is_empty() {
+                    return Err("Страница не найдена");
+                }
+                Ok(())
+            }
             Operation::Save { page, .. } => {
                 if !self.templates.contains_key(&page.template) {
                     return Err("Сначала сохраните новый шаблон.");

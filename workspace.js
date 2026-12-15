@@ -971,7 +971,9 @@ function bulkPanel(initial = []) {
       <option value="publish">Опубликовать</option><option value="unpublish">Снять с публикации</option>
       <option value="move">Переместить ветки</option><option value="trash">В корзину с потомками</option>
       <option value="restore">Восстановить с потомками</option>
+      <option value="tv">Изменить TV</option>
     </select><select id="destination" aria-label="Новый родитель"></select></div>
+    <div id="bulkTV" hidden><select id="tvName" aria-label="Поле TV"></select><textarea id="tvRaw" placeholder="Значение поля"></textarea><label><input id="tvReset" type="checkbox"> Сбросить локальное значение</label></div>
     <p id="explain"></p>
     <div class="row"><input id="bulkQuery" type="search" placeholder="Название или ID"><label><input id="allVisible" type="checkbox"> Все найденные</label></div>
     <div id="candidates"></div>
@@ -984,6 +986,9 @@ function bulkPanel(initial = []) {
     all = $("#allVisible"),
     box = $("#candidates");
   const checked = new Set(initial);
+  for (const [name, v] of Object.entries(site.variables))
+    $("#tvName").add(new Option(name + " · " + v.kind, name));
+  $("#tvReset").onchange = () => ($("#tvRaw").disabled = $("#tvReset").checked);
   for (const p of site.pages)
     if (!p.deleted) dest.add(new Option("#" + p.id + " · " + p.title, p.id));
   const options = () => [...box.querySelectorAll("input")];
@@ -998,8 +1003,10 @@ function bulkPanel(initial = []) {
   function show() {
     box.replaceChildren();
     dest.hidden = cmd.value !== "move";
+    $("#bulkTV").hidden = cmd.value !== "tv";
     $("#explain").textContent =
       {
+        tv: "До 256 страниц. Введите хранимое значение TV. Пустая строка отличается от сброса. При ошибке изменения не применятся.",
         move: "Родители и потомки перемещаются вместе. Вложенность сохраняется.",
         trash: "В корзину попадут все потомки выбранных страниц.",
         restore: "Восстановятся все потомки, включая ранее удалённые.",
@@ -1069,6 +1076,16 @@ function bulkPanel(initial = []) {
         command: cmd.value,
         parent: Number(dest.value),
       };
+      if (cmd.value === "tv") {
+        delete data.command;
+        delete data.parent;
+        Object.assign(data, {
+          action: "tv",
+          name: $("#tvName").value,
+          reset: $("#tvReset").checked,
+        });
+        if (!data.reset) data.value = $("#tvRaw").value;
+      }
       site = JSON.parse(await api("resources", data));
       acknowledge();
       panel.close();

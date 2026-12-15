@@ -274,6 +274,11 @@ async fn write_resources(s: Session, req: site::resources::Request, manager: boo
             return (StatusCode::CONFLICT,"Конфликт версий. Правки остались в редакторе. Скопируйте их перед обновлением страницы.").into_response();
         }
     }
+    if let Operation::Tv { ids, .. } = &req.operation
+        && !ids.iter().all(|id| old.can_draft(&u.role, *id))
+    {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     if let Operation::Place { id, target, .. } = &req.operation
         && !u.admin()
         && ((!old.policy(&u.role, "publish") && u.role != "editor")

@@ -1,0 +1,71 @@
+"""Content tools on a separate temporary site."""
+
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import requests
+from replica import ROOT, serve
+
+
+def login(password):
+    client = requests.Session()
+    api = base + "/admin/v1"
+
+    def csrf():
+        client.headers["X-CSRF-TOKEN"] = client.get(
+            api + "/session", timeout=10
+        ).json()["csrf"]
+
+    csrf()
+    client.post(
+        api + "/login", json={"password": password}, timeout=10
+    ).raise_for_status()
+    csrf()
+    return client
+
+
+with tempfile.TemporaryDirectory() as work:
+    folder = Path(work)
+    for name in ("setup.sh", "demo.json"):
+        shutil.copy(ROOT / name, folder)
+    subprocess.run(["sh", "setup.sh"], cwd=work, check=True)
+    password = (folder / "storage/admin.key").read_text().strip()
+    with serve(folder) as base:
+        owner = login(password)
+        api = base + "/admin/v1/pages"
+
+        def get(page=2):
+            return owner.get(api + "/" + str(page), timeout=10).json()
+
+        site = owner.get(base + "/admin/site", timeout=10).json()
+        site["variables"]["stock"] = dict(
+            template="", kind="number", fallback="1", options=[]
+        )
+        owner.post(base + "/admin/site", json=site, timeout=10).raise_for_status()
+        version = get()["version"]
+
+        def tv(status, **args):
+            payload = (
+                dict(
+                    version=version, action="tv", ids=[2, 3], name="stock", reset=False
+                )
+                | args
+            )
+            r = owner.post(api, json=payload, timeout=10)
+            assert r.status_code == status, r.text
+            if status == 200:
+                return r.json()
+
+        tv(422, value="abc")
+        tv(422, ids=[2, 2], value="3")
+        tv(422, reset=True, value="3")
+        assert "stock" not in get()["page"]["fields"]
+        v = tv(200, value="9")
+        tv(409, value="4")
+        assert all(get(i)["page"]["fields"]["stock"] == "9" for i in [2, 3])
+        version = v
+        version = tv(200, reset=True)
+        assert all("stock" not in get(i)["page"]["fields"] for i in [2, 3])
+    print("Content tools OK")

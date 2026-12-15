@@ -129,6 +129,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Publication calendar | Browse publication starts and ends by month and jump to a document. | Not a guarantee of public visibility |
 | Scheduled editorial publication | Schedule an approved copy and cancel a pending replacement. | One task per document; approximate time, no change to the page visibility window |
 | Scheduled text rollback | Prepare a previous document revision for approval and timed restoration. | Not a rollback of the complete resource or site |
+| Batch TV updates | Set or reset one template variable on a selection of resources. | Raw values, no per-page expressions |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |
