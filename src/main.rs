@@ -1,4 +1,5 @@
 mod audit;
+mod comments;
 mod dashboard;
 mod diagnostics;
 mod downloads;
@@ -459,6 +460,12 @@ async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Re
         .map(|q| q.0)
         .unwrap_or_default();
     query.csrf = s.token();
+    if current.comments_enabled(p) {
+        let Ok(html) = comments::html(p.id, visitor.is_some(), &query.csrf).await else {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        };
+        query.comments = html;
+    }
     let mut response = deliver(&current, p, cache_key, shared, generation, started, &query).await;
     if matches!(
         response.status(),
@@ -569,6 +576,7 @@ fn web(r: &mut Router) {
     manager::routes(r);
     visitors::routes(r);
     webforms::routes(r);
+    comments::routes(r);
     passwords::routes(r);
     registration::routes(r);
     recovery::routes(r);

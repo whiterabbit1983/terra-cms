@@ -103,6 +103,10 @@ The first query builds a shared, immutable index of document titles and Markdown
 
 Generate the tag in **Фильтры каталога**. Use up to four select, multiselect or radio TVs and one number TV. Each choice tests exact membership, numeric bounds are inclusive. Conditions combine with AND. Query parameters `f1` to `f4` follow choice order; `min` and `max` are numeric. Unknown choices and invalid bounds are ignored. Use one filter form per page. Resource scope and chunk rules are the same as for Resources.
 
+## Moderated comments
+
+Insert the literal `[[Comments]]` directly into a stored HTML document template, not via a chunk or deployment file. Visitors must sign in and have access to the page. Approved comments show the visitor account name and escaped text. Managers can approve or erase messages under **Комментарии**. The latest 50 approved messages are shown, without shared caching. Three submissions per visitor per minute, 2,000 characters each, 20,000 retained site-wide. Purging a page removes its thread. Removing the tag or deleting a visitor does not erase their submissions.
+
 ## Translation keys
 
 Use `[[%nav.home]]` for a dictionary entry. With `welcome` set to `Hello {name}`, use:

@@ -16,6 +16,8 @@ pub(crate) struct PublicQuery {
     max: String,
     #[serde(skip)]
     pub csrf: String,
+    #[serde(skip)]
+    pub comments: String,
 }
 
 #[derive(Clone, Copy)]

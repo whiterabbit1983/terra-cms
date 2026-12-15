@@ -189,6 +189,12 @@ impl Renderer<'_> {
                 self.arguments(&mut args, params, None)?
             }
             match name {
+                "Comments" => {
+                    self.cacheable = false;
+                    if let Some(l) = self.listing {
+                        self.push(&l.query.comments)?
+                    }
+                }
                 "Alternates" => self.push(d["alternates"].as_str().unwrap_or(""))?,
                 "Seo" => self.push(d["seo"].as_str().unwrap_or(""))?,
                 "*content" if filters.is_empty() => self.push(d["html"].as_str().unwrap_or(""))?,

@@ -1,5 +1,44 @@
+async function commentTools(offset = 0, published = false) {
+  const entries = JSON.parse(
+    await api("comments", { action: "list", offset, public: published }),
+  );
+  list.replaceChildren();
+  const header = row(published ? "Опубликованы" : "Ожидают проверки");
+  button(header, published ? "Ожидающие" : "Опубликованные", () =>
+    commentTools(0, !published),
+  );
+  if (offset)
+    button(header, "Назад", () => commentTools(offset - 25, published));
+  if (entries.length === 25)
+    button(header, "Далее", () => commentTools(offset + 25, published));
+  if (!entries.length) row("Нет комментариев");
+  for (const e of entries) {
+    const line = row(
+      "#" +
+        e.page +
+        " · " +
+        e.author +
+        " · " +
+        new Date(e.created * 1000).toLocaleString(),
+    );
+    const body = document.createElement("p");
+    body.textContent = e.body;
+    body.style.whiteSpace = "pre-wrap";
+    line.append(body);
+    async function apply(action) {
+      await api("comments", { action, id: e.id });
+      await commentTools(offset, published);
+    }
+    if (!published) button(line, "Опубликовать", () => apply("approve"));
+    button(line, "Удалить", () => {
+      if (confirm("Удалить комментарий?")) return apply("delete");
+    });
+  }
+}
 async function inboxTools(offset = 0, form = "", unread = false) {
-  const result = JSON.parse(await api("inbox", { action: "list", offset, form, unread }));
+  const result = JSON.parse(
+    await api("inbox", { action: "list", offset, form, unread }),
+  );
   list.replaceChildren();
   const search = row("Заявки · " + (offset + 1));
   search.insertAdjacentHTML(

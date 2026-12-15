@@ -681,6 +681,31 @@ impl Site {
         Some(format!("{prefix}/{}{suffix}", parts.join("/")))
     }
 
+    pub(crate) fn comments_enabled(&self, p: &Page) -> bool {
+        matches!(p.resource, Resource::Document)
+            && matches!(p.format, routes::Format::Default | routes::Format::Html)
+            && self
+                .templates
+                .get(&p.template)
+                .is_some_and(|t| t.contains("[[Comments]]"))
+            && !self
+                .element_files
+                .contains_key(&format!("templates:{}", p.template))
+    }
+    pub(crate) fn comment_target(&self, id: u32, host: &str) -> bool {
+        let Some(p) = self.pages.iter().find(|p| p.id == id) else {
+            return false;
+        };
+        if !self.comments_enabled(p) {
+            return false;
+        }
+        let Some(path) = self.visible_url(p) else {
+            return false;
+        };
+        let prefix = format!("//{host}");
+        self.find_host(path.strip_prefix(&prefix).unwrap_or(&path), host)
+            .is_some_and(|p| p.id == id)
+    }
     pub fn find_host(&self, path: &str, host: &str) -> Option<&Page> {
         if self
             .pages

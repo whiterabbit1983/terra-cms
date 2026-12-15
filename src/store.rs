@@ -48,6 +48,7 @@ impl Store {
         crate::diagnostics::init(&pool).await?;
         crate::recovery::init(&pool).await?;
         crate::mfa::init(&pool).await?;
+        crate::comments::init(&pool).await?;
         crate::webforms::init(&pool).await?;
         crate::jobs::init(&pool).await?;
         crate::drafts::init(&pool).await?;

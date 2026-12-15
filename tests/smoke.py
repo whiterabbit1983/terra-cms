@@ -681,6 +681,7 @@ def team_access(root, editor):
     site["chunks"]["Simple"] = "topic:[[!+value]];"
     site["variables"]["photos"] = dict(template="", kind="gallery", fallback="", options=[])
     site["chunks"]["Photo"] = '<img src="[[+thumb]]" alt="[[+alt]]">'
+    site["templates"]["Base"] += "[[Comments]]"
     site["templates"]["Base"] += "[[Rows? &field=`photos` &tpl=`Photo`]]"
     site["pages"][0]["fields"]["photos"] = json.dumps([{"photo":"https://example.org"}])
     assert root.post(url, json=site).status_code == 422
@@ -754,6 +755,9 @@ def team_access(root, editor):
     assert client.get(url).status_code == 401
     assert client.get(BASE + "/routes").ok
     assert client.get(protected).status_code == 403
+    post_comment=BASE+"/account/comment"
+    msg=dict(page=4,body="<comment>[[Menu]]")
+    assert client.post(post_comment,data=msg).status_code==404
     assert client.get(BASE + "/about").status_code == 403
     assert "Brand:Default" in client.get(BASE + "/about").text
     assert 'URL:/routes' in client.get(BASE + "/").text
@@ -767,6 +771,16 @@ def team_access(root, editor):
     assert client.get(BASE + "/members",allow_redirects=False).status_code == 307
     allowed = client.get(protected)
     assert allowed.ok and "no-store" in allowed.headers["Cache-Control"]
+    assert client.post(post_comment,data=msg).status_code==202
+    moderation=BASE+"/admin/comments"
+    pending=dict(action="list",offset=0,public=False)
+    assert editor.post(moderation,json=pending).status_code==403
+    entry=root.post(moderation,json=pending).json()[0]
+    assert entry["author"]=="subscriber" and "&lt;comment&gt;" not in client.get(protected).text
+    assert root.post(moderation,json=dict(action="approve",id=entry["id"])).ok
+    assert "&lt;comment&gt;[[Menu]]" in client.get(protected).text
+    assert root.post(moderation,json=dict(action="delete",id=entry["id"])).ok
+    assert "&lt;comment&gt;" not in client.get(protected).text
     assert "Brand:Section" in allowed.text and "Hello 4 &lt;test&gt;" in allowed.text
     assert "Brand:Default" in client.get(BASE + "/about").text
     assert client.get(BASE + "/about").ok
