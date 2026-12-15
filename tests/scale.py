@@ -22,7 +22,14 @@ parser.add_argument("--count", type=int, default=10000)
 parser.add_argument(
     "--race", action="store_true", help="Race two edits of one revision"
 )
+parser.add_argument(
+    "--seconds",
+    type=int,
+    default=0,
+    help="Sustained reader and editor phase (0 disables)",
+)
 args = parser.parse_args()
+assert 0 <= args.seconds <= 3600
 assert 1000 <= args.count <= 100000
 report = {"resources": args.count}
 clock = time.perf_counter
@@ -41,6 +48,64 @@ def measure(label, function, count=1, concurrency=1):
         "clients": concurrency,
         "median_ms": round(statistics.median(timings), 2),
         "p95_ms": round(timings[math.ceil(0.95 * count) - 1], 2),
+    }
+
+
+def sustained(admin, api, url, marker):
+    """Eight persistent clients, one independent writer, no retries."""
+    start = clock()
+    deadline = start + args.seconds
+
+    def read(client):
+        samples = []
+        with requests.Session() as session:
+            while clock() < deadline:
+                target = args.count - 1 - (client * 8 + len(samples) % 8)
+                parent = 2 + (target - 102) % 100
+                before = clock()
+                response = session.get(f"{url}/p{parent}/p{target}", timeout=30)
+                response.raise_for_status()
+                assert f"{marker} Resource {target}" in response.text
+                samples.append((clock() - before) * 1000)
+                time.sleep(0.02)
+        return samples
+
+    def write():
+        samples = []
+        while clock() < deadline:
+            target = args.count
+            t0 = clock()
+            entry = admin.get(f"{api}/pages/{target}", timeout=30).json()
+            value = f"Revision marker {len(samples)}."
+            entry["page"]["content"] = value
+            res = admin.post(
+                api + "/pages", json=entry | {"action": "save"}, timeout=120
+            )
+            res.raise_for_status()
+            assert res.json() == entry["version"] + 1
+            samples.append(round((clock() - t0) * 1000, 2))
+            parent = 2 + (target - 102) % 100
+            assert value in requests.get(f"{url}/p{parent}/p{target}", timeout=30).text
+            time.sleep(max(0, min(10, deadline - clock())))
+        return samples
+
+    with concurrent.futures.ThreadPoolExecutor(9) as pool:
+        future = pool.submit(write)
+        batches = list(pool.map(read, range(8)))
+        edits = future.result()
+    elapsed = clock() - start
+    timings = sorted(t for batch in batches for t in batch)
+    assert edits and all(batches)
+    report["sustained"] = {
+        "clients": 8,
+        "seconds": round(elapsed, 2),
+        "reads": len(timings),
+        "requests_per_second": round(len(timings) / elapsed, 2),
+        "median_ms": round(statistics.median(timings), 2),
+        "p95_ms": round(timings[math.ceil(len(timings) * 0.95) - 1], 2),
+        "p99_ms": round(timings[math.ceil(len(timings) * 0.99) - 1], 2),
+        "max_ms": round(max(timings), 2),
+        "edit_ms": edits,
     }
 
 
@@ -183,6 +248,8 @@ def run(folder):
             report["statuses"] = [code for code, _ in results]
             assert report["statuses"] == [200, 409], results
             page(0, marker=results[0][1])
+        if args.seconds:
+            sustained(admin, api, url, results[0][1] if args.race else "New")
         status = Path(f"/proc/{proc.pid}/status")
         if status.exists():
             report["peak_rss_kib"] = int(

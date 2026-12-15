@@ -1,0 +1,76 @@
+{
+  "resources": 100000,
+  "startup_ms": 2104.71,
+  "tree": {
+    "n": 10,
+    "clients": 1,
+    "median_ms": 2.12,
+    "p95_ms": 45.06
+  },
+  "cold": {
+    "n": 8,
+    "clients": 1,
+    "median_ms": 5.61,
+    "p95_ms": 77.09
+  },
+  "warm": {
+    "n": 100,
+    "clients": 8,
+    "median_ms": 13.91,
+    "p95_ms": 26.14
+  },
+  "search_first": {
+    "n": 1,
+    "clients": 1,
+    "median_ms": 511.57,
+    "p95_ms": 511.57
+  },
+  "search_repeat": {
+    "n": 4,
+    "clients": 1,
+    "median_ms": 71.27,
+    "p95_ms": 81.28
+  },
+  "element_write": {
+    "n": 1,
+    "clients": 1,
+    "median_ms": 345.98,
+    "p95_ms": 345.98
+  },
+  "after_save": {
+    "n": 1,
+    "clients": 1,
+    "median_ms": 67.48,
+    "p95_ms": 67.48
+  },
+  "race_ms": 321.14,
+  "statuses": [
+    200,
+    409
+  ],
+  "sustained": {
+    "clients": 8,
+    "seconds": 120.02,
+    "reads": 36043,
+    "requests_per_second": 300.3,
+    "median_ms": 3.86,
+    "p95_ms": 13.76,
+    "p99_ms": 25.31,
+    "max_ms": 123.78,
+    "edit_ms": [
+      483.73,
+      392.84,
+      370.7,
+      352.39,
+      343.59,
+      383.5,
+      359.63,
+      382.86,
+      334.2,
+      342.2,
+      345.22,
+      333.33
+    ]
+  },
+  "peak_rss_kib": 564648
+}

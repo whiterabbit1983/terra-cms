@@ -117,6 +117,7 @@ The tree also supports filtering, copying, moving, sibling ordering and trash. A
 - **Audit exports and retention.** Filter by outcome, export matching events and opt into retention.
 - **Bucket object moves.** Move individual public objects within a dedicated bucket without overwriting existing keys.
 - **Automatic named crop regeneration.** Regenerate named crops at saved focal points after preset changes.
+- **Mixed workload benchmark.** Review the [optimized mixed workload](docs/load-104.md) on 100,000 resources.
 - **Categories.** Use **Категории** to create, move and rename nested categories. Assign elements in their editor. Search matches parent names too. Save all to publish the tree.
 - **Search** (Ctrl/Cmd+K) finds pages by ID, title, alias, body and fields, including unsaved edits. Administrators can also search element names, categories and source. Type a category in the element editor or select an existing one.
 - **Групповые действия** (Bulk actions) works on a saved workspace. Select pages to publish or unpublish, or move, trash and restore branches. Moving a branch preserves its internal tree. Restoring a branch also restores previously deleted descendants. Confirmation applies the operation immediately, in one revision.

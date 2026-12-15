@@ -4,7 +4,7 @@
 
 ## Local setup
 
-Use Linux or macOS with Rust 1.99+, Cargo, a C compiler, OpenSSL and a POSIX shell. Run `./start.sh` in the project directory. This calls `./setup.sh` and `cargo run --locked`. The first build can take several minutes. Manager assets are embedded at compile time. Run one application process per database.
+Use Linux or macOS with Rust 1.99+, Cargo, a C compiler, OpenSSL and a POSIX shell. Run `./start.sh` in the project directory. This calls `./setup.sh` and `cargo run --locked`. The first build can take several minutes. Manager assets are embedded at compile time. Run exactly one writer per database. Additional processes must use the dedicated [public page replica](#public-page-replicas) mode.
 
 The setup script creates missing files only. On the first connection to an empty database, the application seeds it from `storage/site.json`, initially a copy of `demo.json`. Changes to the seed do not affect an existing database. Back up before upgrading. Existing local databases are reused.
 
@@ -302,7 +302,7 @@ Open `/admin?elements`. POST `/admin/v1/elements` with a manager session and CSR
 
 ## Large snapshot lookups
 
-Committed snapshots index page IDs and paths. Clones discard derived route data; publication, target and audience rules still apply. The shared link table is lazy and disabled if any page has visitor restrictions or publication dates. The first request after a revision may cost more. The manager tree, full saves and some lists still traverse all resources. This is not a distributed cache or a change to the single-process deployment model.
+Committed snapshots index page IDs and paths. Clones discard derived route data; publication, target and audience rules still apply. The shared link table is lazy and disabled if any page has visitor restrictions or publication dates. The first request after a revision may cost more. The manager tree, full saves and some lists still traverse all resources. Each process has its own cache; replicas coordinate invalidation, not cache contents.
 
 ## Scale and workflow review
 
@@ -420,6 +420,10 @@ Use **Переместить** for a single supported object up to 1 MB, same MI
 
 Preset changes queue previously cropped images in the same transaction. The primary worker processes one image at a time, retaining prior bytes until each replacement commits. A newer preset, manual crop or removal supersedes earlier queued work. Three generation failures leave the image pending for manual intervention; see diagnostics and save its focal point again. This does not rebuild thumbnails or WebP files.
 
+## Mixed workload benchmark
+
+Use `tests/scale.py --seconds 120 --race` with an explicit optimized binary and count. The sustained phase checks the response body and version after each edit. See [measurements](load-104.md) for reproduction and limits.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
@@ -473,7 +477,7 @@ Database mutations and their audit records commit together. Local filesystem wri
 - Policy grants: edit is required to save, create adds pages, publish controls publication state, schedule, moves, slug and language, trash controls soft deletion and restoration, upload controls library uploads. Editing an already published page changes the live text on save; there is no separate approval queue. Only administrators change domains, permanently delete pages, create or delete elements, manage packages and modify the default local file tree.
 - Trust administrators and imported code. Audit scripts and templates before enabling them. Restoring a snapshot also restores policies and element code. Deleting and recreating a policy under the same name can restore grants to existing accounts.
 - Back up the database, private configuration, owner key, public files and external storage. Stop the process before copying a local database; use a consistent backup for a remote database. Protect snapshots and backups like private site data.
-- There is no fixed page count or snapshot-size cap in storage. The manager still loads the entire working site and whole-site saves and previews must fit a 16 MiB request. The import converter checks the same limit. A package subscribed to the save event still has its 4 MB input budget. Tree depth is 32, site history retains 50 commits, and page cache capacity is 32 MB. Run only one application process; snapshots and cache invalidation are not coordinated across processes.
+- There is no fixed page count or snapshot-size cap in storage. The full workspace still loads the entire working site and whole-site saves and previews must fit a 16 MiB request. Use the lightweight tree or element editor for individual edits. The import converter checks the same limit. A package subscribed to the save event still has its 4 MB input budget. Tree depth is 32, site history retains 50 commits, and page cache capacity is 32 MB. The single writer coordinates snapshots and cache invalidation with anonymous public nodes. Multiple writers are unsupported.
 
 ## Verification
 
