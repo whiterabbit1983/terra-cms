@@ -108,8 +108,15 @@ async fn prune() -> Result<String> {
         .execute(&mut *tx)
         .await?
         .rows_affected();
+    let events = if let Some(value) = std::env::var_os("TERRA_AUDIT_DAYS") {
+        audit::expire(&mut tx, value.to_string_lossy().parse().unwrap_or_default()).await?
+    } else {
+        0
+    };
     tx.commit().await?;
-    Ok(format!("Удалено сессий: {sessions}, автокопий: {drafts}"))
+    Ok(format!(
+        "Удалено сессий: {sessions}, автокопий: {drafts}, событий: {events}"
+    ))
 }
 
 async fn tick() -> Result<bool> {

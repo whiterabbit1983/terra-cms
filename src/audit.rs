@@ -88,6 +88,7 @@ pub struct Filter {
     text: String,
     actor: String,
     category: String,
+    outcome: String,
     before: Option<i64>,
     from: Option<i64>,
     until: Option<i64>,
@@ -109,7 +110,7 @@ async fn read(pool: &AnyPool, f: Filter) -> Result<Value> {
         "SELECT id,ts,actor,action,target,revision,outcome FROM admin_audit
          WHERE id<$1 AND ts>=$2 AND ts<$3 AND ($4='' OR actor=$4)
          AND action LIKE $5 ESCAPE '!' AND search_key LIKE $6 ESCAPE '!'
-         ORDER BY id DESC LIMIT 51",
+         AND ($7='' OR outcome=$7) ORDER BY id DESC LIMIT 51",
     )
     .bind(f.before.unwrap_or(i64::MAX))
     .bind(f.from.unwrap_or(0))
@@ -117,6 +118,7 @@ async fn read(pool: &AnyPool, f: Filter) -> Result<Value> {
     .bind(f.actor.trim())
     .bind(prefix)
     .bind(pattern)
+    .bind(f.outcome)
     .fetch_all(pool)
     .await?;
     let has_more = rows.len() > 50;
@@ -130,13 +132,37 @@ pub async fn search(s: Session, Json(f): Json<Filter>) -> Response {
     if !user(&s).await.is_some_and(|u| u.admin()) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    if f.text.len() > 512 || f.actor.len() > 128 || f.category.len() > 64 {
+    if !matches!(f.outcome.as_str(), "" | "pending" | "done" | "failed")
+        || f.text.len() > 512
+        || f.actor.len() > 128
+        || f.category.len() > 64
+    {
         return StatusCode::BAD_REQUEST.into_response();
     }
     match read(&db().0, f).await {
         Ok(v) => ([("cache-control", "no-store")], Json(v)).into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
+}
+
+pub async fn expire(conn: &mut AnyConnection, days: u32) -> Result<u64> {
+    if !(1..=36500).contains(&days) {
+        return Err(sqlx::Error::Protocol("Invalid TERRA_AUDIT_DAYS".into()));
+    }
+    let cutoff = site::now() as i64 - i64::from(days) * 86400;
+    let n=query("DELETE FROM admin_audit WHERE id IN (SELECT id FROM admin_audit WHERE ts<$1 AND outcome<>'pending' ORDER BY id LIMIT 10000)")
+        .bind(cutoff).execute(&mut *conn).await?.rows_affected();
+    if n > 0 {
+        record(
+            conn,
+            "system",
+            "system.audit_expire",
+            &format!("days={days} rows={n}"),
+            0,
+        )
+        .await?
+    }
+    Ok(n)
 }
 
 #[cfg(test)]
@@ -182,5 +208,19 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(absent["events"], json!([]));
+        let mut tx = store.0.begin().await.unwrap();
+        insert(&mut tx, "root", "file.move", "pending", 0, "pending")
+            .await
+            .unwrap();
+        query("UPDATE admin_audit SET ts=1")
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        assert!(expire(&mut tx, 0).await.is_err());
+        assert_eq!(expire(&mut tx, 30).await.unwrap(), 1);
+        tx.commit().await.unwrap();
+        let data = read(&store.0, Filter::default()).await.unwrap();
+        assert_eq!(data["events"][0]["action"], "system.audit_expire");
+        assert_eq!(data["events"][1]["outcome"], "pending");
     }
 }

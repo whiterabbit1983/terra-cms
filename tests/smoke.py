@@ -1048,6 +1048,9 @@ def run(root):
     assert after["requests"] == before["requests"] + 1 and after["missing"] == before["missing"] + 1
     assert after["history"][0]["version"] == after["version"]
     latest = journal()
+    finished=journal(outcome="done")["events"]
+    assert finished and all(e["outcome"]=="done" for e in finished)
+    assert root.post(audit,json=dict(outcome="bad")).status_code==400
     assert latest["more"] and len(latest["events"]) == 50
     last_id = latest["events"][-1]["id"]
     assert journal(before=last_id)["events"][0]["id"] < last_id

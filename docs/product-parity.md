@@ -102,6 +102,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Extension editor suggestions | Review field suggestions from enabled extensions before applying them in the editor. | Administrator-only; two supported fields |
 | Group rollback | Review and activate previous versions of several packages atomically. | One retained version; operator selects the group |
 | Offline release management | Stage verified executable builds and switch the active release atomically. | Local Linux executable slots; no download, schema downgrade or automatic restart |
+| Audit exports and retention | Filter by outcome, export matching events and opt into retention. | No tamper-proof archive; prior backups are unchanged |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |
@@ -125,4 +126,4 @@ Reproduce the public behavior checks with [the HTTP suite](operations.md#verific
 - **Access:** configurable account security policies beyond required TOTP.
 - **Media:** server-side object moves and configurable crop presets.
 - **Extensions:** automate signing-key rotation and maintain longer rollback history; upgrade selection remains manual.
-- **Operations:** audit export and configurable retention; automated off-host replication and full application recovery checks.
+- **Operations:** automated off-host replication and full application recovery checks.

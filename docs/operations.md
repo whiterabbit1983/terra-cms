@@ -408,6 +408,10 @@ Check installed packages and use **Проверить совместный от�
 
 Use a dedicated operator-owned directory inaccessible for writes by the service user, e.g. `/opt/terra`. Obtain trusted binaries and SHA-256 pins independently. Run `python3 scripts/release.py /opt/terra stage ./terra-cms v1 --sha256 HASH` then `status` in place of `stage ...`. Stop all nodes, take an offline backup and run `python3 scripts/release.py /opt/terra activate v1 --sha256 HASH --expect none --backup /private/site-01 --stopped`. Subsequent activations require the current label instead of `none`. Point your service at `/opt/terra/current serve` with the original working directory. Rehearse upgrades first. The flag is an operator assertion, not process detection. Inspect startup and HTTP health before reopening. To roll back, restore compatible data, files and configuration before switching to the old slot. `start.sh` remains a development command.
 
+## Audit exports and retention
+
+In the administrator journal use **Выгрузить JSON** to download up to 5,000 filtered events. Narrow broader queries; pages are fetched sequentially, not from a frozen snapshot. Secure exports separately. Set `TERRA_AUDIT_DAYS` to 1–36500 and schedule the `prune` job to delete up to 10,000 expired events per run. Pending operations are excluded. Deletion count is recorded in the same transaction. Invalid settings fail the job. Default is indefinite retention.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
@@ -450,7 +454,7 @@ Upgrading signs out older sessions. Each manager and visitor login has its own r
 
 The administrator-only journal starts at upgrade time and is not part of snapshot exports. It records successful manager login/logout, resource changes and ordering, changed setting and element names, access rules, account and group management, packages, media, file operations and cache resets. It does not record page bodies, field values, passwords, package binaries or file contents. Names and paths are visible to administrators. Dates are stored as Unix seconds and displayed in the browser's local time.
 
-Database mutations and their audit records commit together. Local filesystem writes first create a pending record, then mark it done or failed. Check pending entries against the filesystem after interruptions. This is an application activity journal, not a tamper-proof compliance log. It does not record ordinary reads or rejected login attempts. There is no automatic expiration. Plan storage, backup and retention accordingly.
+Database mutations and their audit records commit together. Local filesystem writes first create a pending record, then mark it done or failed. Check pending entries against the filesystem after interruptions. This is an application activity journal, not a tamper-proof compliance log. It does not record ordinary reads or rejected login attempts. There is no automatic expiration by default. Plan storage, backup and retention accordingly.
 
 ## Security and backups
 

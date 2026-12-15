@@ -4,7 +4,7 @@ async function auditPanel() {
  <div class="row"><input name="text" type="search" placeholder="Поиск: #ID, имя или путь" aria-label="Поиск"><input name="actor" placeholder="Точное имя исполнителя" aria-label="Исполнитель">
  <select name="category" aria-label="Раздел">
  <option value="">Все разделы</option><option value="resource">Ресурсы</option><option value="element">Элементы</option><option value="access">Права и формы</option><option value="manager">Панель</option><option value="visitor">Посетители</option><option value="package">Расширения</option><option value="download">Закрытые файлы</option><option value="file">Файлы</option><option value="media">Медиатека</option><option value="system">Система</option></select></div>
- <div class="row"><label>С<input type="date" name="from"></label><label>По<input type="date" name="until"></label><button class="primary">Найти</button></div>
+ <div class="row"><select name="outcome" aria-label="Результат"><option value="">Все результаты</option><option value="done">Успешно</option><option value="failed">Ошибка</option><option value="pending">Ожидание</option></select><button type="button" id="exportAudit">Выгрузить JSON</button><label>С<input type="date" name="from"></label><label>По<input type="date" name="until"></label><button class="primary">Найти</button></div>
  </form><p><small>Время местное. Для элементов: + создание, ~ изменение, − удаление.</small></p><div id="auditRows"></div>`;
   const form = $("#auditFilters"),
     rows = $("#auditRows");
@@ -125,12 +125,34 @@ async function auditPanel() {
       );
     }
   }
-  form.onsubmit = guarded(async (e) => {
-    e.preventDefault();
+  function filters() {
     const data = Object.fromEntries(new FormData(form));
     data.from = timestamp(data.from, false);
     data.until = timestamp(data.until, true);
-    await load(data);
+    return data;
+  }
+  form.onsubmit = guarded(async (e) => {
+    e.preventDefault();
+    await load(filters());
+  });
+  $("#exportAudit").onclick = guarded(async () => {
+    const query = filters(),
+      events = [];
+    for (;;) {
+      const result = JSON.parse(await api("audit", query));
+      events.push(...result.events);
+      if (!result.more) break;
+      if (events.length >= 5000)
+        throw Error("Больше 5000 событий. Сузьте период или фильтры.");
+      query.before = events.at(-1).id;
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify(events, null, 2)], { type: "application/json" }),
+    );
+    a.download = "terra-audit.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   });
   await load({});
 }
