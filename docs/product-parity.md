@@ -1,5 +1,7 @@
 # Product parity: acceptance scenarios
 
+Use Alt+1, Alt+2 and Alt+3 for the tree filter, active tab and editor.
+
 Hide navigation to focus on writing and restore it from the header.
 
 Choose a normal or wide sidebar on either side of the editor.

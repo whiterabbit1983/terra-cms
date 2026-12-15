@@ -11,6 +11,8 @@
  [data-layout^=right] main>aside{order:1}
 }
 html[data-layout] main:has(>aside[hidden]){grid-template-columns:minmax(0,1fr)}
+:focus-visible{outline:3px solid #1977d2;outline-offset:2px}
+[data-theme=dark] :focus-visible{outline-color:#ffc16b}
 * {
         box-sizing: border-box;
       }

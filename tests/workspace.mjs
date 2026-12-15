@@ -58,6 +58,17 @@ try {
   await p.waitForSelector("aside[hidden]");
   await p.click("#sidebar");
   await p.waitForSelector("aside:not([hidden])");
+  await p.waitForSelector("#name");
+  await p.keyboard.down("Alt");
+  await p.keyboard.press("Digit1");
+  await p.keyboard.up("Alt");
+  assert.equal(await p.evaluate(() => document.activeElement.id), "filter");
+  await p.focus("nav [data-tab=pages]");
+  await p.keyboard.press("ArrowRight");
+  assert.equal(
+    await p.evaluate(() => document.activeElement.dataset.tab),
+    "templates",
+  );
   console.log("Workspace OK");
 } finally {
   await b.close();

@@ -1,5 +1,7 @@
 # Operations
 
+Arrow keys, Home and End move focus within navigation, tree buttons or open tabs. Enter activates focused buttons. Alt+1 temporarily reveals collapsed navigation. Dialogs retain their own keyboard handling.
+
 The header toggle remembers sidebar visibility without changing width or placement. The live editor stays mounted.
 
 Full manager layout offers 270 or 350 pixel navigation on the left or right above 850 CSS pixels. Smaller screens use a single column.

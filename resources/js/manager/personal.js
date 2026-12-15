@@ -1,5 +1,57 @@
 const choices = __CHOICES__;
 const isEnglish = document.documentElement.lang === "en";
+document.addEventListener("keydown", (event) => {
+  if (
+    event.defaultPrevented ||
+    event.isComposing ||
+    document.querySelector("dialog[open]") ||
+    !site ||
+    $("main").inert
+  )
+    return;
+  if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    const target = {
+      Digit1: "#filter",
+      Digit2: "#openTabs [aria-pressed=true]",
+      Digit3:
+        "#editor :is(input:not([type=hidden]),textarea,select):not(:disabled)",
+    }[event.code];
+    if (!target) return;
+    event.preventDefault();
+    if (event.code === "Digit1" && $("aside").hidden) {
+      choices.sidebar = "open";
+      displaySidebar();
+    }
+    $(target)?.focus();
+    return;
+  }
+  if (
+    event.altKey ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    !event.target.matches("#tree button,#openTabs [data-open],nav [data-tab]")
+  )
+    return;
+  const group = event.target.closest("#tree,#openTabs,nav");
+  const items = [
+    ...group.querySelectorAll(
+      group.id === "openTabs" ? "[data-open]" : "button",
+    ),
+  ].filter((el) => !el.disabled && el.getClientRects().length);
+  const i = items.indexOf(event.target);
+  const index = {
+    Home: 0,
+    End: items.length - 1,
+    ArrowDown: i + 1,
+    ArrowRight: i + 1,
+    ArrowUp: i - 1,
+    ArrowLeft: i - 1,
+  }[event.key];
+  if (index === undefined || i < 0) return;
+  event.preventDefault();
+  items[(index + items.length) % items.length].focus();
+});
 $("aside").id = "navigation";
 function displaySidebar() {
   const show = choices.sidebar !== "closed";
