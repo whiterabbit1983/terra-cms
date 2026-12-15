@@ -51,6 +51,8 @@ pub struct Package {
     priority: i32,
     #[serde(default)]
     requires: std::collections::BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bundle: Option<provision::Bundle>,
     wasm: String,
 }
 
@@ -74,6 +76,9 @@ impl Guest {
             || !manifest.events.iter().all(|e| EVENTS.contains(&e.as_str()))
         {
             return Err("Invalid manifest or event name");
+        }
+        if manifest.bundle.as_ref().is_some_and(|b| !b.valid()) {
+            return Err("Invalid element bundle");
         }
         if manifest.requires.len() > 15
             || manifest.requires.iter().any(|(name, req)| {
@@ -276,6 +281,7 @@ pub fn validate(event: &str, body: String) -> Result<()> {
 }
 
 mod catalog;
+pub mod provision;
 mod resolve;
 use serde_json::Value;
 use sqlx::{AnyConnection, query, query_as, query_scalar};
@@ -361,7 +367,7 @@ async fn installed() -> Result<Value> {
         } else {
             Some(decode(&backup)?.version)
         };
-        list.push(json!({"name":p.name,"version":p.version,"priority":p.priority,"events":p.events,"requires":p.requires,"enabled":enabled==1,"previous":previous}));
+        list.push(json!({"name":p.name,"version":p.version,"priority":p.priority,"events":p.events,"requires":p.requires,"enabled":enabled==1,"previous":previous,"bundle":p.bundle.is_some()}));
     }
     Ok(json!(list))
 }

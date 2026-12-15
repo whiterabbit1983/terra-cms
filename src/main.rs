@@ -597,6 +597,7 @@ fn web(r: &mut Router) {
     mfa::routes(r);
     downloads::routes(r);
     r.post("/admin/packages", packages::manage);
+    r.post("/admin/packages/provision", packages::provision::apply);
     r.post("/admin/files", files::manage);
     r.post("/admin/element", site::elements::editor::manage);
     r.get("/files/{*path}", files::serve);

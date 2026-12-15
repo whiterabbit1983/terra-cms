@@ -259,6 +259,23 @@ pub fn markdown(content: &str) -> String {
 }
 
 impl Site {
+    pub(crate) fn provision(
+        &mut self,
+        templates: Fields,
+        chunks: Fields,
+        settings: Fields,
+    ) -> bool {
+        if templates.keys().any(|k| self.templates.contains_key(k))
+            || chunks.keys().any(|k| self.chunks.contains_key(k))
+            || settings.keys().any(|k| self.settings.contains_key(k))
+        {
+            return false;
+        }
+        self.templates.extend(templates);
+        self.chunks.extend(chunks);
+        self.settings.extend(settings);
+        true
+    }
     pub fn same_elements(&self, other: &Self) -> bool {
         self.templates == other.templates
             && self.chunks == other.chunks

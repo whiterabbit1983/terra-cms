@@ -531,7 +531,18 @@ def extras(root, editor):
             res = root.post(packages, json=dict(action=op, **args))
             assert res.ok, (op, res.text)
             return res.json()
-        package("install", package=pkg)
+        bundle=dict(templates={"StampView":"[[$StampBox]]"},chunks={"StampBox":"[[++stampLabel]]"},settings={"stampLabel":"Ready"})
+        package("install", package=pkg|{"bundle":bundle})
+        provision=packages+"/provision"
+        plan=dict(name="Stamp",version=root.get(url).json()["version"])
+        assert editor.post(provision,json=plan).status_code==403
+        review=root.post(provision,json=plan).json()
+        assert review["bundle"]==bundle
+        assert root.post(provision,json=plan|{"approval":"bad"}).status_code==409
+        plan["approval"]=review["approval"]
+        plan["version"]=root.post(provision,json=plan).json()
+        assert root.get(url).json()["settings"]["stampLabel"]=="Ready"
+        assert root.post(provision,json=plan).status_code==409
         assert not package("list")[0]["enabled"]
         assert not action(root,"dashboard")["extensions"]
         package("enable", name="Stamp", enabled=True)

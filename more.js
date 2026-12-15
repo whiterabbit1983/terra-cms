@@ -289,6 +289,29 @@ async function packageTools(reload) {
       await request("enable", { name: pkg.name, enabled: !pkg.enabled });
       await reload();
     });
+    if (pkg.bundle)
+      button(r, "Установить элементы", async () => {
+        if (dirty) throw Error("Сохраните изменения сайта");
+        const data = { name: pkg.name, version: site.version };
+        const review = JSON.parse(await api("packages/provision", data));
+        list.replaceChildren();
+        const options = row(
+          "Проверьте код. Элементы сохранятся независимо от пакета.",
+        );
+        const pre = document.createElement("pre");
+        pre.style.whiteSpace = "pre-wrap";
+        pre.textContent = JSON.stringify(review.bundle, null, 2);
+        list.append(pre);
+        button(options, "Подтвердить установку", async () => {
+          if (dirty) throw Error("Сохраните изменения сайта");
+          await api("packages/provision", {
+            ...data,
+            approval: review.approval,
+          });
+          location.reload();
+        });
+        button(options, "Отмена", reload);
+      });
     if (pkg.previous)
       button(r, "Откатить на " + pkg.previous, async () => {
         if (
