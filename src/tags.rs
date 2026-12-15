@@ -2,16 +2,55 @@ use std::collections::BTreeMap;
 
 pub type Params = BTreeMap<String, String>;
 
+// Track nested scalar tokens before splitting parameters. Never parse field values as source.
+pub fn take(src: &str) -> Option<(&str, &str)> {
+    let mut level = 0;
+    let mut offset = 0;
+    let bytes = src.as_bytes();
+    while offset + 1 < bytes.len() {
+        match &bytes[offset..offset + 2] {
+            b"[[" => {
+                level += 1;
+                offset += 2
+            }
+            b"]]" if level == 0 => return Some((&src[..offset], &src[offset + 2..])),
+            b"]]" => {
+                level -= 1;
+                offset += 2
+            }
+            _ => offset += 1,
+        }
+    }
+    None
+}
+
 // Delimiters in quoted modifier values aren't part of the surrounding tag.
 fn split(s: &str, separator: char) -> Vec<&str> {
     let mut quoted = false;
-    s.split(|c| {
-        if c == '`' {
-            quoted = !quoted
-        };
-        !quoted && c == separator
-    })
-    .collect()
+    let mut parts = vec![];
+    let mut start = 0;
+    let mut depth = 0;
+    let mut chars = s.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        if matches!(c, '[' | ']') && chars.peek().is_some_and(|(_, next)| *next == c) {
+            if c == '[' {
+                depth += 1
+            } else if depth > 0 {
+                depth -= 1
+            }
+            chars.next();
+        } else if depth == 0 {
+            if c == '`' {
+                quoted = !quoted
+            }
+            if !quoted && c == separator {
+                parts.push(&s[start..i]);
+                start = i + c.len_utf8()
+            }
+        }
+    }
+    parts.push(&s[start..]);
+    parts
 }
 
 pub fn parse(input: &str) -> (&str, Vec<&str>, Params) {

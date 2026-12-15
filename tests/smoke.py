@@ -309,6 +309,10 @@ def team_access(root, editor):
     site["pages"][1]["resource"] = {"type": "symlink", "target": "4"}
     site["pages"][4].update(published=True, resource={"type": "weblink", "target": "3"})
     site["templates"]["Base"] += "URL:[[~3]] TV:[[*related]] CHOICE:[[*topics]]"
+    site["templates"]["Base"] += "[[Each? &field=`topics` &tpl=`Topic`]]"
+    site["chunks"]["Topic"] = "[[If? &value=`[[+value]]` &is=`A` &then=`Selected` &else=`Simple`]]"
+    site["chunks"]["Selected"] = "[[$Simple? &value=`[[+value:lower]]`]]"
+    site["chunks"]["Simple"] = "topic:[[!+value]];"
     site["variables"]["photos"] = dict(template="", kind="gallery", fallback="", options=[])
     site["chunks"]["Photo"] = '<img src="[[+thumb]]" alt="[[+alt]]">'
     site["templates"]["Base"] += "[[Rows? &field=`photos` &tpl=`Photo`]]"
@@ -339,6 +343,7 @@ def team_access(root, editor):
     assert requests.get(BASE + "/about").status_code == 401
     homepage = requests.get(BASE + "/").text
     # Body copy may contain a manually authored sign-in link. Generated navigation must not.
+    assert "topic:a;topic:B;" in homepage
     assert '<img src="/media/42/thumb" alt="&lt;Photo&gt;">' in homepage
     assert "<b>1:&lt;red&gt;:1</b><b>2:Blue:2</b>" in homepage
     assert "TV:/routes" not in homepage and "CHOICE:A|B" in homepage

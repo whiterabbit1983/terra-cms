@@ -57,6 +57,7 @@ struct Renderer<'a> {
     data: &'a Value,
     out: String,
     budget: usize,
+    cacheable: bool,
     calls: usize,
 }
 
@@ -73,6 +74,55 @@ impl Renderer<'_> {
         self.push(&escape(&tags::filter(value.to_string(), filters)?))
     }
 
+    fn arguments(
+        &mut self,
+        args: &mut Params,
+        params: &Params,
+        only: Option<&str>,
+    ) -> Result<(), &'static str> {
+        let mut bytes = 0;
+        for (key, arg) in args {
+            if only.is_some_and(|k| k != key) || !arg.contains("[[") {
+                continue;
+            }
+            let mut rest = arg.as_str();
+            let mut output = String::new();
+            while let Some((plain, nested)) = rest.split_once("[[") {
+                self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;
+                let (tag, tail) = tags::take(nested).ok_or("Unclosed argument tag")?;
+                let (name, filters, inner) = tags::parse(tag);
+                if !inner.is_empty() || tag.contains("[[") {
+                    return Err("Expected scalar argument");
+                }
+                if tag.trim_start().starts_with('!') {
+                    self.cacheable = false
+                }
+                let value = if let Some(field) = name.strip_prefix('*') {
+                    self.data["fields"][field].as_str()
+                } else if let Some(setting) = name.strip_prefix("++") {
+                    self.data["settings"][setting].as_str()
+                } else if let Some(param) = name.strip_prefix('+') {
+                    params.get(param).map(String::as_str)
+                } else if let Some(id) = name.strip_prefix('~') {
+                    self.data["links"][id].as_str()
+                } else {
+                    return Err("Expected scalar argument");
+                };
+                let value = tags::filter(value.unwrap_or_default().into(), &filters)?;
+                bytes += plain.len() + value.len();
+                if bytes > 1_000_000 {
+                    return Err("Argument output limit");
+                }
+                output.push_str(plain);
+                output.push_str(&value);
+                rest = tail;
+            }
+            output.push_str(rest);
+            *arg = output;
+        }
+        Ok(())
+    }
+
     fn render(&mut self, mut src: &str, depth: usize, params: &Params) -> Result<(), &'static str> {
         if depth > 12 {
             return Err("chunk nesting limit");
@@ -80,15 +130,51 @@ impl Renderer<'_> {
         let d = self.data;
         while let Some((before, rest)) = src.split_once("[[") {
             self.push(before)?;
-            let Some((tag, tail)) = rest.split_once("]]") else {
+            let Some((tag, tail)) = tags::take(rest) else {
                 self.push("[[")?;
                 return self.push(rest);
             };
             self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;
-            let (name, filters, args) = tags::parse(tag.trim());
+            if tag.trim_start().starts_with('!') {
+                self.cacheable = false
+            }
+            let (name, filters, mut args) = tags::parse(tag.trim());
+            if name.starts_with(['$', '@']) {
+                self.arguments(&mut args, params, None)?
+            }
             match name {
                 "*content" if filters.is_empty() => self.push(d["html"].as_str().unwrap_or(""))?,
                 "*content" => self.filtered(d["html"].as_str().unwrap_or(""), &filters)?,
+                "If" if args.contains_key("value") && args.contains_key("then") => {
+                    self.arguments(&mut args, params, Some("value"))?;
+                    let value = &args["value"];
+                    let yes = args
+                        .get("is")
+                        .map_or(!value.is_empty() && value != "0", |expected| {
+                            value == expected
+                        });
+                    if let Some(chunk) = args
+                        .get(if yes { "then" } else { "else" })
+                        .and_then(|k| d["chunks"][k].as_str())
+                    {
+                        self.render(chunk, depth + 1, params)?
+                    }
+                }
+                "Each" if args.contains_key("field") && args.contains_key("tpl") => {
+                    if let (Some(values), Some(chunk)) = (
+                        d["fields"][&args["field"]].as_str(),
+                        d["chunks"][&args["tpl"]].as_str(),
+                    ) {
+                        for (i, value) in values.split('|').filter(|v| !v.is_empty()).enumerate() {
+                            self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;
+                            let row = Params::from([
+                                ("idx".into(), (i + 1).to_string()),
+                                ("value".into(), value.into()),
+                            ]);
+                            self.render(chunk, depth + 1, &row)?
+                        }
+                    }
+                }
                 "Rows" if args.contains_key("field") && args.contains_key("tpl") => {
                     if let (Some(rows), Some(chunk)) = (
                         self.groups.get(&args["field"]),
@@ -150,15 +236,16 @@ impl Renderer<'_> {
 
 #[cfg(test)]
 fn run(data: &Value) -> Result<String, &'static str> {
-    with_rows(&Groups::new(), data)
+    with_rows(&Groups::new(), data).map(|r| r.0)
 }
 
-pub fn with_rows(groups: &Groups, data: &Value) -> Result<String, &'static str> {
+pub fn with_rows(groups: &Groups, data: &Value) -> Result<(String, bool), &'static str> {
     let mut r = Renderer {
         groups,
         data,
         out: String::new(),
         budget: 4096,
+        cacheable: true,
         calls: 32,
     };
     let template = packages::emit(
@@ -171,7 +258,7 @@ pub fn with_rows(groups: &Groups, data: &Value) -> Result<String, &'static str> 
             r.out = script(code.as_str().unwrap(), data, r.out)?;
         }
     }
-    packages::emit("render", r.out)
+    Ok((packages::emit("render", r.out)?, r.cacheable))
 }
 
 #[cfg(test)]
@@ -185,9 +272,25 @@ mod tests {
             serde_json::from_value(json!({"cards":[{"text":"<a> [[Menu]]"},{"text":"B"}]}))
                 .unwrap();
         let mut d = json!({"template":"[[Rows? &field=`cards` &tpl=`Card`]]","chunks":{"Card":"[[+text]];"}});
-        assert_eq!(with_rows(&groups, &d).unwrap(), "&lt;a&gt; [[Menu]];B;");
+        assert_eq!(with_rows(&groups, &d).unwrap().0, "&lt;a&gt; [[Menu]];B;");
         d["chunks"]["Card"] = d["template"].clone();
         assert!(with_rows(&groups, &d).is_err());
+    }
+    #[test]
+    fn arguments_stay_data() {
+        let d = json!({"template":"[[$Card? &label=`Go [[*title:default=`A&B`]] & [[++site]]` &path=`[[~2]]`]]",
+            "fields":{"title":"<x> [[Menu]] &foo=bar"},"settings":{"site":"News"},"links":{"2":"/about"},
+            "chunks":{"Card":"[[+label]]:[[!+path]]"}});
+        let (body, cacheable) = with_rows(&Groups::new(), &d).unwrap();
+        assert_eq!(body, "Go &lt;x&gt; [[Menu]] &amp;foo=bar &amp; News:/about");
+        assert!(!cacheable);
+    }
+    #[test]
+    fn conditional_loop() {
+        let d = json!({"template":"[[Each? &field=`topics` &tpl=`Item`]]","fields":{"topics":"A|B"},"chunks":{
+            "Item":"[[If? &value=`[[+value]]` &is=`A` &then=`First` &else=`Other`]]",
+            "First":"[[+idx]]:A;","Other":"[[+idx]]:other;"}});
+        assert_eq!(run(&d).unwrap(), "1:A;2:other;");
     }
     #[test]
     fn fields_are_not_code() {

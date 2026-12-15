@@ -51,6 +51,8 @@ Use a dedicated **public** directory for `TERRA_MEDIA_MOUNT` if enabling an exte
 
 New public library uploads are decoded before acceptance. The 1 MB per-file limit still applies. Maximum width and height: 8192; decoder allocation budget: 96 MiB; two simultaneous decoding slots. Each upload stores the original and a proportional PNG preview within 320×320 without upscaling. `/media/{id}/thumb` falls back to the original for legacy uploads. Deleting a media record also deletes its preview. Gallery references do not prevent deletion. Multiple uploads commit independently.
 
+A leading `!` on an evaluated template tag suppresses insertion into the shared page cache. This is page-wide, not fragment caching. Nested argument values are limited to scalar tag substitutions; chunk depth and tag count limits also apply to loops.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

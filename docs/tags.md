@@ -48,7 +48,15 @@ Pass literal arguments to chunks and extensions:
 [[@Stamp? &label=`New`]]
 ```
 
-In Card, use `[[+label:upper]]` and `[[+category]]`. Extension snippets receive their arguments as a separate object. Parameters do not support nested tag evaluation.
+In Card, use `[[+label:upper]]` and `[[+category]]`. Extension snippets receive their arguments as a separate object. Chunk and extension arguments can interpolate scalar fields, settings, links and parameters, including modifiers. Only template-authored tokens are expanded. Substituted data cannot introduce new tags or arguments.
+
+```text
+[[$Card? &label=`[[*heading:upper]]` &path=`[[~2]]`]]
+[[If? &value=`[[*featured]]` &is=`1` &then=`Featured` &else=`Normal`]]
+[[Each? &field=`topics` &tpl=`Topic`]]
+```
+
+If chooses a literal chunk name. Without `is`, empty strings and `0` are false. The else branch is optional. Each splits a field at pipes and renders nonempty items with `[[+idx]]` and `[[+value]]`. An If inside an iteration retains the current parameters. Loops consume the shared 4096-tag budget.
 
 ```text
 [[*subtitle:trim:default=`Untitled`]]
@@ -57,6 +65,6 @@ In Card, use `[[+label:upper]]` and `[[+category]]`. Extension snippets receive 
 [[++site_name:upper:append=`!`]]
 ```
 
-Scalar modifiers: upper, lowercase, trim, length, limit, default, empty, notempty, prepend, append, replace, eq, ne, contains, then, else. Scalar output is escaped once. Escaping does not make arbitrary values safe in executable code or URLs. A leading ! is accepted for legacy spelling but does not bypass page caching.
+Scalar modifiers: upper, lowercase, trim, length, limit, default, empty, notempty, prepend, append, replace, eq, ne, contains, then, else. Scalar output is escaped once. Escaping does not make arbitrary values safe in executable code or URLs. An evaluated tag prefixed with ! (for example `[[!Greeting]]`) prevents caching the whole rendered page, including when used inside a chunk.
 
 Existing inline Rhai snippets and final-page plugins remain supported for older snapshots. A snippet such as `[[Greeting]]` returns text; a plugin receives and returns html. Their variables include title, lang, url and id. Use [packages](extensions.md) for new extensions.

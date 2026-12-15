@@ -478,10 +478,11 @@ impl Site {
         } else {
             None
         };
-        let body = self.render(source, p, file.as_deref().unwrap_or(&source.content))?;
+        let (body, cacheable) =
+            self.render(source, p, file.as_deref().unwrap_or(&source.content))?;
         Ok(Output::Html {
             body,
-            cacheable: file.is_none(),
+            cacheable: file.is_none() && cacheable,
         })
     }
 
@@ -738,7 +739,12 @@ impl Site {
         Ok(())
     }
 
-    fn render(&self, p: &Page, location: &Page, content: &str) -> Result<String, &'static str> {
+    fn render(
+        &self,
+        p: &Page,
+        location: &Page,
+        content: &str,
+    ) -> Result<(String, bool), &'static str> {
         let mut fields = p.fields.clone();
         let mut groups = BTreeMap::new();
         for (name, tv) in &self.variables {
@@ -902,7 +908,7 @@ mod tests {
         }
         site.pages[1].lang = "en".into();
         let home = &site.pages[0];
-        let html = site.render(home, home, &home.content).unwrap();
+        let html = site.render(home, home, &home.content).unwrap().0;
         assert!(html.starts_with("10 ") && html.contains("href=\"/about\">en"));
         site.pages[0].fields.insert("price".into(), "bad".into());
         assert!(site.validate().is_err());

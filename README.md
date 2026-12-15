@@ -30,6 +30,7 @@ The tree also supports filtering, copying, moving, sibling ordering and trash. A
 
 - **Category permissions.** Under **Категории → Права**, allow reading, hide source or delegate editing existing templates and chunks. The nearest rule for the role wins. Staff use **Исходники** and Save all. Grant markup editing only to trusted staff: shared layouts can affect the entire site.
 - **Galleries.** Upload several images at once or drop them into the media library. Create a **Галерея** TV, choose images and edit their order, captions and alternative text. Use a [gallery chunk](docs/tags.md#gallery) to link thumbnails to originals.
+- **Dynamic templates.** Pass fields to chunks, select a chunk with `If`, iterate choices with `Each`, or mark a page dynamic with an uncached tag. See [examples](docs/tags.md#arguments).
 - **Repeating fields.** In **Поля TV**, choose **Группа строк**, name it `cards` and enter `title|price:number|photo:image` as options. Add, duplicate and reorder rows in the page editor. Render them with a [row chunk](docs/tags.md#repeating-fields).
 - **Drag and drop.** Save outstanding changes first. Drop a branch on the middle of a row to nest it, or near the top or bottom to insert it before or after a sibling. Confirm to commit immediately. Check inherited access and URLs after moving.
 - **Categories.** Use **Категории** to create, move and rename nested categories. Assign elements in their editor. Search matches parent names too. Save all to publish the tree.
