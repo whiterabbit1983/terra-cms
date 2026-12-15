@@ -38,6 +38,9 @@ Compile as a WebAssembly library without imports. Export linear memory as `memor
 | dashboard | Independent JSON input: version, now, active and published counts | Up to 16 lines of plain text, 4096 bytes total. Return empty to omit. Admin only. |
 | snippet | JSON object with fields and args | Plain text, escaped by the host |
 | resource | Named model handler: JSON with model, id, title, raw fields and content | Replacement Markdown (raw text for non-HTML formats) before the content hook |
+| update | IDs of existing resources whose persisted fields change | Empty string to allow; nonempty to reject |
+| move_resource | Existing IDs changing parent, slug, domain or format | Same veto contract |
+| schedule | Existing IDs changing start or end timestamps | Same veto contract |
 | save | Proposed site snapshot as JSON | Empty string to allow; nonempty to reject |
 | upload | Library name or file path | Same validation rule |
 | create, trash, restore, purge, publish, unpublish | JSON array of changed resource IDs | Same validation rule |

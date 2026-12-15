@@ -392,6 +392,10 @@ Set `TERRA_SEARCH_WARM=1` per process for a single background builder. Notificat
 
 Set the optional model `handler` to the exact enabled package name exporting `resource`. Stamp demonstrates the contract in [extensions](extensions.md). The handler runs before Markdown sanitation and output formatting. Missing or disabled handlers cause a render error, including in preview. Remove the binding before disabling the package. Existing models default to no handler.
 
+## Document event vetoes
+
+Subscribe to `update`, `move_resource` and `schedule` as described in [extensions](extensions.md). Each receives an array of existing resource IDs. Hooks can overlap; rejecting one aborts the entire change. Sibling order alone and changes to computed descendant URLs are not direct moves. Stamp exports opt-in veto examples not subscribed by default.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

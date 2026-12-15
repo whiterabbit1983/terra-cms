@@ -452,6 +452,21 @@ impl Site {
         let mut events: BTreeMap<&str, Vec<u32>> = BTreeMap::new();
         for p in &next.pages {
             let previous = self.by_id(p.id);
+            if let Some(old) = previous
+                && old != p
+            {
+                events.entry("update").or_default().push(p.id);
+                if old.parent != p.parent
+                    || old.slug != p.slug
+                    || old.domain != p.domain
+                    || old.format != p.format
+                {
+                    events.entry("move_resource").or_default().push(p.id);
+                }
+                if (old.start, old.end) != (p.start, p.end) {
+                    events.entry("schedule").or_default().push(p.id);
+                }
+            }
             if previous.is_none() {
                 events.entry("create").or_default().push(p.id)
             }

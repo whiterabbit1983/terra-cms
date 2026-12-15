@@ -24,7 +24,10 @@ static ENGINE: LazyLock<Engine> = LazyLock::new(|| {
 static ACTIVE: RwLock<Vec<Arc<Guest>>> = RwLock::new(Vec::new());
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 static UPDATE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-const EVENTS: [&str; 15] = [
+const EVENTS: [&str; 18] = [
+    "update",
+    "move_resource",
+    "schedule",
     "resource",
     "section",
     "dashboard",

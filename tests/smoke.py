@@ -556,6 +556,16 @@ def extras(root, editor):
         assert "<strong>Stamp document</strong>" in check_model().text
         model_site["models"]["Stamped"]["handler"]="Unknown"
         assert check_model().status_code==422
+        for hook,fields in [("move_resource",dict(slug="move-event")),("schedule",dict(start=123)),("update",dict(title="Veto edit"))]:
+            package("install",package=pkg|dict(name="Freeze",form={},events=[hook]))
+            package("enable",name="Freeze",enabled=True)
+            original=root.get(url).json()
+            proposed=json.loads(json.dumps(original))
+            next(p for p in proposed["pages"] if p["id"]==2).update(fields)
+            rejected=root.post(url,json=proposed)
+            assert rejected.status_code==422 and "расширением" in rejected.text, rejected.text[:150]
+            assert root.get(url).json()==original
+            package("remove",name="Freeze")
         assert action(root,"sections")==["Stamp"]
         assert editor.post(BASE+"/admin/action",json=dict(action="sections")).status_code==403
         assert action(root,"section",name="Stamp",query="")["rows"][0]==["render","<!-- Stamp -->"]

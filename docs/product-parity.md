@@ -98,6 +98,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Replica cache invalidation | Propagate package activation and cache clears to public nodes. | Request-time DB checks; no CDN purge |
 | Background search indexing | Warm the stem index after startup or bulk updates without waiting for a query. | In-memory per process; no persistent index |
 | Document model handlers | Attach a sandboxed renderer to a document model. | Custom content rendering, not custom storage or routing |
+| Document event vetoes | Validate changes, address moves and scheduling with extension hooks. | Pre-commit checks, not asynchronous notifications |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |
