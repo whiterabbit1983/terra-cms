@@ -94,6 +94,7 @@ async function comparePage(local) {
     start: "Начало показа",
     end: "Конец показа",
     resource: "Тип и источник",
+    audience: "Доступ посетителей",
     fields: "Дополнительные поля",
   };
   const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);

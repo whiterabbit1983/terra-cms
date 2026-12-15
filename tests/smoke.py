@@ -196,12 +196,93 @@ def resource_writes(root, editor, viewer):
     assert root.post(snapshot, json=original).ok
 
 
+def team_access(root, editor):
+    url = BASE + "/admin/site"
+    manage = BASE + "/admin/visitors"
+    assert editor.post(manage, json={"action": "list"}).status_code == 403
+    original = root.get(url).json()
+    site = root.get(url).json()
+    site["variables"]["byline"] = dict(template="Base", kind="text", fallback="", options=[])
+    site["forms"]["editor:Base"] = dict(hidden=["menu", "published"], required=["byline"],
+                                        labels={"title": "Headline"}, defaults={"byline": "Staff"})
+    site["pages"][2]["audience"] = ["team"]
+    site["pages"][3]["audience"] = ["premium"]
+    site["pages"][1]["resource"] = {"type": "symlink", "target": "4"}
+    site["pages"][4].update(published=True, resource={"type": "weblink", "target": "3"})
+    site["templates"]["Base"] += "URL:[[~3]]"
+    res = root.post(url, json=site)
+    assert res.ok, res.text
+    version = res.json()
+    protected = BASE + "/routes/pines"
+    assert root.get(protected).status_code == 401
+    assert requests.get(BASE + "/notes", allow_redirects=False).status_code == 401
+    assert requests.get(BASE + "/about").status_code == 401
+    homepage = requests.get(BASE + "/").text
+    # Body copy may contain a manually authored sign-in link. Generated navigation must not.
+    nav = homepage.split("<nav>", 1)[1].split("</nav>", 1)[0]
+    assert 'href="/routes"' not in nav and 'URL:/routes' not in homepage
+
+    def visitor(op, **args):
+        reply = root.post(manage, json=dict(action=op, **args))
+        assert reply.ok, reply.text
+        return reply.json()
+
+    password = visitor("create", name="subscriber", groups=["team"])["key"]
+    assert password not in json.dumps(visitor("list"))
+    client = requests.Session()
+    def account():
+        text = client.get(BASE + "/account").text
+        client.headers.update({"X-CSRF-TOKEN": re.search(r'"X-CSRF-TOKEN": "([^"]+)"', text)[1]})
+        return text
+    def sign_in():
+        account()
+        assert client.post(BASE + "/account/login", json=dict(name="subscriber", password=password)).status_code == 204
+        assert "subscriber" in account()
+
+    sign_in()
+    assert client.get(url).status_code == 401
+    assert client.get(BASE + "/routes").ok
+    assert client.get(protected).status_code == 403
+    assert client.get(BASE + "/about").status_code == 403
+    assert 'URL:/routes' in client.get(BASE + "/").text
+    visitor("assign", name="subscriber", groups=["premium", "team"])
+    allowed = client.get(protected)
+    assert allowed.ok and "no-store" in allowed.headers["Cache-Control"]
+    assert client.get(BASE + "/about").ok
+    assert requests.get(protected).status_code == 401
+    assert 'URL:/routes' not in requests.get(BASE + "/").text
+    visitor("assign", name="subscriber", groups=["premium"])
+    assert client.get(protected).status_code == 403
+    assert client.post(BASE + "/account/logout", json={}).status_code == 204
+    assert client.get(protected).status_code == 401
+    sign_in()
+    visitor("revoke", name="subscriber")
+    assert client.get(BASE + "/routes").status_code == 401
+
+    page = editor.get(url).json()["pages"][3]
+    updates = BASE + "/admin/resources"
+    def save(status, **props):
+        res = editor.post(updates, json=dict(action="save", version=version, page=dict(page, **props)))
+        assert res.status_code == status, (status, res.status_code, res.text[:100])
+        return res
+    save(403, audience=[])
+    save(403, parent=1)
+    save(422, title="Missing byline")
+    save(422, fields={"byline": "Present"}, menu=not page["menu"])
+    assert editor.post(updates, json=dict(action="batch", command="unpublish", ids=[4],
+                                          version=version)).status_code == 422
+    saved = save(200, fields={"byline": "Staff"})
+    original["version"] = saved.json()["version"]
+    assert root.post(url, json=original).ok
+
+
 def run(root):
     url = BASE + "/admin/site"
     assert requests.get(url).status_code == 401
     site = root.get(url).json()
     viewer = login(action(root, "create", name="reader", role="viewer")["key"])
     editor = login(action(root, "create", name="writer", role="editor")["key"])
+    team_access(root, editor)
     resource_writes(root, editor, viewer)
     site = root.get(url).json()
     assert viewer.post(url, json=site).status_code == 403

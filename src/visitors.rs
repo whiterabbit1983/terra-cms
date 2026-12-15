@@ -1,0 +1,191 @@
+use crate::{db, render::escape, site::customize::valid_groups, store::digest, user};
+use axum::{
+    Json,
+    http::StatusCode,
+    response::{Html, IntoResponse, Response},
+};
+use laravel::prelude::{Router, Session};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sqlx::{query, query_as};
+
+const SESSION_KEY: &str = "visitor_token";
+
+pub struct Visitor {
+    name: String,
+    pub groups: Vec<String>,
+}
+
+async fn lookup(hash: &str) -> sqlx::Result<Option<Visitor>> {
+    let row =
+        query_as::<_, (String, String)>("SELECT name,memberships FROM visitors WHERE token=$1")
+            .bind(hash)
+            .fetch_optional(&db().0)
+            .await?;
+    row.map(|(name, raw)| {
+        let groups = serde_json::from_str(&raw).map_err(|e| sqlx::Error::Decode(Box::new(e)))?;
+        Ok(Visitor { name, groups })
+    })
+    .transpose()
+}
+
+pub async fn current(s: &Session) -> sqlx::Result<Option<Visitor>> {
+    match s.get::<String>(SESSION_KEY) {
+        Some(token) => lookup(&token).await,
+        None => Ok(None),
+    }
+}
+
+pub fn screen(s: &Session, visitor: Option<&Visitor>, status: StatusCode) -> Response {
+    let heading = match status {
+        StatusCode::UNAUTHORIZED => "Войдите для просмотра страницы",
+        StatusCode::FORBIDDEN => "Нет доступа к этому разделу",
+        _ if visitor.is_some() => "Личный кабинет",
+        _ => "Вход на сайт",
+    };
+    let body = if let Some(v) = visitor {
+        format!(
+            "<p>Вы вошли как <strong>{}</strong></p><button>Выйти</button>",
+            escape(&v.name)
+        )
+    } else {
+        "<label>Имя<input name=name required autocomplete=username autofocus></label><label>Пароль<input name=password type=password required autocomplete=current-password></label><button>Войти</button>".into()
+    };
+    let html = include_str!("../account.html")
+        .replace("__TOKEN__", &s.token())
+        .replace(
+            "__ACTION__",
+            if visitor.is_some() { "logout" } else { "login" },
+        )
+        .replace("__HEADING__", heading)
+        .replace("__BODY__", &body);
+    (
+        status,
+        [
+            ("cache-control", "private, no-store"),
+            ("x-frame-options", "DENY"),
+        ],
+        Html(html),
+    )
+        .into_response()
+}
+
+async fn account(s: Session) -> Response {
+    match current(&s).await {
+        Ok(v) => screen(&s, v.as_ref(), StatusCode::OK),
+        Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct Credentials {
+    name: String,
+    password: String,
+}
+
+async fn login(s: Session, Json(credentials): Json<Credentials>) -> laravel::Result<StatusCode> {
+    let hash = digest(&credentials.password);
+    let Ok(result) = lookup(&hash).await else {
+        return Ok(StatusCode::SERVICE_UNAVAILABLE);
+    };
+    if !result.is_some_and(|v| v.name == credentials.name.trim()) {
+        tokio::time::sleep(std::time::Duration::from_millis(650)).await;
+        return Ok(StatusCode::UNAUTHORIZED);
+    }
+    s.regenerate()?;
+    s.put(SESSION_KEY, hash);
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn logout(s: Session) -> laravel::Result<StatusCode> {
+    s.forget(SESSION_KEY);
+    s.regenerate()?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+enum Command {
+    List,
+    Create { name: String, groups: Vec<String> },
+    Assign { name: String, groups: Vec<String> },
+    Revoke { name: String },
+}
+
+async fn execute(cmd: Command) -> sqlx::Result<Value> {
+    let pool = &db().0;
+    match cmd {
+        Command::List => {
+            let rows = query_as::<_, (String, String)>(
+                "SELECT name,memberships FROM visitors ORDER BY name",
+            )
+            .fetch_all(pool)
+            .await?;
+            let mut list = Vec::new();
+            for (name, raw) in rows {
+                let groups: Vec<String> =
+                    serde_json::from_str(&raw).map_err(|e| sqlx::Error::Decode(Box::new(e)))?;
+                list.push(json!({"name":name,"groups":groups}));
+            }
+            Ok(json!(list))
+        }
+        Command::Create { name, groups } => {
+            let key = format!("{:032x}", rand::random::<u128>());
+            query("INSERT INTO visitors(name,memberships,token) VALUES($1,$2,$3)")
+                .bind(name)
+                .bind(json!(groups).to_string())
+                .bind(digest(&key))
+                .execute(pool)
+                .await?;
+            Ok(json!({"key":key}))
+        }
+        Command::Assign { name, groups } => {
+            let result = query("UPDATE visitors SET memberships=$1 WHERE name=$2")
+                .bind(json!(groups).to_string())
+                .bind(name)
+                .execute(pool)
+                .await?;
+            Ok(json!(result.rows_affected()))
+        }
+        Command::Revoke { name } => {
+            let result = query("DELETE FROM visitors WHERE name=$1")
+                .bind(name)
+                .execute(pool)
+                .await?;
+            Ok(json!(result.rows_affected()))
+        }
+    }
+}
+
+async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
+    if !user(&s).await.is_some_and(|u| u.admin()) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    if let Command::Create { name, groups } | Command::Assign { name, groups } = &cmd
+        && (name.is_empty()
+            || name.trim() != name
+            || name.len() > 96
+            || name.chars().any(char::is_control)
+            || !valid_groups(groups, false))
+    {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Проверьте имя и названия групп.",
+        )
+            .into_response();
+    }
+    match execute(cmd).await {
+        Ok(v) => ([("cache-control", "no-store")], Json(v)).into_response(),
+        Err(sqlx::Error::Database(e)) if e.is_unique_violation() => {
+            (StatusCode::CONFLICT, "Имя уже занято").into_response()
+        }
+        Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+pub fn routes(r: &mut Router) {
+    r.get("/account", account);
+    r.post("/account/login", login);
+    r.post("/account/logout", logout);
+    r.post("/admin/visitors", manage);
+}

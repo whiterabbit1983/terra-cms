@@ -87,6 +87,7 @@ impl Renderer<'_> {
             match name {
                 "*content" if filters.is_empty() => self.push(d["html"].as_str().unwrap_or(""))?,
                 "*content" => self.filtered(d["html"].as_str().unwrap_or(""), &filters)?,
+                "Account" => self.push(r#"<a href="/account">Личный кабинет</a>"#)?,
                 name @ ("Menu" | "Languages") => {
                     let list = if name == "Menu" { "menu" } else { "languages" };
                     if let Some(items) = d[list].as_array() {

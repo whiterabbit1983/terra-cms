@@ -54,6 +54,18 @@ Templates define page structure. Chunks hold repeated sections such as a header 
 
 Create the referenced chunks and setting before using this example. Tags are evaluated in templates and chunks, not in page bodies. See the [tag reference](docs/tags.md) for parameters, filters and extension calls.
 
+## Tailor the editor
+
+Under **Формы** (Forms), choose an editorial role and optionally a template. Rename the title and body labels, set starting text and field values, hide controls, or require specific template variables for publication. Choose **Применить**, then **Сохранить всё**. A template-specific form replaces the role's general form. Defaults apply to new pages, not existing content. Hiding a control prevents edits; it does not make the stored value confidential.
+
+## Create a members-only section
+
+1. Under **Посетители** (Visitors), create an account with a group such as `partners`. Copy the generated password now. This account cannot open the manager.
+2. On the section root, use **Доступ посетителей** to require sign-in or select **Указанные группы** and enter `partners`. Save the page. Children inherit the rule; their own rules can narrow access further.
+3. Open a child page in a private window. Sign in there to continue, or visit [the account page](http://127.0.0.1:8000/account). Add `[[Account]]` to an existing header for a permanent sign-in and sign-out link.
+
+Group changes and revocations apply on the next request. This protects pages, not media: files and images remain public at their direct URLs. Do not store confidential documents in the public file manager.
+
 ## Managing a site
 
 - **Languages and domains.** Set a language at a branch root to start a separate menu. Descendants inherit that context. Give translations the same `translation` field value to link them with `[[Languages]]`. The home page and its immediate children can have their own domains.

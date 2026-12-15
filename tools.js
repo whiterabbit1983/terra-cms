@@ -62,6 +62,8 @@ async function openTool(tool, title) {
   $("#panel h2").textContent = title;
   if (!panel.open) panel.showModal();
   const reload = () => openTool(tool, title);
+  if (tool === "forms") return formTools();
+  if (tool === "visitors") return visitorTools(reload);
   if (["access", "packages", "files", "import"].includes(tool))
     return extraTool(tool, reload);
   if (tool === "variables") {
@@ -306,6 +308,8 @@ function pageTools(p) {
     field.append(input);
     meta.append(field);
   }
+  lang.id = "lang";
+  pageAudience(p, meta);
   lang.value = p.lang || "";
   lang.oninput = () => {
     p.lang = lang.value.trim();
@@ -386,8 +390,11 @@ function pageTools(p) {
       parent: p.parent || 1,
       title: p.title + " — копия",
       slug: "page-" + id,
+      domain: "",
       published: false,
+      audience: role === "admin" ? [...(p.audience || [])] : [],
     });
+    newPageDefaults(site.pages.at(-1), true);
     openPage(id);
   });
   if (p.id !== 1)

@@ -143,7 +143,7 @@ def convert(data, context="web", home=1):
         alias = r.get("alias")
         slug = identifier(alias, f"page-{i}") if i != home else ""
         if i != home:
-            while (parent, slug) in used or parent == home and slug in {"admin", "media", "files"}:
+            while (parent, slug) in used or parent == home and slug in {"admin", "media", "files", "account"}:
                 slug += f"-{i}"
             if alias != slug:
                 warnings.append(f"#{i}: changed alias to {slug}")

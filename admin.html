@@ -253,6 +253,29 @@
         padding: 10px;
         border-radius: 6px;
       }
+      #hiddenFields {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 10px;
+        margin-bottom: 16px;
+      }
+      #initialContent {
+        min-height: 84px;
+      }
+      #visitorKey {
+        min-width: min(100%, 330px);
+      }
+      .audience {
+        padding: 16px;
+        border: 1px solid #d5dfda;
+        border-radius: 10px;
+        margin-bottom: 20px;
+      }
+      .audience small {
+        display: inline-block;
+        margin-top: 8px;
+        overflow-wrap: anywhere;
+      }
       #panel .row {
         padding-block: 12px;
         border-bottom: 1px solid #eee;
@@ -338,6 +361,8 @@
         <button id="batch">Групповые действия</button>
         <small>● Зелёный — опубликовано<br />● Жёлтый — черновик</small>
         <div id="tools">
+          <button data-tool="forms">Формы</button
+          ><button data-tool="visitors">Посетители</button>
           <button data-tool="packages">Расширения</button>
           <button data-tool="files">Файлы</button>
           <button data-tool="access">Политики</button>
@@ -434,6 +459,7 @@
       __TOOLS__;
       __MORE__;
       __WORKSPACE__;
+      __TEAM__;
       $("#filter").oninput = tree;
       function tree() {
         const root = $("#tree");
@@ -578,10 +604,11 @@
           const attr = input.type === "checkbox" ? "checked" : "value";
           input[attr] = p[k];
           input.oninput = () => {
-            p[k] = k === "parent" ? Number(input.value) : input[attr];
+            if (k === "template") switchTemplate(p, input.value);
+            else p[k] = k === "parent" ? Number(input.value) : input[attr];
             $("#title").textContent = p.title;
             changed();
-            if (k === "template") draw();
+            if (k === "template" || k === "parent") draw();
             else tree();
           };
         }
@@ -633,6 +660,7 @@
             draw();
           }
         };
+        applyForm(p);
         if (key !== 1)
           $("#remove").onclick = () => {
             if (site.pages.some((x) => x.parent === key && !x.deleted))
@@ -677,7 +705,9 @@
             fields: {},
             published: false,
             menu: false,
+            audience: [],
           });
+          newPageDefaults(site.pages.at(-1));
         } else {
           const name = ask(site[tab]);
           if (!name) return;

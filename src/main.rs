@@ -5,6 +5,7 @@ mod render;
 mod site;
 mod store;
 mod tags;
+mod visitors;
 
 use axum::{
     Json,
@@ -78,6 +79,7 @@ async fn user(s: &Session) -> Option<User> {
 async fn admin(s: Session) -> Response {
     let source = if let Some(u) = user(&s).await {
         include_str!("../admin.html")
+            .replace("__TEAM__", include_str!("../team.js"))
             .replace("__WORKSPACE__", include_str!("../workspace.js"))
             .replace("__MORE__", include_str!("../more.js"))
             .replace("__TOOLS__", include_str!("../tools.js"))
@@ -109,7 +111,8 @@ async fn login(s: Session, Json(input): Json<Login>) -> laravel::Result<StatusCo
 }
 
 async fn logout(s: Session) -> laravel::Result<StatusCode> {
-    s.invalidate()?;
+    s.forget("token");
+    s.regenerate()?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -189,6 +192,11 @@ async fn commit(u: &User, old: &Site, mut next: Site, return_site: bool) -> Resp
         )
             .into_response();
     }
+    if !u.admin()
+        && let Err(msg) = old.check_forms(&next, &u.role)
+    {
+        return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response();
+    }
     if old.version != next.version {
         return (
             StatusCode::CONFLICT,
@@ -254,8 +262,12 @@ async fn preview(s: Session, Json(input): Json<Preview>) -> Response {
     }
 }
 
-async fn page(uri: Uri, headers: axum::http::HeaderMap) -> Response {
-    let current = site();
+async fn page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Response {
+    let Ok(visitor) = visitors::current(&s).await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let committed = site();
+    let current = committed.public_view(visitor.as_ref().map(|v| v.groups.as_slice()));
     let host = headers
         .get("host")
         .and_then(|v| v.to_str().ok())
@@ -265,9 +277,29 @@ async fn page(uri: Uri, headers: axum::http::HeaderMap) -> Response {
         .unwrap_or_default()
         .to_ascii_lowercase();
     let path = uri.path();
+    let Some(p) = current.find_host(path, &host) else {
+        if committed.find_host(path, &host).is_some() {
+            let status = if visitor.is_some() {
+                StatusCode::FORBIDDEN
+            } else {
+                StatusCode::UNAUTHORIZED
+            };
+            return visitors::screen(&s, visitor.as_ref(), status);
+        }
+        return (StatusCode::NOT_FOUND, "Страница не найдена").into_response();
+    };
     let cache_key = format!("{}:{host}{path}", packages::generation());
+    let mut response = deliver(&current, p, cache_key, visitor.is_none()).await;
+    response.headers_mut().insert(
+        "cache-control",
+        axum::http::HeaderValue::from_static("private, no-store"),
+    );
+    response
+}
+
+async fn deliver(current: &Site, p: &site::Page, cache_key: String, shared: bool) -> Response {
     let now = site::now();
-    {
+    if shared {
         let mut cache = CACHE.lock().unwrap();
         if cache.version != current.version || cache.expires <= now {
             *cache = Cache {
@@ -280,9 +312,6 @@ async fn page(uri: Uri, headers: axum::http::HeaderMap) -> Response {
             return Html(html.clone()).into_response();
         }
     }
-    let Some(p) = current.find_host(path, &host) else {
-        return (StatusCode::NOT_FOUND, "Страница не найдена").into_response();
-    };
     match current.output(p, false).await {
         Ok(site::Output::Redirect(dest)) => (
             StatusCode::FOUND,
@@ -296,7 +325,7 @@ async fn page(uri: Uri, headers: axum::http::HeaderMap) -> Response {
             body: html,
             cacheable,
         }) => {
-            if !cacheable {
+            if !shared || !cacheable {
                 return ([("cache-control", "no-store")], Html(html)).into_response();
             }
             let mut cache = CACHE.lock().unwrap();
@@ -323,6 +352,7 @@ fn web(r: &mut Router) {
     r.post("/admin/resources", save_resources);
     r.post("/admin/preview", preview);
     manager::routes(r);
+    visitors::routes(r);
     r.post("/admin/packages", packages::manage);
     r.post("/admin/files", files::manage);
     r.get("/files/{*path}", files::serve);

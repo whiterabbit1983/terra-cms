@@ -1,0 +1,317 @@
+// Manager roles and public visitor memberships are deliberately independent.
+function groupNames(input) {
+  return [
+    ...new Set(
+      input
+        .split(",")
+        .map((g) => g.trim())
+        .filter(Boolean),
+    ),
+  ];
+}
+
+function pageAudience(page, anchor) {
+  const groups = page.audience || [];
+  const ancestors = [];
+  let parent = site.pages.find((p) => p.id === page.parent);
+  const seen = new Set();
+  while (parent && !seen.has(parent.id)) {
+    seen.add(parent.id);
+    if (parent.audience?.length)
+      ancestors.push(parent.title + ": " + parent.audience.join(" / "));
+    parent = site.pages.find((p) => p.id === parent.parent);
+  }
+  if (role !== "admin" && !ancestors.length && !groups.length) return;
+  const block = document.createElement("section");
+  block.className = "audience";
+  anchor.before(block);
+  const hint = document.createElement("small");
+  hint.textContent = ancestors.length
+    ? "Унаследованные ограничения: " + ancestors.reverse().join(" → ")
+    : "Нет ограничений родителей";
+  if (role === "admin") {
+    block.innerHTML =
+      '<div class="row"><label>Доступ посетителей<select id="accessMode"><option value="inherit">Как у родителя</option><option value="members">Только вошедшие</option><option value="groups">Указанные группы</option></select></label><label>Группы через запятую<input id="audience" placeholder="Клиенты, Партнёры"></label></div>';
+    const mode = $("#accessMode"),
+      input = $("#audience");
+    mode.value = groups.includes("*")
+      ? "members"
+      : groups.length
+        ? "groups"
+        : "inherit";
+    input.value = groups.filter((g) => g !== "*").join(", ");
+    input.parentElement.hidden = mode.value !== "groups";
+    mode.onchange = input.oninput = () => {
+      input.parentElement.hidden = mode.value !== "groups";
+      const names = groupNames(input.value);
+      // An incomplete restriction must fail validation rather than publish to everyone.
+      page.audience =
+        mode.value === "members"
+          ? ["*"]
+          : mode.value === "groups"
+            ? names.length
+              ? names
+              : [""]
+            : [];
+      changed();
+    };
+    const note = document.createElement("small");
+    note.textContent =
+      "Ограничение действует на всю ветку. Файлы и изображения по прямым адресам остаются публичными.";
+    block.append(note, document.createElement("br"));
+  } else {
+    block.append(
+      "Доступ посетителей: " + (groups.join(", ") || "по родителю"),
+      document.createElement("br"),
+    );
+  }
+  block.append(hint);
+}
+
+async function visitorTools(reload) {
+  const request = async (action, args = {}) =>
+    JSON.parse(await api("visitors", { action, ...args }));
+  row(
+    "Посетители входят через /account. У них нет доступа к панели. Изменения применяются сразу.",
+  );
+  list.insertAdjacentHTML(
+    "beforeend",
+    '<div id="invite" class="row"><input id="visitorName" placeholder="Имя для входа" autocomplete="off"><input id="visitorGroups" placeholder="Группы через запятую"></div>',
+  );
+  const invite = $("#invite");
+  button(invite, "Создать", async () => {
+    const name = $("#visitorName").value.trim();
+    const groups = groupNames($("#visitorGroups").value);
+    const v = await request("create", { name, groups });
+    await reload();
+    const key = document.createElement("input");
+    key.readOnly = true;
+    key.value = v.key;
+    key.id = "visitorKey";
+    const line = row(
+      "Пароль для " +
+        name +
+        " · скопируйте сейчас, он не будет показан повторно",
+    );
+    line.append(key);
+    list.prepend(line);
+    key.select();
+  });
+  for (const visitor of await request("list")) {
+    const r = row(visitor.name);
+    const groups = document.createElement("input");
+    groups.placeholder = "Без групп";
+    groups.value = visitor.groups.join(", ");
+    r.append(groups);
+    button(r, "Изменить группы", async () => {
+      await request("assign", {
+        name: visitor.name,
+        groups: groupNames(groups.value),
+      });
+      await reload();
+    });
+    button(r, "Отозвать доступ", async () => {
+      if (confirm("Удалить учётную запись " + visitor.name + "?")) {
+        await request("revoke", { name: visitor.name });
+        await reload();
+      }
+    });
+  }
+}
+
+const formControls = {
+  published: "Публикация",
+  menu: "Отображение в меню",
+  slug: "Псевдоним",
+  parent: "Родитель",
+  template: "Шаблон",
+  lang: "Язык",
+  resource: "Тип и источник",
+  schedule: "Расписание",
+  custom: "Произвольные поля",
+};
+function formFor(page) {
+  return site.forms?.[role + ":" + page.template] || site.forms?.[role];
+}
+function newPageDefaults(page, copy = false) {
+  const form = formFor(page);
+  if (!form) return;
+  const locks = form.hidden || [];
+  if (!copy) {
+    page.content = form.content || "";
+    page.fields = { ...form.defaults };
+    page.menu = !!form.menu;
+  } else {
+    if (locks.includes("menu")) page.menu = !!form.menu;
+    if (locks.includes("schedule")) page.start = page.end = 0;
+    if (locks.includes("lang")) page.lang = "";
+    if (locks.includes("resource")) page.resource = { type: "document" };
+    for (const k of Object.keys(page.fields)) {
+      if (locks.includes("custom") && !Object.hasOwn(site.variables, k))
+        delete page.fields[k];
+      if (locks.includes("tv:" + k)) delete page.fields[k];
+    }
+    for (const [k, v] of Object.entries(form.defaults || {}))
+      if (locks.includes("tv:" + k)) page.fields[k] = v;
+  }
+}
+
+function switchTemplate(page, next) {
+  const before = formFor(page);
+  page.template = next;
+  // Existing content must never be replaced with a creation default.
+  if (baseline.pages.some((p) => p.id === page.id)) return;
+  const after = formFor(page);
+  if (before === after) return;
+  if (page.content === (before?.content || ""))
+    page.content = after?.content || "";
+  if (page.menu === !!before?.menu) page.menu = !!after?.menu;
+  for (const [k, v] of Object.entries(before?.defaults || {})) {
+    if (page.fields[k] === v) delete page.fields[k];
+  }
+  for (const [k, v] of Object.entries(after?.defaults || {})) {
+    if (!Object.hasOwn(page.fields, k)) page.fields[k] = v;
+  }
+  newPageDefaults(page, true);
+  if (after?.hidden?.includes("published")) page.published = false;
+}
+function applyForm(p) {
+  const initial = baseline.pages.find((original) => original.id === p.id);
+  const oldForm = initial && formFor(initial);
+  const form = formFor(p) || {};
+  if (!oldForm && !formFor(p)) return;
+  for (const [k, id] of [
+    ["title", "name"],
+    ["content", "content"],
+  ]) {
+    if (form.labels?.[k])
+      $("#" + id).parentElement.firstChild.textContent = form.labels[k];
+  }
+  const hidden = [
+    ...new Set([...(form.hidden || []), ...(oldForm?.hidden || [])]),
+  ];
+  for (const k of hidden) {
+    if (k === "resource") $("#resourceKind").closest(".row").hidden = true;
+    else if (k === "schedule") {
+      for (const el of document.querySelectorAll(
+        '#editor input[type="datetime-local"]',
+      ))
+        el.parentElement.hidden = true;
+    } else if (k === "custom") $("#field").hidden = true;
+    else if (Object.hasOwn(formControls, k)) {
+      const el = $("#" + k);
+      if (el) el.parentElement.hidden = true;
+    }
+  }
+  for (const field of document.querySelectorAll("#fields .field")) {
+    const k = field.children[0].value;
+    field.hidden =
+      hidden.includes("tv:" + k) ||
+      (hidden.includes("custom") && !Object.hasOwn(site.variables, k));
+    if (form.required?.includes(k)) {
+      field.children[0].value = k + " *";
+      field.children[1].setAttribute("aria-required", "true");
+      field.title = "Обязательно для публикации";
+    }
+  }
+}
+
+function formTools() {
+  site.forms ??= {};
+  list.innerHTML = `<p>Для какой команды настроить редактор? Форма конкретного шаблона заменяет общую. Скрытые поля нельзя изменить при сохранении.</p>
+ <div class="row"><label>Роль<select id="profileRole"></select></label>
+ <label>Шаблон<select id="profileTemplate"><option value="">Все шаблоны</option></select></label></div>
+ <div class="row"><label>Подпись заголовка<input id="titleLabel" placeholder="Заголовок" maxlength="80"></label><label>Подпись текста<input id="contentLabel" placeholder="Содержимое" maxlength="80"></label></div>
+ <label>Начальный текст новых страниц<textarea id="initialContent"></textarea></label>
+ <label><input id="initialMenu" type="checkbox"> Новые страницы показывать в меню</label>
+ <h3>Скрыть и заблокировать</h3><div id="hiddenFields"></div>
+ <h3>Дополнительные поля</h3><div id="tvRules"></div><div class="row" id="profileActions"></div><small id="profileNote"></small>`;
+  const roles = $("#profileRole"),
+    templates = $("#profileTemplate");
+  roles.add(new Option("Редактор", "editor"));
+  for (const [name, policy] of Object.entries(site.policies || {}))
+    if (policy.grants.includes("edit")) roles.add(new Option(name, name));
+  for (const template of Object.keys(site.templates))
+    templates.add(new Option(template, template));
+  const ref = () =>
+    roles.value + (templates.value ? ":" + templates.value : "");
+  const locks = {};
+  for (const [key, text] of Object.entries(formControls)) {
+    const label = document.createElement("label"),
+      box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = key;
+    label.append(box, text);
+    $("#hiddenFields").append(label);
+    locks[key] = box;
+  }
+  let tvRules = [];
+  function loadForm() {
+    const form = site.forms[ref()] || {};
+    $("#titleLabel").value = form.labels?.title || "";
+    $("#contentLabel").value = form.labels?.content || "";
+    $("#initialContent").value = form.content || "";
+    $("#initialMenu").checked = !!form.menu;
+    for (const [name, box] of Object.entries(locks))
+      box.checked = !!form.hidden?.includes(name);
+    $("#tvRules").replaceChildren();
+    tvRules = [];
+    for (const [name, tv] of Object.entries(site.variables || {})) {
+      if (templates.value && tv.template && tv.template !== templates.value)
+        continue;
+      const line = document.createElement("div");
+      line.className = "row";
+      line.innerHTML =
+        '<b></b><input placeholder="По умолчанию"><label><input type="checkbox"> Скрыть</label><label><input type="checkbox"> Обязательно</label>';
+      line.querySelector("b").textContent = name;
+      const [value, hidden, required] = line.querySelectorAll("input");
+      value.value = form.defaults?.[name] || "";
+      hidden.checked = !!form.hidden?.includes("tv:" + name);
+      required.checked = !!form.required?.includes(name);
+      hidden.onchange = () => {
+        if (hidden.checked) required.checked = false;
+      };
+      required.onchange = () => {
+        if (required.checked) hidden.checked = false;
+      };
+      tvRules.push({ name, value, hidden, required });
+      $("#tvRules").append(line);
+    }
+    if (!tvRules.length)
+      $("#tvRules").textContent = "Нет полей TV для выбранного шаблона.";
+    $("#profileNote").textContent = site.forms[ref()]
+      ? "Открыта существующая форма"
+      : "Отдельная форма не задана";
+  }
+  roles.onchange = templates.onchange = loadForm;
+  loadForm();
+  button($("#profileActions"), "Применить", () => {
+    const form = {
+      labels: {
+        title: $("#titleLabel").value.trim(),
+        content: $("#contentLabel").value.trim(),
+      },
+      menu: $("#initialMenu").checked,
+      content: $("#initialContent").value,
+      hidden: Object.keys(locks).filter((k) => locks[k].checked),
+      defaults: {},
+      required: [],
+    };
+    for (const { name, value, hidden, required } of tvRules) {
+      if (value.value) form.defaults[name] = value.value;
+      if (hidden.checked) form.hidden.push("tv:" + name);
+      if (required.checked) form.required.push(name);
+    }
+    site.forms[ref()] = form;
+    changed();
+    $("#profileNote").textContent =
+      "Применено в редакторе. Нажмите «Сохранить всё».";
+  });
+  button($("#profileActions"), "Сбросить", () => {
+    delete site.forms[ref()];
+    changed();
+    loadForm();
+    $("#profileNote").textContent =
+      "Для завершения сброса нажмите «Сохранить всё».";
+  });
+}

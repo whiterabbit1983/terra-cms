@@ -1,3 +1,4 @@
+pub mod customize;
 pub mod resources;
 use crate::render;
 use pulldown_cmark::{Parser, html};
@@ -56,6 +57,8 @@ pub struct Site {
     policies: BTreeMap<String, Policy>,
     #[serde(default)]
     categories: Fields,
+    #[serde(default)]
+    forms: BTreeMap<String, customize::Form>,
 }
 
 #[derive(Deserialize, Serialize, Default, PartialEq, Clone)]
@@ -93,6 +96,8 @@ pub struct Page {
     #[serde(default)]
     domain: String,
     #[serde(default)]
+    audience: Vec<String>,
+    #[serde(default)]
     start: u64,
     #[serde(default)]
     end: u64,
@@ -122,6 +127,7 @@ impl Site {
             && self.groups == other.groups
             && self.policies == other.policies
             && self.categories == other.categories
+            && self.forms == other.forms
     }
 
     pub fn has_role(&self, name: &str) -> bool {
@@ -233,7 +239,7 @@ impl Site {
                 .get(role)
                 .is_some_and(|policy| s.in_group(p, policy))
         };
-        if !self.same_elements(next) || !grant("edit") {
+        if !self.same_elements(next) || !grant("edit") || !self.preserves_boundaries(next) {
             return false;
         }
         let mut previous = Vec::new();
@@ -454,6 +460,7 @@ impl Site {
         {
             return Err("Нужна главная страница. Лимит: 500 страниц.");
         }
+        self.validate_customization()?;
         let name_ok = |s: &String| {
             !s.is_empty()
                 && s.bytes()
@@ -565,10 +572,12 @@ impl Site {
             }
             if p.id != 1
                 && (!name_ok(&p.slug)
-                    || (p.parent == 1 && matches!(p.slug.as_str(), "admin" | "media" | "files")))
+                    || (self.pages.iter().any(|parent| {
+                        parent.id == p.parent && (parent.id == 1 || !parent.domain.is_empty())
+                    }) && matches!(p.slug.as_str(), "admin" | "media" | "files" | "account")))
             {
                 return Err(
-                    "Некорректный адрес. Используйте латиницу, цифры, дефис и подчёркивание. /admin и /media зарезервированы.",
+                    "Некорректный адрес. Используйте латиницу, цифры, дефис и подчёркивание. /admin, /media, /files и /account зарезервированы.",
                 );
             }
             if !p.fields.keys().all(name_ok)

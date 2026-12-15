@@ -10,6 +10,7 @@ Tags are expanded in templates and chunks. Values are not reinterpreted as templ
 | `[[*content]]` | Sanitized formatted body |
 | `[[++site_name]]` | Site setting |
 | `[[~2]]` | Address of a published resource |
+| `[[Account]]` | Link to visitor sign-in and sign-out at /account |
 | `[[Menu]]`, `[[Languages]]` | Links in the current context or translation group |
 | `[[$Header]]` | Reusable chunk, up to 12 nesting levels |
 | `[[@Stamp]]` | Installed extension snippet |
