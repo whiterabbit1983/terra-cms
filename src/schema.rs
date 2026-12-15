@@ -23,6 +23,10 @@ const STEPS: &[(&str, &str)] = &[
         "editorial",
         "CREATE TABLE IF NOT EXISTS editorial(page BIGINT PRIMARY KEY,data TEXT NOT NULL)",
     ),
+    (
+        "editorial-dates",
+        "CREATE TABLE IF NOT EXISTS editorial_dates(page BIGINT PRIMARY KEY,due BIGINT NOT NULL,failed BIGINT NOT NULL)",
+    ),
 ];
 
 pub async fn migrate(pool: &AnyPool, sqlite: bool, mode: &str) -> Result<Vec<&'static str>> {

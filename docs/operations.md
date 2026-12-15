@@ -508,6 +508,10 @@ Publishers can assign an existing manager with edit access by name or clear the 
 
 Open **Календарь публикаций** in the full workspace. Calendar reads use saved publication flags and timestamp boundaries, in the browser’s local time zone. The calendar command accepts Unix seconds from (inclusive) and until (exclusive), up to 32 days. Results include editable resources only; actual visibility also depends on ancestors, domain and visitor rights.
 
+## Scheduled editorial publication
+
+Only root can schedule an approved working copy (due: Unix timestamp within 366 days) or cancel it. The writer checks for due work in the maintenance loop, including after downtime. Schedule freezes transitions. Published flag, deletion, page fingerprint, admin publish policy and normal commit validation are checked at execution. Blocked attempts remain for inspection and cancellation after the document is accessible again. Audit attributes execution to system.editorial. Isolate restored databases: overdue tasks can run at startup.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

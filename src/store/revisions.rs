@@ -136,6 +136,10 @@ impl Store {
         }
         // A tombstone separates a future reuse of an ID from its previous lifetime.
         for id in previous.keys() {
+            query("DELETE FROM editorial_dates WHERE page=$1")
+                .bind(i64::from(*id))
+                .execute(&mut **tx)
+                .await?;
             query("DELETE FROM editorial WHERE page=$1")
                 .bind(i64::from(*id))
                 .execute(&mut **tx)
@@ -215,6 +219,10 @@ impl Store {
         let now = Self::timestamp(&mut tx).await?;
         Self::write(&mut tx, Some(before), site, author, &now).await?;
         if let Some(id) = draft {
+            query("DELETE FROM editorial_dates WHERE page=$1")
+                .bind(i64::from(id))
+                .execute(&mut *tx)
+                .await?;
             if query("DELETE FROM editorial WHERE page=$1")
                 .bind(i64::from(id))
                 .execute(&mut *tx)

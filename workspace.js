@@ -653,7 +653,9 @@ async function editorialCalendar(date = new Date()) {
     const entry = row(
       date.toLocaleTimeString() +
         " · " +
-        { start: "Начало", end: "Окончание" }[kind] +
+        { start: "Начало", end: "Окончание", revision: "Рабочая версия" }[
+          kind
+        ] +
         " · #" +
         id +
         " " +
@@ -666,7 +668,8 @@ async function editorialCalendar(date = new Date()) {
 async function editorial(id) {
   const call = async (action, options = {}) =>
     JSON.parse(await api("editorial", { action, page: id, ...options }));
-  const { draft, live, stale, publisher, actor, allowed } = await call("read");
+  const { draft, live, stale, publisher, actor, allowed, date } =
+    await call("read");
   const token = draft?.token || "";
   workspacePanel("Рабочая версия · #" + id);
   row(
@@ -742,7 +745,35 @@ async function editorial(id) {
         if (action === "publish") location.reload();
         else await editorial(id);
       });
-    if (!stale) {
+    if (date) {
+      row(
+        (date[1] ? "Публикация заблокирована · " : "Назначено · ") +
+          new Date(date[0] * 1000).toLocaleString(),
+      );
+      if (actor === "root")
+        button(controls, "Снять задание", () => annotate("cancel", {}));
+    } else if (!stale) {
+      if (
+        actor === "root" &&
+        draft.state === "approved" &&
+        allowed.includes("publish")
+      ) {
+        const when = document.createElement("input");
+        when.type = "datetime-local";
+        when.setAttribute("aria-label", "Дата публикации");
+        list.append(when);
+        button(list, "Запланировать публикацию", async () => {
+          const due = new Date(when.value).getTime() / 1000;
+          if (!due || due <= Date.now() / 1000)
+            throw Error("Укажите будущую дату");
+          if (
+            confirm(
+              "Заменить текст " + new Date(due * 1000).toLocaleString() + "?",
+            )
+          )
+            await annotate("schedule", { due });
+        });
+      }
       if (draft.state === "draft") transition("На проверку", "submit");
       else transition("На доработку", "return");
       if (publisher && draft.state === "review" && actor !== draft.author)
@@ -763,7 +794,7 @@ async function editorial(id) {
       });
       await editorial(id);
     });
-  if (draft && allowed.includes("discard"))
+  if (draft && !date && allowed.includes("discard"))
     button(controls, "Удалить черновик", async () => {
       if (confirm("Удалить общую рабочую версию?")) {
         await call("discard", { token });

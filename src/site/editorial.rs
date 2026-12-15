@@ -31,6 +31,8 @@ pub struct Request {
     #[serde(default)]
     until: u64,
     #[serde(default)]
+    due: u64,
+    #[serde(default)]
     assignee: String,
 }
 
@@ -132,6 +134,18 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
                 }
             }
         }
+        let dates = sqlx::query_as::<_, (i64, i64)>(
+            "SELECT page,due FROM editorial_dates WHERE failed=0 AND due>=$1 AND due<$2",
+        )
+        .bind(req.from as i64)
+        .bind(req.until as i64)
+        .fetch_all(&db().0)
+        .await?;
+        for (page, due) in dates {
+            if site.can_draft(&u.role, page as u32) {
+                events.push((due as u64, page as u32, "revision"))
+            }
+        }
         events.sort_unstable();
         return Ok(([("cache-control", "no-store")], Json(events)).into_response());
     }
@@ -148,8 +162,13 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
     let publisher = u.admin()
         || ((u.role == "editor" || site.policy(&u.role, "publish"))
             && !site.denied(&u.role, p, "publish"));
+    let date =
+        sqlx::query_as::<_, (i64, i64)>("SELECT due,failed FROM editorial_dates WHERE page=$1")
+            .bind(i64::from(id))
+            .fetch_optional(&db().0)
+            .await?;
     if req.action == "read" {
-        return Ok(([("cache-control","no-store")],Json(json!({"allowed":ACTIONS.into_iter().filter(|a|allowed(a,&u.role)).collect::<Vec<_>>(),"publisher":publisher,"actor":u.name,"draft":draft,"live":{"base":base,"title":p.title,"content":p.content},"stale":stale}))).into_response());
+        return Ok(([("cache-control","no-store")],Json(json!({"date":date,"allowed":ACTIONS.into_iter().filter(|a|allowed(a,&u.role)).collect::<Vec<_>>(),"publisher":publisher,"actor":u.name,"draft":draft,"live":{"base":base,"title":p.title,"content":p.content},"stale":stale}))).into_response());
     }
     if !allowed(&req.action, &u.role) {
         return Ok(Code::FORBIDDEN.into_response());
@@ -157,7 +176,33 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
     if draft.as_ref().map_or("", |d| &d.token) != req.token {
         return Ok(Code::CONFLICT.into_response());
     }
+    if date.is_some() && !matches!(req.action.as_str(), "cancel" | "note" | "assign") {
+        return Ok(Code::CONFLICT.into_response());
+    }
     let next = match req.action.as_str() {
+        "schedule" | "cancel" => {
+            if !u.admin() || u.name != "root" {
+                return Ok(Code::FORBIDDEN.into_response());
+            }
+            let Some(work) = draft else {
+                return Ok(Code::CONFLICT.into_response());
+            };
+            if req.action == "schedule" {
+                if !allowed("publish", "admin") {
+                    return Ok(Code::FORBIDDEN.into_response());
+                }
+                if stale
+                    || work.state != Stage::Approved
+                    || req.due <= now()
+                    || req.due > now() + 366 * 86400
+                {
+                    return Ok(Code::CONFLICT.into_response());
+                }
+            } else if date.is_none() {
+                return Ok(Code::CONFLICT.into_response());
+            }
+            Some(work)
+        }
         "discard" if draft.is_some() => None,
         "assign" | "note" => {
             let Some(mut work) = draft else {
@@ -265,6 +310,18 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
         _ => return Ok(Code::BAD_REQUEST.into_response()),
     };
     let mut tx = db().0.begin().await?;
+    if req.action == "schedule" {
+        query("INSERT INTO editorial_dates(page,due,failed) VALUES($1,$2,0)")
+            .bind(i64::from(id))
+            .bind(req.due as i64)
+            .execute(&mut *tx)
+            .await?;
+    } else if req.action == "cancel" {
+        query("DELETE FROM editorial_dates WHERE page=$1")
+            .bind(i64::from(id))
+            .execute(&mut *tx)
+            .await?;
+    }
     if let Some(mut work) = next {
         work.token = format!("{:032x}", rand::random::<u128>());
         query("INSERT INTO editorial(page,data) VALUES($1,$2) ON CONFLICT(page) DO UPDATE SET data=excluded.data").bind(i64::from(id)).bind(serde_json::to_string(&work).unwrap()).execute(&mut *tx).await?;
@@ -284,6 +341,70 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
     .await?;
     tx.commit().await?;
     Ok(Json(true).into_response())
+}
+
+pub async fn tick() -> sqlx::Result<()> {
+    let due = now() as i64;
+    let Some(id) = query_scalar::<_, i64>(
+        "SELECT page FROM editorial_dates WHERE failed=0 AND due<=$1 ORDER BY due,page LIMIT 1",
+    )
+    .bind(due)
+    .fetch_optional(&db().0)
+    .await?
+    else {
+        return Ok(());
+    };
+    let _guard = crate::SAVE.lock().await;
+    if query_scalar::<_, i64>(
+        "SELECT page FROM editorial_dates WHERE page=$1 AND failed=0 AND due<=$2",
+    )
+    .bind(id)
+    .bind(due)
+    .fetch_optional(&db().0)
+    .await?
+    .is_none()
+    {
+        return Ok(());
+    }
+    let site = crate::site();
+    let page = id as u32;
+    if let Some(work) = load(page).await?
+        && work.state == Stage::Approved
+        && allowed("publish", "admin")
+        && site
+            .by_id(page)
+            .is_some_and(|p| p.published && !p.deleted && work.base == fingerprint(p))
+    {
+        let mut next = site.as_ref().clone();
+        let p = next.pages.iter_mut().find(|p| p.id == page).unwrap();
+        p.title = work.title;
+        p.content = work.content;
+        let actor = crate::User {
+            name: "system.editorial".into(),
+            role: "admin".into(),
+        };
+        if crate::commit_with_draft(&actor, &site, next, false, Some(page))
+            .await
+            .status()
+            .is_success()
+        {
+            return Ok(());
+        }
+    }
+    let mut tx = db().0.begin().await?;
+    query("UPDATE editorial_dates SET failed=1 WHERE page=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    crate::audit::record(
+        &mut tx,
+        "system.editorial",
+        "editorial.blocked",
+        &id.to_string(),
+        site.version,
+    )
+    .await?;
+    tx.commit().await
 }
 
 pub async fn manage(s: Session, Json(req): Json<Request>) -> Response {

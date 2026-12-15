@@ -107,6 +107,35 @@ with tempfile.TemporaryDirectory() as work:
         assert "Private marker" in requests.get(base + "/about", timeout=10).text
         import time
 
+        def prepare(content):
+            call(
+                "save",
+                client=editor,
+                base=call("read")["live"]["base"],
+                title="Prepared",
+                content=content,
+            )
+            call("submit", client=editor, token=token())
+            call("approve", token=token())
+
+        prepare("Queued marker")
+        later = int(time.time()) + 500
+        call("schedule", 403, editor, token=token(), due=later)
+        call("schedule", token=token(), due=later)
+        call("publish", 409, token=token())
+        call("cancel", token=token())
+        call("schedule", token=token(), due=int(time.time()) + 2)
+        assert "Private marker" in requests.get(base + "/about", timeout=10).text
+    with serve(folder, extra=rules) as base:
+        owner = login(password)
+        editor = login(editor_key)
+        for _ in range(50):
+            if not call("read")["draft"]:
+                break
+            time.sleep(0.2)
+        assert "Queued marker" in requests.get(base + "/about", timeout=10).text
+        prepare("Must not overwrite")
+        call("schedule", token=token(), due=int(time.time()) + 2)
         now = int(time.time())
         pages = base + "/admin/v1/pages"
         item = owner.get(pages + "/2", timeout=10).json()
@@ -114,6 +143,13 @@ with tempfile.TemporaryDirectory() as work:
         owner.post(
             pages, json=dict(action="save", **item), timeout=10
         ).raise_for_status()
+        for _ in range(50):
+            if call("read")["date"][1]:
+                break
+            time.sleep(0.2)
+        assert call("read")["date"][1] == 1
+        call("cancel", token=token())
+        call("discard", token=token())
         assert call(
             "calendar", client=editor, **{"from": now, "until": now + 2000}
         ) == [[now + 1000, 2, "start"]]

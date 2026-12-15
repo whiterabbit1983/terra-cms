@@ -233,6 +233,9 @@ async fn rebuild_crop() -> Result<bool> {
 
 pub async fn worker() {
     loop {
+        if crate::site::editorial::tick().await.is_err() {
+            eprintln!("Editorial schedule unavailable")
+        }
         match tick().await {
             Ok(true) => continue,
             Ok(false) => {}
