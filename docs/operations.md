@@ -488,6 +488,10 @@ After setup, stop all nodes and verify an offline backup. From the installation 
 
 Build with `cargo build --release --locked`, then run `python3 tests/operations.py`. See [the rehearsal](review-120.md) for what is checked, isolation requirements and limitations.
 
+## Shared working copies
+
+Open **Рабочая версия** on a published document. Its separate form starts from committed text, not unsaved workspace changes. POST /admin/editorial read, save and discard use page ID, a page fingerprint (base) for saves and a rotating draft token. All scoped editors share one copy. These are not private autosaves. A changed document blocks replacement until discard. Unpublished or trashed documents hide the copy; purge deletes it. Saving a draft does not advance the public revision.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

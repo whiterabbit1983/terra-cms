@@ -1036,6 +1036,15 @@ function pageTools(p) {
   resourceRow.innerHTML =
     '<label>Тип ресурса<select id="resourceKind"><option value="document">Документ</option><option value="weblink">Ссылка</option><option value="symlink">Зеркало</option><option value="static">Из файла</option></select></label>';
   label.before(resourceRow);
+  if (
+    kind === "document" &&
+    p.published &&
+    !p.deleted &&
+    !p.restricted &&
+    role !== "viewer"
+  )
+    button(resourceRow, "Рабочая версия", () => editorial(p.id)).id =
+      "editorial";
   button(resourceRow, "Дочерние страницы", () => childrenTable(p)).id =
     "openChildren";
   if (role === "admin" && kind === "document")

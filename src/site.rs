@@ -1,6 +1,7 @@
 mod audit;
 mod categories;
 pub mod customize;
+pub mod editorial;
 pub mod elements;
 pub mod management;
 pub mod resources;

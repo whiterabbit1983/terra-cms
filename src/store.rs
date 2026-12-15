@@ -240,6 +240,7 @@ mod tests {
         query("CREATE TABLE revisions(version BIGINT PRIMARY KEY, created TEXT,author TEXT,data TEXT)").execute(&db.0).await.unwrap();
         crate::drafts::init(&db.0).await.unwrap();
         crate::comments::init(&db.0).await.unwrap();
+        crate::schema::migrate(&db.0, true, "apply").await.unwrap();
         crate::audit::init(&db.0, true).await.unwrap();
         let mut old: Site = serde_json::from_str(include_str!("../demo.json")).unwrap();
         for v in [10_i64, 11] {

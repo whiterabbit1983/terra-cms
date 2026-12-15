@@ -609,6 +609,53 @@ function workspacePanel(title) {
   $("#panel h2").textContent = title;
   panel.showModal();
 }
+async function editorial(id) {
+  const call = async (action, options = {}) =>
+    JSON.parse(await api("editorial", { action, page: id, ...options }));
+  const { draft, live, stale } = await call("read");
+  const token = draft?.token || "";
+  workspacePanel("Рабочая версия · #" + id);
+  row(
+    "Общий черновик редакторов. Сохранение не меняет сайт. Здесь только заголовок и текст.",
+  );
+  if (draft)
+    row(
+      "Автор: " +
+        draft.author +
+        " · " +
+        new Date(draft.ts * 1000).toLocaleString(),
+    );
+  if (stale)
+    row(
+      "Документ изменён. Скопируйте нужный текст перед удалением устаревшей версии.",
+    );
+  const title = document.createElement("input"),
+    content = document.createElement("textarea");
+  title.value = (draft || live).title;
+  content.value = (draft || live).content;
+  title.setAttribute("aria-label", "Рабочий заголовок");
+  content.setAttribute("aria-label", "Рабочий текст");
+  content.rows = 14;
+  list.append(title, content);
+  const controls = row("");
+  if (!stale)
+    button(controls, "Сохранить черновик", async () => {
+      await call("save", {
+        token,
+        base: live.base,
+        title: title.value,
+        content: content.value,
+      });
+      await editorial(id);
+    });
+  if (draft)
+    button(controls, "Удалить черновик", async () => {
+      if (confirm("Удалить общую рабочую версию?")) {
+        await call("discard", { token });
+        panel.close();
+      }
+    });
+}
 function searchSite() {
   workspacePanel("Поиск по сайту");
   list.innerHTML =

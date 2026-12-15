@@ -1,0 +1,81 @@
+"""Staged document changes on a separate temporary site."""
+
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import requests
+from replica import ROOT, serve
+
+
+def login(password):
+    client = requests.Session()
+    api = base + "/admin/v1"
+
+    def csrf():
+        client.headers["X-CSRF-TOKEN"] = client.get(
+            api + "/session", timeout=10
+        ).json()["csrf"]
+
+    csrf()
+    client.post(
+        api + "/login", json={"password": password}, timeout=10
+    ).raise_for_status()
+    csrf()
+    return client
+
+
+def call(action, status=200, client=None, page=2, **args):
+    response = (client or owner).post(
+        base + "/admin/editorial",
+        json=dict(action=action, page=page, **args),
+        timeout=10,
+    )
+    assert response.status_code == status, (response.status_code, response.text)
+    if status == 200:
+        return response.json()
+
+
+def create(name, role):
+    r = owner.post(
+        base + "/admin/action",
+        json=dict(action="create", name=name, role=role),
+        timeout=10,
+    )
+    return r.json()["key"]
+
+
+with tempfile.TemporaryDirectory() as work:
+    folder = Path(work)
+    for name in ("setup.sh", "demo.json"):
+        shutil.copy(ROOT / name, folder)
+    subprocess.run(["sh", "setup.sh"], cwd=work, check=True)
+    password = (folder / "storage/admin.key").read_text().strip()
+    with serve(folder) as base:
+        owner = login(password)
+        editor_key = create("author", "editor")
+        editor = login(editor_key)
+        viewer = login(create("reader", "viewer"))
+        call("read", 403, viewer)
+        call("read", 404, page=99999)
+        before = requests.get(base + "/about", timeout=10).text
+        state = call("read", client=editor)
+        assert not state["draft"]
+        data = dict(
+            base=state["live"]["base"], title="Working", content="Private marker"
+        )
+        call("save", client=editor, **data)
+        call("save", 409, **data)
+        assert requests.get(base + "/about", timeout=10).text == before
+    with serve(folder) as base:
+        owner = login(password)
+        editor = login(editor_key)
+        draft = call("read")["draft"]
+        assert draft["content"] == "Private marker" and draft["author"] == "author"
+        call("discard", 409, token="old")
+        call("discard", token=draft["token"])
+        assert not call("read")["draft"]
+        call("save", client=editor, **data)
+        assert requests.get(base + "/about", timeout=10).text == before
+    print("Editorial workflow OK")

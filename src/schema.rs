@@ -19,6 +19,10 @@ const STEPS: &[(&str, &str)] = &[
         "archive-lookup",
         "CREATE INDEX IF NOT EXISTS file_history_lookup ON file_versions(reference,path,id)",
     ),
+    (
+        "editorial",
+        "CREATE TABLE IF NOT EXISTS editorial(page BIGINT PRIMARY KEY,data TEXT NOT NULL)",
+    ),
 ];
 
 pub async fn migrate(pool: &AnyPool, sqlite: bool, mode: &str) -> Result<Vec<&'static str>> {
