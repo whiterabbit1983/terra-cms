@@ -194,6 +194,34 @@ impl Renderer<'_> {
                         self.push(&pager)?;
                     }
                 }
+                "Search" => {
+                    self.calls = self.calls.checked_sub(1).ok_or("Query limit")?;
+                    let listing = self.listing.ok_or("Нет контекста поиска.")?;
+                    let q = listing.query.q.trim();
+                    self.push(&format!(r#"<form method="get" role="search"><input type="search" name="q" maxlength="128" value="{}" aria-label="Поиск"><button>Искать</button></form>"#,escape(q)))?;
+                    if !q.is_empty() {
+                        let rows = listing.search(&args, &d["links"])?;
+                        if rows.is_empty() {
+                            self.push("<p>Ничего не найдено</p>")?
+                        }
+                        for row in rows {
+                            if let Some(key) = args.get("tpl") {
+                                self.render(
+                                    d["chunks"][key].as_str().ok_or("Нет чанка результата.")?,
+                                    depth + 1,
+                                    &row,
+                                )?
+                            } else {
+                                self.push(&format!(
+                                    r#"<article><a href="{}">{}</a><p>{}</p></article>"#,
+                                    escape(&row["url"]),
+                                    escape(&row["title"]),
+                                    escape(&row["excerpt"])
+                                ))?;
+                            }
+                        }
+                    }
+                }
                 "Breadcrumbs" => {
                     if let Some(listing) = self.listing {
                         self.push(r#"<nav aria-label="Путь">"#)?;

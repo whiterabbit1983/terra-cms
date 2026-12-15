@@ -128,6 +128,19 @@ def import_check(root, folder):
     assert 'href="/routes"' in first_page and ':2<nav' in first_page and '?page=2' in first_page
     assert ':3<nav' in second_page and '?page=1' in second_page
     assert requests.get(BASE+"/routes/pines").text==first_page
+    formats["templates"]["Base"]="[[Search]]"
+    sample=formats["pages"][1]
+    sample["content"]="Уникальная фраза [[Menu]]"
+    formats["version"]=root.post(url,json=formats).json()
+    def search(query):
+        return requests.get(BASE+"/",params={"q":query}).text
+    found=search("ФРАЗА проект")
+    assert 'href="/about"' in found and "Уникальная" in found and "<nav>" not in found, found[:500]
+    assert "&quot;&gt;&lt;" in search('"><')
+    sample["audience"]=["*"]
+    formats["version"]=root.post(url,json=formats).json()
+    assert "/about" not in search("уникальная")
+    sample["audience"]=[]
     formats["contexts"]={"3":{"name":"News","isolated":True}}
     assert root.post(url,json=formats).status_code==422
     formats["pages"][2]["domain"]="section.test"

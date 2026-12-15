@@ -39,6 +39,10 @@ Plain `[[Menu]]` remains flat. With arguments Terra wraps items in nested ul/li 
 
 `[[Breadcrumbs]]` runs from the visible context root to the current page. Optionally select a chunk with `&tpl`. `[[Resources? &parent=`1` &limit=`10` &paginate=`1` &tpl=`Card`]]` adds numbered navigation. The `page` query parameter starts at 1 and is clamped to available results. All paginated lists on a page use the same parameter.
 
+## Public search
+
+`[[Search]]` renders a GET form (`q`) and escaped results. `[[Search? &tpl=`Hit` &limit=`10`]]` adds a custom result chunk. Use `[[+url]]`, `[[+title]]` and `[[+excerpt]]` for the first 200 characters. All words must match. Titles carry more weight. Up to eight terms and 128 characters; limit defaults to 20, maximum 50. Only documents in the current context participate; noindex, files, mirrors and redirects are excluded. Search scans Markdown text in memory, not rendered templates or a persistent index.
+
 ## Translation keys
 
 Use `[[%nav.home]]` for a dictionary entry. With `welcome` set to `Hello {name}`, use:

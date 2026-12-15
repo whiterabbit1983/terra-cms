@@ -7,6 +7,7 @@ use std::collections::HashMap;
 #[serde(default)]
 pub(crate) struct PublicQuery {
     page: String,
+    pub q: String,
 }
 
 #[derive(Clone, Copy)]
@@ -92,6 +93,64 @@ impl<'a> Listing<'a> {
             }
         }
         Ok(result)
+    }
+
+    pub(crate) fn search(self, args: &Params, links: &serde_json::Value) -> Result<Vec<Params>> {
+        let text = self.query.q.trim();
+        if text.is_empty() || text.chars().count() > 128 {
+            return Ok(vec![]);
+        }
+        let query = text.to_lowercase();
+        let terms: Vec<_> = query.split_whitespace().take(9).collect();
+        if terms.len() > 8 {
+            return Ok(vec![]);
+        }
+        let limit = number(args, "limit", 20, 50)?;
+        let ctx = self.site.context(self.current).id;
+        let mut results = vec![];
+        for p in &self.site.pages {
+            if p.seo.noindex
+                || !matches!(p.resource, super::Resource::Document)
+                || !links[p.id.to_string()].is_string()
+                || self.site.context(p).id != ctx
+            {
+                continue;
+            }
+            let title = p.title.to_lowercase();
+            let mut plain = String::new();
+            for event in pulldown_cmark::Parser::new(&p.content) {
+                if let pulldown_cmark::Event::Text(s) | pulldown_cmark::Event::Code(s) = event {
+                    plain.push_str(&s);
+                    plain.push(' ');
+                }
+            }
+            let body = plain.to_lowercase();
+            if !terms.iter().all(|t| title.contains(t) || body.contains(t)) {
+                continue;
+            }
+            let score = terms
+                .iter()
+                .map(|t| {
+                    (if title.contains(t) { 20 } else { 0 }) + body.matches(t).take(10).count()
+                })
+                .sum::<usize>();
+            results.push((
+                std::cmp::Reverse(score),
+                p,
+                plain.chars().take(200).collect::<String>(),
+            ));
+        }
+        results.sort_by_key(|r| r.0);
+        Ok(results
+            .into_iter()
+            .take(limit)
+            .enumerate()
+            .map(|(i, (_, p, excerpt))| {
+                let mut row = self.row(p, links[p.id.to_string()].as_str().unwrap(), i + 1);
+                row.insert("excerpt".into(), excerpt);
+                row
+            })
+            .collect())
     }
 
     pub(crate) fn trail(self, links: &serde_json::Value) -> Vec<Params> {
