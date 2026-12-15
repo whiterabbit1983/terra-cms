@@ -33,6 +33,7 @@ impl Variable {
                 name,
                 Variable {
                     binding: String::new(),
+                    output: String::new(),
                     template: String::new(),
                     kind: kind.into(),
                     options: vec![],
@@ -53,6 +54,7 @@ impl Variable {
         if self.kind == "gallery" {
             let gallery = Self {
                 binding: String::new(),
+                output: String::new(),
                 kind: "repeater".into(),
                 template: String::new(),
                 fallback: String::new(),
@@ -88,6 +90,7 @@ mod tests {
     fn repeaters_check_schema_and_values() {
         let mut tv = Variable {
             binding: String::new(),
+            output: String::new(),
             kind: "repeater".into(),
             template: String::new(),
             options: vec!["name".into(), "price:number".into()],

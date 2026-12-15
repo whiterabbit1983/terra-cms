@@ -23,6 +23,8 @@ struct Variable {
     fallback: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     binding: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    output: String,
     options: Vec<String>,
 }
 
@@ -677,6 +679,7 @@ impl Site {
         for (name, tv) in &self.variables {
             if !name_ok(name)
                 || !tv.valid_binding()
+                || !tv.valid_output()
                 || matches!(
                     name.as_str(),
                     "url" | "content" | "title" | "pagetitle" | "id" | "lang"
@@ -881,14 +884,7 @@ impl Site {
                     }
                     groups.insert(name.clone(), rows);
                 }
-                if tv.kind == "resource" {
-                    *value = value
-                        .parse::<u32>()
-                        .ok()
-                        .and_then(|id| self.pages.iter().find(|p| p.id == id))
-                        .and_then(|p| self.visible_url(p))
-                        .unwrap_or_default();
-                }
+                self.format_tv(tv, value);
             } else {
                 fields.remove(name);
             }
@@ -1027,6 +1023,7 @@ mod tests {
                 options: vec!["A".into(), "B".into()],
                 template: String::new(),
                 binding: String::new(),
+                output: String::new(),
                 fallback: String::new(),
             };
             assert!(tv.accepts(valid));
@@ -1061,6 +1058,7 @@ mod tests {
                 template: "Base".into(),
                 kind: "number".into(),
                 binding: String::new(),
+                output: String::new(),
                 fallback: "10".into(),
                 options: vec![],
             },

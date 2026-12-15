@@ -138,6 +138,10 @@ Set binding to `inherit`. A local field wins even when empty. Without one, the n
 
 Text and textarea TVs accept `title`, `slug` or `setting:KEY` as binding. Settings use the source page's branch, then global settings, then the field fallback. Missing and explicitly empty values differ. Settings are public template data, never server secrets. Substituted strings are not parsed as template code. No SQL, arbitrary file reads or expression evaluation.
 
+## TV display formats
+
+Optional `output` is applied to template data before tag modifiers, never to the saved value or validation. Dates: `dmy` or `mdy`; image: `thumbnail`; resource: `title` (visible targets only); checkbox: `yesno` (Russian labels); multiselect: `commas`; text, textarea, select and radio: `upper` or `lower`. Empty inputs remain empty. No raw HTML output.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

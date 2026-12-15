@@ -1,6 +1,21 @@
 use super::{Page, Site, Variable};
 
 impl Variable {
+    pub(super) fn valid_output(&self) -> bool {
+        match self.output.as_str() {
+            "" => true,
+            "upper" | "lower" => {
+                matches!(self.kind.as_str(), "text" | "textarea" | "select" | "radio")
+            }
+            "dmy" | "mdy" => self.kind == "date",
+            "commas" => self.kind == "multiselect",
+            "thumbnail" => self.kind == "image",
+            "title" => self.kind == "resource",
+            "yesno" => self.kind == "checkbox",
+            _ => false,
+        }
+    }
+
     pub(super) fn valid_binding(&self) -> bool {
         match self.binding.as_str() {
             "" | "inherit" => true,
@@ -20,6 +35,45 @@ impl Variable {
 }
 
 impl Site {
+    pub(super) fn format_tv(&self, tv: &Variable, value: &mut String) {
+        if value.is_empty() {
+            return;
+        }
+        if tv.kind == "resource" {
+            *value = value
+                .parse::<u32>()
+                .ok()
+                .and_then(|id| self.pages.iter().find(|p| p.id == id))
+                .and_then(|p| {
+                    self.visible_url(p).map(|url| {
+                        if tv.output == "title" {
+                            p.title.clone()
+                        } else {
+                            url
+                        }
+                    })
+                })
+                .unwrap_or_default();
+            return;
+        }
+        match tv.output.as_str() {
+            "upper" => *value = value.to_uppercase(),
+            "lower" => *value = value.to_lowercase(),
+            "dmy" | "mdy" if super::valid_date(value) => {
+                let (y, m, d) = (&value[..4], &value[5..7], &value[8..]);
+                *value = if tv.output == "dmy" {
+                    format!("{d}.{m}.{y}")
+                } else {
+                    format!("{m}/{d}/{y}")
+                };
+            }
+            "commas" => *value = value.replace('|', ", "),
+            "yesno" => *value = if value == "1" { "Да" } else { "Нет" }.to_owned(),
+            "thumbnail" => value.push_str("/thumb"),
+            _ => {}
+        }
+    }
+
     // Resolve in the source's publication view without copying values into revisions.
     pub(super) fn tv_value<'a>(
         &'a self,

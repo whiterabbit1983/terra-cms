@@ -87,8 +87,19 @@ def import_check(root, folder):
     assert banner("ignored")=="Banner:"+preview_site["pages"][1]["title"]
     bound["binding"]="slug"
     assert banner("ignored")=="Banner:about"
+    bound["output"]="upper"
+    assert banner("ignored")=="Banner:ABOUT"
+    bound["output"]="thumbnail"
+    assert root.post(BASE+"/admin/preview",json=dict(site=preview_site,id=2)).status_code==422
+    del bound["output"]
     bound["binding"]="unknown"
     assert root.post(BASE+"/admin/preview",json=dict(site=preview_site,id=2)).status_code==422
+    for kind, raw, output, formatted in [
+        ("date","2028-02-29","dmy","29.02.2028"),("image","/media/1","thumbnail","/media/1/thumb"),
+        ("checkbox","0","yesno","Нет"),("multiselect","A|B","commas","A, B"),
+        ("resource","1","title",preview_site["pages"][0]["title"])]:
+        bound.update(binding="",kind=kind,fallback=raw,output=output,options=["A","B"] if kind=="multiselect" else [])
+        assert banner(raw)=="Banner:"+formatted
     migrated = json.loads(dest.read_text())
     migrated["version"] = original["version"]
 

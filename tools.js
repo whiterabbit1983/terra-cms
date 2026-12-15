@@ -344,13 +344,32 @@ async function openTool(tool, title) {
   if (tool === "variables") {
     site.variables ??= {};
     list.innerHTML =
-      '<div class="row"><input id="tvName" placeholder="Имя TV"><select id="tvKind"><option value="text">Строка</option><option value="number">Число</option><option value="textarea">Текст</option><option value="select">Список</option><option value="image">Изображение</option><option value="resource">Страница</option><option value="checkbox">Флажок</option><option value="radio">Переключатели</option><option value="multiselect">Несколько вариантов</option><option value="color">Цвет</option><option value="date">Дата</option><option value="time">Время</option><option value="repeater">Группа строк</option><option value="gallery">Галерея</option></select><select id="tvTemplate"><option value="">Все шаблоны</option></select><select id="tvBinding" aria-label="Источник TV"><option value="">По умолчанию</option><option value="inherit">Наследовать от родителя</option><option value="title">Заголовок страницы</option><option value="slug">Псевдоним страницы</option><option value="setting">Настройка контекста</option></select><input hidden id="tvSetting" placeholder="Ключ настройки"><input id="tvDefault" placeholder="По умолчанию"><input id="tvOptions" placeholder="Варианты через |"></div>';
+      '<div class="row"><input id="tvName" placeholder="Имя TV"><select id="tvKind"><option value="text">Строка</option><option value="number">Число</option><option value="textarea">Текст</option><option value="select">Список</option><option value="image">Изображение</option><option value="resource">Страница</option><option value="checkbox">Флажок</option><option value="radio">Переключатели</option><option value="multiselect">Несколько вариантов</option><option value="color">Цвет</option><option value="date">Дата</option><option value="time">Время</option><option value="repeater">Группа строк</option><option value="gallery">Галерея</option></select><select id="tvTemplate"><option value="">Все шаблоны</option></select><select id="tvBinding" aria-label="Источник TV"><option value="">По умолчанию</option><option value="inherit">Наследовать от родителя</option><option value="title">Заголовок страницы</option><option value="slug">Псевдоним страницы</option><option value="setting">Настройка контекста</option></select><select id="tvOutput" aria-label="Формат вывода"></select><input hidden id="tvSetting" placeholder="Ключ настройки"><input id="tvDefault" placeholder="По умолчанию"><input id="tvOptions" placeholder="Варианты через |"></div>';
     row(
       "Варианты и множественные значения разделяйте |. Флажок: 1 или 0. Страница: ID. Дата: ГГГГ-ММ-ДД. Время: ЧЧ:ММ. Цвет: #RRGGBB.",
     );
     row(
       "Группа строк: в вариантах задайте столбцы, например title|price:number|photo:image. В шаблоне: [[Rows? &field=`cards` &tpl=`Card`]]. В чанке: [[+idx]] · [[+title]].",
     );
+    $("#tvKind").onchange = () => {
+      const output = $("#tvOutput"),
+        text = { upper: "Заглавные", lower: "Строчные" };
+      const options = {
+        text,
+        textarea: text,
+        select: text,
+        radio: text,
+        date: { dmy: "ДД.ММ.ГГГГ", mdy: "ММ/ДД/ГГГГ" },
+        image: { thumbnail: "Адрес миниатюры" },
+        resource: { title: "Заголовок страницы" },
+        checkbox: { yesno: "Да / Нет" },
+        multiselect: { commas: "Через запятую" },
+      };
+      output.replaceChildren(new Option("Обычный вывод", ""));
+      for (const [k, v] of Object.entries(options[$("#tvKind").value] || {}))
+        output.add(new Option(v, k));
+    };
+    $("#tvKind").onchange();
     $("#tvBinding").onchange = () => {
       $("#tvSetting").hidden = $("#tvBinding").value !== "setting";
     };
@@ -376,6 +395,7 @@ async function openTool(tool, title) {
         template: $("#tvTemplate").value,
         kind: $("#tvKind").value,
         ...(binding ? { binding } : {}),
+        ...($("#tvOutput").value ? { output: $("#tvOutput").value } : {}),
         fallback: $("#tvDefault").value,
         options:
           $("#tvKind").value === "gallery"
@@ -396,6 +416,8 @@ async function openTool(tool, title) {
       button(r, "Изменить", () => {
         $("#tvName").value = k;
         $("#tvKind").value = tv.kind;
+        $("#tvKind").onchange();
+        $("#tvOutput").value = tv.output || "";
         $("#tvTemplate").value = tv.template;
         const [binding, setting = ""] = (tv.binding || "").split(":");
         $("#tvBinding").value = binding;
