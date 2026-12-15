@@ -1,21 +1,87 @@
 // Revisions are loaded into the editor; applying one never publishes by itself.
-async function pageVersions(page, before) {
+function compareStored(page, left, right, a, b) {
+  list.replaceChildren();
+  button(list, "← Все версии", () => pageVersions(page));
+  row("Сравнение №" + a + " → №" + b + " · только чтение");
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  let count = 0;
+  for (const key of keys) {
+    if (JSON.stringify(left[key]) === JSON.stringify(right[key])) continue;
+    count++;
+    row(key);
+    for (const [n, version] of [
+      [a, left],
+      [b, right],
+    ]) {
+      const pre = document.createElement("pre"),
+        value = version[key];
+      pre.textContent =
+        "№" +
+        n +
+        " · " +
+        (value === undefined
+          ? "(отсутствует)"
+          : typeof value === "string"
+            ? value
+            : JSON.stringify(value, null, 2));
+      list.append(pre);
+    }
+  }
+  if (!count) row("Различий нет");
+}
+async function pageVersions(page, before, first = null) {
   if (!panel.open) workspacePanel("Версии страницы · #" + page.id);
   list.replaceChildren();
   const revisions = await action("page_history", { id: page.id, before });
   if (!revisions.length) row("Более ранних версий нет.");
-  if (before) button(list, "К последним версиям", () => pageVersions(page));
+  if (first !== null)
+    button(list, "Снять выбор №" + first, () => pageVersions(page, before));
+  if (before)
+    button(list, "К последним версиям", () =>
+      pageVersions(page, undefined, first),
+    );
   for (const entry of revisions) {
     const r = row(
       "№ " + entry.version + " · " + entry.author + " · " + entry.created,
     );
-    if(page.published && !page.deleted && (page.resource?.type||"document")==="document")
-      button(r,"Подготовить откат",async()=>{
-        const state=JSON.parse(await api("editorial",{action:"read",page:page.id}));
-        if(state.draft)throw Error("У документа уже есть рабочая версия");
-        if(!confirm("Скопировать заголовок и текст версии №"+entry.version+" в общий черновик? Они станут доступны редакторам документа. Для публикации нужно согласование."))return;
-        await api("editorial",{action:"rollback",page:page.id,base:state.live.base,revision:entry.version});
+    if (
+      page.published &&
+      !page.deleted &&
+      (page.resource?.type || "document") === "document"
+    )
+      button(r, "Подготовить откат", async () => {
+        const state = JSON.parse(
+          await api("editorial", { action: "read", page: page.id }),
+        );
+        if (state.draft) throw Error("У документа уже есть рабочая версия");
+        if (
+          !confirm(
+            "Скопировать заголовок и текст версии №" +
+              entry.version +
+              " в общий черновик? Они станут доступны редакторам документа. Для публикации нужно согласование.",
+          )
+        )
+          return;
+        await api("editorial", {
+          action: "rollback",
+          page: page.id,
+          base: state.live.base,
+          revision: entry.version,
+        });
         await editorial(page.id);
+      });
+    if (first === null)
+      button(r, "Выбрать №" + entry.version, () =>
+        pageVersions(page, before, entry.version),
+      );
+    else if (first !== entry.version)
+      button(r, "Сопоставить с №" + entry.version, async () => {
+        const [a, b] = await Promise.all(
+          [first, entry.version].map((version) =>
+            action("page_revision", { id: page.id, version }),
+          ),
+        );
+        if (r.isConnected) compareStored(page, a, b, first, entry.version);
       });
     button(r, "Сравнить", async () => {
       const old = await action("page_revision", {
@@ -27,7 +93,7 @@ async function pageVersions(page, before) {
   }
   if (revisions.length === 25)
     button(list, "Раньше →", () =>
-      pageVersions(page, revisions.at(-1).version),
+      pageVersions(page, revisions.at(-1).version, first),
     );
 }
 

@@ -568,6 +568,10 @@ Open Уведомления. POST /admin/notices supports list and read with id;
 
 Author, current assignee and recorded approvers receive status notices, excluding the acting account. Root also receives submissions and blocked jobs. Returning a document clears its approvers. The message carries the event label and page ID, not text or note contents. Current edit scope is checked at listing time. Page purge removes the related notices.
 
+## Compare stored page revisions
+
+In page history select the first revision, navigate earlier or later batches, then choose the second. Both are loaded independently under the administrator history permission. The comparison includes all differing serialized attributes, including removed keys. Return to history to use field recovery separately.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

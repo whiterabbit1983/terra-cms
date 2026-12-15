@@ -108,6 +108,17 @@ try {
     );
     await p.evaluate(() => document.querySelector("#panel").close());
   }
+  await p.evaluate(() => document.querySelector("#pageVersions").click());
+  await click(p, "Выбрать №2");
+  await click(p, "Сопоставить с №1");
+  await p.waitForFunction(
+    () =>
+      document.querySelector("#panel").textContent.includes("только чтение") &&
+      document
+        .querySelector("#panel")
+        .textContent.includes("Editorial Firefox"),
+  );
+  await p.evaluate(() => document.querySelector("#panel").close());
   console.log("Firefox editorial and review panels OK");
 } finally {
   await b.close();
