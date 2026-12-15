@@ -26,6 +26,7 @@ Compile as a WebAssembly library without imports. Export linear memory as `memor
 | content | Sanitized page body | Replacement body |
 | template | Template before tag expansion | Replacement template |
 | render | Final HTML after legacy plugins | Replacement HTML |
+| section | JSON: site version, resource count (`resources`) and operator `query` (up to 256 bytes) | Administrator-only report: JSON object with `title`, `columns` and `rows`. Up to 12 columns, 100 rows, 64 KiB. All cells are strings; each row must match the column count. |
 | dashboard | Independent JSON input: version, now, active and published counts | Up to 16 lines of plain text, 4096 bytes total. Return empty to omit. Admin only. |
 | snippet | JSON object with fields and args | Plain text, escaped by the host |
 | save | Proposed site snapshot as JSON | Empty string to allow; nonempty to reject |

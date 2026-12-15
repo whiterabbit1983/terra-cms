@@ -24,7 +24,8 @@ static ENGINE: LazyLock<Engine> = LazyLock::new(|| {
 static ACTIVE: RwLock<Vec<Arc<Guest>>> = RwLock::new(Vec::new());
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 static UPDATE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-const EVENTS: [&str; 13] = [
+const EVENTS: [&str; 14] = [
+    "section",
     "dashboard",
     "content",
     "template",
@@ -180,6 +181,54 @@ pub fn emit(event: &str, mut body: String) -> Result<String> {
         }
     }
     Ok(body)
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Section {
+    title: String,
+    columns: Vec<String>,
+    rows: Vec<Vec<String>>,
+}
+pub fn sections() -> Value {
+    json!(
+        ACTIVE
+            .read()
+            .unwrap()
+            .iter()
+            .filter(|g| g.manifest.events.iter().any(|e| e == "section"))
+            .map(|g| &g.manifest.name)
+            .collect::<Vec<_>>()
+    )
+}
+
+pub fn section(name: &str, query: &str) -> Result<Value> {
+    if query.len() > 256 {
+        return Err("Слишком длинный запрос.");
+    }
+    let guest = ACTIVE
+        .read()
+        .unwrap()
+        .iter()
+        .find(|g| g.manifest.name == name && g.manifest.events.iter().any(|e| e == "section"))
+        .cloned()
+        .ok_or("Раздел не найден.")?;
+    let site = crate::site();
+    let input = json!({"query":query,"resources":site.pages.len(),"version":site.version});
+    let text = guest.call("section", &input.to_string())?;
+    let invalid = "Некорректный ответ раздела.";
+    if text.len() > 65536 {
+        return Err(invalid);
+    }
+    let view: Section = serde_json::from_str(&text).map_err(|_| invalid)?;
+    if view.title.trim().is_empty()
+        || !(1..=12).contains(&view.columns.len())
+        || view.rows.len() > 100
+        || view.rows.iter().any(|row| row.len() != view.columns.len())
+    {
+        return Err(invalid);
+    }
+    Ok(json!(view))
 }
 
 pub fn dashboard(input: &str) -> Vec<Value> {

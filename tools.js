@@ -563,6 +563,43 @@ async function openTool(tool, title) {
   if (tool === "routes") return routeTools(reload);
   if (tool === "dictionary") return dictionaryTools();
   if (tool === "categories") return categoryTools(reload);
+  if (tool === "sections") {
+    const sections = await action("sections");
+    if (!sections.length) row("Включённых расширений с разделами нет.");
+    for (const name of sections) {
+      button(row(name), "Открыть", () => {
+        list.replaceChildren();
+        const head = row(name),
+          query = document.createElement("input"),
+          view = document.createElement("div");
+        query.maxLength = 256;
+        query.placeholder = "Запрос для расширения";
+        head.append(query);
+        list.append(view);
+        async function render() {
+          const data = await action("section", { name, query: query.value });
+          const title = document.createElement("h3"),
+            table = document.createElement("table");
+          title.textContent = data.title;
+          view.replaceChildren(title, table);
+          const header = table.createTHead().insertRow();
+          for (const label of data.columns) {
+            const cell = document.createElement("th");
+            cell.textContent = label;
+            header.append(cell);
+          }
+          for (const values of data.rows) {
+            const line = table.insertRow();
+            for (const value of values) line.insertCell().textContent = value;
+          }
+        }
+        button(head, "Обновить", render);
+        button(head, "Назад", reload);
+        return render();
+      });
+    }
+    return;
+  }
   if (tool === "comments") return commentTools();
   if (tool === "inbox") return inboxTools();
   if (tool === "catalogFilter") {

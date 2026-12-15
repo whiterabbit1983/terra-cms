@@ -5,6 +5,7 @@
   "events": [
     "render",
     "snippet",
-    "dashboard"
+    "dashboard",
+    "section"
   ]
 }

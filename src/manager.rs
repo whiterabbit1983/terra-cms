@@ -14,6 +14,8 @@ use serde_json::{Value, json};
 #[serde(tag = "action", rename_all = "snake_case")]
 enum Action {
     Dashboard,
+    Sections,
+    Section { name: String, query: String },
     Users,
     Create { name: String, role: String },
     Revoke { name: String },
@@ -65,6 +67,11 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
     }
     let result: sqlx::Result<Value> = match op {
         Action::Dashboard => crate::dashboard::summary().await,
+        Action::Sections => Ok(crate::packages::sections()),
+        Action::Section { name, query } => match crate::packages::section(&name, &query) {
+            Ok(data) => Ok(data),
+            Err(msg) => return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response(),
+        },
         Action::Users => db().users().await.map(|list| json!(list)),
         Action::Create { name, role } => {
             if name == "root"

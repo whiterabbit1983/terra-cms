@@ -502,6 +502,10 @@ def extras(root, editor):
         assert not action(root,"dashboard")["extensions"]
         package("enable", name="Stamp", enabled=True)
         assert requests.get(BASE + "/about").text.endswith("<!-- Stamp -->")
+        assert action(root,"sections")==["Stamp"]
+        assert editor.post(BASE+"/admin/action",json=dict(action="sections")).status_code==403
+        assert action(root,"section",name="Stamp",query="")["rows"][0]==["render","<!-- Stamp -->"]
+        assert root.post(BASE+"/admin/action",json=dict(action="section",name="Stamp",query="A"*257)).status_code==422
         cards=action(root,"dashboard")["extensions"]
         assert cards[0]["name"]=="Stamp" and cards[0]["lines"][0]=="Stamp is enabled."
         assert "extensions" not in action(writer,"dashboard")
