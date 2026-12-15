@@ -79,7 +79,7 @@ For restricted attachments, open **Закрытые файлы** (Private files)
 
 - **Languages and domains.** Set a language at a branch root to start a separate menu. Descendants inherit that context. Give translations the same `translation` field value to link them with `[[Languages]]`. The home page and its immediate children can have their own domains.
 - **Access.** Administrators manage users, policies and extensions. Editors manage pages and upload images. Viewers can inspect the site and drafts. For narrower access, group resource branches under **Политики** (Policies), create a policy, save, then assign it under **Пользователи** (Users).
-- **Files.** Insert images from the media library. Use **Файлы** (Files) to organize public folders or browse a read-only external source. Deleting a file takes effect immediately.
+- **Files.** Insert images from the media library. Use **Файлы** (Files) to select a [configured source](docs/operations.md#public-file-sources), search a folder and manage public files according to your role. Deleting a file takes effect immediately.
 - **Extensions.** Install a reviewed package under **Расширения** (Extensions), then enable it. Packages can provide tags, process a page or reject a change. Updates require re-enabling.
 - **Import and export.** Download a site snapshot or load one into the editor. Existing MODX content can be [converted for import](docs/migration.md). Review the result before saving.
 - **Recovery copies.** After a short pause, changes to the title, body and fields of an existing page are copied privately. Use **Автокопии** to compare and restore selected fields from the last seven days. Tabs are independent. This does not publish or replace Save. Save new pages once before relying on recovery.

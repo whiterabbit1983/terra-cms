@@ -94,6 +94,7 @@ async fn admin(s: Session) -> Response {
             .replace("__MORE__", include_str!("../more.js"))
             .replace("__TOOLS__", include_str!("../tools.js"))
             .replace("__OWNER__", if u.name == "root" { "true" } else { "false" })
+            .replace("__FILE_SOURCES__", &files::visible(&u.role).to_string())
             .replace("__ROLE__", &u.role)
     } else {
         include_str!("../login.html").to_string()

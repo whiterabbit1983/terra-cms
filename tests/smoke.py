@@ -161,6 +161,16 @@ def extras(root, editor):
     assert not local("list", "../").ok
     assert local("delete", "read.txt").ok
     assert requests.get(BASE + "/files/external/test.txt").content == b"mount"
+    press = dict(source="press",path="report.txt",action="upload",data="b2s=")
+    assert editor.post(files,json=press).ok
+    assert requests.get(BASE + "/files/press/report.txt").content == b"ok"
+    assert requests.get(BASE + "/files/local/report.txt").status_code == 404
+    assert writer.post(files,json=dict(source="press",path="",action="list")).ok
+    assert writer.post(files,json=press | {"action":"delete"}).status_code == 403
+    assert editor.post(files,json=press | {"source":"archive"}).status_code == 403
+    assert editor.post(files,json=press | {"source":"local"}).status_code == 403
+    assert editor.post(files,json=press | {"path":"../archive/new.txt"}).status_code == 400
+    assert editor.post(files,json=press | {"action":"delete"}).ok
     assert not root.post(files, json=dict(source="external", path="test.txt", action="delete")).ok
     packages = BASE + "/admin/packages"
     assert editor.post(packages, json={"action": "list"}).status_code == 403
@@ -555,6 +565,12 @@ def main():
         (mount / "test.txt").write_text("mount")
         env = os.environ.copy()
         env["TERRA_MEDIA_MOUNT"] = str(mount)
+        (folder / "press").mkdir()
+        (folder / "archive").mkdir()
+        env["TERRA_FILE_SOURCES"] = json.dumps({
+            "press":dict(path="press",writable=True,writers=["editor"],readers=["writer"]),
+            "archive":dict(path="archive",readers=["editor"])
+        })
         env["TERRA_DATABASE_URL"] = env.get("TERRA_TEST_DATABASE_URL", "sqlite://storage/terra.sqlite?mode=rwc")
         for first in (True, False):
             proc = subprocess.Popen(

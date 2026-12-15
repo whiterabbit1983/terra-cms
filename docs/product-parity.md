@@ -27,6 +27,7 @@ The reference is the workflow in MODX Revolution, not its storage layout. A feat
 | Reuse one article in another section | Select **Зеркало**, choose a source, publish, then change the original. The second URL shows the updated original without redirecting. | Source body, fields and template; mirror URL and navigation context. Mirrors cannot point at redirects. |
 | Remove a linked source | Unpublish the source or a parent. Internal redirects and mirrors return not found. Republish to restore the references. | Resolve references before permanently removing the target. |
 | Protect an attachment | Upload a private file, open its direct URL before and after visitor login, then remove the authorized group while the session is active. | Separate file permissions, no inheritance from pages. Up to 1 MB per attachment. |
+| Manage multiple sources | Configure dedicated directories, delegate writes to one role and browse another as read-only. Verify cross-source paths are rejected. | Manager permissions do not restrict downloads from public sources. |
 | Publish from a file | Choose **Из файла**, select a public text file, and publish. Replace the file without saving the page; the next visit shows the change. | Public text sources only. A missing file returns not found. The file itself does not become private. |
 | Migrate a section | Convert a sample export, load the snapshot and verify each resource type by visiting its URL. | Unsupported targets become unpublished drafts for review. Test representative real content before switching over. |
 

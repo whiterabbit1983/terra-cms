@@ -413,7 +413,9 @@ impl Site {
                 Resource::Document => return Ok(p),
                 Resource::Static(key) => {
                     if !crate::files::valid_source(key) {
-                        return Err("Укажите текстовый файл из local/ или external/.");
+                        return Err(
+                            "Укажите источник и текстовый файл, например local/pages/article.md.",
+                        );
                     }
                     return Ok(p);
                 }

@@ -234,11 +234,13 @@ function permissions() {
     b.hidden = !admin && b.dataset.tab !== "pages";
   for (const b of document.querySelectorAll("[data-tool]")) {
     b.hidden =
-      b.dataset.tool === "password"
-        ? __OWNER__
-        : b.dataset.tool === "drafts"
-          ? viewer
-          : !admin && !["media", "trash", "sources"].includes(b.dataset.tool);
+      b.dataset.tool === "files"
+        ? !Object.keys(fileSources).length
+        : b.dataset.tool === "password"
+          ? __OWNER__
+          : b.dataset.tool === "drafts"
+            ? viewer
+            : !admin && !["media", "trash", "sources"].includes(b.dataset.tool);
     b.onclick = guarded(() => openTool(b.dataset.tool, b.textContent));
   }
   $("#editor").inert = viewer;
@@ -521,7 +523,7 @@ function pageTools(p) {
     resourceRow.append(targetLabel);
     if (kind === "static") {
       dest.placeholder = "local/pages/article.md";
-      if (role === "admin")
+      if (Object.keys(fileSources).length)
         button(resourceRow, "Выбрать файл", () => openTool("files", "Файлы"));
     } else {
       const list =

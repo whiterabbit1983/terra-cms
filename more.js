@@ -1,6 +1,13 @@
+const fileSources = __FILE_SOURCES__;
 async function extraTool(tool, reload) {
   if (tool === "access") return accessTools(reload);
-  if (tool === "files") return browse("local", "");
+  if (tool === "files")
+    return browse(
+      Object.hasOwn(fileSources, "local")
+        ? "local"
+        : Object.keys(fileSources)[0],
+      "",
+    );
   if (tool === "packages") return packageTools(reload);
   if (tool === "import") {
     row(
@@ -216,13 +223,24 @@ async function browse(source, path) {
     button(r, "↑", () =>
       browse(source, path.split("/").slice(0, -1).join("/")),
     );
-  if (data.external)
-    button(
-      r,
-      source === "local" ? "Внешнее хранилище" : "Локальные файлы",
-      () => browse(source === "local" ? "external" : "local", ""),
-    );
-  if (source === "local") {
+  const chooser = document.createElement("select");
+  chooser.setAttribute("aria-label", "Источник файлов");
+  for (const [name, writable] of Object.entries(fileSources))
+    chooser.add(new Option(name + (writable ? "" : " · чтение"), name));
+  chooser.value = source;
+  chooser.onchange = guarded(() => browse(chooser.value, ""));
+  r.prepend(chooser);
+  const search = document.createElement("input");
+  search.type = "search";
+  search.placeholder = "Поиск в папке";
+  r.append(search);
+  search.oninput = () => {
+    for (const entry of list.querySelectorAll("[data-file-name]"))
+      entry.hidden = !entry.dataset.fileName
+        .toLowerCase()
+        .includes(search.value.trim().toLowerCase());
+  };
+  if (fileSources[source]) {
     button(r, "＋ Папка", async () => {
       const name = prompt("Имя папки");
       if (name) {
@@ -245,6 +263,7 @@ async function browse(source, path) {
   for (const item of data.items) {
     const full = join(item.name);
     const r = row((item.folder ? "▸ " : "") + item.name);
+    r.dataset.fileName = item.name;
     if (item.folder) button(r, "Открыть", () => browse(source, full));
     else
       button(r, "Адрес", () =>
@@ -262,7 +281,7 @@ async function browse(source, path) {
         panel.close();
       });
     }
-    if (source === "local") {
+    if (fileSources[source]) {
       button(r, "Переместить", async () => {
         const dest = prompt("Новый путь от корня", full);
         if (dest && dest !== full) {

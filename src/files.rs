@@ -11,33 +11,104 @@ use laravel::prelude::Session;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
+    collections::BTreeMap,
     io::{self, Read, Write},
     sync::OnceLock,
 };
 
-static LOCAL: OnceLock<Dir> = OnceLock::new();
-static MOUNT: OnceLock<Dir> = OnceLock::new();
+static SOURCES: OnceLock<BTreeMap<String, Source>> = OnceLock::new();
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct Config {
+    path: String,
+    #[serde(default)]
+    writable: bool,
+    #[serde(default)]
+    readers: Vec<String>,
+    #[serde(default)]
+    writers: Vec<String>,
+}
+struct Source {
+    dir: Dir,
+    config: Config,
+}
+impl Source {
+    fn rights(&self, role: &str) -> Option<bool> {
+        let admin = role == "admin";
+        let write =
+            self.config.writable && (admin || self.config.writers.iter().any(|r| r == role));
+        (admin || write || self.config.readers.iter().any(|r| r == role)).then_some(write)
+    }
+}
+pub fn visible(role: &str) -> Value {
+    let mut list = BTreeMap::new();
+    for (name, source) in SOURCES.get().unwrap() {
+        if let Some(write) = source.rights(role) {
+            list.insert(name, write);
+        }
+    }
+    json!(list)
+}
+fn source_id(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 40
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        && !matches!(name, "__proto__" | "constructor" | "prototype")
+}
 pub(crate) const LIMIT: usize = 1_000_000;
 pub const UNAVAILABLE: &str = "Исходный файл недоступен или больше 1 МБ.";
 
 pub fn init() {
     std::fs::create_dir_all("storage/public").expect("Storage unavailable");
-    LOCAL
-        .set(Dir::open_ambient_dir("storage/public", ambient_authority()).unwrap())
-        .unwrap();
-    if let Ok(root) = std::env::var("TERRA_MEDIA_MOUNT") {
-        MOUNT
-            .set(Dir::open_ambient_dir(root, ambient_authority()).expect("Invalid media mount"))
-            .unwrap();
+    let mut configs: BTreeMap<String, Config> =
+        serde_json::from_str(&std::env::var("TERRA_FILE_SOURCES").unwrap_or_else(|_| "{}".into()))
+            .expect("Invalid TERRA_FILE_SOURCES");
+    assert!(
+        !configs.contains_key("local") && !configs.contains_key("external"),
+        "Reserved file source"
+    );
+    configs.insert(
+        "local".into(),
+        Config {
+            path: "storage/public".into(),
+            writable: true,
+            ..Default::default()
+        },
+    );
+    if let Ok(path) = std::env::var("TERRA_MEDIA_MOUNT") {
+        configs.insert(
+            "external".into(),
+            Config {
+                path,
+                ..Default::default()
+            },
+        );
     }
+    let mut sources = BTreeMap::new();
+    let mut paths: Vec<std::path::PathBuf> = vec![];
+    for (name, config) in configs {
+        assert!(
+            source_id(&name) && (config.writable || config.writers.is_empty()),
+            "Invalid file source configuration"
+        );
+        let path = std::fs::canonicalize(&config.path).expect("Invalid media directory");
+        assert!(
+            !paths
+                .iter()
+                .any(|p| path.starts_with(p) || p.starts_with(&path)),
+            "Overlapping sources"
+        );
+        let dir = Dir::open_ambient_dir(&path, ambient_authority()).expect("Invalid media mount");
+        paths.push(path);
+        sources.insert(name, Source { dir, config });
+    }
+    assert!(SOURCES.set(sources).is_ok());
 }
 
 fn root(source: &str) -> Option<&'static Dir> {
-    match source {
-        "local" => LOCAL.get(),
-        "external" => MOUNT.get(),
-        _ => None,
-    }
+    Some(&SOURCES.get()?.get(source)?.dir)
 }
 
 pub(crate) fn valid(path: &str) -> bool {
@@ -103,9 +174,9 @@ fn execute(cmd: Command) -> io::Result<Value> {
             items.push(json!({"name":name,"folder":kind.is_dir()}));
         }
         items.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
-        return Ok(json!({"items":items,"external":MOUNT.get().is_some()}));
+        return Ok(json!({"items":items,"external":root("external").is_some()}));
     }
-    if cmd.source != "local" {
+    if !SOURCES.get().unwrap()[&cmd.source].config.writable {
         return Err(fail());
     }
     match cmd.action.as_str() {
@@ -139,16 +210,27 @@ fn execute(cmd: Command) -> io::Result<Value> {
 }
 
 pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
-    let Some(u) = user(&s).await.filter(|v| v.admin()) else {
+    let Some(u) = user(&s).await else {
         return StatusCode::FORBIDDEN.into_response();
     };
+    let Some(write) = SOURCES
+        .get()
+        .unwrap()
+        .get(&cmd.source)
+        .and_then(|src| src.rights(&u.role))
+    else {
+        return StatusCode::FORBIDDEN.into_response();
+    };
+    if cmd.action != "list" && !write {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     if cmd.action == "upload" && crate::packages::validate("upload", cmd.path.clone()).is_err() {
         return StatusCode::UNPROCESSABLE_ENTITY.into_response();
     }
     let pending = match cmd.action.as_str() {
         "list" => None,
-        "mkdir" | "delete" | "move" | "upload" if cmd.source == "local" && valid(&cmd.path) => {
-            let mut target = cmd.path.clone();
+        "mkdir" | "delete" | "move" | "upload" if valid(&cmd.path) => {
+            let mut target = format!("{}/{}", cmd.source, cmd.path);
             if cmd.action == "move" && valid(&cmd.dest) {
                 target.push_str(" → ");
                 target.push_str(&cmd.dest)
@@ -182,7 +264,7 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
 
 pub fn valid_source(key: &str) -> bool {
     key.split_once('/').is_some_and(|(source, path)| {
-        matches!(source, "local" | "external") && valid(path) && mime(path) == Some("text/plain")
+        source_id(source) && valid(path) && mime(path) == Some("text/plain")
     })
 }
 
