@@ -95,6 +95,14 @@ Administrators open **Переводы** on a page. Link an unassigned resource,
 
 The first query builds a shared, immutable index of document titles and Markdown text for the current site revision. The index includes unpublished and restricted documents internally, but every result is checked against the current context, visible URL set and indexing policy before output. Committing a new revision resets the index. Russian and English Snowball stemming approximates inflections; it is not dictionary lemmatization. All tokens must match. Plain `[[Search]]` retains substring matching.
 
+## Catalog filter builder
+
+```
+[[Catalog? &parent=`2` &tpl=`Card` &filters=`region,kind,price` &include=`price` &paginate=`1`]]
+```
+
+Generate the tag in **Фильтры каталога**. Use up to four select, multiselect or radio TVs and one number TV. Each choice tests exact membership, numeric bounds are inclusive. Conditions combine with AND. Query parameters `f1` to `f4` follow choice order; `min` and `max` are numeric. Unknown choices and invalid bounds are ignored. Use one filter form per page. Resource scope and chunk rules are the same as for Resources.
+
 ## Translation keys
 
 Use `[[%nav.home]]` for a dictionary entry. With `welcome` set to `Hello {name}`, use:

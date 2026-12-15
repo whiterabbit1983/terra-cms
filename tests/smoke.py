@@ -128,6 +128,13 @@ def import_check(root, folder):
     assert 'href="/routes"' in first_page and ':2<nav' in first_page and '?page=2' in first_page
     assert ':3<nav' in second_page and '?page=1' in second_page
     assert requests.get(BASE+"/routes/pines").text==first_page
+    formats["variables"].update(tone=dict(kind="select",options=["A&B","B"],template="",fallback="A&B"),cost=dict(kind="number",options=[],template="",fallback="12"))
+    formats["pages"][1]["fields"]["cost"]="6"
+    formats["templates"]["Base"]="[[Catalog? &tpl=`Entry` &filters=`tone,cost` &limit=`1` &paginate=`1`]]"
+    formats["version"]=root.post(url,json=formats).json()
+    assert "page=2&amp;f1=A%26B" in requests.get(BASE+"/?f1=A%26B").text
+    assert requests.get(BASE+"/?min=10").text.endswith(":3")
+    assert "Нет подходящих" in requests.get(BASE+"/?f1=B").text
     formats["templates"]["Base"]="[[Search]]"
     sample=formats["pages"][1]
     sample["content"]="Уникальная фраза [[Menu]]"

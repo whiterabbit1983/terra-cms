@@ -564,6 +564,51 @@ async function openTool(tool, title) {
   if (tool === "dictionary") return dictionaryTools();
   if (tool === "categories") return categoryTools(reload);
   if (tool === "inbox") return inboxTools();
+  if (tool === "catalogFilter") {
+    const header = row(
+      "Выберите до четырёх списков и одно число. Скопируйте тег в шаблон.",
+    );
+    const parent = document.createElement("select"),
+      chunk = document.createElement("select");
+    for (const p of site.pages)
+      if (!p.deleted && !p.restricted) parent.add(new Option(p.title, p.id));
+    for (const key of Object.keys(site.chunks)) chunk.add(new Option(key, key));
+    header.append(parent, chunk);
+    const options = [];
+    for (const [key, tv] of Object.entries(site.variables)) {
+      if (!["select", "radio", "multiselect", "number"].includes(tv.kind))
+        continue;
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      row(key + " · " + tv.kind).prepend(check);
+      options.push({ key, check, kind: tv.kind });
+    }
+    const result = document.createElement("textarea");
+    result.readOnly = true;
+    button(row("Тег выборки"), "Сформировать", () => {
+      result.value = "";
+      const fields = options.filter((o) => o.check.checked),
+        numbers = fields.filter((o) => o.kind === "number").length;
+      if (
+        !fields.length ||
+        numbers > 1 ||
+        fields.length - numbers > 4 ||
+        !chunk.value
+      )
+        throw Error("Проверьте чанк и набор полей");
+      result.value =
+        "[[Catalog? &parent=`" +
+        parent.value +
+        "` &tpl=`" +
+        chunk.value +
+        "` &filters=`" +
+        fields.map((o) => o.key).join(",") +
+        "` &paginate=`1`]]";
+      result.select();
+    });
+    list.append(result);
+    return;
+  }
   if (tool === "preferences") return preferenceTools(reload);
   if (tool === "webforms") return webformTools(reload);
   if (tool === "forms") return formTools();

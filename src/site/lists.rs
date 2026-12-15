@@ -8,6 +8,12 @@ use std::collections::HashMap;
 pub(crate) struct PublicQuery {
     page: String,
     pub q: String,
+    f1: String,
+    f2: String,
+    f3: String,
+    f4: String,
+    min: String,
+    max: String,
     #[serde(skip)]
     pub csrf: String,
 }
@@ -17,6 +23,16 @@ pub(crate) struct Listing<'a> {
     pub site: &'a Site,
     pub current: &'a Page,
     pub query: &'a PublicQuery,
+}
+
+enum Condition<'a> {
+    Range(Option<f64>, Option<f64>),
+    Choice(&'a str),
+}
+pub(crate) struct Catalog<'a> {
+    pub form: String,
+    suffix: String,
+    conditions: Vec<(String, Condition<'a>)>,
 }
 
 type Result<T> = std::result::Result<T, &'static str>;
@@ -194,10 +210,86 @@ impl<'a> Listing<'a> {
             .collect()
     }
 
+    pub(crate) fn catalog(self, args: &Params) -> Result<Catalog<'a>> {
+        let q = self.query;
+        let mut filter = Catalog {
+            form: String::from("<form method=\"get\" class=\"terra-catalog\">"),
+            suffix: String::new(),
+            conditions: vec![],
+        };
+        let mut url = reqwest::Url::parse("https://example.test/").unwrap();
+        let escape = crate::render::escape;
+        let invalid = "Проверьте фильтры каталога.";
+        let fields = args.get("filters").ok_or(invalid)?;
+        let mut slot = 0;
+        let mut range = false;
+        for key in fields.split(',') {
+            let tv = self.site.variables.get(key).ok_or(invalid)?;
+            let label = self
+                .site
+                .setting_specs
+                .get(key)
+                .map(|s| s.label.as_str())
+                .unwrap_or(key);
+            filter
+                .form
+                .push_str(&format!("<fieldset><legend>{}</legend>", escape(label)));
+            if tv.kind == "number" && !range {
+                range = true;
+                let bound = |v: &str| v.parse::<f64>().ok().filter(|n| n.is_finite());
+                let (min, max) = (bound(&q.min), bound(&q.max));
+                for (id, title, value) in [("min", "От", min), ("max", "До", max)] {
+                    let v = value.map(|n| n.to_string()).unwrap_or_default();
+                    if !v.is_empty() {
+                        url.query_pairs_mut().append_pair(id, &v);
+                    }
+                    filter.form.push_str(&format!(r#"<label>{title}<input type="number" step="any" name="{id}" value="{v}"></label>"#));
+                }
+                if min.is_some() || max.is_some() {
+                    filter
+                        .conditions
+                        .push((key.to_string(), Condition::Range(min, max)))
+                }
+            } else if matches!(tv.kind.as_str(), "select" | "radio" | "multiselect") && slot < 4 {
+                let selected = [&q.f1, &q.f2, &q.f3, &q.f4][slot];
+                slot += 1;
+                let id = format!("f{slot}");
+                filter.form.push_str(&format!(
+                    r#"<select name="{id}"><option value="">Все</option>"#
+                ));
+                for value in &tv.options {
+                    let option = escape(value);
+                    let attr = if selected == value { " selected" } else { "" };
+                    filter.form.push_str(&format!(
+                        r#"<option value="{option}"{attr}>{option}</option>"#
+                    ));
+                }
+                filter.form.push_str("</select>");
+                if !selected.is_empty() && tv.options.contains(selected) {
+                    url.query_pairs_mut().append_pair(&id, selected);
+                    filter
+                        .conditions
+                        .push((key.to_string(), Condition::Choice(selected)))
+                }
+            } else {
+                return Err(invalid);
+            }
+            filter.form.push_str("</fieldset>");
+        }
+        filter
+            .form
+            .push_str(r#"<button>Применить</button><a href="?">Сбросить</a></form>"#);
+        if let Some(q) = url.query() {
+            filter.suffix = format!("&amp;{}", escape(q))
+        }
+        Ok(filter)
+    }
+
     pub(crate) fn resources(
         self,
         args: &Params,
         links: &serde_json::Value,
+        catalog: Option<&Catalog<'_>>,
     ) -> Result<(Vec<Params>, String)> {
         let parent = number(args, "parent", self.current.id as usize, u32::MAX as usize)? as u32;
         let depth = number(args, "depth", 1, 32)?;
@@ -215,6 +307,29 @@ impl<'a> Listing<'a> {
                 }
                 if args.get("template").is_some_and(|t| t != &p.template) {
                     return false;
+                }
+                if let Some(catalog) = catalog {
+                    for (key, condition) in &catalog.conditions {
+                        let tv = &self.site.variables[key];
+                        if !tv.template.is_empty() && tv.template != p.template {
+                            return false;
+                        }
+                        let value = self.site.tv_value(p, key, tv);
+                        if !match condition {
+                            Condition::Range(min, max) => value.parse::<f64>().is_ok_and(|v| {
+                                min.is_none_or(|n| v >= n) && max.is_none_or(|n| v <= n)
+                            }),
+                            Condition::Choice(item) => {
+                                if tv.kind == "multiselect" {
+                                    value.split('|').any(|v| v == *item)
+                                } else {
+                                    value == *item
+                                }
+                            }
+                        } {
+                            return false;
+                        }
+                    }
                 }
                 if let Some(name) = args.get("field") {
                     let Some(tv) = self.site.variables.get(name) else {
@@ -261,7 +376,8 @@ impl<'a> Listing<'a> {
                     if i == page {
                         pager.push_str(&format!(r#"<strong aria-current="page">{i}</strong> "#))
                     } else {
-                        pager.push_str(&format!(r#"<a href="?page={i}">{i}</a> "#))
+                        let suffix = catalog.map_or("", |c| c.suffix.as_str());
+                        pager.push_str(&format!(r#"<a href="?page={i}{suffix}">{i}</a> "#))
                     }
                 }
                 pager.push_str("</nav>");

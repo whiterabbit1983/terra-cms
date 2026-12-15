@@ -223,14 +223,26 @@ impl Renderer<'_> {
                         }
                     }
                 }
-                "Resources" if args.contains_key("tpl") => {
+                "Catalog" | "Resources" if args.contains_key("tpl") => {
                     self.calls = self.calls.checked_sub(1).ok_or("Query limit")?;
                     let chunk = d["chunks"][&args["tpl"]]
                         .as_str()
                         .ok_or("Нет чанка выборки.")?;
                     self.arguments(&mut args, params, Some("equals"))?;
                     if let Some(listing) = self.listing {
-                        let (rows, pager) = listing.resources(&args, &d["links"])?;
+                        let filter = if name == "Catalog" {
+                            Some(listing.catalog(&args)?)
+                        } else {
+                            None
+                        };
+                        let (rows, pager) =
+                            listing.resources(&args, &d["links"], filter.as_ref())?;
+                        if let Some(f) = filter {
+                            self.push(&f.form)?;
+                            if rows.is_empty() {
+                                self.push("<p>Нет подходящих страниц</p>")?
+                            }
+                        }
                         for row in rows {
                             self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;
                             self.render(chunk, depth + 1, &row)?;
