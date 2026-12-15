@@ -55,6 +55,9 @@ async function staffDirectory() {
     const r = row(owner + " · " + role),
       group = select(team);
     r.append(group);
+    restrictions("Личные ограничения · " + owner, rules.deny, (deny) =>
+      apply("personal", { owner, deny }),
+    );
     button(r, "Назначить", () => apply("assign", { owner, path: group.value }));
   }
 }

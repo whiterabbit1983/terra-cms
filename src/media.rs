@@ -325,7 +325,7 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
     let Some(u) = user(&s).await else {
         return Code::UNAUTHORIZED.into_response();
     };
-    if !u.admin() && !matches!(cmd, Command::Folders) {
+    if !u.allows("media") || !u.admin() && !matches!(cmd, Command::Folders) {
         return Code::FORBIDDEN.into_response();
     }
     execute(&u.name, cmd)

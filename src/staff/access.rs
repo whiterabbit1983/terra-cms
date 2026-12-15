@@ -6,7 +6,15 @@ use std::collections::BTreeMap;
 struct Group {
     deny: Vec<String>,
 }
-const GATES: &[&str] = &["upload", "files", "editorial"];
+const GATES: &[&str] = &[
+    "upload",
+    "files",
+    "editorial",
+    "media",
+    "drafts",
+    "team",
+    "direct",
+];
 fn valid(deny: &[String]) -> bool {
     deny.len() <= GATES.len()
         && deny
@@ -38,7 +46,7 @@ pub(crate) async fn restrictions(owner: &str) -> sqlx::Result<Vec<String>> {
     else {
         return Ok(vec![]);
     };
-    let _rules = parse::<Rules>(&data)?;
+    let rules = parse::<Rules>(&data)?;
     let mut groups = Groups::new();
     if !team.is_empty() {
         for (path, data) in
@@ -49,15 +57,29 @@ pub(crate) async fn restrictions(owner: &str) -> sqlx::Result<Vec<String>> {
             groups.insert(path, parse(&data)?);
         }
     }
-    Ok(inherited(&groups, &team))
+    Ok(effective(&groups, &team, &rules))
 }
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-struct Rules {}
+struct Rules {
+    deny: Vec<String>,
+}
+fn effective(groups: &Groups, team: &str, rules: &Rules) -> Vec<String> {
+    let mut deny = inherited(groups, team);
+    deny.extend(rules.deny.clone());
+    deny.sort();
+    deny.dedup();
+    deny
+}
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Change {
     List,
+    Personal {
+        owner: String,
+        token: String,
+        deny: Vec<String>,
+    },
     Policy {
         token: String,
         path: String,
@@ -112,7 +134,8 @@ pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
                 json!({"token":token,"groups":groups,"members":members,"gates":GATES}),
             ));
         }
-        Change::Policy { token, .. }
+        Change::Personal { token, .. }
+        | Change::Policy { token, .. }
         | Change::Create { token, .. }
         | Change::Remove { token, .. }
         | Change::Assign { token, .. } => token,
@@ -122,6 +145,17 @@ pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
     }
     let (event, target) = match cmd {
         Change::List => unreachable!(),
+        Change::Personal { owner, deny, .. } => {
+            let Some((_, team, rules)) = members.get_mut(owner) else {
+                return Ok(Code::NOT_FOUND.into_response());
+            };
+            if !valid(deny) {
+                return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+            }
+            rules.deny.clone_from(deny);
+            query("INSERT INTO staff_access(owner,team,data) VALUES($1,$2,$3) ON CONFLICT(owner) DO UPDATE SET data=excluded.data").bind(owner).bind(&*team).bind(serde_json::to_string(rules).unwrap()).execute(&mut *tx).await?;
+            ("staff.personal", owner)
+        }
         Change::Policy { path, deny, .. } => {
             if !groups.contains_key(path) || !valid(deny) {
                 return Ok(Code::UNPROCESSABLE_ENTITY.into_response());

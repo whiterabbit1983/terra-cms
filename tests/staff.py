@@ -104,4 +104,13 @@ with tempfile.TemporaryDirectory() as work:
         post("upload", 403, writer, "action", name="dot.png", data="broken")
         directory("policy", path="News", deny=[])
         post("read", 200, writer, "editorial", page=1)
+        directory(
+            "personal", owner="writer", deny=["media", "drafts", "team", "direct"]
+        )
+        post("media", 403, writer, "action")
+        post("folders", 403, writer, "media")
+        post("list", 403, writer, "drafts")
+        post("status", 403, writer, "team", page=1)
+        directory("personal", owner="writer", deny=[])
+        post("media", 200, writer, "action")
 print("Staff OK")

@@ -125,7 +125,7 @@ async fn execute(site: &Site, role: &str, owner: &str, op: Command) -> Result<Va
 
 pub async fn manage(s: Session, Json(op): Json<Command>) -> Response {
     let _guard = crate::SAVE.lock().await;
-    let Some(u) = user(&s).await.filter(|v| v.editor()) else {
+    let Some(u) = user(&s).await.filter(|v| v.editor() && v.allows("drafts")) else {
         return StatusCode::FORBIDDEN.into_response();
     };
     let Ok(Some(key)) = sessions::credential(&s, sessions::MANAGER).await else {

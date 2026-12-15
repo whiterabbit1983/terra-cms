@@ -18,4 +18,8 @@ Users → Staff groups. One assignment per account, up to 128 groups and eight l
 
 Group restrictions are cumulative denials, never a new role. A child cannot undo an ancestor denial. Gates: upload (library uploads), files (public file manager), editorial (shared workflow including calendar). Existing sessions re-evaluate them per request. Public reads, role scope and visitor rules are unchanged.
 
+## 215 · Add per-account gates for media, drafts, collaboration and direct saves
+
+Combine individual restrictions with inherited ones. Media blocks image and folder listing, not public URLs or upload. Drafts covers private autosaves; team covers leases and presence. Direct blocks site commits outside shared publication, including single-page and source edits. These are server gates; controls may still be visible.
+
 <!-- next -->

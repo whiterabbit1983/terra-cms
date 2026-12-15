@@ -208,7 +208,10 @@ pub struct Request {
 }
 pub async fn manage(s: Session, Json(req): Json<Request>) -> Response {
     let _guard = crate::SAVE.lock().await;
-    let Some(u) = crate::user(&s).await.filter(|u| u.editor()) else {
+    let Some(u) = crate::user(&s)
+        .await
+        .filter(|u| u.editor() && u.allows("team"))
+    else {
         return Code::FORBIDDEN.into_response();
     };
     let id = req.page;
