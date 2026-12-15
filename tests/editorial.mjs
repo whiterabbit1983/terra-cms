@@ -21,6 +21,18 @@ try {
   await p.type("input", fs.readFileSync("storage/admin.key", "utf8").trim());
   await p.click("button");
   await p.waitForSelector("#name");
+  await p.evaluate(() =>
+    document.querySelector('nav [data-tab="templates"]').click(),
+  );
+  await p.waitForSelector('[data-open="templates:Base"]');
+  await p.evaluate(() =>
+    document.querySelector('[data-open="pages:1"]').click(),
+  );
+  await p.waitForSelector("#editorial");
+  assert.equal(
+    await p.evaluate(() => document.querySelectorAll(".tabGroup").length),
+    2,
+  );
   const code = await b.newPage();
   code.setDefaultTimeout(6000);
   await code.goto(base + "/admin?elements");

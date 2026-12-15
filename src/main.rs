@@ -126,6 +126,7 @@ async fn admin(s: Session, uri: Uri) -> Response {
             include_str!("../tree.html").to_string()
         } else {
             include_str!("../admin.html")
+            .replace("__TABS__",include_str!("../resources/js/manager/tabs.js"))
             .replace("__CANVAS__",include_str!("../resources/js/manager/canvas.js"))
             .replace("__AUDIT__", include_str!("../resources/js/manager/audit.js"))
             .replace("__REVISIONS__", concat!(include_str!("../resources/js/manager/lines.js"),"\n",include_str!("../resources/js/manager/revisions.js")))

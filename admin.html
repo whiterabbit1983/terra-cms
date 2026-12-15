@@ -176,6 +176,11 @@
         color: #627970;
         font-size: 13px;
       }
+      #openTabs,.tabGroup{display:flex;align-items:center;gap:3px}
+      #openTabs{overflow-x:auto;margin-bottom:.6em}
+      .tabGroup{border-inline-start:3px solid #78ab94;padding-left:4px}
+      .tabGroup button{max-width:14em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0}
+      .tabGroup button[aria-pressed=true]{color:white;background:#235646}
       #status.error,
       .danger {
         color: #aa432e;
@@ -478,6 +483,7 @@
           </button>
           <button id="save">Сохранить всё</button>
         </div>
+        <div id="openTabs" aria-label="Открытые вкладки"></div>
         <span id="status" role="status"></span>
         <article id="editor"></article>
       </section>
@@ -550,6 +556,7 @@
       const role = "__ROLE__";
       __TOOLS__;
       __CANVAS__;
+      __TABS__;
       __MORE__;
       __WORKSPACE__;
       __WEBFORMS__;
@@ -599,6 +606,7 @@
       }
       function draw() {
         tree();
+        drawTabs();
         document
           .querySelectorAll("nav button")
           .forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
