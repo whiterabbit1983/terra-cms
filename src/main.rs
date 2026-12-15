@@ -123,7 +123,7 @@ async fn admin(s: Session, uri: Uri) -> Response {
             .replace("__DRAFTS__", include_str!("../drafts.js"))
             .replace("__TEAM__", include_str!("../team.js"))
             .replace("__WEBFORMS__",include_str!("../webforms.js"))
-            .replace("__WORKSPACE__", include_str!("../workspace.js"))
+            .replace("__WORKSPACE__", concat!(include_str!("../content.js"),"\n",include_str!("../workspace.js")))
             .replace("__MORE__", include_str!("../more.js"))
             .replace("__TOOLS__", concat!(include_str!("../section.js"),"\n",include_str!("../tools.js")))
             .replace("__MFA__",if mfa::enabled(){r#"<button onclick="window.open('/account/mfa?manager','_blank','noopener')">Двойная проверка</button>"#}else{""})

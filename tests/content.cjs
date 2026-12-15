@@ -1,0 +1,25 @@
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const ctx = vm.createContext({ TextEncoder });
+vm.runInContext(require("node:fs").readFileSync("content.js", "utf8"), ctx);
+const pages = [
+    { id: 1, title: "=1+2", content: 'Тест, "text"\r\nследующая строка' },
+    { id: 2, title: "Second", content: "" },
+  ],
+  site = { version: 7, pages };
+const source = ctx.csvExport(7, pages);
+assert(source.includes('"\'=1+2"'));
+assert.equal(ctx.csvChanges(source, site).length, 0);
+const edits = ctx.csvChanges(source.replace("Second", "Новое"), site);
+assert.equal(edits[0].title, "Новое");
+assert.equal(pages[1].title, "Second");
+for (const invalid of [
+  source.replace("7,2", "7,1"),
+  source.replace("7,2", "7,3"),
+  source.replace("7,1", "6,1"),
+  source.slice(0, -3),
+  source.replace("'=1", "=1"),
+  source + "bad",
+])
+  assert.throws(() => ctx.csvChanges(invalid, site));
+console.log("CSV review OK");

@@ -1,0 +1,144 @@
+// UTF-8 comma-separated interchange. Every free-text cell has a literal apostrophe prefix.
+function csvExport(version, pages) {
+  const cell = (s) => "\"'" + s.replaceAll('"', '""') + '"';
+  if (!pages.length || pages.length > 256)
+    throw Error("Выберите от 1 до 256 документов");
+  const output =
+    [
+      "version,id,title,content",
+      ...pages.map((p) =>
+        [version, p.id, cell(p.title), cell(p.content)].join(","),
+      ),
+    ].join("\r\n") + "\r\n";
+  if (new TextEncoder().encode(output).length > 4_000_000)
+    throw Error("Сузьте выборку до 4 МБ");
+  return output;
+}
+function csvChanges(text, site) {
+  const error = () => {
+    throw Error("Проверьте формат CSV, версию сайта и уникальность ID");
+  };
+  const header = /^\uFEFF?version,id,title,content\r?\n/.exec(text);
+  if (!header) error();
+  const pages = new Map(site.pages.map((p) => [String(p.id), p])),
+    changes = [],
+    seen = new Set();
+  let i = header[0].length;
+  const read = () => {
+    if (text[i++] !== '"' || text[i++] !== "'") error();
+    const pieces = [];
+    for (;;) {
+      const n = text.indexOf('"', i);
+      if (n < 0) error();
+      pieces.push(text.slice(i, n));
+      i = n + 1;
+      if (text[i] !== '"') return pieces.join("");
+      pieces.push('"');
+      i++;
+    }
+  };
+  const prefix = /(\d+),(\d+),/y;
+  while (i < text.length) {
+    prefix.lastIndex = i;
+    const match = prefix.exec(text);
+    if (!match || match[1] !== String(site.version) || seen.size >= 256)
+      error();
+    const p = pages.get(match[2]);
+    if (
+      !p ||
+      seen.has(p.id) ||
+      p.deleted ||
+      p.restricted ||
+      (p.resource?.type || "document") !== "document"
+    )
+      error();
+    seen.add(p.id);
+    i = prefix.lastIndex;
+    const title = read();
+    if (!title.trim() || text[i++] !== ",") error();
+    const content = read();
+    if (i < text.length) {
+      if (text[i] === "\r") i++;
+      if (text[i++] !== "\n") error();
+    }
+    if (title !== p.title || content !== p.content)
+      changes.push({ p, title, content });
+  }
+  if (!seen.size) error();
+  return changes;
+}
+function csvPanel() {
+  if (dirty) {
+    row("Сохраните изменения перед обменом.");
+    return;
+  }
+  row(
+    "До 256 существующих документов, 4 МБ. UTF-8, запятая, кавычки и начальный апостроф у заголовка и текста обязательны. Не меняйте версию и ID.",
+  );
+  const filter = document.createElement("input");
+  filter.placeholder = "ID через запятую (пусто — все документы)";
+  list.append(filter);
+  button(list, "Выгрузить CSV", () => {
+    const ids = new Set(
+      filter.value
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    );
+    const pages = site.pages.filter(
+      (p) =>
+        !p.deleted &&
+        !p.restricted &&
+        (p.resource?.type || "document") === "document" &&
+        (!ids.size || ids.has(String(p.id))),
+    );
+    if (ids.size && ids.size !== pages.length)
+      throw Error("Проверьте список ID документов");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob([csvExport(site.version, pages)], {
+        type: "text/csv;charset=utf-8",
+      }),
+    );
+    a.download = "documents-" + site.version + ".csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+  const file = document.createElement("input");
+  file.type = "file";
+  file.accept = ".csv";
+  list.append(file);
+  button(list, "Проверить CSV", async () => {
+    const source = file.files[0];
+    if (!source || source.size > 4_000_000) throw Error("Выберите CSV до 4 МБ");
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(
+      await source.arrayBuffer(),
+    );
+    if (!file.isConnected || dirty) return;
+    const changes = csvChanges(text, site);
+    if (!changes.length) throw Error("Нет изменений");
+    list.replaceChildren();
+    for (const { p, title, content } of changes) {
+      row("#" + p.id + " · " + p.title + " → " + title);
+      if (p.content !== content) {
+        const details = document.createElement("details"),
+          summary = document.createElement("summary"),
+          body = document.createElement("pre");
+        summary.textContent = "Сравнить текст";
+        body.textContent = p.content + "\n→\n" + content;
+        details.append(summary, body);
+        list.append(details);
+      }
+    }
+    button(list, "В редактор · " + changes.length, () => {
+      if (dirty || !changes.every((c) => site.pages.includes(c.p)))
+        throw Error("Сайт изменился");
+      for (const { p, title, content } of changes)
+        Object.assign(p, { title, content });
+      panel.close();
+      changed();
+      draw();
+      statusText("Проверьте документы и сохраните все изменения");
+    });
+  });
+}

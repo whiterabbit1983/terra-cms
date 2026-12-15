@@ -520,6 +520,10 @@ In page history an administrator can use **Подготовить откат**. 
 
 Choose **Изменить TV** in group actions. POST /admin/v1/pages with action tv, version, 1–256 unique ids, name and reset. Supply the stored string value only for reset=false. Reset removes the key, resuming inheritance or defaults. Expanded values are limited to 2 MB. Templates, rights, field locks and validation apply to the entire selection.
 
+## Resource CSV exchange
+
+Administrator tool **Обмен CSV** exports all or selected non-deleted documents from a clean workspace. Maximum 256 rows and 4 MB. Use the same site and revision. Preserve version,id,title,content header, unquoted numeric columns, double-quoted text with a literal leading apostrophe, doubled inner quotes, UTF-8 and comma delimiters. Use a text importer that preserves the prefix and disables formulas. Export may contain private content. Check each difference and apply to the unsaved workspace; Save all uses standard validation, rights and conflict checks.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
