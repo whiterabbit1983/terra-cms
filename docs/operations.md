@@ -304,6 +304,10 @@ Open `/admin?elements`. POST `/admin/v1/elements` with a manager session and CSR
 
 Committed snapshots index page IDs and paths. Clones discard derived route data; publication, target and audience rules still apply. The shared link table is lazy and disabled if any page has visitor restrictions or publication dates. The first request after a revision may cost more. The manager tree, full saves and some lists still traverse all resources. This is not a distributed cache or a change to the single-process deployment model.
 
+## Scale and workflow review
+
+See the [follow-up report](review-75.md) for isolated migration replay, benchmark commands, workloads and limitations. Do not extrapolate these development measurements to production capacity.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
