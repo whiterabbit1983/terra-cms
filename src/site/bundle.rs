@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Bundle {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    variables: BTreeMap<String, Variable>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) format: Option<u8>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -17,8 +19,20 @@ pub(crate) struct Bundle {
 }
 
 impl Bundle {
+    pub(crate) fn provision(self, next: &mut Site) -> bool {
+        macro_rules! apply {($($field:ident),*)=>{{
+ $(if self.$field.keys().any(|key| next.$field.contains_key(key)){return false;})*
+ $(next.$field.extend(self.$field);)*
+ }}}
+        apply!(templates, chunks, settings, variables);
+        true
+    }
     pub(crate) fn valid(&self) -> bool {
-        let n = self.templates.len() + self.chunks.len() + self.settings.len();
+        if self.format != Some(2) && (!self.variables.is_empty()) {
+            return false;
+        }
+        let n =
+            self.variables.len() + self.templates.len() + self.chunks.len() + self.settings.len();
         matches!(self.format, None | Some(1 | 2))
             && self.description.len() <= 1024
             && (self.description.is_empty() || self.format == Some(2))
@@ -29,6 +43,7 @@ impl Bundle {
                 .keys()
                 .chain(self.chunks.keys())
                 .chain(self.settings.keys())
+                .chain(self.variables.keys())
                 .all(|k| {
                     !k.is_empty()
                         && k.len() <= 64

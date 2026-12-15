@@ -39,7 +39,7 @@ pub async fn apply(s: Session, Json(req): Json<Request>) -> Response {
         return StatusCode::CONFLICT.into_response();
     }
     let mut next = (*old).clone();
-    if !next.provision(bundle.templates, bundle.chunks, bundle.settings) {
+    if !bundle.provision(&mut next) {
         return (
             StatusCode::CONFLICT,
             "Элемент уже существует. Ничего не установлено.",

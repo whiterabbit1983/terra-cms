@@ -71,10 +71,15 @@ with tempfile.TemporaryDirectory() as work:
         route = "packages/provision"
         install({**bundle, "format": 3}, 422)
         install({**bundle, "description": "x" * 1025}, 422)
+        bundle["variables"] = {
+            "fee": {"template": "Kit", "kind": "number", "fallback": "", "options": []}
+        }
+        install({**bundle, "format": 1, "description": ""}, 422)
         install(bundle)
         review = post(route, plan())
         assert review["bundle"]["description"] == "Studio components"
         assert "Kit" not in snapshot()["templates"]
         post(route, plan(approval=review["approval"]))
         assert snapshot()["chunks"]["LabelKit"] == "Hello"
+        assert snapshot()["variables"]["fee"]["kind"] == "number"
 print("Components OK")

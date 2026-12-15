@@ -6,4 +6,8 @@ Use trusted administrator-reviewed sources only. Installing a WebAssembly packag
 
 Omitting format preserves legacy serialization. Format 2 adds an optional description (1024 bytes). Unknown formats fail. The 64 item and 256000 byte limits remain. Approval is specific to the installed manifest and current site revision.
 
+## 182 · Provision typed template variables with templates and chunks
+
+Format 2 accepts variables keyed by TV name. The same site validation as manual editing applies. Existing keys abort the entire operation.
+
 <!-- next -->
