@@ -27,6 +27,10 @@ pub struct Request {
     #[serde(default)]
     message: String,
     #[serde(default)]
+    fields: Option<super::Fields>,
+    #[serde(default)]
+    seo: Option<super::seo::Seo>,
+    #[serde(default)]
     from: u64,
     #[serde(default)]
     until: u64,
@@ -53,6 +57,10 @@ struct Draft {
     content: String,
     #[serde(default)]
     state: Stage,
+    #[serde(default)]
+    fields: Option<super::Fields>,
+    #[serde(default)]
+    seo: Option<super::seo::Seo>,
     #[serde(default)]
     reviewer: String,
     #[serde(default)]
@@ -102,6 +110,18 @@ fn allowed(action: &str, role: &str) -> bool {
         .get()
         .and_then(|r| r.get(action))
         .is_none_or(|roles| roles.iter().any(|r| r == role))
+}
+impl Draft {
+    fn apply(self, page: &mut Page) {
+        page.title = self.title;
+        page.content = self.content;
+        if let Some(fields) = self.fields {
+            page.fields = fields
+        }
+        if let Some(seo) = self.seo {
+            page.seo = seo
+        }
+    }
 }
 fn fingerprint(page: &Page) -> String {
     digest(&serde_json::to_string(page).unwrap())
@@ -172,7 +192,7 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
             .fetch_optional(&db().0)
             .await?;
     if req.action == "read" {
-        return Ok(([("cache-control","no-store")],Json(json!({"date":date,"allowed":ACTIONS.into_iter().filter(|a|allowed(a,&u.role)).collect::<Vec<_>>(),"publisher":publisher,"actor":u.name,"draft":draft,"live":{"base":base,"title":p.title,"content":p.content},"stale":stale}))).into_response());
+        return Ok(([("cache-control","no-store")],Json(json!({"date":date,"allowed":ACTIONS.into_iter().filter(|a|allowed(a,&u.role)).collect::<Vec<_>>(),"publisher":publisher,"actor":u.name,"draft":draft,"live":{"base":base,"title":p.title,"content":p.content,"fields":p.fields,"seo":p.seo},"stale":stale}))).into_response());
     }
     if !allowed(&req.action, &u.role) {
         return Ok(Code::FORBIDDEN.into_response());
@@ -267,8 +287,7 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
                     }
                     let mut next = site.as_ref().clone();
                     let q = next.pages.iter_mut().find(|q| q.id == id).unwrap();
-                    q.title = work.title;
-                    q.content = work.content;
+                    work.apply(q);
                     return Ok(crate::commit_with_draft(&u, &site, next, false, Some(id)).await);
                 }
                 _ => return Ok(Code::CONFLICT.into_response()),
@@ -307,6 +326,8 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
                 title: old.title,
                 content: old.content,
                 origin: Some(req.revision),
+                fields: None,
+                seo: None,
             })
         }
         "save" => {
@@ -324,6 +345,21 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
             let page = next.pages.iter_mut().find(|q| q.id == id).unwrap();
             page.title.clone_from(&req.title);
             page.content.clone_from(&req.content);
+            let fields = req
+                .fields
+                .or_else(|| draft.as_ref().and_then(|d| d.fields.clone()));
+            let seo = req
+                .seo
+                .or_else(|| draft.as_ref().and_then(|d| d.seo.clone()));
+            if let Some(v) = &fields {
+                page.fields.clone_from(v)
+            }
+            if let Some(v) = &seo {
+                page.seo.clone_from(v)
+            }
+            if let Err(msg) = next.validate_change(&site) {
+                return Ok((Code::UNPROCESSABLE_ENTITY, msg).into_response());
+            }
             if !u.admin()
                 && (!site.permits(&next, &u.role) || site.check_forms(&next, &u.role).is_err())
             {
@@ -344,6 +380,8 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
                 base,
                 title: req.title,
                 content: req.content,
+                fields,
+                seo,
             })
         }
         _ => return Ok(Code::BAD_REQUEST.into_response()),
@@ -416,8 +454,7 @@ pub async fn tick() -> sqlx::Result<()> {
     {
         let mut next = site.as_ref().clone();
         let p = next.pages.iter_mut().find(|p| p.id == page).unwrap();
-        p.title = work.title;
-        p.content = work.content;
+        work.apply(p);
         let actor = crate::User {
             name: "system.editorial".into(),
             role: "admin".into(),

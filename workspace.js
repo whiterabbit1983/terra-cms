@@ -673,7 +673,7 @@ async function editorial(id) {
   const token = draft?.token || "";
   workspacePanel("Рабочая версия · #" + id);
   row(
-    "Общий черновик редакторов. Сохранение не меняет сайт. Здесь только заголовок и текст.",
+    "Общий черновик редакторов. Сохранение не меняет сайт. Заголовок, текст, поля и SEO публикуются вместе.",
   );
   if (draft)
     row(
@@ -694,6 +694,24 @@ async function editorial(id) {
   content.setAttribute("aria-label", "Рабочий текст");
   content.rows = 14;
   list.append(title, content);
+  const fields = document.createElement("textarea"),
+    seo = document.createElement("textarea");
+  for (const [input, name, label] of [
+    [fields, "fields", "Поля и TV"],
+    [seo, "seo", "SEO"],
+  ]) {
+    row(label + " · JSON");
+    input.setAttribute("aria-label", label);
+    input.rows = 5;
+    input.value = JSON.stringify(draft?.[name] ?? live[name], null, 2);
+    input.defaultValue = input.value;
+    list.append(input);
+  }
+  const modified = () =>
+    title.value !== draft.title ||
+    content.value !== draft.content ||
+    fields.value !== fields.defaultValue ||
+    seo.value !== seo.defaultValue;
   const controls = row("");
   if (draft) {
     row(
@@ -711,8 +729,7 @@ async function editorial(id) {
       );
     const team = row("Ответственный: " + (draft.assignee || "не назначен"));
     const annotate = async (action, options) => {
-      if (title.value !== draft.title || content.value !== draft.content)
-        throw Error("Сначала сохраните текст");
+      if (modified()) throw Error("Сначала сохраните текст");
       await call(action, { token, ...options });
       await editorial(id);
     };
@@ -740,8 +757,7 @@ async function editorial(id) {
     const transition = (label, action) =>
       allowed.includes(action) &&
       button(controls, label, async () => {
-        if (title.value !== draft.title || content.value !== draft.content)
-          throw Error("Сначала сохраните текст");
+        if (modified()) throw Error("Сначала сохраните текст");
         if (
           action === "publish" &&
           (dirty || !confirm("Опубликовать согласованную версию?"))
@@ -804,8 +820,13 @@ async function editorial(id) {
         transition("Опубликовать", "publish");
     }
   }
-  title.readOnly = content.readOnly =
-    !allowed.includes("save") || stale || !!(draft && draft.state !== "draft");
+  fields.readOnly =
+    seo.readOnly =
+    title.readOnly =
+    content.readOnly =
+      !allowed.includes("save") ||
+      stale ||
+      !!(draft && draft.state !== "draft");
   if (!title.readOnly)
     button(controls, "Сохранить черновик", async () => {
       await call("save", {
@@ -813,6 +834,8 @@ async function editorial(id) {
         base: live.base,
         title: title.value,
         content: content.value,
+        fields: JSON.parse(fields.value),
+        seo: JSON.parse(seo.value),
       });
       await editorial(id);
     });

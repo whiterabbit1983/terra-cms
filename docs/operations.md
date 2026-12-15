@@ -548,6 +548,10 @@ In a clean administrator workspace run **Проверка ссылок**. The se
 
 See [editorial rehearsal](review-135.md) for standalone HTTP, Node and optional Firefox checks. Never reuse a test database between scripts.
 
+## Working copy metadata
+
+The working copy editor accepts fields and seo as complete JSON objects. Omitting either on save retains its current draft value or falls back to the live document. Replacing fields removes omitted local keys. Site validation and form locks apply. Manual and scheduled publication apply the same data. Legacy text-only copies and historical text rollback keep live metadata.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

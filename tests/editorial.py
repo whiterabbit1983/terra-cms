@@ -127,7 +127,15 @@ with tempfile.TemporaryDirectory() as work:
         previous = token()
         call("note", client=editor, token=previous, message="<b>internal only</b>")
         call("note", 409, token=previous, message="old")
-        call("save", client=editor, token=token(), **data)
+        call("save", 422, editor, token=token(), seo={"canonical": "bad"}, **data)
+        call(
+            "save",
+            client=editor,
+            token=token(),
+            fields={"heading": "draft field"},
+            seo={"description": "draft SEO"},
+            **data,
+        )
         saved = call("read")["draft"]
         assert saved["assignee"] == "author" and saved["notes"][0]["author"] == "author"
         call("publish", 409, token=token())
@@ -143,6 +151,11 @@ with tempfile.TemporaryDirectory() as work:
         call("publish", token=token())
         assert not call("read")["draft"]
         assert "Private marker" in requests.get(base + "/about", timeout=10).text
+        published = call("read")["live"]
+        assert (
+            published["fields"]["heading"] == "draft field"
+            and published["seo"]["description"] == "draft SEO"
+        )
         import time
 
         def prepare(content):
