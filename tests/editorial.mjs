@@ -201,6 +201,29 @@ try {
       .querySelector("#panel")
       .textContent.includes("Материал на проверке"),
   );
+  await p.evaluate(() => {
+    document.querySelector("#panel").close();
+    document.querySelector("#editCanvas").click();
+  });
+  await p.waitForFunction(() =>
+    document
+      .querySelector("#canvasFrame")
+      .contentDocument?.querySelector("[contenteditable=true]"),
+  );
+  await p.evaluate(() => {
+    const node = document
+      .querySelector("#canvasFrame")
+      .contentDocument.querySelector("[contenteditable=true]");
+    node.textContent = "Edited on canvas";
+    node.dispatchEvent(new Event("input", { bubbles: true }));
+    document.querySelector("#canvasApply").click();
+  });
+  assert(
+    await p.evaluate(
+      () => dirty && site.pages[0].content.includes("Edited on canvas"),
+    ),
+  );
+  assert(!(await publicHome()).includes("Edited on canvas"));
   console.log("Firefox editorial and review panels OK");
 } finally {
   await b.close();

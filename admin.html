@@ -485,6 +485,7 @@
       <button onclick="this.parentNode.close()">Закрыть ×</button
       ><iframe sandbox title="Предпросмотр"></iframe>
     </dialog>
+    <dialog id="canvas"><div class="row"><span id="canvasStatus" class="spacer"></span><button id="canvasApply">В редактор</button><button onclick="this.closest('dialog').close()">Отмена</button></div><iframe sandbox="allow-same-origin" id="canvasFrame" title="Редактирование макета"></iframe></dialog>
     <dialog id="panel">
       <div class="actions">
         <h2></h2>
@@ -547,6 +548,7 @@
       }
       const role = "__ROLE__";
       __TOOLS__;
+      __CANVAS__;
       __MORE__;
       __WORKSPACE__;
       __WEBFORMS__;

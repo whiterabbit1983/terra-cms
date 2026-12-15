@@ -636,6 +636,10 @@ An administrator can check В набор within one list and choose Сохран
 
 Choose Связать in a top-level block library to place an @shared reference by name. Replacing a named set in that field updates every linked placement after Save all. Заменить копией detaches it. The server validates expanded size, types and row count, rejects missing sets and nested links. Shared changes affect published output; limit library curation to trusted administrators.
 
+## Visual page canvas
+
+Use Править в макете for stored HTML templates with literal title, pagetitle or content tags in the body. The manager adds edit markers only to its preview copy. Scripts, form submission and external resources are disabled. Changed body markup becomes HTML. Apply stages local edits only; cancel discards them. Save and review permissions still apply.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
