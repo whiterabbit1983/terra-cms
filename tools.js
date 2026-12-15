@@ -647,6 +647,58 @@ async function openTool(tool, title) {
     list.append(result);
     return;
   }
+  if (tool === "models") {
+    const models = (site.models ??= {});
+    const line = row(
+      "Типы документов · обязательные поля проверяются при публикации",
+    );
+    line.insertAdjacentHTML(
+      "beforeend",
+      '<input id="modelKey" placeholder="Ключ"><input id="modelLabel" placeholder="Название"><select id="modelTemplate"></select><input id="modelFields" placeholder="Ключи TV через запятую">',
+    );
+    for (const t of Object.keys(site.templates))
+      $("#modelTemplate").add(new Option(t, t));
+    button(line, "Применить", () => {
+      const k = $("#modelKey").value.trim();
+      if (!/^[a-zA-Z0-9_-]+$/.test(k) || k in Object.prototype)
+        throw Error("Проверьте ключ");
+      models[k] = {
+        label: $("#modelLabel").value.trim(),
+        template: $("#modelTemplate").value,
+        required: $("#modelFields")
+          .value.split(",")
+          .map((v) => v.trim())
+          .filter(Boolean),
+      };
+      changed();
+      reload();
+    }).id = "applyModel";
+    for (const [k, m] of Object.entries(models)) {
+      const item = row(
+        k +
+          " · " +
+          m.label +
+          " · " +
+          m.template +
+          " · " +
+          m.required.join(", "),
+      );
+      button(item, "Изменить", () => {
+        $("#modelKey").value = k;
+        $("#modelLabel").value = m.label;
+        $("#modelTemplate").value = m.template;
+        $("#modelFields").value = m.required.join(",");
+      });
+      button(item, "Удалить", () => {
+        if (site.pages.some((x) => x.model === k))
+          throw Error("Тип используется");
+        delete models[k];
+        changed();
+        reload();
+      });
+    }
+    return;
+  }
   if (tool === "preferences") return preferenceTools(reload);
   if (tool === "webforms") return webformTools(reload);
   if (tool === "forms") return formTools();
@@ -989,6 +1041,29 @@ function pageTools(p) {
     "openChildren";
   const type = $("#resourceKind");
   type.value = kind;
+  if (kind === "document" && Object.keys(site.models || {}).length) {
+    const select = document.createElement("select");
+    select.id = "documentModel";
+    select.add(new Option("Обычный документ", ""));
+    for (const [k, m] of Object.entries(site.models))
+      select.add(new Option(m.label, k));
+    select.value = p.model || "";
+    select.disabled =
+      role !== "admin" && baseline.pages.some((x) => x.id === p.id);
+    select.onchange = () => {
+      p.model = select.value;
+      if (p.model) switchTemplate(p, site.models[p.model].template);
+      changed();
+      draw();
+    };
+    resourceRow.append(select);
+    if (p.model) {
+      $("#template").disabled = true;
+      const fields = site.models[p.model].required;
+      if (fields.length)
+        resourceRow.append("Обязательно: " + fields.join(", "));
+    }
+  }
   if (role === "admin" && kind !== "weblink") {
     const label = document.createElement("label");
     label.innerHTML =
@@ -1016,6 +1091,7 @@ function pageTools(p) {
   }
   type.onchange = () => {
     if (type.value === "weblink" && role === "admin") p.format = "default";
+    delete p.model;
     p.mirror_local = false;
     p.redirect_status = 302;
     p.resource =

@@ -315,6 +315,9 @@ impl<'a> Listing<'a> {
                 if args.get("template").is_some_and(|t| t != &p.template) {
                     return false;
                 }
+                if args.get("model").is_some_and(|key| key != &p.model) {
+                    return false;
+                }
                 if let Some(catalog) = catalog {
                     for (key, condition) in &catalog.conditions {
                         let tv = &self.site.variables[key];

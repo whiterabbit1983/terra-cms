@@ -103,6 +103,7 @@ impl Site {
             &self.crop_presets,
             &next.crop_presets,
         );
+        changed(&mut events, "element.model", &self.models, &next.models);
         changed(
             &mut events,
             "element.blocks",

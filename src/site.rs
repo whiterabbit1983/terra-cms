@@ -109,6 +109,13 @@ struct Policy {
 }
 
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
+struct Model {
+    label: String,
+    template: String,
+    required: Vec<String>,
+}
+
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
 struct SettingSpec {
     group: String,
     label: String,
@@ -159,6 +166,8 @@ pub struct Site {
     #[serde(default)]
     block_library: BTreeMap<String, BlockSet>,
     #[serde(default)]
+    models: BTreeMap<String, Model>,
+    #[serde(default)]
     pub(crate) webforms: BTreeMap<String, crate::webforms::Definition>,
     #[serde(default)]
     variables: BTreeMap<String, Variable>,
@@ -203,6 +212,8 @@ pub struct Page {
     pub(crate) format: routes::Format,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) cache_seconds: Option<u32>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    model: String,
     #[serde(default)]
     resource: Resource,
     #[serde(default)]
@@ -269,6 +280,7 @@ impl Site {
             && self.crawlers == other.crawlers
             && self.webforms == other.webforms
             && self.block_library == other.block_library
+            && self.models == other.models
             && self.crop_presets == other.crop_presets
             && self.variables == other.variables
             && self.groups == other.groups
@@ -455,6 +467,7 @@ impl Site {
                 || p.domain != q.domain
                 || p.format != q.format
                 || p.cache_seconds != q.cache_seconds
+                || p.model != q.model
             {
                 return false;
             }
@@ -986,6 +999,24 @@ impl Site {
             }
         }
         let mut ids = HashSet::new();
+        if self.models.len() > 64
+            || self.models.iter().any(|(key, m)| {
+                !name_ok(key)
+                    || key.len() > 64
+                    || m.label.trim().is_empty()
+                    || m.label.len() > 160
+                    || !self.templates.contains_key(&m.template)
+                    || m.required.len() > 32
+                    || m.required.iter().any(|k| {
+                        !self
+                            .variables
+                            .get(k)
+                            .is_some_and(|tv| tv.template.is_empty() || tv.template == m.template)
+                    })
+            })
+        {
+            return Err("Проверьте типы документов, шаблоны и поля.");
+        }
         let mut paths = HashSet::new();
         for p in &self.pages {
             if p.id == 0
@@ -1052,6 +1083,28 @@ impl Site {
             }
             if p.cache_seconds.is_some_and(|s| s > 86400) {
                 return Err("Время кеширования: до 86400 секунд.");
+            }
+            if !p.model.is_empty() {
+                let Some(model) = self.models.get(&p.model) else {
+                    return Err("Неизвестный тип документа.");
+                };
+                if !matches!(p.resource, Resource::Document)
+                    || p.template != model.template
+                    || (p.published
+                        && !p.deleted
+                        && model.required.iter().any(|k| {
+                            let v = self.tv_value(p, k, &self.variables[k]);
+                            v.trim().is_empty()
+                                || (matches!(
+                                    self.variables[k].kind.as_str(),
+                                    "blocks" | "gallery" | "repeater"
+                                ) && self.variables[k]
+                                    .rows(v)
+                                    .is_none_or(|rows| rows.is_empty()))
+                        }))
+                {
+                    return Err("Проверьте шаблон и обязательные поля типа документа.");
+                }
             }
             p.validate_seo()?;
             if p.mirror_local && !matches!(p.resource, Resource::Symlink(_)) {

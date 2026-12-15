@@ -161,6 +161,13 @@ def import_check(root, folder):
         assert current["hits"]==stats["hits"]+int(ttl>0)
         assert current["fragment_hits"]==stats["fragment_hits"]
     del home["cache_seconds"]
+    formats["models"]={"Product":dict(label="Product",template="Base",required=["cost"])}
+    formats["pages"][1]["model"]="Product"
+    formats["templates"]["Base"]="[[Resources? &tpl=`Entry` &model=`Product`]]"
+    assert preview_list().text==":2"
+    formats["pages"][1]["fields"]["cost"]=""
+    assert preview_list().status_code==422
+    formats["pages"][1]["fields"]["cost"]="6"
     formats["templates"]["Base"]="[[Search]]"
     sample=formats["pages"][1]
     sample["content"]="Уникальная фраза [[Menu]]"

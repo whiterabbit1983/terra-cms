@@ -328,6 +328,10 @@ See [template examples](tags.md) for fragment caching. 8 MB total; up to 256 KB 
 
 Administrator setting **Кеш, с**: blank uses normal page and fragment policies, zero bypasses both, 1–86400 limits whole-page reuse and disables fragment reuse. A TTL cannot override earlier publication boundaries, commits, extension changes or a dynamic tag. Expired entries are reclaimed on access or cache reset.
 
+## Document models
+
+Under **Типы документов**, assign a template and up to 32 compatible TV keys. Choose the model on the document. Administrators can reassign existing pages; editors can select models when creating documents. Drafts may omit required values. Published pages require nonempty effective values. Use the `model` argument of Resources or Catalog to filter by key. Remove dependencies before deleting a model.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
