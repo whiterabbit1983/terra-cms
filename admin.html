@@ -190,6 +190,13 @@
         gap: 8px;
         margin: 10px 0;
       }
+      .field input[type="radio"],
+      .field input[type="checkbox"] {
+        width: auto;
+      }
+      .field select {
+        min-width: 0;
+      }
       .field input {
         width: 100%;
         min-width: 0;
@@ -643,25 +650,8 @@
           row.className = "field";
           row.innerHTML = "<input readonly><input><button>×</button>";
           row.children[0].value = k;
-          if (tv) {
-            if (tv.kind === "select") {
-              const select = document.createElement("select");
-              for (const v of ["", ...tv.options]) select.add(new Option(v, v));
-              row.children[1].replaceWith(select);
-            } else if (tv.kind === "textarea")
-              row.children[1].replaceWith(document.createElement("textarea"));
-            else if (tv.kind === "number") row.children[1].type = "number";
-            else if (tv.kind === "image")
-              row.children[1].placeholder = "/media/1";
-            row.children[2].textContent = "Сброс";
-          }
-          row.children[1].value = Object.hasOwn(p.fields, k)
-            ? p.fields[k]
-            : tv.fallback;
-          row.children[1].oninput = (e) => {
-            p.fields[k] = e.target.value;
-            changed();
-          };
+          if (tv) row.children[2].textContent = "Сброс";
+          row.children[1].replaceWith(tvControl(p, k, tv));
           row.children[2].onclick = () => {
             delete p.fields[k];
             changed();

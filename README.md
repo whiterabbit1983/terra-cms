@@ -40,7 +40,7 @@ Choose a type in **Тип ресурса**. A document has its own body. A link 
 
 ## Reusable layouts
 
-Templates define page structure. Chunks hold repeated sections such as a header or footer. Template variables (TVs) can be text, numbers, longer text, choices or image references. Assign them to a template and provide defaults, or add a field to just one page.
+Templates define page structure. Chunks hold repeated sections such as a header or footer. Template variables (TVs) support short and long text, numbers, checkboxes, radio buttons, single and multiple choices, dates, times, colors, images and page links. Pick an image from the library or a resource from the tree. Page links follow address changes and render empty if the target is unavailable. Assign them to a template and provide defaults, or add a field to just one page.
 
 ```html
 <html lang="[[*lang]]">

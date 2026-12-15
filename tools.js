@@ -3,6 +3,89 @@ const panel = $("#panel"),
 async function action(action, args = {}) {
   return JSON.parse(await api("action", { action, ...args }));
 }
+function tvControl(page, name, tv) {
+  const value = Object.hasOwn(page.fields, name)
+    ? page.fields[name]
+    : tv?.fallback || "";
+  const kind = tv?.kind || "text";
+  function set(value) {
+    page.fields[name] = value;
+    changed();
+  }
+  let control;
+  if (kind === "radio") {
+    control = document.createElement("div");
+    control.setAttribute("role", "radiogroup");
+    for (const option of tv.options) {
+      const label = document.createElement("label"),
+        radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "tv_" + name;
+      radio.value = option;
+      radio.checked = value === option;
+      radio.onchange = () => set(option);
+      label.append(radio, option);
+      control.append(label);
+    }
+  } else if (["resource", "select", "multiselect"].includes(kind)) {
+    control = document.createElement("select");
+    control.multiple = kind === "multiselect";
+    if (!control.multiple) control.add(new Option("—", ""));
+    if (kind === "resource") {
+      for (const p of site.pages)
+        if (!p.deleted)
+          control.add(new Option("#" + p.id + " · " + p.title, String(p.id)));
+      if (value && ![...control.options].some((o) => o.value === value))
+        control.add(new Option("#" + value + " (недоступна)", value));
+    } else for (const v of tv.options) control.add(new Option(v, v));
+    if (control.multiple) {
+      const selected = new Set(value.split("|"));
+      for (const o of control.options) o.selected = selected.has(o.value);
+      control.oninput = () =>
+        set([...control.selectedOptions].map((o) => o.value).join("|"));
+    } else {
+      control.value = value;
+      control.oninput = () => set(control.value);
+    }
+  } else {
+    const input = document.createElement(
+      kind === "textarea" ? "textarea" : "input",
+    );
+    if (["checkbox", "color", "date", "time", "number"].includes(kind))
+      input.type = kind;
+    if (kind === "checkbox") input.checked = value === "1";
+    else input.value = value;
+    input.oninput = () =>
+      set(kind === "checkbox" ? (input.checked ? "1" : "0") : input.value);
+    control = input;
+    if (kind === "image") {
+      input.placeholder = "/media/1";
+      input.setAttribute("aria-label", name);
+      control = document.createElement("div");
+      control.append(input);
+      button(control, "Выбрать изображение", async () => {
+        workspacePanel("Изображения · " + name);
+        const files = await action("media");
+        if (!files.length) row("Сначала загрузите изображение в медиатеку");
+        for (const file of files) {
+          const r = row(file.name),
+            image = new Image();
+          image.src = "/media/" + file.id;
+          image.loading = "lazy";
+          r.prepend(image);
+          button(r, "Выбрать", () => {
+            input.value = "/media/" + file.id;
+            set(input.value);
+            panel.close();
+          });
+        }
+      });
+    }
+  }
+  control.setAttribute("aria-label", name);
+  return control;
+}
+
 function permissions() {
   const admin = role === "admin",
     viewer =
@@ -78,7 +161,10 @@ async function openTool(tool, title) {
   if (tool === "variables") {
     site.variables ??= {};
     list.innerHTML =
-      '<div class="row"><input id="tvName" placeholder="Имя TV"><select id="tvKind"><option value="text">Строка</option><option value="number">Число</option><option value="textarea">Текст</option><option value="select">Список</option><option value="image">Изображение</option></select><select id="tvTemplate"><option value="">Все шаблоны</option></select><input id="tvDefault" placeholder="По умолчанию"><input id="tvOptions" placeholder="Варианты через |"></div>';
+      '<div class="row"><input id="tvName" placeholder="Имя TV"><select id="tvKind"><option value="text">Строка</option><option value="number">Число</option><option value="textarea">Текст</option><option value="select">Список</option><option value="image">Изображение</option><option value="resource">Страница</option><option value="checkbox">Флажок</option><option value="radio">Переключатели</option><option value="multiselect">Несколько вариантов</option><option value="color">Цвет</option><option value="date">Дата</option><option value="time">Время</option></select><select id="tvTemplate"><option value="">Все шаблоны</option></select><input id="tvDefault" placeholder="По умолчанию"><input id="tvOptions" placeholder="Варианты через |"></div>';
+    row(
+      "Варианты и множественные значения разделяйте |. Флажок: 1 или 0. Страница: ID. Дата: ГГГГ-ММ-ДД. Время: ЧЧ:ММ. Цвет: #RRGGBB.",
+    );
     for (const k of Object.keys(site.templates))
       $("#tvTemplate").add(new Option(k, k));
     button(list.firstChild, "Применить", () => {

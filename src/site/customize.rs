@@ -126,9 +126,10 @@ impl Site {
             {
                 for k in &f.required {
                     let tv = &self.variables[k];
-                    if (tv.template.is_empty() || tv.template == q.template)
-                        && q.fields.get(k).unwrap_or(&tv.fallback).trim().is_empty()
-                    {
+                    if (tv.template.is_empty() || tv.template == q.template) && {
+                        let value = q.fields.get(k).unwrap_or(&tv.fallback);
+                        value.trim().is_empty() || tv.kind == "checkbox" && value != "1"
+                    } {
                         return Err("Заполните обязательные поля TV перед публикацией.");
                     }
                 }

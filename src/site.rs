@@ -18,12 +18,64 @@ struct Variable {
     options: Vec<String>,
 }
 
+fn valid_date(value: &str) -> bool {
+    if value.len() != 10 || !value.is_ascii() {
+        return false;
+    }
+    let (year, rest) = value.split_at(4);
+    let Some((month, day)) = rest.strip_prefix('-').and_then(|v| v.split_once('-')) else {
+        return false;
+    };
+    if month.len() != 2
+        || day.len() != 2
+        || !year
+            .bytes()
+            .chain(month.bytes())
+            .chain(day.bytes())
+            .all(|b| b.is_ascii_digit())
+    {
+        return false;
+    }
+    let Ok(month) = time::Month::try_from(month.parse::<u8>().unwrap()) else {
+        return false;
+    };
+    year != "0000"
+        && time::Date::from_calendar_date(year.parse().unwrap(), month, day.parse().unwrap())
+            .is_ok()
+}
+
 impl Variable {
     fn accepts(&self, value: &str) -> bool {
         value.is_empty()
             || match self.kind.as_str() {
                 "number" => value.parse::<f64>().is_ok_and(f64::is_finite),
-                "select" => self.options.iter().any(|x| x == value),
+                "select" | "radio" => self.options.iter().any(|x| x == value),
+                "checkbox" => matches!(value, "0" | "1"),
+                "multiselect" => {
+                    let mut seen = HashSet::new();
+                    value
+                        .split('|')
+                        .all(|v| seen.insert(v) && self.options.iter().any(|o| o == v))
+                }
+                "color" => {
+                    value.len() == 7
+                        && value.starts_with('#')
+                        && value[1..].bytes().all(|b| b.is_ascii_hexdigit())
+                }
+                "resource" => value
+                    .parse::<u32>()
+                    .is_ok_and(|id| id > 0 && id.to_string() == value),
+                "date" => valid_date(value),
+                "time" => {
+                    value.len() == 5
+                        && value.split_once(':').is_some_and(|(h, m)| {
+                            h.len() == 2
+                                && m.len() == 2
+                                && h.bytes().chain(m.bytes()).all(|b| b.is_ascii_digit())
+                                && h.parse::<u8>().unwrap() < 24
+                                && m.parse::<u8>().unwrap() < 60
+                        })
+                }
                 "image" => value
                     .strip_prefix("/media/")
                     .is_some_and(|id| id.parse::<u64>().is_ok()),
@@ -547,9 +599,27 @@ impl Site {
                 || (!tv.template.is_empty() && !self.templates.contains_key(&tv.template))
                 || !matches!(
                     tv.kind.as_str(),
-                    "text" | "number" | "textarea" | "select" | "image"
+                    "text"
+                        | "number"
+                        | "textarea"
+                        | "select"
+                        | "image"
+                        | "radio"
+                        | "checkbox"
+                        | "multiselect"
+                        | "date"
+                        | "time"
+                        | "color"
+                        | "resource"
                 )
-                || (tv.kind == "select" && tv.options.is_empty())
+                || (matches!(tv.kind.as_str(), "select" | "radio" | "multiselect")
+                    && tv.options.is_empty())
+                || (matches!(tv.kind.as_str(), "radio" | "multiselect")
+                    && (tv
+                        .options
+                        .iter()
+                        .any(|v| v.trim().is_empty() || v.contains('|'))
+                        || tv.options.iter().collect::<HashSet<_>>().len() != tv.options.len()))
                 || !tv.accepts(&tv.fallback)
             {
                 return Err("Проверьте имя, шаблон и значение по умолчанию у TV.");
@@ -652,9 +722,17 @@ impl Site {
         let mut fields = p.fields.clone();
         for (name, tv) in &self.variables {
             if tv.template.is_empty() || tv.template == p.template {
-                fields
+                let value = fields
                     .entry(name.clone())
                     .or_insert_with(|| tv.fallback.clone());
+                if tv.kind == "resource" {
+                    *value = value
+                        .parse::<u32>()
+                        .ok()
+                        .and_then(|id| self.pages.iter().find(|p| p.id == id))
+                        .and_then(|p| self.visible_url(p))
+                        .unwrap_or_default();
+                }
             } else {
                 fields.remove(name);
             }
@@ -733,6 +811,28 @@ mod tests {
         site.pages[2].lang = "de".into();
         assert_eq!(site.context(&site.pages[3]).lang, "de");
         assert!(!markdown("<script>bad()</script>").contains("<script>"));
+    }
+
+    #[test]
+    fn typed_choices_and_calendars() {
+        for (kind, valid, invalid) in [
+            ("date", "2024-02-29", "2023-02-29"),
+            ("time", "23:59", "24:00"),
+            ("color", "#ab12CF", "#123"),
+            ("multiselect", "A|B", "A|A"),
+            ("radio", "B", "A|B"),
+            ("checkbox", "1", "true"),
+            ("resource", "2", "-1"),
+        ] {
+            let tv = Variable {
+                kind: kind.into(),
+                options: vec!["A".into(), "B".into()],
+                template: String::new(),
+                fallback: String::new(),
+            };
+            assert!(tv.accepts(valid));
+            assert!(!tv.accepts(invalid));
+        }
     }
 
     #[test]

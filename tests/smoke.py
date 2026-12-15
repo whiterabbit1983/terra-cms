@@ -290,7 +290,16 @@ def team_access(root, editor):
     site["pages"][3]["audience"] = ["premium"]
     site["pages"][1]["resource"] = {"type": "symlink", "target": "4"}
     site["pages"][4].update(published=True, resource={"type": "weblink", "target": "3"})
-    site["templates"]["Base"] += "URL:[[~3]]"
+    site["templates"]["Base"] += "URL:[[~3]] TV:[[*related]] CHOICE:[[*topics]]"
+    for name, kind, value in [("related","resource","3"), ("topics","multiselect","A|B"),
+                             ("swatch","color","#abcdef"), ("day","date","2024-02-29"),
+                             ("hour","time","09:30"), ("featured","checkbox","1"), ("pick","radio","A")]:
+        site["variables"][name] = dict(template="", kind=kind, fallback=value, options=["A","B"])
+    for name, invalid in [("related","/bad"),("topics","A|A"),("pick","C"),("featured","yes"),
+                          ("swatch","#aaa"),("day","2023-02-29"),("hour","99:00")]:
+        site["pages"][0]["fields"][name] = invalid
+        assert root.post(url, json=site).status_code == 422
+        del site["pages"][0]["fields"][name]
     res = root.post(url, json=site)
     assert res.ok, res.text
     version = res.json()
@@ -300,6 +309,7 @@ def team_access(root, editor):
     assert requests.get(BASE + "/about").status_code == 401
     homepage = requests.get(BASE + "/").text
     # Body copy may contain a manually authored sign-in link. Generated navigation must not.
+    assert "TV:/routes" not in homepage and "CHOICE:A|B" in homepage
     nav = homepage.split("<nav>", 1)[1].split("</nav>", 1)[0]
     assert 'href="/routes"' not in nav and 'URL:/routes' not in homepage
 
@@ -336,6 +346,7 @@ def team_access(root, editor):
     assert client.get(protected).status_code == 403
     assert client.get(BASE + "/about").status_code == 403
     assert 'URL:/routes' in client.get(BASE + "/").text
+    assert 'TV:/routes' in client.get(BASE + "/").text
     visitor("assign", name="subscriber", groups=["premium", "team"])
     file = client.get(link)
     assert file.ok and file.content == bytes([0,1,2,255])

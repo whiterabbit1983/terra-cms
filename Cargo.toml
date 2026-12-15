@@ -19,6 +19,7 @@ dotenvy = "0.15"
 ammonia = "4"
 rand = "0.9"
 sha2 = "0.11"
+time = "0.3"
 base64 = "0.22"
 rhai = { version = "1", features = ["no_module", "no_custom_syntax", "no_time", "no_float"] }
 
