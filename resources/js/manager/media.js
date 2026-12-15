@@ -227,6 +227,43 @@ async function mediaPanel(reload) {
       });
       await reload();
     }).id = "mediaTags";
+    button(bar, "Метаданные", () => {
+      const files = batch(),
+        args = { ids: files.map((f) => f.id) };
+      list.replaceChildren();
+      row(
+        "Изменить отмеченные поля для " +
+          files.length +
+          " изображений. Пустое значение очищает поле.",
+      );
+      const fields = [];
+      for (const [key, title] of [
+        ["alt", "Альтернативный текст"],
+        ["caption", "Подпись"],
+        ["credit", "Автор / источник"],
+      ]) {
+        const r = row(title),
+          check = document.createElement("input"),
+          value = document.createElement("input");
+        check.type = "checkbox";
+        check.setAttribute("aria-label", "Изменить " + title);
+        value.setAttribute("aria-label", title);
+        if (files.length === 1) value.value = files[0][key];
+        value.oninput = () => (check.checked = true);
+        r.prepend(check);
+        r.append(value);
+        fields.push({ key, check, value });
+      }
+      button(list, "Применить", async () => {
+        const patch = { ...args };
+        for (const { key, check, value } of fields)
+          if (check.checked) patch[key] = value.value;
+        if (Object.keys(patch).length === 1) throw Error("Отметьте поля");
+        await library("metadata", patch);
+        await reload();
+      }).id = "applyMetadata";
+      button(list, "Назад", reload);
+    }).id = "editMetadata";
     button(bar, "Описание alt", async () => {
       const files = batch(),
         alt = prompt(
@@ -278,6 +315,10 @@ async function mediaPanel(reload) {
         Math.ceil(file.size / 1024) +
         " КБ" +
         (file.alt ? " · " + file.alt : "") +
+        [file.caption, file.credit]
+          .filter(Boolean)
+          .map((s) => " · " + s)
+          .join("") +
         file.tags.map((t) => " #" + t).join(""),
     );
     rows.push([file, r]);

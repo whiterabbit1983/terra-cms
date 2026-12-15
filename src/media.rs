@@ -14,10 +14,26 @@ use sqlx::{query, query_scalar};
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
     Folders,
-    Tags { ids: Vec<i64>, tags: Vec<String> },
-    Move { ids: Vec<i64>, folder: String },
-    Create { path: String },
-    Remove { path: String },
+    Metadata {
+        ids: Vec<i64>,
+        caption: Option<String>,
+        credit: Option<String>,
+        alt: Option<String>,
+    },
+    Tags {
+        ids: Vec<i64>,
+        tags: Vec<String>,
+    },
+    Move {
+        ids: Vec<i64>,
+        folder: String,
+    },
+    Create {
+        path: String,
+    },
+    Remove {
+        path: String,
+    },
 }
 fn valid_tags(tags: &[String]) -> bool {
     tags.len() <= 16
@@ -85,6 +101,28 @@ async fn execute(actor: &str, cmd: Command) -> sqlx::Result<Response> {
                 .execute(&mut *tx)
                 .await?;
             ("media.folder_create", path)
+        }
+        Command::Metadata {
+            ids,
+            caption,
+            credit,
+            alt,
+        } => {
+            if !valid_ids(&ids)
+                || (caption.is_none() && credit.is_none() && alt.is_none())
+                || caption.as_ref().is_some_and(|s| s.len() > 2048)
+                || credit.as_ref().is_some_and(|s| s.len() > 256)
+                || alt.as_ref().is_some_and(|s| s.len() > 512)
+            {
+                return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+            }
+            for id in &ids {
+                if query("INSERT INTO media_meta(id,caption,credit) SELECT id,COALESCE($1,''),COALESCE($2,'') FROM media WHERE id=$3 ON CONFLICT(id) DO UPDATE SET caption=COALESCE($1,media_meta.caption),credit=COALESCE($2,media_meta.credit)").bind(caption.as_deref()).bind(credit.as_deref()).bind(id).execute(&mut *tx).await?.rows_affected()!=1{return Ok(Code::CONFLICT.into_response())}
+                if let Some(text) = &alt {
+                    query("INSERT INTO media_descriptions(id,alt) VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET alt=excluded.alt").bind(id).bind(text).execute(&mut *tx).await?;
+                }
+            }
+            ("media.metadata", format!("{ids:?}"))
         }
         Command::Tags { ids, tags } => {
             if !valid_ids(&ids) || !valid_tags(&tags) {

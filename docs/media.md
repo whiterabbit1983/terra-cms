@@ -22,4 +22,8 @@ Client-side filters intersect all search terms, folder subtree, tag and MIME typ
 
 Select or drop up to 100 images, at most 1 MB each. The queue uploads sequentially and shows processed file count, not network bytes. Stop affects pending items only. Completed files remain saved even if another fails. Expand the report to inspect errors.
 
+## 201 · Patch captions, credits and default alt text in one transaction
+
+Only checked fields change. Explicit empty strings clear values. The limits are 2048 bytes for caption, 256 for credit and 512 for alt. Existing document content and the original file are untouched.
+
 <!-- next -->

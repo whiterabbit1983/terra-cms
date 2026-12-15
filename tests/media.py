@@ -86,4 +86,12 @@ with tempfile.TemporaryDirectory() as work:
         command("tags", ids=ids, tags=["цвет:красный", "tea"])
         assert all(m["tags"] == ["цвет:красный", "tea"] for m in action("media"))
         assert all(m["mime"] == "image/png" for m in action("media"))
+        command("metadata", ids=ids, caption="Cup", alt="Red cup", credit="Photo")
+        command("metadata", ids=ids, caption="New")
+        command("metadata", 409, ids=[ids[0], 99999], credit="Lost")
+        command("metadata", 422, ids=ids, alt="a" * 513)
+        assert all(
+            m["credit"] == "Photo" and m["caption"] == "New" and m["alt"] == "Red cup"
+            for m in action("media")
+        )
 print("Media OK")

@@ -154,13 +154,13 @@ impl Store {
         {
             widths.entry(id).or_default().push(width)
         }
-        Ok(query_as::<_, (i64, String, i64,i64,i64,String,String,String,String)>(
-            "SELECT m.id,m.name,CAST(length(m.bytes) AS BIGINT),COALESCE(c.x,-1),COALESCE(c.y,-1),COALESCE(d.alt,''),COALESCE(meta.folder,''),COALESCE(meta.tags,'[]'),m.mime FROM media m LEFT JOIN media_meta meta ON meta.id=m.id LEFT JOIN media_descriptions d ON d.id=m.id LEFT JOIN image_crops c ON c.id=m.id ORDER BY m.id DESC",
+        Ok(query_as::<_, (i64, String, i64,i64,i64,String,String,String,String,String,String)>(
+            "SELECT m.id,m.name,CAST(length(m.bytes) AS BIGINT),COALESCE(c.x,-1),COALESCE(c.y,-1),COALESCE(d.alt,''),COALESCE(meta.folder,''),COALESCE(meta.tags,'[]'),m.mime,COALESCE(meta.caption,''),COALESCE(meta.credit,'') FROM media m LEFT JOIN media_meta meta ON meta.id=m.id LEFT JOIN media_descriptions d ON d.id=m.id LEFT JOIN image_crops c ON c.id=m.id ORDER BY m.id DESC",
         )
         .fetch_all(&self.0)
         .await?
         .into_iter()
-        .map(|(id, name, size,x,y,alt,folder,tags,mime)| json!({"mime":mime,"tags":serde_json::from_str::<Vec<String>>(&tags).unwrap_or_default(),"folder":folder,"alt":alt,"id":id,"name":name,"size":size,"x":x,"y":y,"webp":widths.get(&id)}))
+        .map(|(id, name, size,x,y,alt,folder,tags,mime,caption,credit)| json!({"caption":caption,"credit":credit,"mime":mime,"tags":serde_json::from_str::<Vec<String>>(&tags).unwrap_or_default(),"folder":folder,"alt":alt,"id":id,"name":name,"size":size,"x":x,"y":y,"webp":widths.get(&id)}))
         .collect())
     }
 
