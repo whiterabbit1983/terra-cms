@@ -432,6 +432,10 @@ Run `python3 tests/replay.py` to compare repeated imports against an initial imp
 
 Administrators can POST `history` with `key` and optional exclusive `before` to `/admin/v1/elements` for 25 rows, then `revision` with `key` and `version`. Writes and source versions commit together. Upgraded installations start with a baseline of current stored sources. Deleting a key or switching to a file ends its visible history. No automatic pruning; protect database backups as source archives.
 
+## Source comparison and restoration
+
+Open **История** in `/admin?elements`. Choose a revision to see the first differing line and read-only source. Select the destination range or insertion point in the editor and a range in the older source, then insert. Whole-text replacement requires confirmation. Saving uses the current editor version, never the historical revision number.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

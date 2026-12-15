@@ -95,6 +95,14 @@
         aria-label="Исходный текст"
       ></textarea>
       <button id="save" disabled>Сохранить элемент</button>
+      <button id="history" hidden>История</button>
+      <div id="versions"></div>
+      <section id="comparison" hidden>
+        <h3 id="compareLabel"></h3>
+        <textarea id="prior" readonly aria-label="Старая версия"></textarea>
+        <button id="restorePart">Вставить выделенное в текущий текст</button>
+        <button id="restoreAll">Восстановить весь текст</button>
+      </section>
     </article>
   </main>
   <script>
@@ -147,6 +155,7 @@
             if (dirty && !confirm("Отменить несохранённые изменения?")) return;
             perform({ action: "read", key }, (item) => {
               active = item;
+              closeHistory();
               source.value = item.source;
               source.readOnly = !item.editable;
               $("h2").textContent = key;
@@ -172,7 +181,75 @@
     };
     $("#prev").onclick = () => list(offset - 50);
     $("#next").onclick = () => list(offset + 50);
+    const prior = $("#prior"),
+      historyList = $("#versions");
+    function closeHistory() {
+      historyList.replaceChildren();
+      $("#comparison").hidden = true;
+      $("#history").hidden = !active.history;
+    }
+    function versions(before) {
+      perform({ action: "history", key: active.key, before }, (items) => {
+        historyList.replaceChildren();
+        for (const row of items) {
+          const button = document.createElement("button");
+          button.textContent =
+            "#" + row.version + " · " + row.created + " · " + row.author;
+          button.onclick = () =>
+            perform(
+              { action: "revision", key: active.key, version: row.version },
+              (data) => {
+                prior.value = data.source;
+                $("#comparison").hidden = false;
+                const a = source.value,
+                  b = prior.value;
+                let i = 0;
+                while (i < a.length && a[i] === b[i]) i++;
+                $("#compareLabel").textContent =
+                  "Версия " +
+                  data.version +
+                  (a === b
+                    ? " · совпадает"
+                    : " · первое отличие: строка " +
+                      a.slice(0, i).split("\n").length);
+              },
+            );
+          historyList.append(button);
+        }
+        if (items.length === 25) {
+          const more = document.createElement("button");
+          more.textContent = "Ранее";
+          more.onclick = () => versions(items.at(-1).version);
+          historyList.append(more);
+        }
+        if (!items.length) historyList.textContent = "Нет более ранних версий.";
+      });
+    }
+    $("#history").onclick = () => versions();
+    $("#restoreAll").onclick = () => {
+      if (!confirm("Заменить текущий текст в редакторе без сохранения?"))
+        return;
+      source.value = prior.value;
+      source.oninput();
+    };
+    $("#restorePart").onclick = () => {
+      if (prior.selectionStart === prior.selectionEnd) {
+        statusBox.textContent = "Выделите фрагмент старой версии.";
+        return;
+      }
+      source.setRangeText(
+        prior.value.slice(prior.selectionStart, prior.selectionEnd),
+        source.selectionStart,
+        source.selectionEnd,
+        "select",
+      );
+      source.oninput();
+      source.focus();
+    };
     source.oninput = () => {
+      if (!$("#comparison").hidden)
+        $("#compareLabel").textContent =
+          "Сравнение с предыдущим состоянием редактора";
       dirty = source.value !== active.source;
       save.disabled = !dirty || !active.editable;
     };
@@ -187,6 +264,7 @@
         (version) => {
           active.source = source.value;
           active.version = version;
+          closeHistory();
           dirty = false;
           save.disabled = true;
           statusBox.textContent = "Сохранено · версия " + version;

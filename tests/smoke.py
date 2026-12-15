@@ -1234,7 +1234,10 @@ def management(root):
     revision=dict(action="revision",key=history["key"],version=versions[1]["version"])
     assert root.post(elements,json=revision).json()["source"]==item["source"]
     assert client.post(elements,json=revision).status_code==404
-    assert root.post(elements,json=change|dict(version=change["version"]+1,source=item["source"])).ok
+    stored=root.post(elements,json=revision).json()
+    assert root.post(elements,json=change|dict(version=stored["version"],source=stored["source"])).status_code==409
+    assert root.post(elements,json=change|dict(version=change["version"]+1,source=stored["source"])).ok
+    assert root.post(elements,json=history).json()[0]["version"]==change["version"]+2
     first = client.get(url, params={"limit":1}).json()
     assert first["next"]==1 and "content" not in first["pages"][0]
     tree=base+"/tree"
