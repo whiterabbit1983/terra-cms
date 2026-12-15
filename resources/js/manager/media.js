@@ -1,0 +1,242 @@
+async function library(action, data = {}) {
+  return JSON.parse(await api("media", { action, ...data }));
+}
+async function mediaPanel(reload) {
+  const folders = await library("folders");
+  const locationBar = row("Папки медиатеки"),
+    folder = document.createElement("select");
+  folder.id = "libraryFolder";
+  folder.add(new Option("Корень", ""));
+  for (const path of folders) folder.add(new Option(path, path));
+  locationBar.append(folder);
+  if (role === "admin") {
+    button(locationBar, "Новая папка", async () => {
+      const name = prompt("Имя вложенной папки");
+      if (!name) return;
+      await library("create", {
+        path: [folder.value, name].filter(Boolean).join("/"),
+      });
+      await reload();
+    }).id = "newMediaFolder";
+    button(locationBar, "Удалить пустую", async () => {
+      if (!folder.value || !confirm("Удалить " + folder.value + "?")) return;
+      await library("remove", { path: folder.value });
+      await reload();
+    });
+  }
+  if (role === "admin") {
+    const presets = (site.crop_presets ??= {});
+    const editor = row(
+      "Сохраните сайт. Для изображений с заданным фокусом пресеты обновятся в фоне.",
+    );
+    editor.insertAdjacentHTML(
+      "beforeend",
+      '<input id="presetName" placeholder="Ключ: banner"><input id="presetW" type="number" value="800" aria-label="Ширина"><input id="presetH" type="number" value="400" aria-label="Высота">',
+    );
+    button(editor, "Применить размер", () => {
+      const name = $("#presetName").value;
+      if (
+        !/^[a-z0-9-]{1,32}$/.test(name) ||
+        ["square", "wide"].includes(name) ||
+        name in Object.prototype
+      )
+        throw Error("Проверьте ключ");
+      presets[name] = [+$("#presetW").value, +$("#presetH").value];
+      changed();
+      reload();
+    });
+    for (const [name, size] of Object.entries(presets)) {
+      button(row(name + " · " + size.join("×")), "Удалить пресет", () => {
+        delete presets[name];
+        changed();
+        reload();
+      });
+    }
+  }
+  if (role !== "viewer") {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/png,image/jpeg,image/gif,image/webp";
+    input.multiple = true;
+    const zone = row(
+      "Выберите или перетащите PNG, JPG, GIF, WebP · до 1 МБ каждый",
+    );
+    zone.append(input);
+    const upload = guarded(async (files) => {
+      if (input.disabled || !files.length) return;
+      input.disabled = true;
+      const failures = [];
+      for (const file of Array.from(files)) {
+        try {
+          if (file.size > 1000000) throw Error("Максимум 1 МБ");
+          const data = await new Promise((ok, fail) => {
+            const reader = new FileReader();
+            reader.onload = () => ok(reader.result.split(",")[1]);
+            reader.onerror = () => fail(reader.error);
+            reader.readAsDataURL(file);
+          });
+          await action("upload", { name: file.name, data });
+        } catch (e) {
+          failures.push(file.name + ": " + e.message);
+        }
+      }
+      if (zone.isConnected) await reload();
+      if (failures.length) throw Error(failures.join("\n"));
+    });
+    input.onchange = () => upload(input.files);
+    zone.ondragover = (e) => e.preventDefault();
+    zone.ondrop = (e) => {
+      e.preventDefault();
+      upload(e.dataTransfer.files);
+    };
+  }
+  const selection = new Set();
+  if (role === "admin") {
+    const bar = row("Группа · до 50 изображений");
+    const batch = () => {
+      if (!selection.size || selection.size > 50)
+        throw Error("Отметьте от 1 до 50 изображений");
+      return [...selection];
+    };
+    button(bar, "Описание alt", async () => {
+      const files = batch(),
+        alt = prompt(
+          "Новый общий alt для следующих вставок (" + files.length + ")",
+        );
+      if (alt === null) return;
+      if (!(await action("describe", { ids: files.map((f) => f.id), alt })))
+        throw Error("Состав медиатеки изменился");
+      await reload();
+    });
+    button(bar, "Обновить кадры", async () => {
+      const files = batch(),
+        errors = [];
+      if (
+        !confirm(
+          "Пересоздать варианты по сохранённому фокусу или центру для " +
+            files.length +
+            " файлов? Каждый файл сохраняется отдельно.",
+        )
+      )
+        return;
+      panel.inert = true;
+      try {
+        for (const f of files) {
+          try {
+            await action("crop", {
+              id: f.id,
+              x: f.x < 0 ? 50 : f.x,
+              y: f.y < 0 ? 50 : f.y,
+            });
+          } catch {
+            errors.push(f.name);
+          }
+        }
+      } finally {
+        panel.inert = false;
+      }
+      await reload();
+      if (errors.length) throw Error("Не обработаны: " + errors.join(", "));
+    });
+  }
+  for (const file of await action("media")) {
+    const r = row(
+      file.name +
+        " · " +
+        Math.ceil(file.size / 1024) +
+        " КБ" +
+        (file.alt ? " · " + file.alt : ""),
+    );
+    if (role === "admin") {
+      const pick = document.createElement("input");
+      pick.type = "checkbox";
+      pick.setAttribute("aria-label", "Выбрать " + file.name);
+      pick.onchange = () =>
+        pick.checked ? selection.add(file) : selection.delete(file);
+      r.prepend(pick);
+    }
+    const img = new Image(),
+      url = "/media/" + file.id;
+    img.src = url + "/thumb";
+    img.loading = "lazy";
+    r.prepend(img);
+    button(r, "Адрес", () => prompt("Путь к файлу", url));
+    if (file.webp?.length)
+      button(r, "Адаптивный HTML", () => {
+        const srcset = file.webp
+          .map((w) => url + "/webp/" + w + " " + w + "w")
+          .join(", ");
+        prompt(
+          "Код для шаблона или чанка. Заполните alt и уточните sizes.",
+          '<picture><source type="image/webp" srcset="' +
+            srcset +
+            '" sizes="100vw"><img loading="lazy" src="' +
+            url +
+            '" alt=""></picture>',
+        );
+      });
+    if (file.x >= 0)
+      for (const [kind, title] of [
+        ["wide", "Широкий"],
+        ["square", "Квадрат"],
+        ...Object.keys(baseline.crop_presets || {}).map((name) => [name, name]),
+      ]) {
+        const preview = new Image();
+        preview.src = url + "/crop/" + kind;
+        preview.loading = "lazy";
+        r.append(preview);
+        button(r, title, () => prompt(title, preview.getAttribute("src")));
+      }
+    if (role === "admin")
+      button(r, "Кадрировать", () => {
+        list.replaceChildren();
+        const header = row(
+          "Щёлкните на главном объекте. Квадрат до 256×256 и широкий кадр до 960×540 заменят прежние варианты. Оригинал сохранится.",
+        );
+        const photo = new Image();
+        photo.src = url;
+        photo.id = "focusImage";
+        photo.style =
+          "max-width:100%;max-height:45vh;cursor:crosshair;display:block";
+        const point = document.createElement("p");
+        list.append(photo, point);
+        let x = file.x < 0 ? 50 : file.x,
+          y = file.y < 0 ? 50 : file.y;
+        function show() {
+          point.textContent = "Фокус: " + x + "% слева, " + y + "% сверху";
+        }
+        show();
+        photo.onclick = (e) => {
+          const box = photo.getBoundingClientRect();
+          x = Math.round(((e.clientX - box.left) * 100) / box.width);
+          y = Math.round(((e.clientY - box.top) * 100) / box.height);
+          show();
+        };
+        button(header, "Сохранить варианты", async () => {
+          await action("crop", { id: file.id, x, y });
+          await reload();
+        }).id = "saveCrop";
+        button(header, "Отмена", reload);
+      });
+    if (
+      tab === "pages" &&
+      role !== "viewer" &&
+      (!$("#resourceKind") || $("#resourceKind").value === "document")
+    )
+      button(r, "Вставить", () => {
+        const p = site.pages.find((x) => x.id === key);
+        const insert = new Image();
+        insert.setAttribute("src", url);
+        insert.alt = file.alt || "";
+        p.content += "\n\n" + insert.outerHTML.replaceAll("[", "&#91;") + "\n";
+        openPage(key);
+      });
+    if (role === "admin")
+      button(r, "Удалить", async () => {
+        if (confirm("Удалить файл сразу? История не восстанавливает файлы.")) {
+          await action("delete", { id: file.id });
+          await reload();
+        }
+      });
+  }
+}

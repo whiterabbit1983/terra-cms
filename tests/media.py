@@ -1,0 +1,66 @@
+"""Media workflows on a separate temporary site."""
+
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import requests
+from replica import ROOT, serve
+
+
+def login(password):
+    client = requests.Session()
+    api = base + "/admin/v1"
+
+    def csrf():
+        client.headers["X-CSRF-TOKEN"] = client.get(
+            api + "/session", timeout=10
+        ).json()["csrf"]
+
+    csrf()
+    client.post(
+        api + "/login", json={"password": password}, timeout=10
+    ).raise_for_status()
+    csrf()
+    return client
+
+
+with tempfile.TemporaryDirectory() as work:
+    folder = Path(work)
+    for name in ("setup.sh", "demo.json"):
+        shutil.copy(ROOT / name, folder)
+    subprocess.run(["sh", "setup.sh"], cwd=work, check=True)
+    password = (folder / "storage/admin.key").read_text().strip()
+    extra = {}
+    if url := os.environ.get("TERRA_TEST_DATABASE_URL"):
+        extra["TERRA_DATABASE_URL"] = url
+    with serve(folder, extra=extra) as base:
+        owner = login(password)
+
+        def post(data, status=200, client=None, route="media"):
+            r = (client or owner).post(base + "/admin/" + route, json=data, timeout=15)
+            assert r.status_code == status, (
+                data.get("action"),
+                r.status_code,
+                r.text[:200],
+            )
+            if status == 200:
+                return r.json()
+
+        def action(op, **args):
+            return post({"action": op, **args}, route="action")
+
+        def command(op, status=200, **args):
+            return post({"action": op, **args}, status)
+
+        editor = login(action("create", name="writer", role="editor")["key"])
+        post({"action": "create", "path": "Studio"}, 403, editor)
+        for path in ["a/b", "..", "/bad", "a/../b", " "]:
+            command("create", 422, path=path)
+        command("create", path="Studio")
+        command("create", path="Studio/Кружки")
+        command("remove", 409, path="Studio")
+        assert command("folders") == ["Studio", "Studio/Кружки"]
+print("Media OK")

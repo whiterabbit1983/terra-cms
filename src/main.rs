@@ -8,6 +8,7 @@ mod drafts;
 mod files;
 mod jobs;
 mod manager;
+mod media;
 mod mfa;
 mod notices;
 mod packages;
@@ -430,6 +431,7 @@ fn web(r: &mut Router) {
     mfa::routes(r);
     downloads::routes(r);
     r.post("/admin/packages", packages::manage);
+    r.post("/admin/media", media::manage);
     r.post("/admin/components", site::components::manage);
     r.post("/admin/packages/provision", packages::provision::apply);
     r.post("/admin/files", files::manage);

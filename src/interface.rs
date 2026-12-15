@@ -70,7 +70,7 @@ pub(super) async fn admin(s: Session, uri: Uri) -> Response {
             .replace("__WEBFORMS__",include_str!("../resources/js/manager/webforms.js"))
             .replace("__WORKSPACE__", concat!(include_str!("../resources/js/manager/content.js"),"\n",concat!(include_str!("../resources/js/manager/workspace.js"),"\n",include_str!("../resources/js/manager/sources.js"),"\n",include_str!("../resources/js/manager/editorial.js"),"\n",include_str!("../resources/js/manager/collections.js"))))
             .replace("__MORE__", concat!(include_str!("../resources/js/manager/components.js"),"\n",include_str!("../resources/js/manager/more.js")))
-            .replace("__TOOLS__", concat!(include_str!("../resources/js/manager/section.js"),"\n",concat!(include_str!("../resources/js/manager/tools.js"),"\n",include_str!("../resources/js/manager/blocks.js"),"\n",include_str!("../resources/js/manager/fields.js"),"\n",include_str!("../resources/js/manager/page.js"))))
+            .replace("__TOOLS__", concat!(include_str!("../resources/js/manager/section.js"),"\n",concat!(include_str!("../resources/js/manager/media.js"),"\n",include_str!("../resources/js/manager/tools.js"),"\n",include_str!("../resources/js/manager/blocks.js"),"\n",include_str!("../resources/js/manager/fields.js"),"\n",include_str!("../resources/js/manager/page.js"))))
             .replace("__MFA__",if mfa::enabled(){r#"<button onclick="window.open('/account/mfa?manager','_blank','noopener')">Двойная проверка</button>"#}else{""})
             .replace("__OWNER__", if u.name == "root" { "true" } else { "false" })
             .replace("__FILE_SOURCES__", &files::visible(&u.role).to_string())
