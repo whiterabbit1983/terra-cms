@@ -134,6 +134,9 @@ pub(super) async fn run(actor: &str, digest: String, approval: Option<String>) -
             .map_err(|_| "Audit error")?;
     }
     let active = prepare(&mut tx).await?;
+    crate::replica::bump(&mut tx)
+        .await
+        .map_err(|_| "Cache clock error")?;
     tx.commit().await.map_err(|_| "Storage error")?;
     activate(active);
     Ok(json!(true))

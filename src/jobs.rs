@@ -1,5 +1,5 @@
 //! A single durable worker for idempotent, allow-listed maintenance only.
-use crate::{CACHE, Cache, audit, db, diagnostics, site, user};
+use crate::{audit, db, diagnostics, site, user};
 use axum::{
     Json,
     http::StatusCode,
@@ -126,11 +126,10 @@ async fn tick() -> Result<bool> {
         return Ok(false);
     }
     let result = match kind.as_str() {
-        "clear" => {
-            *CACHE.lock().unwrap() = Cache::default();
-            crate::render::fragments::clear();
-            Ok("Кеш очищен".to_owned())
-        }
+        "clear" => crate::replica::clear()
+            .await
+            .map(|_| "Кеш очищен".to_string())
+            .map_err(|_| "Ошибка сброса кеша"),
         "prune" => prune().await.map_err(|_| "Ошибка очистки хранилища"),
         "bindings" => site()
             .bindings(None)

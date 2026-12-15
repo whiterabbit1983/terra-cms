@@ -26,6 +26,8 @@ impl Store {
         };
         for stmt in [
             ddl,
+            "CREATE TABLE IF NOT EXISTS cache_clock(id BIGINT PRIMARY KEY,epoch BIGINT NOT NULL)",
+            "INSERT INTO cache_clock(id,epoch) VALUES(1,0) ON CONFLICT(id) DO NOTHING",
             "CREATE TABLE IF NOT EXISTS accounts(name TEXT PRIMARY KEY,role TEXT NOT NULL,token TEXT NOT NULL UNIQUE)",
             "CREATE TABLE IF NOT EXISTS revisions(version BIGINT PRIMARY KEY,created TEXT NOT NULL,author TEXT NOT NULL,data TEXT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS visitors(name TEXT PRIMARY KEY, memberships TEXT NOT NULL, token TEXT NOT NULL UNIQUE)",

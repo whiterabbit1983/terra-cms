@@ -1,5 +1,6 @@
 """One writer, one public page process, one disposable database."""
 
+import json
 import os
 import shutil
 import socket
@@ -68,6 +69,20 @@ with tempfile.TemporaryDirectory() as work:
             json={"password": (folder / "storage/admin.key").read_text().strip()},
         ).raise_for_status()
         refresh()
+        assert requests.get(reader + "/about").ok
+        packages = primary + "/admin/packages"
+        stamp = json.loads((ROOT / "target/packages/stamp.json").read_text())
+        client.post(
+            packages, json={"action": "install", "package": stamp}
+        ).raise_for_status()
+        for enabled in (True, False):
+            client.post(
+                packages, json={"action": "enable", "name": "Stamp", "enabled": enabled}
+            ).raise_for_status()
+            assert ("<!-- Stamp -->" in requests.get(reader + "/about").text) == enabled
+        client.post(
+            primary + "/admin/action", json={"action": "clear"}
+        ).raise_for_status()
         assert requests.get(reader + "/about").ok
         item = client.get(api + "/pages/2").json()
         assert item["page"]["slug"] == "about"

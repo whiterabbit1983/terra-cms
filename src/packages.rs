@@ -551,6 +551,9 @@ async fn update(cmd: Command, actor: &str) -> Result<Value> {
     crate::audit::record(&mut tx, actor, action, &target, 0)
         .await
         .map_err(|_| "Audit error")?;
+    crate::replica::bump(&mut tx)
+        .await
+        .map_err(|_| "Cache clock error")?;
     tx.commit().await.map_err(|_| "Storage error")?;
     activate(active);
     Ok(json!(true))

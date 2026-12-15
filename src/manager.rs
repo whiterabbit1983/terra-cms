@@ -1,4 +1,4 @@
-use crate::{CACHE, Cache, db, site, user};
+use crate::{db, site, user};
 use axum::{
     Json,
     extract::Path,
@@ -182,8 +182,9 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
             {
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
             }
-            *CACHE.lock().unwrap() = Cache::default();
-            crate::render::fragments::clear();
+            if crate::replica::clear().await.is_err() {
+                return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            }
             Ok(json!(true))
         }
     };

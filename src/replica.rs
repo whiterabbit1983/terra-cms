@@ -1,6 +1,6 @@
 //! Public page nodes never register the management routes or run maintenance.
 use crate::{SAVE, SITE, Site, Store, db, site};
-use sqlx::{Error, Result, any::AnyPoolOptions, query_scalar};
+use sqlx::{Error, Result, any::AnyPoolOptions, query_as};
 use std::sync::{Arc, OnceLock};
 
 static PUBLIC: OnceLock<bool> = OnceLock::new();
@@ -17,9 +17,40 @@ pub fn enabled() -> bool {
     PUBLIC.get().copied().unwrap_or(false)
 }
 
-async fn latest(store: &Store) -> Result<u64> {
-    let version:i64=query_scalar("SELECT max(version) FROM site_commits WHERE NOT EXISTS (SELECT 1 FROM packages WHERE enabled=1)").fetch_one(&store.0).await?;
-    u64::try_from(version).map_err(|_| Error::Protocol("Invalid site version".into()))
+use std::sync::atomic::{AtomicI64, Ordering};
+static SEEN: AtomicI64 = AtomicI64::new(-1);
+
+pub async fn bump(conn: &mut sqlx::AnyConnection) -> Result<()> {
+    if sqlx::query("UPDATE cache_clock SET epoch=epoch+1 WHERE id=1")
+        .execute(conn)
+        .await?
+        .rows_affected()
+        != 1
+    {
+        return Err(Error::RowNotFound);
+    }
+    Ok(())
+}
+pub async fn clear() -> Result<()> {
+    let mut conn = db().0.acquire().await?;
+    bump(&mut conn).await?;
+    local_clear();
+    Ok(())
+}
+fn local_clear() {
+    *crate::CACHE.lock().unwrap() = Default::default();
+    crate::render::fragments::clear();
+}
+async fn latest(store: &Store) -> Result<(u64, i64)> {
+    let (version, epoch): (i64, i64) = query_as(
+        "SELECT (SELECT max(version) FROM site_commits),epoch FROM cache_clock WHERE id=1",
+    )
+    .fetch_one(&store.0)
+    .await?;
+    Ok((
+        u64::try_from(version).map_err(|_| Error::Protocol("Invalid site version".into()))?,
+        epoch,
+    ))
 }
 
 pub async fn attach(url: &str) -> Result<(Store, Site)> {
@@ -29,18 +60,25 @@ pub async fn attach(url: &str) -> Result<(Store, Site)> {
         .connect(url)
         .await?;
     let store = Store(pool);
-    let initial = store.revision(latest(&store).await?).await?;
+    let initial = store.revision(latest(&store).await?.0).await?;
     Ok((store, initial))
 }
 
 pub async fn refresh() -> Result<()> {
-    let version = latest(db()).await?;
-    if version == site().version {
+    let (version, epoch) = latest(db()).await?;
+    if version == site().version && epoch == SEEN.load(Ordering::Acquire) {
         return Ok(());
     }
     let _guard = SAVE.lock().await;
-    let version = latest(db()).await?;
+    let (version, epoch) = latest(db()).await?;
     let old = site();
+    if epoch != SEEN.load(Ordering::Acquire) {
+        crate::packages::load()
+            .await
+            .map_err(|msg| Error::Protocol(msg.into()))?;
+        local_clear();
+        SEEN.store(epoch, Ordering::Release);
+    }
     if version == old.version {
         return Ok(());
     }

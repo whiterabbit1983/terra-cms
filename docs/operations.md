@@ -378,7 +378,11 @@ Administrator POST `/admin/v1/config` with `{"version":7,"changes":[{"key":"sett
 
 ## Public page replicas
 
-Start one normal writer first. Set `TERRA_PUBLIC_REPLICA=1` on additional processes using the same primary database, binary, element files and storage. Public nodes currently require no enabled packages. Public nodes register anonymous page GET routes only, with no manager or job worker. Route accounts, submissions, assets, session-bearing traffic and administration to the writer. Avoid session cookies from anonymous nodes at the proxy. The page request checks the DB before cache lookup, loads and validates a changed revision, and returns 503 on refresh failure. Restart all nodes after restoring a database. This is a serving role, not a read-only SQL user; diagnostics may write. Do not mix releases or use lagging DB followers.
+Start one normal writer first. Set `TERRA_PUBLIC_REPLICA=1` on additional processes using the same primary database, binary, element files and storage. Public nodes register anonymous page GET routes only, with no manager or job worker. Route accounts, submissions, assets, session-bearing traffic and administration to the writer. Avoid session cookies from anonymous nodes at the proxy. The page request checks the DB before cache lookup, loads and validates a changed revision, and returns 503 on refresh failure. Restart all nodes after restoring a database. This is a serving role, not a read-only SQL user; diagnostics may write. Do not mix releases or use lagging DB followers.
+
+## Replica cache invalidation
+
+The primary advances `cache_clock` in each package mutation transaction and on explicit or scheduled cache clears. Before serving the next page, a public node compares the epoch and site revision, reloads enabled guests and clears local page/fragment entries on epoch changes. A failed clock check or reload returns 503 rather than cached content. Already running requests can complete with the prior snapshot. Build Stamp before running `python3 tests/replica.py`.
 
 ## Typed field values
 
