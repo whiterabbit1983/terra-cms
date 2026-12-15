@@ -38,6 +38,55 @@ impl<'a> Listing<'a> {
         ])
     }
 
+    pub(crate) fn navigation(
+        self,
+        args: &Params,
+        links: &serde_json::Value,
+    ) -> Result<Vec<(usize, Params)>> {
+        let ctx = self.site.context(self.current);
+        let parent = number(args, "parent", ctx.id as usize, u32::MAX as usize)? as u32;
+        let depth = number(args, "depth", 3, 16)?;
+        let mut children: HashMap<u32, Vec<&Page>> = HashMap::new();
+        for p in &self.site.pages {
+            if p.menu && self.site.context(p).id == ctx.id && links[p.id.to_string()].is_string() {
+                children.entry(p.parent).or_default().push(p);
+            }
+        }
+        let mut stack = vec![(parent, 0)];
+        let mut result = Vec::new();
+        let mut bytes = 0;
+        while let Some((id, level)) = stack.pop() {
+            if level > 0 {
+                let Some(p) = self.site.pages.iter().find(|p| p.id == id) else {
+                    continue;
+                };
+                let mut row =
+                    self.row(p, links[id.to_string()].as_str().unwrap(), result.len() + 1);
+                row.insert("level".into(), level.to_string());
+                row.insert(
+                    "children".into(),
+                    if children.contains_key(&id) && level < depth {
+                        "1"
+                    } else {
+                        "0"
+                    }
+                    .into(),
+                );
+                bytes += row.values().map(String::len).sum::<usize>();
+                if bytes > 2_000_000 || result.len() >= 1000 {
+                    return Err("Слишком большое меню.");
+                }
+                result.push((level, row));
+            }
+            if level < depth
+                && let Some(entries) = children.get(&id)
+            {
+                stack.extend(entries.iter().rev().map(|p| (p.id, level + 1)))
+            }
+        }
+        Ok(result)
+    }
+
     pub(crate) fn resources(self, args: &Params, links: &serde_json::Value) -> Result<Vec<Params>> {
         let parent = number(args, "parent", self.current.id as usize, u32::MAX as usize)? as u32;
         let depth = number(args, "depth", 1, 32)?;

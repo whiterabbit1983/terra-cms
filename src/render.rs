@@ -204,6 +204,49 @@ impl Renderer<'_> {
                     }
                 }
                 "Account" => self.push(r#"<a href="/account">Личный кабинет</a>"#)?,
+                "Menu" if !args.is_empty() => {
+                    self.calls = self.calls.checked_sub(1).ok_or("Query limit")?;
+                    let Some(listing) = self.listing else {
+                        continue;
+                    };
+                    let mut previous = 0;
+                    for (level, row) in listing.navigation(&args, &d["links"])? {
+                        self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;
+                        if level > previous {
+                            self.push("<ul>")?
+                        } else {
+                            self.push("</li>")?;
+                            for _ in level..previous {
+                                self.push("</ul></li>")?
+                            }
+                        }
+                        previous = level;
+                        self.push("<li>")?;
+                        let active = row["active"] == "1";
+                        if let Some(key) = args.get(if active && args.contains_key("activeTpl") {
+                            "activeTpl"
+                        } else {
+                            "tpl"
+                        }) {
+                            let chunk = d["chunks"][key].as_str().ok_or("Нет чанка меню.")?;
+                            self.render(chunk, depth + 1, &row)?
+                        } else {
+                            self.push(&format!(
+                                r#"<a href="{}"{}>{}</a>"#,
+                                escape(&row["url"]),
+                                if active {
+                                    r#" aria-current="page""#
+                                } else {
+                                    ""
+                                },
+                                escape(&row["title"])
+                            ))?
+                        }
+                    }
+                    for _ in 0..previous {
+                        self.push("</li></ul>")?
+                    }
+                }
                 name @ ("Menu" | "Languages") => {
                     let list = if name == "Menu" { "menu" } else { "languages" };
                     if let Some(items) = d[list].as_array() {

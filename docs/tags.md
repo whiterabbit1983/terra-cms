@@ -27,6 +27,14 @@ Use `[[Seo]]` once in the HTML head instead of a separate title. It emits escape
 
 Card: `<a href="[[+url]]">[[+title]]</a> [[+tv_price]]`. Available: id, parent, title, url, idx, slug, active and up to 16 selected TVs prefixed with `tv_`. Parent defaults to the current resource, depth 1 (max 32), limit 10 (max 100). Sort by tree (stored order), id or title; offset skips results. Filter by `template` or use `field` and `equals` together for exact TV matches before display formatting. The equals argument accepts nested scalar tags. Only visible resources of the current context participate.
 
+## Nested menus
+
+```
+[[Menu? &parent=`1` &depth=`3` &tpl=`NavLink` &activeTpl=`CurrentLink`]]
+```
+
+Plain `[[Menu]]` remains flat. With arguments Terra wraps items in nested ul/li and defaults to accessible links with aria-current. Supply chunks for the inside of each li, e.g. `<a href="[[+url]]">[[+title]]</a>`. In addition to resource list fields, level starts at 1 and children indicates displayed descendants. The parent defaults to the current context root. Hidden menu branches are skipped.
+
 ## Translation keys
 
 Use `[[%nav.home]]` for a dictionary entry. With `welcome` set to `Hello {name}`, use:

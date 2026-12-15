@@ -64,6 +64,7 @@ The tree also supports filtering, copying, moving, sibling ordering and trash. A
 - **Search metadata.** Add `[[Seo]]` instead of a title tag to emit page-specific metadata and social previews.
 - **Crawler files.** Set the public origin and robots rules per domain in **Адреса и ошибки**. Terra then serves `/sitemap.xml` and `/robots.txt`.
 - **Resource lists.** List published descendants through a chunk with filters, sorting and a configurable limit.
+- **Nested menus.** Render a nested navigation tree with a dedicated active-page chunk.
 - **Categories.** Use **Категории** to create, move and rename nested categories. Assign elements in their editor. Search matches parent names too. Save all to publish the tree.
 - **Search** (Ctrl/Cmd+K) finds pages by ID, title, alias, body and fields, including unsaved edits. Administrators can also search element names, categories and source. Type a category in the element editor or select an existing one.
 - **Групповые действия** (Bulk actions) works on a saved workspace. Select pages to publish or unpublish, or move, trash and restore branches. Moving a branch preserves its internal tree. Restoring a branch also restores previously deleted descendants. Confirmation applies the operation immediately, in one revision.

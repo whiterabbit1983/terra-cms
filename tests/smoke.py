@@ -115,6 +115,12 @@ def import_check(root, folder):
     assert "1:3:" in preview_list().text and "1:2:" not in preview_list().text
     formats["templates"]["Base"]="[[Resources? &tpl=`Card` &limit=`101`]]"
     assert preview_list().status_code==422
+    formats["templates"]["Base"]="[[Menu? &parent=`1` &depth=`2` &tpl=`Entry` &activeTpl=`Active`]]"
+    formats["chunks"].update(Entry="[[+level]]:[[+id]]",Active="active:[[+id]]")
+    formats["pages"][3]["menu"]=True
+    assert root.post(BASE+"/admin/preview",json=dict(site=formats,id=4)).text=="<ul><li>1:2</li><li>1:3<ul><li>active:4</li></ul></li></ul>"
+    formats["pages"][3]["menu"]=False
+    assert "active:4" not in preview_list().text
     formats["contexts"]={"3":{"name":"News","isolated":True}}
     assert root.post(url,json=formats).status_code==422
     formats["pages"][2]["domain"]="section.test"
