@@ -15,6 +15,18 @@ function repeatControl(tv, value, set) {
     quote: "Цитата",
     image: "Иллюстрация",
   };
+  const sections = new Map();
+  if (blocks)
+    for (const option of tv.options) {
+      const [name, spec] = option.split("=");
+      if (spec) {
+        types[name] = name;
+        sections.set(
+          name,
+          spec.split(",").map((x) => x.split(":")),
+        );
+      }
+    }
   const columns = (
     blocks
       ? ["type", "text:textarea", "photo:image", "alt"]
@@ -92,7 +104,10 @@ function repeatControl(tv, value, set) {
             typeof r !== "object" ||
             Object.entries(r).some(
               ([k, v]) =>
-                typeof v !== "string" || !columns.some(([name]) => name === k),
+                typeof v !== "string" ||
+                ![...columns, ...(sections.get(r.type) || [])].some(
+                  ([name]) => name === k,
+                ),
             ),
         )
       )
@@ -117,7 +132,8 @@ function repeatControl(tv, value, set) {
         card.append(img);
       }
       let preview;
-      if (blocks && fields.type !== "image") {
+      const custom = sections.get(fields.type);
+      if (blocks && !custom && fields.type !== "image") {
         preview = document.createElement(
           fields.type === "heading"
             ? "h2"
@@ -129,15 +145,16 @@ function repeatControl(tv, value, set) {
         preview.textContent = fields.text || "";
         card.append(preview);
       }
-      for (const [key, kind = "text"] of columns) {
+      for (const [key, kind = "text"] of custom || columns) {
         if (
           blocks &&
+          !custom &&
           !(fields.type === "image" ? ["photo", "alt"] : ["text"]).includes(key)
         )
           continue;
         const label = document.createElement("label");
         label.append(
-          gallery || blocks
+          gallery || (blocks && !custom)
             ? {
                 text: "Текст",
                 photo: "Изображение",
@@ -221,9 +238,11 @@ function repeatControl(tv, value, set) {
       for (const [type, label] of Object.entries(types)) {
         button(box, "+ " + label, () => {
           rows.push(
-            type === "image"
-              ? { type, photo: "", alt: "" }
-              : { type, text: "" },
+            sections.has(type)
+              ? { type }
+              : type === "image"
+                ? { type, photo: "", alt: "" }
+                : { type, text: "" },
           );
           update();
         }).dataset.block = type;
@@ -508,17 +527,21 @@ async function openTool(tool, title) {
         ...(binding ? { binding } : {}),
         ...($("#tvOutput").value ? { output: $("#tvOutput").value } : {}),
         fallback: $("#tvDefault").value,
-        options: ["gallery", "blocks"].includes($("#tvKind").value)
-          ? []
-          : $("#tvOptions")
-              .value.split("|")
-              .map((x) => x.trim())
-              .filter(Boolean),
+        options:
+          $("#tvKind").value === "gallery"
+            ? []
+            : $("#tvOptions")
+                .value.split("|")
+                .map((x) => x.trim())
+                .filter(Boolean),
       };
       changed();
       draw();
       reload();
     });
+    row(
+      "Блоки страницы: задайте секции через | в вариантах, например Promo=title,body:textarea|Price=cost:number. Сначала создайте одноимённые чанки.",
+    );
     for (const [k, tv] of Object.entries(site.variables)) {
       const r = row(
         k + " · " + tv.kind + " · " + (tv.template || "Все шаблоны"),

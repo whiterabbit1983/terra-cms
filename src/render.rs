@@ -275,7 +275,12 @@ impl Renderer<'_> {
                                     self.push(&format!(r#"<figure><img loading="lazy" src="{}" alt="{}"></figure>"#,escape(&row["photo"]),escape(&row["alt"])))?;
                                     continue;
                                 }
-                                _ => return Err("Проверьте тип блока."),
+                                name => {
+                                    let chunk =
+                                        d["chunks"][name].as_str().ok_or("Нет чанка секции.")?;
+                                    self.render(chunk, depth + 1, row)?;
+                                    continue;
+                                }
                             };
                             self.push(&format!(
                                 "<{tag}>{}</{tag}>",

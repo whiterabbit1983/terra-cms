@@ -174,6 +174,12 @@ def import_check(root, folder):
     def blocks(*rows):
         formats["pages"][0]["fields"]["story"]=json.dumps(rows)
         return preview_list()
+    formats["variables"]["story"]["options"]=["Offer=title,cost:number"]
+    assert blocks(dict(type="Offer",title="x")).status_code==422
+    formats["chunks"]["Offer"]="<section>[[+title]]:[[+cost]]</section>"
+    assert blocks(dict(type="Offer",title="<x>",cost="23")).text=="<section>&lt;x&gt;:23</section>"
+    assert blocks(dict(type="Offer",cost="free")).status_code==422
+    assert blocks(dict(type="Offer",extra="x")).status_code==422
     assert blocks(dict(type="raw",text="bad")).status_code==422
     assert blocks(dict(type="image",alt="",photo="/other")).status_code==422
     assert blocks(dict(type="heading",text="<title>"),dict(type="quote",text="[[Menu]]")).text=="<h2>&lt;title&gt;</h2><blockquote>[[Menu]]</blockquote>"

@@ -1,6 +1,66 @@
 use super::{BTreeMap, Fields, Variable};
 
 impl Variable {
+    pub(super) fn sections(&self) -> Option<BTreeMap<&str, BTreeMap<&str, Variable>>> {
+        let mut sections = BTreeMap::new();
+        if self.options.len() > 24 {
+            return None;
+        }
+        for spec in &self.options {
+            let (name, fields) = spec.split_once('=')?;
+            if name.is_empty()
+                || name.len() > 64
+                || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                || matches!(
+                    name,
+                    "heading"
+                        | "paragraph"
+                        | "image"
+                        | "quote"
+                        | "columns"
+                        | "constructor"
+                        | "prototype"
+                        | "__proto__"
+                )
+            {
+                return None;
+            }
+            let mut columns = BTreeMap::new();
+            for entry in fields.split(',') {
+                let (key, kind) = entry.split_once(':').unwrap_or((entry, "text"));
+                if key == "type" || !Self::valid_column(key, kind) || columns.contains_key(key) {
+                    return None;
+                }
+                columns.insert(
+                    key,
+                    Variable {
+                        binding: String::new(),
+                        output: String::new(),
+                        template: String::new(),
+                        kind: kind.into(),
+                        options: vec![],
+                        fallback: String::new(),
+                    },
+                );
+            }
+            if columns.len() > 16 || sections.insert(name, columns).is_some() {
+                return None;
+            }
+        }
+        Some(sections)
+    }
+    fn valid_column(name: &str, kind: &str) -> bool {
+        !name.is_empty()
+            && name.len() <= 64
+            && !matches!(name, "idx" | "__proto__" | "constructor" | "prototype")
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+            && matches!(
+                kind,
+                "text" | "textarea" | "number" | "checkbox" | "date" | "time" | "color" | "image"
+            )
+    }
     pub(super) fn columns(&self) -> Option<BTreeMap<&str, Variable>> {
         if !(1..=16).contains(&self.options.len()) {
             return None;
@@ -8,25 +68,7 @@ impl Variable {
         let mut columns = BTreeMap::new();
         for spec in &self.options {
             let (name, kind) = spec.split_once(':').unwrap_or((spec, "text"));
-            if name.is_empty()
-                || name.len() > 64
-                || matches!(name, "idx" | "__proto__" | "constructor" | "prototype")
-                || !name
-                    .bytes()
-                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
-                || !matches!(
-                    kind,
-                    "text"
-                        | "textarea"
-                        | "number"
-                        | "checkbox"
-                        | "date"
-                        | "time"
-                        | "color"
-                        | "image"
-                )
-                || columns.contains_key(name)
-            {
+            if !Self::valid_column(name, kind) || columns.contains_key(name) {
                 return None;
             }
             columns.insert(
@@ -56,6 +98,7 @@ impl Variable {
             if rows.len() > 100 {
                 return None;
             }
+            let sections = self.sections()?;
             for row in &rows {
                 match row.get("type")?.as_str() {
                     "heading" | "paragraph" | "quote"
@@ -68,7 +111,17 @@ impl Variable {
                                 .strip_prefix("/media/")?
                                 .parse::<u64>()
                                 .is_ok() => {}
-                    _ => return None,
+                    name => {
+                        let schema = sections.get(name)?;
+                        if row.iter().any(|(key, value)| {
+                            key != "type"
+                                && !schema
+                                    .get(key.as_str())
+                                    .is_some_and(|field| field.accepts(value))
+                        }) {
+                            return None;
+                        }
+                    }
                 }
             }
             return Some(rows);

@@ -814,7 +814,11 @@ impl Site {
                         | "blocks"
                 )
                 || (tv.kind == "repeater" && tv.columns().is_none())
-                || (matches!(tv.kind.as_str(), "gallery" | "blocks") && !tv.options.is_empty())
+                || (tv.kind == "gallery" && !tv.options.is_empty())
+                || (tv.kind == "blocks"
+                    && !tv.sections().is_some_and(|sections| {
+                        sections.keys().all(|name| self.chunks.contains_key(*name))
+                    }))
                 || (matches!(tv.kind.as_str(), "select" | "radio" | "multiselect")
                     && tv.options.is_empty())
                 || (matches!(tv.kind.as_str(), "radio" | "multiselect")

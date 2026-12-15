@@ -75,6 +75,10 @@ Exact matches are filtered before stable sorting and slicing. Numeric mode treat
 
 Create a blocks TV called story. Use the block palette in the page editor. The inline text preview uses manager styles; use full preview for site styling. Each heading, paragraph or quote stores `type` and `text`. An image stores `type`, `photo` and `alt`. The renderer escapes text and supports line breaks without evaluating tags. The same row exchange, size and count limits apply as for repeaters.
 
+## Custom block sections
+
+Create an `Offer` chunk (`<section>[[+title]] · [[+cost]]</section>`). In a blocks TV’s options enter `Offer=title,cost:number|Banner=body:textarea,photo:image` after creating both named chunks. Each entry adds a palette button. Built-in blocks still work. Up to 24 types with 16 optional fields each. Field types match repeaters. Only the configured chunks are dispatched; values remain escaped data.
+
 ## Translation keys
 
 Use `[[%nav.home]]` for a dictionary entry. With `welcome` set to `Hello {name}`, use:
