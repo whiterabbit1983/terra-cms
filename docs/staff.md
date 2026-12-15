@@ -22,4 +22,8 @@ Group restrictions are cumulative denials, never a new role. A child cannot undo
 
 Combine individual restrictions with inherited ones. Media blocks image and folder listing, not public URLs or upload. Drafts covers private autosaves; team covers leases and presence. Direct blocks site commits outside shared publication, including single-page and source edits. These are server gates; controls may still be visible.
 
+## 216 · Show an effective tool access matrix with restriction sources
+
+The matrix combines role-level availability, inherited and individual gates. A check means access to the feature, not every operation or object. Page scope, publication rules, form locks and source-specific writes still apply.
+
 <!-- next -->

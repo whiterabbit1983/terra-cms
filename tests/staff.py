@@ -113,4 +113,10 @@ with tempfile.TemporaryDirectory() as work:
         post("status", 403, writer, "team", page=1)
         directory("personal", owner="writer", deny=[])
         post("media", 200, writer, "action")
+        directory("policy", path="News", deny=["drafts"])
+        matrix = directory()["rights"]
+        assert not matrix["reader"]["allowed"]["direct"]
+        assert "drafts" in matrix["writer"]["inherited"]
+        assert not matrix["writer"]["allowed"]["drafts"]
+        assert matrix["writer"]["allowed"]["editorial"]
 print("Staff OK")

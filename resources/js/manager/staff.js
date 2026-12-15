@@ -7,10 +7,45 @@ function staffPanel(title) {
   if (!panel.open) panel.showModal();
 }
 async function staffDirectory() {
-  const { groups, members, token, gates } = await staff("directory", {
+  const { groups, members, token, gates, rights } = await staff("directory", {
     command: { op: "list" },
   });
   staffPanel("Группы сотрудников");
+  const labels = {
+    media: "Медиатека",
+    upload: "Загрузка",
+    files: "Файлы",
+    direct: "Прямая запись",
+    editorial: "Редакция",
+    team: "Совместная работа",
+    drafts: "Автокопии",
+  };
+  const table = document.createElement("table");
+  table.id = "staffMatrix";
+  const head = table.insertRow();
+  for (const name of ["Сотрудник", ...gates.map((g) => labels[g])])
+    head.insertCell().textContent = name;
+  for (const [name, { allowed, inherited }] of Object.entries(rights)) {
+    const r = table.insertRow();
+    r.insertCell().textContent = name;
+    for (const g of gates) {
+      const c = r.insertCell();
+      c.textContent = allowed[g]
+        ? "✓"
+        : inherited.includes(g)
+          ? "Группа"
+          : members[name][2].deny.includes(g)
+            ? "Лично"
+            : "Роль";
+    }
+  }
+  const wrap = document.createElement("div");
+  wrap.style.overflow = "auto";
+  wrap.append(table);
+  row(
+    "✓ — доступ к функции, права на конкретные страницы и действия проверяются отдельно",
+  );
+  list.append(wrap);
   async function apply(op, params) {
     await staff("directory", { command: { op, token, ...params } });
     await staffDirectory();
@@ -23,7 +58,7 @@ async function staffDirectory() {
         box.type = "checkbox";
         box.checked = deny.includes(g);
         box.value = g;
-        l.append(box, "Запретить " + g);
+        l.append(box, "Запретить " + labels[g]);
         r.append(l);
         return box;
       });

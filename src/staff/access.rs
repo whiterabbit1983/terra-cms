@@ -99,6 +99,24 @@ pub enum Change {
         token: String,
     },
 }
+fn matrix(role: &str, denied: &[String]) -> BTreeMap<&'static str, bool> {
+    let site = crate::site();
+    let edit = role == "editor" || site.policy(role, "edit");
+    GATES
+        .iter()
+        .map(|&g| {
+            let grant = match g {
+                "media" => true,
+                "files" => crate::files::visible(role)
+                    .as_object()
+                    .is_some_and(|s| !s.is_empty()),
+                "upload" => role == "editor" || site.policy(role, "upload"),
+                _ => edit,
+            };
+            (g, grant && !denied.iter().any(|d| d == g))
+        })
+        .collect()
+}
 type Groups = BTreeMap<String, Group>;
 fn valid_path(path: &str, groups: &Groups) -> bool {
     path.len() <= 256
@@ -130,8 +148,18 @@ pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
     let token = crate::store::digest(&serde_json::to_string(&(&groups, &members)).unwrap());
     let expected = match cmd {
         Change::List => {
+            let rights = members
+                .iter()
+                .map(|(owner, (role, team, rules))| {
+                    let denied = effective(&groups, team, rules);
+                    (
+                        owner,
+                        json!({"inherited":inherited(&groups,team),"allowed":matrix(role,&denied)}),
+                    )
+                })
+                .collect::<BTreeMap<_, _>>();
             return Ok(reply(
-                json!({"token":token,"groups":groups,"members":members,"gates":GATES}),
+                json!({"token":token,"groups":groups,"members":members,"gates":GATES,"rights":rights}),
             ));
         }
         Change::Personal { token, .. }
