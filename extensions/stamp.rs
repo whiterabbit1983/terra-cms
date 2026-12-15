@@ -16,8 +16,18 @@ pub extern "C" fn snippet(_ptr: *const u8, _len: u32) -> u64 {
     output(b"Hello from Stamp")
 }
 
+/// # Safety
+/// The host passes a readable input buffer returned by alloc.
 #[unsafe(no_mangle)]
-pub extern "C" fn section(_ptr: *const u8, _len: u32) -> u64 {
+pub unsafe extern "C" fn section(ptr: *const u8, len: u32) -> u64 {
+    let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
+    let input = std::str::from_utf8(bytes).unwrap_or_default();
+    if input.contains(r#""hook":"snippet""#) {
+        return output(br#"{"title":"Stamp report","columns":["Hook","Result"],"rows":[["snippet","Hello from Stamp"]]}"#);
+    }
+    if input.contains(r#""hook":"render""#) {
+        return output(br#"{"title":"Stamp report","columns":["Hook","Result"],"rows":[["render","<!-- Stamp -->"]]}"#);
+    }
     output(br#"{"title":"Stamp report","columns":["Hook","Result"],"rows":[["render","<!-- Stamp -->"],["snippet","Hello from Stamp"]]}"#)
 }
 

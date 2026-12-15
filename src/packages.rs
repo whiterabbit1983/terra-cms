@@ -53,9 +53,50 @@ pub struct Package {
     requires: std::collections::BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     bundle: Option<provision::Bundle>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    form: std::collections::BTreeMap<String, Control>,
     wasm: String,
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Control {
+    label: String,
+    kind: String,
+    #[serde(default)]
+    options: Vec<String>,
+    #[serde(default)]
+    required: bool,
+}
+impl Control {
+    fn valid(&self) -> bool {
+        !self.label.trim().is_empty()
+            && self.label.len() <= 160
+            && match self.kind.as_str() {
+                "select" => {
+                    (1..=32).contains(&self.options.len())
+                        && self.options.iter().all(|v| !v.is_empty() && v.len() <= 128)
+                }
+                "text" | "number" | "checkbox" => self.options.is_empty(),
+                _ => false,
+            }
+    }
+    fn accepts(&self, value: &str) -> bool {
+        if value.len() > 512 {
+            return false;
+        }
+        if value.trim().is_empty() {
+            return !self.required;
+        }
+        match self.kind.as_str() {
+            "checkbox" => value == "1" || (!self.required && value == "0"),
+            "select" => self.options.iter().any(|v| v == value),
+            "number" => value.parse::<f64>().is_ok_and(f64::is_finite),
+            "text" => true,
+            _ => false,
+        }
+    }
+}
 struct Guest {
     manifest: Package,
     module: Module,
@@ -76,6 +117,17 @@ impl Guest {
             || !manifest.events.iter().all(|e| EVENTS.contains(&e.as_str()))
         {
             return Err("Invalid manifest or event name");
+        }
+        if manifest.form.len() > 16
+            || (!manifest.form.is_empty() && !manifest.events.iter().any(|e| e == "section"))
+            || manifest.form.iter().any(|(k, f)| {
+                k.is_empty()
+                    || k.len() > 48
+                    || !k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                    || !f.valid()
+            })
+        {
+            return Err("Invalid section form");
         }
         if manifest.bundle.as_ref().is_some_and(|b| !b.valid()) {
             return Err("Invalid element bundle");
@@ -207,7 +259,11 @@ pub fn sections() -> Value {
     )
 }
 
-pub fn section(name: &str, query: &str) -> Result<Value> {
+pub fn section(
+    name: &str,
+    query: &str,
+    values: Option<std::collections::BTreeMap<String, String>>,
+) -> Result<Value> {
     if query.len() > 256 {
         return Err("Слишком длинный запрос.");
     }
@@ -219,7 +275,17 @@ pub fn section(name: &str, query: &str) -> Result<Value> {
         .cloned()
         .ok_or("Раздел не найден.")?;
     let site = crate::site();
-    let input = json!({"query":query,"resources":site.pages.len(),"version":site.version});
+    let schema = &guest.manifest.form;
+    if let Some(fields) = &values
+        && (fields.keys().any(|k| !schema.contains_key(k))
+            || schema
+                .iter()
+                .any(|(k, c)| !c.accepts(fields.get(k).map_or("", String::as_str))))
+    {
+        return Err("Проверьте поля формы расширения.");
+    }
+    let input =
+        json!({"query":query,"resources":site.pages.len(),"version":site.version,"values":values});
     let text = guest.call("section", &input.to_string())?;
     let invalid = "Некорректный ответ раздела.";
     if text.len() > 65536 {
@@ -233,7 +299,9 @@ pub fn section(name: &str, query: &str) -> Result<Value> {
     {
         return Err(invalid);
     }
-    Ok(json!(view))
+    let mut result = json!(view);
+    result["form"] = json!(schema);
+    Ok(result)
 }
 
 pub fn dashboard(input: &str) -> Vec<Value> {

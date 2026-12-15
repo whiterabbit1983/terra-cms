@@ -336,6 +336,10 @@ Under **Типы документов**, assign a template and up to 32 compatib
 
 After package installation, an administrator can inspect and separately confirm its element bundle. Any name collision aborts the entire import. Only accept trusted template code: imported elements are regular site content, visible even if the package is disabled. Rolling back or removing the package does not delete elements. See [the extension contract](extensions.md).
 
+## Extension report forms
+
+In **Разделы расширений**, select an enabled extension, fill the controls and press **Обновить**. Values go to the sandboxed section callback, not the public site. The initial call has no submitted values. Never enter credentials. See [Stamp](../extensions/stamp.json) for a filterable report.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

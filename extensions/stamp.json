@@ -2,6 +2,9 @@
   "name": "Stamp",
   "version": "1.0.0",
   "priority": 10,
+  "form": {
+    "hook":{"kind":"select","label":"Hook","options":["render","snippet"],"required":true}
+  },
   "events": [
     "render",
     "snippet",

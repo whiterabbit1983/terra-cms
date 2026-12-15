@@ -551,6 +551,10 @@ def extras(root, editor):
         assert editor.post(BASE+"/admin/action",json=dict(action="sections")).status_code==403
         assert action(root,"section",name="Stamp",query="")["rows"][0]==["render","<!-- Stamp -->"]
         assert root.post(BASE+"/admin/action",json=dict(action="section",name="Stamp",query="A"*257)).status_code==422
+        report=action(root,"section",name="Stamp",query="",values={"hook":"snippet"})
+        assert report["rows"]==[["snippet","Hello from Stamp"]] and report["form"]["hook"]["required"]
+        for values in [{},{"other":"bad"},{"hook":"unknown"}]:
+            assert root.post(BASE+"/admin/action",json=dict(action="section",name="Stamp",query="",values=values)).status_code==422
         cards=action(root,"dashboard")["extensions"]
         assert cards[0]["name"]=="Stamp" and cards[0]["lines"][0]=="Stamp is enabled."
         assert "extensions" not in action(writer,"dashboard")
@@ -569,7 +573,7 @@ def extras(root, editor):
         assert updated["version"] == "1.1.0" and updated["previous"] == "1.0.0" and not updated["enabled"]
         package("rollback",name="Stamp")
         assert package("list")[0]["version"] == "1.0.0"
-        dependent = pkg | dict(name="Dependent",requires={"Stamp":"^1.0"},events=["snippet"])
+        dependent = pkg | dict(name="Dependent",requires={"Stamp":"^1.0"},events=["snippet"],form={})
         package("install", package=dependent)
         assert root.post(packages,json=dict(action="enable",name="Dependent",enabled=True)).status_code == 422
         package("enable", name="Stamp", enabled=True)
@@ -1291,7 +1295,7 @@ def main():
                 ("a","Bundle","1.0.0",{"Bridge":"^1"}),
                 ("b","Bridge","1.0.0",{"Stamp":"^1"}),
                 ("c","Bridge","1.2.0",{"Stamp":"^2"})]:
-                (catalog/(filename+".json")).write_text(json.dumps(pkg | dict(name=name,version=version,requires=req,events=["snippet"])))
+                (catalog/(filename+".json")).write_text(json.dumps(pkg | dict(name=name,version=version,requires=req,events=["snippet"],form={})))
         env.pop("TERRA_REPOSITORY_URL",None)
         remote = repository(folder,env) if os.getenv("TERRA_TEST_REMOTE") else None
         env["TERRA_PACKAGE_CATALOG"] = str(catalog)

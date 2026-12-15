@@ -576,8 +576,50 @@ async function openTool(tool, title) {
         query.placeholder = "Запрос для расширения";
         head.append(query);
         list.append(view);
+        const controls = document.createElement("form");
+        head.after(controls);
+        controls.onsubmit = guarded(async (e) => {
+          e.preventDefault();
+          await render();
+        });
+        let ready = false;
         async function render() {
-          const data = await action("section", { name, query: query.value });
+          const values = ready
+            ? Object.fromEntries(
+                [...controls.querySelectorAll("input,select")]
+                  .filter((c) => c.name)
+                  .map((c) => [
+                    c.name,
+                    c.type === "checkbox" ? (c.checked ? "1" : "0") : c.value,
+                  ]),
+              )
+            : undefined;
+          const data = await action("section", {
+            name,
+            query: query.value,
+            values,
+          });
+          if (!ready) {
+            for (const [key, f] of Object.entries(data.form)) {
+              const label = document.createElement("label"),
+                control = document.createElement(
+                  f.kind === "select" ? "select" : "input",
+                );
+              if (f.kind === "select") {
+                control.add(new Option("—", ""));
+                for (const value of f.options)
+                  control.add(new Option(value, value));
+              } else {
+                control.type = f.kind;
+                if (f.kind === "number") control.step = "any";
+              }
+              control.name = key;
+              control.required = f.required;
+              label.append(f.label + (f.required ? " * " : " "), control);
+              controls.append(label);
+            }
+            ready = true;
+          }
           const title = document.createElement("h3"),
             table = document.createElement("table");
           title.textContent = data.title;

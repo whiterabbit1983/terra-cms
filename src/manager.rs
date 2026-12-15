@@ -15,19 +15,47 @@ use serde_json::{Value, json};
 enum Action {
     Dashboard,
     Sections,
-    Section { name: String, query: String },
+    Section {
+        name: String,
+        query: String,
+        values: Option<std::collections::BTreeMap<String, String>>,
+    },
     Users,
-    Create { name: String, role: String },
-    Revoke { name: String },
+    Create {
+        name: String,
+        role: String,
+    },
+    Revoke {
+        name: String,
+    },
     History,
-    Revision { version: u64 },
-    PageHistory { id: u32, before: Option<i64> },
-    PageRevision { id: u32, version: i64 },
+    Revision {
+        version: u64,
+    },
+    PageHistory {
+        id: u32,
+        before: Option<i64>,
+    },
+    PageRevision {
+        id: u32,
+        version: i64,
+    },
     Media,
-    Crop { id: i64, x: u32, y: u32 },
-    Upload { name: String, data: String },
-    Delete { id: i64 },
-    Format { content: String },
+    Crop {
+        id: i64,
+        x: u32,
+        y: u32,
+    },
+    Upload {
+        name: String,
+        data: String,
+    },
+    Delete {
+        id: i64,
+    },
+    Format {
+        content: String,
+    },
     Clear,
 }
 
@@ -68,7 +96,11 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
     let result: sqlx::Result<Value> = match op {
         Action::Dashboard => crate::dashboard::summary().await,
         Action::Sections => Ok(crate::packages::sections()),
-        Action::Section { name, query } => match crate::packages::section(&name, &query) {
+        Action::Section {
+            name,
+            query,
+            values,
+        } => match crate::packages::section(&name, &query, values) {
             Ok(data) => Ok(data),
             Err(msg) => return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response(),
         },

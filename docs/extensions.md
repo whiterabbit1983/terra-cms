@@ -13,6 +13,10 @@ Upload `target/packages/stamp.json` in **Расширения**, enable Stamp an
 
 Include `"bundle":{"templates":{"Offer":"[[$Card]]"},"chunks":{"Card":"[[++label]]"},"settings":{"label":"Example"}}` in the package manifest before signing. Limit: 64 entries and 256,000 serialized bytes. POST `/admin/packages/provision` with `name` and site `version` to review. Repeat with the returned `approval` to commit. A changed package digest, changed revision or existing key requires a new review. This operation never enables the package.
 
+## Administrative form
+
+A manifest with a `section` event may declare `"form":{"hook":{"label":"Hook","kind":"select","options":["render","snippet"],"required":true}}`. Up to 16 controls, with ASCII alphanumeric or hyphen keys. Types: text, number, checkbox (1/0), select (1–32 choices). The initial input has `values:null`. Subsequent submissions pass a validated string map under `values` alongside the existing query, version and resource count. Values are transient and limited to 512 bytes each. Return the normal section report. The host never evaluates guest UI code.
+
 ## Contract
 
 A package is a JSON object with name (1–48 ASCII letters, digits or underscores), version (1–48 characters), optional signed integer priority, events (array of exported names) and wasm (standard Base64). A matching name replaces the previous package and disables it. Terra keeps one previous manifest and module in the database, swaps them on rollback and removes both versions on uninstall. Only install reviewed packages. Manual uploads and local files are not signed. For an authenticated channel use a [signed repository](operations.md#signed-repository).
