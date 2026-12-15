@@ -94,7 +94,10 @@ async fn user(s: &Session) -> Option<User> {
 
 async fn admin(s: Session, uri: Uri) -> Response {
     let source = if let Some(u) = user(&s).await {
-        if uri.query() == Some("tree") || (uri.query().is_none() && site().pages.len() > 250) {
+        if uri.query() == Some("elements") {
+            include_str!("../elements.html").to_string()
+        } else if uri.query() == Some("tree") || (uri.query().is_none() && site().pages.len() > 250)
+        {
             include_str!("../tree.html").to_string()
         } else {
             include_str!("../admin.html")

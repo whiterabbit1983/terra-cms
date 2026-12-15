@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Элементы · Terra</title>
+  <style>
+    body {
+      margin: 0;
+      color: #153f39;
+      background: #f6f7f4;
+      font: 16px/1.5 system-ui;
+    }
+    header,
+    main {
+      display: flex;
+      gap: 1em;
+      padding: 1em;
+      flex-wrap: wrap;
+    }
+    a {
+      color: inherit;
+    }
+    aside {
+      width: min(100%, 21rem);
+    }
+    article {
+      flex: 1;
+      min-width: min(100%, 20rem);
+    }
+    textarea {
+      font: 16px/1.5 monospace;
+      width: 100%;
+      height: 62vh;
+      tab-size: 2;
+    }
+    button,
+    input,
+    textarea {
+      box-sizing: border-box;
+      padding: 0.6em;
+      border: 1px solid #9aafa7;
+      border-radius: 0.4em;
+      font-size: inherit;
+    }
+    button {
+      cursor: pointer;
+      background: white;
+    }
+    nav button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      margin: 0.3em 0;
+      overflow-wrap: anywhere;
+    }
+    nav {
+      max-height: 58vh;
+      overflow: auto;
+    }
+    #save {
+      background: #164a3e;
+      color: white;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+    #status {
+      padding: 1em;
+    }
+  </style>
+  <header>
+    <strong>TERRA · Элементы</strong><a href="/admin?tree">Страницы</a
+    ><a href="/admin?workspace">Полный редактор</a>
+  </header>
+  <div id="status" role="status">Загрузка…</div>
+  <main>
+    <aside>
+      <form>
+        <input
+          type="search"
+          placeholder="Тип или имя"
+          aria-label="Поиск"
+        /><button>Найти</button>
+      </form>
+      <nav></nav>
+      <button id="prev">Назад</button> <button id="next">Далее</button>
+    </aside>
+    <article>
+      <h2>Выберите элемент</h2>
+      <textarea
+        readonly
+        spellcheck="false"
+        aria-label="Исходный текст"
+      ></textarea>
+      <button id="save" disabled>Сохранить элемент</button>
+    </article>
+  </main>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      source = $("textarea"),
+      statusBox = $("#status"),
+      save = $("#save");
+    let active,
+      offset = 0,
+      dirty = false,
+      term = "",
+      busy = false;
+    async function perform(data, done) {
+      if (busy) return;
+      busy = true;
+      $("main").inert = true;
+      try {
+        const res = await fetch("/admin/v1/elements", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRF-TOKEN": "__TOKEN__",
+          },
+          body: JSON.stringify(data),
+        });
+        if (!res.ok)
+          throw Error(
+            res.status === 409
+              ? "Версия изменилась. Скопируйте правки и откройте элемент заново."
+              : (await res.text()).slice(0, 200) || "Ошибка " + res.status,
+          );
+        statusBox.textContent = "";
+        done(await res.json());
+      } catch (e) {
+        statusBox.textContent = e.message;
+      } finally {
+        busy = false;
+        $("main").inert = false;
+      }
+    }
+    function list(start) {
+      perform({ action: "list", offset: start, query: term }, (data) => {
+        offset = start;
+        const nav = $("nav");
+        nav.replaceChildren();
+        for (const key of data.keys) {
+          const btn = document.createElement("button");
+          btn.textContent = key;
+          btn.onclick = () => {
+            if (dirty && !confirm("Отменить несохранённые изменения?")) return;
+            perform({ action: "read", key }, (item) => {
+              active = item;
+              source.value = item.source;
+              source.readOnly = !item.editable;
+              $("h2").textContent = key;
+              dirty = false;
+              save.disabled = true;
+              statusBox.textContent =
+                "Версия " +
+                item.version +
+                (item.editable ? "" : " · Только чтение");
+            });
+          };
+          nav.append(btn);
+        }
+        if (!data.keys.length) nav.textContent = "Ничего не найдено";
+        $("#prev").disabled = !offset;
+        $("#next").disabled = !data.more;
+      });
+    }
+    $("form").onsubmit = (e) => {
+      e.preventDefault();
+      term = $("input").value.trim();
+      list(0);
+    };
+    $("#prev").onclick = () => list(offset - 50);
+    $("#next").onclick = () => list(offset + 50);
+    source.oninput = () => {
+      dirty = source.value !== active.source;
+      save.disabled = !dirty || !active.editable;
+    };
+    save.onclick = () =>
+      perform(
+        {
+          action: "save",
+          key: active.key,
+          version: active.version,
+          source: source.value,
+        },
+        (version) => {
+          active.source = source.value;
+          active.version = version;
+          dirty = false;
+          save.disabled = true;
+          statusBox.textContent = "Сохранено · версия " + version;
+        },
+      );
+    window.onbeforeunload = (e) => {
+      if (dirty) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    };
+    list(0);
+  </script>
+</html>

@@ -296,6 +296,10 @@ See [template examples](tags.md) for moderated comments. Flat premoderated discu
 
 Open **Разделы расширений** and select an enabled package with the `section` event. The [extension contract](extensions.md) defines a text-only table. The guest receives no session, page content or database handle. Queries are sent to the extension, so never enter secrets. The bundled Stamp example returns a static report.
 
+## Lightweight element editor
+
+Open `/admin?elements`. POST `/admin/v1/elements` with a manager session and CSRF header. `list` takes `offset` and `query` and returns up to 50 keys, `read` takes `key` such as `chunks:Footer`, `save` takes `key`, `source` and the read `version`. Writes use normal whole-site validation, event hooks, revision and conflict handling. Hidden and file-bound entries are omitted. Use the full editor for creation, removal, categories and file bindings.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

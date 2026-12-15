@@ -1,4 +1,4 @@
-//! Session-based, versioned resource API. No template or account data in responses.
+//! Session-based resource and single-element endpoints with revision checks.
 use super::{
     Site,
     resources::{Operation, Request},
@@ -175,7 +175,103 @@ async fn write(s: Session, Json(req): Json<Request>) -> Response {
     response
 }
 
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+enum Element {
+    List {
+        offset: usize,
+        query: String,
+    },
+    Read {
+        key: String,
+    },
+    Save {
+        key: String,
+        version: u64,
+        source: String,
+    },
+}
+
+async fn element(s: Session, Json(cmd): Json<Element>) -> Response {
+    let _guard = if matches!(cmd, Element::Save { .. }) {
+        Some(crate::SAVE.lock().await)
+    } else {
+        None
+    };
+    let Some(u) = user(&s).await else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let old = site();
+    let allowed = |key: &str| {
+        !old.element_files.contains_key(key) && (u.admin() || old.mode(key, &u.role) != "deny")
+    };
+    let maps = [
+        ("templates", &old.templates),
+        ("chunks", &old.chunks),
+        ("snippets", &old.snippets),
+        ("plugins", &old.plugins),
+        ("settings", &old.settings),
+    ];
+    if let Element::List { offset, query } = cmd {
+        if query.len() > 256 {
+            return StatusCode::BAD_REQUEST.into_response();
+        }
+        let term = query.to_lowercase();
+        let mut keys: Vec<_> = maps
+            .iter()
+            .flat_map(|(kind, map)| map.keys().map(move |name| format!("{kind}:{name}")))
+            .filter(|key| allowed(key) && key.to_lowercase().contains(&term))
+            .skip(offset)
+            .take(51)
+            .collect();
+        let more = keys.len() > 50;
+        keys.truncate(50);
+        return reply(json!({"version":old.version,"keys":keys,"more":more}));
+    }
+    let key = match &cmd {
+        Element::Read { key } | Element::Save { key, .. } => key,
+        _ => unreachable!(),
+    };
+    let Some((kind, name)) = key.split_once(':') else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Some(source) = maps
+        .iter()
+        .find(|(k, _)| *k == kind)
+        .and_then(|(_, m)| m.get(name))
+        .filter(|_| allowed(key))
+    else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let editable = u.admin() || u.editor() && old.mode(key, &u.role) == "edit";
+    if let Element::Save {
+        version,
+        source: ref value,
+        ..
+    } = cmd
+    {
+        if !editable {
+            return StatusCode::FORBIDDEN.into_response();
+        }
+        if version != old.version {
+            return StatusCode::CONFLICT.into_response();
+        }
+        let mut next = (*old).clone();
+        let target = match kind {
+            "templates" => &mut next.templates,
+            "chunks" => &mut next.chunks,
+            "plugins" => &mut next.plugins,
+            "snippets" => &mut next.snippets,
+            _ => &mut next.settings,
+        };
+        target.insert(name.into(), value.clone());
+        return crate::commit(&u, &old, next, false).await;
+    }
+    reply(json!({"key":key,"source":source,"editable":editable,"version":old.version}))
+}
+
 pub fn routes(r: &mut Router) {
+    r.post("/admin/v1/elements", element);
     r.get("/admin/v1/session", session);
     r.post("/admin/v1/login", crate::login);
     r.post("/admin/v1/logout", crate::logout);

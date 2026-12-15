@@ -1058,6 +1058,17 @@ def management(root):
     assert client.post(base+"/login",json={"password":key}).status_code==204
     assert session()=={"name":"integration","role":"editor"}
     url = base+"/pages"
+    elements=base+"/elements"
+    listing=root.post(elements,json=dict(action="list",offset=0,query="templates:")).json()
+    assert "templates:Base" in listing["keys"] and "source" not in listing
+    item=root.post(elements,json=dict(action="read",key="templates:Base")).json()
+    change=dict(action="save",key=item["key"],version=item["version"],source=item["source"]+"<!--element edit-->")
+    assert client.post(elements,json=change).status_code==404
+    assert client.post(elements,json=dict(action="read",key="templates:Base")).status_code==404
+    assert "templates:Base" not in client.post(elements,json=dict(action="list",query="Base",offset=0)).json()["keys"]
+    assert root.post(elements,json=change).ok and "<!--element edit-->" in requests.get(BASE+"/").text
+    assert root.post(elements,json=change).status_code==409
+    assert root.post(elements,json=change|dict(version=change["version"]+1,source=item["source"])).ok
     first = client.get(url, params={"limit":1}).json()
     assert first["next"]==1 and "content" not in first["pages"][0]
     assert client.get(url,params={"limit":101}).status_code==400

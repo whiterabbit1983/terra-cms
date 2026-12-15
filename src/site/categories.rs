@@ -24,7 +24,7 @@ impl Site {
     }
 
     // Only called on a committed, validated tree. The closest explicit rule wins.
-    fn mode(&self, reference: &str, role: &str) -> &'static str {
+    pub(super) fn mode(&self, reference: &str, role: &str) -> &'static str {
         let mut current = self.categories.get(reference);
         while let Some(category) = current {
             if let Some(mode) = self.category_access.get(category).and_then(|r| r.get(role)) {
