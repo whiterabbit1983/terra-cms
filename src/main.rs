@@ -328,6 +328,7 @@ async fn commit(u: &User, old: &Site, mut next: Site, return_site: bool) -> Resp
     next.prepare_routes();
     let next = Arc::new(next);
     *SITE.get().unwrap().write().unwrap() = next.clone();
+    site::search::schedule();
     if return_site {
         (
             [("cache-control", "no-store")],
@@ -671,6 +672,9 @@ fn main() -> ExitCode {
     }
     files::init();
     SITE.set(RwLock::new(Arc::new(initial))).ok().unwrap();
+    if std::env::var("TERRA_SEARCH_WARM").as_deref() == Ok("1") {
+        runtime.spawn(site::search::worker());
+    }
     if !replica::enabled()
         && std::env::args().nth(1).is_none_or(|cmd| cmd == "serve")
         && !std::env::args().any(|arg| matches!(arg.as_str(), "--help" | "-h"))

@@ -1382,6 +1382,7 @@ def main():
         env = os.environ.copy()
         sink = mailbox_fixture.start(env)
         env["TERRA_FORM_NOTIFY"]="notify@example.test"
+        env["TERRA_SEARCH_WARM"]="1"
         env["TERRA_MFA_ROLES"]="secure"
         env["TERRA_MFA_KEY"]=base64.b64encode(os.urandom(32)).decode()
         catalog = folder / "catalog"
@@ -1433,6 +1434,12 @@ def main():
                         time.sleep(0.05)
                 if first:
                     root = login((folder / "storage/admin.key").read_text().strip())
+                    for _ in range(50):
+                        if action(root,"dashboard")["search_index"]=="ready":
+                            break
+                        time.sleep(.1)
+                    else:
+                        raise AssertionError("Search index not warmed before first search")
                     import_check(root, folder)
                     for _ in range(2):
                         addr,body=sink.messages.get(timeout=5)

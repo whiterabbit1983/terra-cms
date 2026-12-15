@@ -92,5 +92,6 @@ pub async fn refresh() -> Result<()> {
     next.validate().map_err(|msg| Error::Protocol(msg.into()))?;
     next.prepare_routes();
     *SITE.get().unwrap().write().unwrap() = Arc::new(next);
+    crate::site::search::schedule();
     Ok(())
 }

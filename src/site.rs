@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, HashSet};
 
 pub(crate) mod lists;
 mod lookup;
-mod search;
+pub(crate) mod search;
 mod seo;
 mod variables;
 

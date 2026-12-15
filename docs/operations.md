@@ -384,6 +384,10 @@ Start one normal writer first. Set `TERRA_PUBLIC_REPLICA=1` on additional proces
 
 The primary advances `cache_clock` in each package mutation transaction and on explicit or scheduled cache clears. Before serving the next page, a public node compares the epoch and site revision, reloads enabled guests and clears local page/fragment entries on epoch changes. A failed clock check or reload returns 503 rather than cached content. Already running requests can complete with the prior snapshot. Build Stamp before running `python3 tests/replica.py`.
 
+## Background search indexing
+
+Set `TERRA_SEARCH_WARM=1` per process for a single background builder. Notifications coalesce; immutable snapshots keep older results isolated. An early query may still build its own index. Allow extra CPU and memory for an in-flight snapshot. The admin dashboard API reports `search_index` as cold, ready or limit. Default remains lazy.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

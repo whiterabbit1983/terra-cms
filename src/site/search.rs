@@ -48,7 +48,42 @@ fn document(p: &Page) -> Option<(&str, &str)> {
         .then_some((&p.title, &p.content))
 }
 
+// Notify coalesces rapid commits. At most one background snapshot is retained.
+static DIRTY: tokio::sync::Notify = tokio::sync::Notify::const_new();
+pub(crate) fn schedule() {
+    DIRTY.notify_one()
+}
+
+pub(crate) async fn worker() {
+    schedule();
+    loop {
+        DIRTY.notified().await;
+        let snapshot = crate::site();
+        if snapshot.search_index.get().is_some() {
+            continue;
+        }
+        if tokio::task::spawn_blocking(move || {
+            // Don't hold the OnceLock during a background build. A racing
+            // foreground query may finish first and publish its own result.
+            let index = Index::build(&snapshot);
+            let _ = snapshot.search_index.set(index);
+        })
+        .await
+        .is_err()
+        {
+            eprintln!("Search warm-up failed")
+        }
+    }
+}
+
 impl Site {
+    pub(crate) fn index_status(&self) -> &'static str {
+        match self.search_index.get() {
+            None => "cold",
+            Some(None) => "limit",
+            Some(Some(_)) => "ready",
+        }
+    }
     pub(crate) fn update_index(&mut self, old: &Site) {
         self.search_index = Default::default();
         let Some(Some(index)) = old.search_index.get() else {

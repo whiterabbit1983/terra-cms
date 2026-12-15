@@ -59,6 +59,7 @@ pub async fn summary() -> sqlx::Result<Value> {
         "accounts":accounts+1,"visitors":visitors,"pending":pending,"images":images,"downloads":downloads,
         "enabled":enabled,"packages":packages,"cache_pages":if fresh{cache.pages.len()}else{0},
         "cache_bytes":if fresh{cache.bytes}else{0},
+        "search_index":current.index_status(),
         "fragment_hits":crate::render::fragments::hits(),"requests":REQUESTS.load(Relaxed),"hits":HITS.load(Relaxed),"missing":MISSING.load(Relaxed),"errors":ERRORS.load(Relaxed)
     }))
 }
