@@ -12,7 +12,10 @@ function permissions() {
   for (const b of document.querySelectorAll("nav button"))
     b.hidden = !admin && b.dataset.tab !== "pages";
   for (const b of document.querySelectorAll("[data-tool]")) {
-    b.hidden = !admin && !["media", "trash"].includes(b.dataset.tool);
+    b.hidden =
+      b.dataset.tool === "password"
+        ? __OWNER__
+        : !admin && !["media", "trash"].includes(b.dataset.tool);
     b.onclick = guarded(() => openTool(b.dataset.tool, b.textContent));
   }
   $("#editor").inert = viewer;
@@ -63,6 +66,7 @@ async function openTool(tool, title) {
   if (!panel.open) panel.showModal();
   const reload = () => openTool(tool, title);
   if (tool === "downloads") return downloadTools(reload);
+  if (tool === "password") return passwordTools();
   if (tool === "sessions") return sessionTools(reload);
   if (tool === "audit") return auditPanel();
   if (tool === "forms") return formTools();
@@ -169,7 +173,9 @@ async function openTool(tool, title) {
       field.select();
     });
     for (const u of await action("users")) {
-      button(row(u.name + " · " + u.role), "Отозвать доступ", async () => {
+      const r = row(u.name + " · " + u.role);
+      resetButton(r, "manager", u.name);
+      button(r, "Отозвать доступ", async () => {
         if (confirm("Удалить пользователя?")) {
           await action("revoke", { name: u.name });
           await reload();

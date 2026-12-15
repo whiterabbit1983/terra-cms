@@ -25,6 +25,10 @@ Use a dedicated **public** directory for `TERRA_MEDIA_MOUNT` if enabling an exte
 - Private attachments are stored in the database, outside public sources and snapshot exports. Only administrators manage them. Use the same extensions as public files, with a single filename (no spaces or directories), up to 1,000,000 bytes. Each file requires one or more explicit visitor groups, not a wildcard. The URL `/account/download/{id}` checks visitor membership on every request and returns 404 for missing or unauthorized downloads, including manager-only sessions. Do not cache this route. Downloads are attachments, not inline previews. Revocation cannot recall copies already downloaded.
 - Membership changes are independent of site history; restoring or importing a site can replace its page restrictions. Review access before saving a restored snapshot. Treat storage/public, mounted files and the media library as public, including source files for file-backed pages.
 
+## Credential rotation
+
+Staff and visitors confirm their current password to generate a replacement. For lost credentials verify the identity out of band before using the administrator reset and transfer the generated password securely. There is no email recovery. The replacement and session revocation commit together; roles and memberships are unchanged. Only the response contains the new plaintext credential. Owner rotation is offline only.
+
 ## Session management
 
 Upgrading signs out older sessions. Each manager and visitor login has its own revocable record with a 12-hour absolute lifetime. Framework or browser sessions may end sooner; closing the browser without signing out may leave an inactive record until expiry. Activity timestamps update at most once per minute. Expired records are pruned on login. Administrators may disconnect any other login; use logout for the current manager session. Revocation applies on the next request, not to in-flight responses.

@@ -298,6 +298,18 @@ def team_access(root, editor):
     assert root.post(sessions, json=dict(action="revoke", id=active[0]["id"])).ok
     assert client.get(link).status_code == 404
     sign_in()
+    rotate = BASE + "/account/password"
+    assert client.post(rotate, json={"password":"wrong"}).status_code == 409
+    new = client.post(rotate, json={"password":password})
+    assert new.ok and "no-store" in new.headers["Cache-Control"]
+    assert client.get(link).status_code == 404
+    assert client.post(BASE + "/account/login", json=dict(name="subscriber", password=password)).status_code == 401
+    password = new.json()["key"]
+    sign_in()
+    password = root.post(BASE + "/admin/reset", json=dict(kind="visitor", name="subscriber")).json()["key"]
+    assert client.get(link).status_code == 404
+    sign_in()
+    assert client.get(link).ok
     visitor("revoke", name="subscriber")
     assert client.get(link).status_code == 404
     assert root.post(downloads, json=dict(action="delete", id=item)).ok
@@ -396,6 +408,21 @@ def run(root):
     assert any(e["action"] == "visitor.revoke" for e in journal(category="visitor")["events"])
     if os.getenv("TERRA_TEST_WASM"):
         assert any(e["action"] == "package.install" for e in journal(category="package")["events"])
+    reset = BASE + "/admin/reset"
+    change_key = BASE + "/admin/password"
+    assert root.post(reset, json=dict(kind="manager", name="root")).status_code == 403
+    assert editor.post(reset, json=dict(kind="manager", name="reader")).status_code == 403
+    assert editor.post(change_key, json={"password":"wrong"}).status_code == 409
+    second = login(writer_key)
+    rotated = editor.post(change_key, json={"password":writer_key}).json()["key"]
+    assert editor.get(url).status_code == second.get(url).status_code == 401
+    assert second.post(BASE + "/admin/login", json={"password":writer_key}).status_code == 401
+    editor = login(rotated)
+    recovered = root.post(reset, json=dict(kind="manager", name="writer")).json()["key"]
+    assert editor.get(url).status_code == 401
+    assert editor.post(BASE + "/admin/login", json={"password":rotated}).status_code == 401
+    editor = login(recovered)
+    assert not journal(text=recovered)["events"]
     action(root, "revoke", name="writer")
     assert editor.get(url).status_code == 401
 

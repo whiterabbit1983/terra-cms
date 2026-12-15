@@ -1,4 +1,40 @@
 // Manager roles and public visitor memberships are deliberately independent.
+function showPassword(key, message) {
+  list.replaceChildren();
+  const input = document.createElement("input");
+  input.readOnly = true;
+  input.value = key;
+  row(
+    message + " Скопируйте пароль сейчас: он больше не будет показан.",
+  ).append(input);
+  input.select();
+}
+function passwordTools() {
+  const r = row(
+    "Сохраните изменения перед сменой пароля. Все входы в панель будут завершены.",
+  );
+  const input = document.createElement("input");
+  input.type = "password";
+  input.placeholder = "Текущий пароль";
+  input.autocomplete = "current-password";
+  r.append(input);
+  button(r, "Получить новый пароль", async () => {
+    const { key } = JSON.parse(
+      await api("password", { password: input.value }),
+    );
+    showPassword(key, "Входы завершены.");
+    button(list, "Войти снова", () => location.reload());
+  });
+}
+function resetButton(r, kind, name) {
+  button(r, "Сбросить пароль", async () => {
+    if (!confirm("Заменить пароль и завершить все входы: " + name + "?"))
+      return;
+    const { key } = JSON.parse(await api("reset", { kind, name }));
+    showPassword(key, "Новый пароль: " + name + ".");
+  });
+}
+
 async function sessionTools(reload) {
   const format = (ts) => new Date(ts * 1000).toLocaleString("ru");
   button(
@@ -178,6 +214,7 @@ async function visitorTools(reload) {
   });
   for (const visitor of await request("list")) {
     const r = row(visitor.name);
+    resetButton(r, "visitor", visitor.name);
     const groups = document.createElement("input");
     groups.placeholder = "Без групп";
     groups.value = visitor.groups.join(", ");

@@ -3,6 +3,7 @@ mod downloads;
 mod files;
 mod manager;
 mod packages;
+mod passwords;
 mod render;
 mod sessions;
 mod site;
@@ -88,6 +89,7 @@ async fn admin(s: Session) -> Response {
             .replace("__WORKSPACE__", include_str!("../workspace.js"))
             .replace("__MORE__", include_str!("../more.js"))
             .replace("__TOOLS__", include_str!("../tools.js"))
+            .replace("__OWNER__", if u.name == "root" { "true" } else { "false" })
             .replace("__ROLE__", &u.role)
     } else {
         include_str!("../login.html").to_string()
@@ -371,6 +373,7 @@ fn web(r: &mut Router) {
         .middleware(LimitBody::megabytes(16));
     manager::routes(r);
     visitors::routes(r);
+    passwords::routes(r);
     downloads::routes(r);
     r.post("/admin/packages", packages::manage);
     r.post("/admin/files", files::manage);

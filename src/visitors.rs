@@ -12,7 +12,7 @@ use sqlx::{query, query_as};
 use crate::sessions::{self, VISITOR};
 
 pub struct Visitor {
-    name: String,
+    pub(crate) name: String,
     pub groups: Vec<String>,
 }
 
@@ -45,7 +45,7 @@ pub fn screen(s: &Session, visitor: Option<&Visitor>, status: StatusCode) -> Res
     };
     let body = if let Some(v) = visitor {
         format!(
-            "<p>Вы вошли как <strong>{}</strong></p><button>Выйти</button>",
+            "<p>Вы вошли как <strong>{}</strong></p><button>Выйти</button><details><summary>Сменить пароль</summary><label>Текущий пароль<input id=current type=password autocomplete=current-password></label><button type=button id=rotate>Получить новый пароль и завершить все входы</button></details>",
             escape(&v.name)
         )
     } else {

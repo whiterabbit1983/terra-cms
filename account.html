@@ -68,9 +68,45 @@
       <a href="/">← На главную</a>
     </main>
     <script>
+      const rotate = document.querySelector("#rotate");
+      if (rotate)
+        rotate.onclick = async () => {
+          const form = rotate.closest("form");
+          rotate.disabled = true;
+          try {
+            const res = await fetch("/account/password", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-CSRF-TOKEN": "__TOKEN__",
+              },
+              body: JSON.stringify({
+                password: document.querySelector("#current").value,
+              }),
+            });
+            if (!res.ok)
+              throw Error(
+                res.status === 409
+                  ? "Проверьте текущий пароль"
+                  : "Обновите страницу и повторите попытку",
+              );
+            const { key } = await res.json();
+            form.innerHTML =
+              '<label>Все входы завершены. Сохраните новый пароль сейчас: он больше не будет показан.<input readonly></label><a href="/account">Войти снова</a>';
+            form.querySelector("input").value = key;
+            form.querySelector("input").select();
+          } catch (e) {
+            form.querySelector('[role="alert"]').textContent = e.message;
+            rotate.disabled = false;
+          }
+        };
       document.querySelector("form").onsubmit = async (e) => {
         e.preventDefault();
         const form = e.currentTarget;
+        if (rotate && document.activeElement?.id === "current") {
+          rotate.click();
+          return;
+        }
         const data = Object.fromEntries(new FormData(form));
         form.querySelector("button").disabled = true;
         try {
