@@ -34,4 +34,8 @@ Administrators can drag a rectangle or enter pixel coordinates, review the resul
 
 Rotate clockwise in 90 degree increments, then reflect along the displayed axes. Reset preserves the selected input rectangle. A fresh canvas transformation is calculated from the source for every change.
 
+## 204 · Scale image copies and control JPEG export quality
+
+Limit the longer edge to 1–8192 pixels with no enlargement. Output must fit four megapixels. PNG retains transparency; JPEG composites onto white at browser encoder quality 1–100. The preview shows geometry, not compression artifacts.
+
 <!-- next -->

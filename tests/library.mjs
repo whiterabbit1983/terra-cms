@@ -46,6 +46,13 @@ await click("#resetTransform");await click("#rotateCopy");assert.equal(await p.$
 await click("#flipY");assert.deepEqual(await pixel(),[0,0,255,255]);await click("#resetTransform");
 const size=await p.evaluate(()=>{const w=document.querySelector("#copyW");w.value=60;w.dispatchEvent(new Event("input"));return document.querySelector("#copyPreview").width});
 assert.equal(size,60);
+await p.select("#copyFormat","jpeg");
+await p.evaluate(()=>{document.querySelector("#copyQuality").value=75;document.querySelector("#copyLimit").value=40;});
 await click("#saveCopy");await p.waitForFunction(()=>document.querySelectorAll("[data-image-id]").length===3);
+assert.deepEqual(await p.evaluate(async()=>{
+const file=(await action("media"))[0];
+const bitmap=await createImageBitmap(await(await fetch("/media/"+file.id)).blob());
+return [file.mime,bitmap.width,bitmap.height];
+}),["image/jpeg",30,40]);
  console.log("Firefox library OK");
 }finally{await b.close()}

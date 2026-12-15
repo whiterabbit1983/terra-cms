@@ -116,15 +116,30 @@ async function copyEditor(file, reload) {
     top = number("Y", "Y", 0, H - 1),
     width = number("W", "Ширина", W, W),
     height = number("H", "Высота", H, H);
+  const limit = number("Limit", "Длинная сторона, до", Math.max(W, H), 8192),
+    quality = number("Quality", "Качество JPEG", 85, 100),
+    format = document.createElement("select");
+  limit.min = quality.min = 1;
+  quality.disabled = true;
+  format.id = "copyFormat";
+  format.add(new Option("PNG", "png"));
+  format.add(new Option("JPEG · белый фон", "jpeg"));
+  format.onchange = () => {
+    quality.disabled = format.value === "png";
+    draw();
+  };
+  controls.append(format);
   const save = button(header, "Сохранить копию", async () => {
     if (!draw()) return;
-    const encoded = canvas.toDataURL("image/png").split(",")[1];
+    const encoded = canvas
+      .toDataURL("image/" + format.value, quality.valueAsNumber / 100)
+      .split(",")[1];
     if (!encoded || encoded.length > 1333336)
       throw Error("Уменьшите кадр: максимум 1 МБ");
     save.disabled = true;
     try {
       await action("upload", {
-        name: "copy-" + file.id + ".png",
+        name: "copy-" + file.id + "." + format.value,
         data: encoded,
       });
       await reload();
@@ -166,7 +181,15 @@ async function copyEditor(file, reload) {
       h > 0 &&
       x + w <= W &&
       y + h <= H;
-    save.disabled = canvas.hidden = !valid || w * h > 4000000;
+    const scale = Math.min(1, limit.valueAsNumber / Math.max(w, h)),
+      outW = Math.max(1, Math.round(w * scale)),
+      outH = Math.max(1, Math.round(h * scale));
+    save.disabled = canvas.hidden =
+      !valid ||
+      outW * outH > 4000000 ||
+      !limit.value ||
+      !limit.checkValidity() ||
+      (!quality.disabled && (!quality.value || !quality.checkValidity()));
     outline.hidden = !valid;
     if (valid)
       Object.assign(outline.style, {
@@ -179,15 +202,19 @@ async function copyEditor(file, reload) {
       summary.textContent = "Проверьте границы и размер (до 4 Мп)";
       return false;
     }
-    canvas.width = turns % 2 ? h : w;
-    canvas.height = turns % 2 ? w : h;
+    canvas.width = turns % 2 ? outH : outW;
+    canvas.height = turns % 2 ? outW : outH;
     summary.textContent =
       canvas.width + " × " + canvas.height + " · " + turns * 90 + "°";
     const ctx = canvas.getContext("2d");
+    if (format.value === "jpeg") {
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.scale(flipX, flipY);
     ctx.rotate((turns * Math.PI) / 2);
-    ctx.drawImage(image, x, y, w, h, -w / 2, -h / 2, w, h);
+    ctx.drawImage(image, x, y, w, h, -outW / 2, -outH / 2, outW, outH);
     return true;
   }
   function point(e) {
