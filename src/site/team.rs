@@ -47,7 +47,9 @@ pub enum Desk {
 fn valid_choice(key: &str, value: &str) -> bool {
     matches!(
         (key, value),
-        ("language", "ru" | "en") | ("theme", "light" | "dark")
+        ("language", "ru" | "en")
+            | ("layout", "left" | "wide" | "right" | "right-wide")
+            | ("theme", "light" | "dark")
     )
 }
 pub async fn preferences(name: &str) -> HashMap<String, String> {

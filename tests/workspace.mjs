@@ -48,6 +48,10 @@ try {
     await p.$eval("body", (el) => getComputedStyle(el).backgroundColor),
     "rgb(18, 31, 32)",
   );
+  await p.setViewport({ width: 1150, height: 840 });
+  await p.select("#layout", "right-wide");
+  await p.waitForSelector("html[data-layout=right-wide]");
+  assert.equal(await p.$eval("aside", (el) => el.offsetWidth), 350);
   console.log("Workspace OK");
 } finally {
   await b.close();

@@ -1,5 +1,7 @@
 # Product parity: acceptance scenarios
 
+Choose a normal or wide sidebar on either side of the editor.
+
 Switch between light and dark themes in the full editor.
 
 Use EN / RU to save your manager language.

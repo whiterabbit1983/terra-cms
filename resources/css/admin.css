@@ -4,6 +4,12 @@
 [data-theme=dark] :is(.active,button.primary){background:#136553;color:white}
 [data-theme=dark] :is(small,a,#status){color:#a5d7c8}
 [data-theme=dark] :is(.danger,#status.error){color:#ffb09d}
+@media(min-width:851px){
+ [data-layout*=wide]{--sidebar:350px}
+ [data-layout] main{grid-template-columns:var(--sidebar,270px) minmax(0,1fr)}
+ [data-layout^=right] main{grid-template-columns:minmax(0,1fr) var(--sidebar,270px)}
+ [data-layout^=right] main>aside{order:1}
+}
 * {
         box-sizing: border-box;
       }

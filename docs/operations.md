@@ -1,5 +1,7 @@
 # Operations
 
+Full manager layout offers 270 or 350 pixel navigation on the left or right above 850 CSS pixels. Smaller screens use a single column.
+
 Use the Dark theme toggle in the full workspace. Theme choices affect manager controls only, not public templates or the preview iframe.
 
 POST /admin/desk prefer stores one allowlisted preference for the signed-in manager. The language switch reloads a clean workspace. Explicit lang=en or lang=ru overrides the stored setting. Revoking the account removes preferences.
