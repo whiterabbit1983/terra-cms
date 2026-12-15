@@ -475,14 +475,13 @@ async function browse(source, path) {
       });
     }
     if (fileSources[source] && (!data.bucket || !item.folder)) {
-      if (!data.bucket)
-        button(r, "Переместить", async () => {
-          const dest = prompt("Новый путь от корня", full);
-          if (dest && dest !== full) {
-            await request("move", full, { dest });
-            await refresh();
-          }
-        });
+      button(r, "Переместить", async () => {
+        const dest = prompt("Новый путь от корня", full);
+        if (dest && dest !== full) {
+          await request("move", full, { dest });
+          await refresh();
+        }
+      });
       button(r, "Удалить", async () => {
         if (confirm("Удалить без восстановления?")) {
           await request("delete", full);

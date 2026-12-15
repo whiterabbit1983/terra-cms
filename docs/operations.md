@@ -36,7 +36,7 @@ Use a dedicated bucket instead of `path`. Supply credentials only through privat
 {"assets":{"s3":{"endpoint":"https://s3.example.org","region":"us-east-1","bucket":"public-assets","access_key_env":"ASSETS_ACCESS","secret_key_env":"ASSETS_SECRET"},"writable":true,"readers":["editor"]}}
 ```
 
-The application uses path-style S3 requests. Grant only ListBucket and GetObject plus PutObject and DeleteObject if required. The bucket itself need not allow anonymous access: Terra serves supported objects publicly. Never reuse a private bucket. HTTPS is required except for a local test endpoint at `http://127.0.0.1:PORT`. Uploads require conditional creation (`If-None-Match: *`); existing objects are not replaced. Folder names are inferred from key prefixes. No empty folder creation, rename or recursive delete. Use `tests/minio.sh` for an isolated integration run with Docker, AWS CLI and curl.
+The application uses path-style S3 requests. Grant only ListBucket and GetObject plus PutObject and DeleteObject if required. The bucket itself need not allow anonymous access: Terra serves supported objects publicly. Never reuse a private bucket. HTTPS is required except for a local test endpoint at `http://127.0.0.1:PORT`. Uploads require conditional creation (`If-None-Match: *`); existing objects are not replaced. Folder names are inferred from key prefixes. No empty folder creation, folder rename or recursive delete. Use `tests/minio.sh` for an isolated integration run with Docker, AWS CLI and curl.
 
 ### Local mounts
 
@@ -411,6 +411,10 @@ Use a dedicated operator-owned directory inaccessible for writes by the service 
 ## Audit exports and retention
 
 In the administrator journal use **Выгрузить JSON** to download up to 5,000 filtered events. Narrow broader queries; pages are fetched sequentially, not from a frozen snapshot. Secure exports separately. Set `TERRA_AUDIT_DAYS` to 1–36500 and schedule the `prune` job to delete up to 10,000 expired events per run. Pending operations are excluded. Deletion count is recorded in the same transaction. Invalid settings fail the job. Default is indefinite retention.
+
+## Bucket object moves
+
+Use **Переместить** for a single supported object up to 1 MB, same MIME type. Requires conditional multipart copy completion and multipart permissions, including abort. The writer serializes bucket mutations and checks source ETag/version and copied size before deleting. Use one exclusive writer and no external modifications. Copy and delete are not atomic. After interruption inspect both paths, pending audit events and unfinished multipart uploads. Existing links are not rewritten. Tested with temporary MinIO, not live AWS.
 
 ## Typed field values
 

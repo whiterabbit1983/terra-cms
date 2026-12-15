@@ -103,6 +103,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Group rollback | Review and activate previous versions of several packages atomically. | One retained version; operator selects the group |
 | Offline release management | Stage verified executable builds and switch the active release atomically. | Local Linux executable slots; no download, schema downgrade or automatic restart |
 | Audit exports and retention | Filter by outcome, export matching events and opt into retention. | No tamper-proof archive; prior backups are unchanged |
+| Bucket object moves | Move individual public objects within a dedicated bucket without overwriting existing keys. | Dedicated bucket only; interrupted moves can leave both keys |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |
@@ -113,7 +114,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Reuse one article in another section | Select **Зеркало**, choose a source, publish, then change the original. The second URL shows the updated original without redirecting. | Source body, fields and template; mirror URL and navigation context. Mirrors cannot point at redirects. |
 | Remove a linked source | Unpublish the source or a parent. Internal redirects and mirrors return not found. Republish to restore the references. | Resolve references before permanently removing the target. |
 | Protect an attachment | Upload a private file, open its direct URL before and after visitor login, then remove the authorized group while the session is active. | Separate file permissions, no inheritance from pages. Up to 1 MB per attachment. |
-| Use an object bucket | Upload a nested object, list its prefix, download through the CMS and delete it. Confirm overwrites and read-only writes fail. | Path-style S3, verified on temporary MinIO. No server-side object moves. |
+| Use an object bucket | Upload a nested object, list its prefix, download through the CMS and delete it. Confirm overwrites and read-only writes fail. | Path-style S3, verified on temporary MinIO. No recursive folder moves. |
 | Manage multiple sources | Configure dedicated directories, delegate writes to one role and browse another as read-only. Verify cross-source paths are rejected. | Manager permissions do not restrict downloads from public sources. |
 | Publish from a file | Choose **Из файла**, select a public text file, and publish. Replace the file without saving the page; the next visit shows the change. | Public text sources only. A missing file returns not found. The file itself does not become private. |
 | Migrate a section | Convert a sample export, load the snapshot and verify each resource type by visiting its URL. | Unsupported targets become unpublished drafts for review. Verified on a clean MODX installation; rehearse with representative production content. |
@@ -124,6 +125,6 @@ Reproduce the public behavior checks with [the HTTP suite](operations.md#verific
 
 - **Manager customization:** allow repositioning core controls and adding custom dashboard widgets.
 - **Access:** configurable account security policies beyond required TOTP.
-- **Media:** server-side object moves and configurable crop presets.
+- **Media:** cross-source object moves and reconciliation after interrupted copies.
 - **Extensions:** automate signing-key rotation and maintain longer rollback history; upgrade selection remains manual.
 - **Operations:** automated off-host replication and full application recovery checks.

@@ -3,7 +3,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::TryStreamExt;
 use object_store::{
     ObjectStore, PutMode, PutOptions,
-    aws::{AmazonS3, AmazonS3Builder},
+    aws::{AmazonS3, AmazonS3Builder, S3CopyIfNotExists},
     path::Path,
 };
 use serde::Deserialize;
@@ -43,6 +43,7 @@ impl Settings {
             .with_allow_http(local)
             .with_access_key_id(secret(&self.access_key_env))
             .with_secret_access_key(secret(&self.secret_key_env))
+            .with_copy_if_not_exists(S3CopyIfNotExists::Multipart)
             .with_virtual_hosted_style_request(false)
             .build()
             .expect("Invalid S3 configuration")
@@ -70,6 +71,14 @@ pub(super) async fn execute(store: &AmazonS3, cmd: Command) -> io::Result<Value>
     if !(valid(&cmd.path) || cmd.action == "list" && cmd.path.is_empty()) {
         return Err(fail());
     }
+    // A move is not an atomic S3 operation. Only one CMS process may
+    // mutate a dedicated bucket; serialize its writes across the copy/delete.
+    static MUTATE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _guard = if cmd.action == "list" {
+        None
+    } else {
+        Some(MUTATE.lock().await)
+    };
     let path = Path::from(cmd.path.as_str());
     match cmd.action.as_str() {
         "list" => {
@@ -109,6 +118,37 @@ pub(super) async fn execute(store: &AmazonS3, cmd: Command) -> io::Result<Value>
                 )
                 .await
                 .map_err(|_| fail())?;
+        }
+        "move"
+            if valid(&cmd.dest)
+                && cmd.dest != cmd.path
+                && mime(&cmd.path).is_some()
+                && mime(&cmd.path) == mime(&cmd.dest) =>
+        {
+            let target = Path::from(cmd.dest.as_str());
+            let before = store.head(&path).await.map_err(|_| fail())?;
+            if before.size > LIMIT as u64 || before.e_tag.is_none() {
+                return Err(fail());
+            }
+            if !matches!(
+                store.head(&target).await,
+                Err(object_store::Error::NotFound { .. })
+            ) {
+                return Err(fail());
+            }
+            store
+                .copy_if_not_exists(&path, &target)
+                .await
+                .map_err(|_| fail())?;
+            let copied = store.head(&target).await.map_err(|_| fail())?;
+            let after = store.head(&path).await.map_err(|_| fail())?;
+            if before.size != copied.size
+                || before.e_tag != after.e_tag
+                || before.version != after.version
+            {
+                return Err(fail());
+            }
+            store.delete(&path).await.map_err(|_| fail())?;
         }
         "delete" if mime(&cmd.path).is_some() => {
             store.delete(&path).await.map_err(|_| fail())?;

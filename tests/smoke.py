@@ -1078,7 +1078,17 @@ def run(root):
         object_url = BASE + "/files/objects/articles/news.md"
         assert requests.get(object_url).content == b"SS test"
         assert not root.post(files,json=put | {"path":"../other.txt"}).ok
-        assert root.post(files,json=dict(**dest,action="delete")).ok
+        move=dict(**dest,action="move",dest="archive/news.md")
+        assert editor.post(files,json=move).status_code==403
+        assert not root.post(files,json=move|dict(dest="bad.jpg")).ok
+        assert root.post(files,json=put|dict(path="archive/news.md",data="b2s=")).ok
+        assert not root.post(files,json=move).ok
+        moved=BASE+"/files/objects/archive/news.md"
+        assert requests.get(moved).content==b"ok" and requests.get(object_url).content==b"SS test"
+        assert root.post(files,json=dict(source="objects",action="delete",path="archive/news.md")).ok
+        assert root.post(files,json=move).ok
+        assert requests.get(moved).content==b"SS test" and requests.get(object_url).status_code==404
+        assert root.post(files,json=dict(source="objects",action="delete",path="archive/news.md")).ok
         assert requests.get(object_url).status_code == 404
     if os.getenv("TERRA_TEST_WASM"):
         assert any(e["action"] == "package.install" for e in journal(category="package")["events"])
