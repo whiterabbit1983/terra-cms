@@ -348,6 +348,10 @@ Set `TERRA_REPOSITORIES` to a JSON array, for example `[{"name":"core","url":"ht
 
 Check one newer version per enabled package, including any needed dependency upgrades, and choose **Проверить совместное обновление**. The first request stages changes then rolls them back after validating the complete enabled graph. Confirmation rechecks digests and the installed set, commits and **activates** the selected code together. Back up first. Unlike ordinary replacement this command does not leave packages disabled. Newly required packages must be installed and enabled separately.
 
+## Resource permission matrix
+
+Administrators open **Права ветки** and check forbidden actions. Denials apply to the page and descendants, intersect existing grants, and cannot be lifted below the branch. Edit denial also blocks creation and drafts. Publication includes schedule, URL and parent changes, not editing text on an already published document. Non-admin moves cannot change effective denials. Save the full site. The full manager may retain titles and tree structure of masked pages. Visitor access is a separate policy.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

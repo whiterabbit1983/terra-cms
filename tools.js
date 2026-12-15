@@ -859,6 +859,7 @@ async function openTool(tool, title) {
           if (confirm("Удалить из корзины?")) {
             site.pages = site.pages.filter((x) => x.id !== p.id);
             delete site.context_settings?.[p.id];
+            delete site.object_denials?.[p.id];
             changed();
             reload();
           }
@@ -1401,6 +1402,52 @@ function pageTools(p) {
   if (role === "admin" && baseline.pages.some((x) => x.id === p.id)) {
     button(tools, "Версии страницы", () => pageVersions(p)).id = "pageVersions";
   }
+  if (role === "admin")
+    button(tools, "Права ветки", () => {
+      workspacePanel("Запреты · " + p.title);
+      row(
+        "Отметьте запрещённые действия. Запреты наследуются потомками и не расширяют права. Без чтения изменения невозможны.",
+      );
+      const table = document.createElement("table");
+      list.append(table);
+      const header = table.insertRow();
+      for (const text of [
+        "Роль",
+        "Чтение",
+        "Изменение",
+        "Создание",
+        "Публикация",
+        "Корзина",
+      ])
+        header.insertCell().textContent = text;
+      const values = [];
+      for (const name of [
+        "editor",
+        "viewer",
+        ...Object.keys(site.policies || {}),
+      ]) {
+        const line = table.insertRow();
+        line.insertCell().textContent = name;
+        for (const perm of ["read", "edit", "create", "publish", "trash"]) {
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = !!site.object_denials?.[p.id]?.[name]?.includes(perm);
+          cb.setAttribute("aria-label", name + " " + perm);
+          line.insertCell().append(cb);
+          values.push({ name, perm, cb });
+        }
+      }
+      button(list, "Применить", () => {
+        const rules = Object.create(null);
+        for (const { name, perm, cb } of values)
+          if (cb.checked) (rules[name] ??= []).push(perm);
+        site.object_denials ??= {};
+        if (Object.keys(rules).length) site.object_denials[p.id] = rules;
+        else delete site.object_denials[p.id];
+        changed();
+        panel.close();
+      });
+    }).id = "objectMatrix";
   if (role === "admin")
     button(tools, "Настройки ветки", () => contextTools(p)).id =
       "contextSettings";

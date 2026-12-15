@@ -168,6 +168,8 @@ pub struct Site {
     #[serde(default)]
     models: BTreeMap<String, Model>,
     #[serde(default)]
+    object_denials: BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    #[serde(default)]
     pub(crate) webforms: BTreeMap<String, crate::webforms::Definition>,
     #[serde(default)]
     variables: BTreeMap<String, Variable>,
@@ -298,6 +300,7 @@ impl Site {
             && self.webforms == other.webforms
             && self.block_library == other.block_library
             && self.models == other.models
+            && self.object_denials == other.object_denials
             && self.crop_presets == other.crop_presets
             && self.variables == other.variables
             && self.groups == other.groups
@@ -355,9 +358,32 @@ impl Site {
         }
     }
 
+    fn denied<'a>(&'a self, role: &str, mut page: &'a Page, action: &str) -> bool {
+        if role == "admin" || self.object_denials.is_empty() {
+            return false;
+        }
+        for _ in 0..=32 {
+            if self
+                .object_denials
+                .get(&page.id.to_string())
+                .and_then(|m| m.get(role))
+                .is_some_and(|rules| rules.iter().any(|r| r == "read" || r == action))
+            {
+                return true;
+            }
+            if page.id == 1 {
+                return false;
+            }
+            let Some(parent) = self.by_id(page.parent) else {
+                return true;
+            };
+            page = parent;
+        }
+        true
+    }
     pub fn can_draft(&self, role: &str, id: u32) -> bool {
-        self.pages.iter().any(|p| {
-            p.id == id
+        self.by_id(id).is_some_and(|p| {
+            !self.denied(role, p, "edit")
                 && !p.deleted
                 && (matches!(role, "admin" | "editor")
                     || self
@@ -368,6 +394,9 @@ impl Site {
     }
 
     fn readable(&self, role: &str, p: &Page) -> bool {
+        if self.denied(role, p, "read") {
+            return false;
+        }
         matches!(role, "admin" | "viewer" | "editor")
             || self.policies.get(role).is_some_and(|policy| {
                 self.in_group(p, policy)
@@ -455,10 +484,12 @@ impl Site {
         let full = role == "editor";
         let grant = |g: &str| full || self.policy(role, g);
         let scope = |s: &Self, p: &Page| {
-            full || self
-                .policies
-                .get(role)
-                .is_some_and(|policy| s.in_group(p, policy))
+            !s.denied(role, p, "edit")
+                && (full
+                    || self
+                        .policies
+                        .get(role)
+                        .is_some_and(|policy| s.in_group(p, policy)))
         };
         if !self.allowed_elements(next, role) || !grant("edit") || !self.preserves_boundaries(next)
         {
@@ -475,6 +506,13 @@ impl Site {
             }
             if !scope(next, q) {
                 following.push(p.id)
+            }
+            if !self.object_denials.is_empty()
+                && ["read", "edit", "publish", "trash", "create"]
+                    .iter()
+                    .any(|a| self.denied(role, p, a) != next.denied(role, q, a))
+            {
+                return false;
             }
             if p == q {
                 continue;
@@ -497,11 +535,11 @@ impl Site {
                 || p.parent != q.parent
                 || p.slug != q.slug
                 || p.lang != q.lang)
-                && !grant("publish")
+                && (!grant("publish") || self.denied(role, p, "publish"))
             {
                 return false;
             }
-            if p.deleted != q.deleted && !grant("trash") {
+            if p.deleted != q.deleted && (!grant("trash") || self.denied(role, p, "trash")) {
                 return false;
             }
         }
@@ -517,6 +555,8 @@ impl Site {
         for q in &next.pages {
             if self.by_id(q.id).is_none()
                 && (!grant("create")
+                    || next.denied(role, q, "create")
+                    || next.denied(role, q, "publish") && q.published
                     || !scope(next, q)
                     || !q.domain.is_empty()
                     || q.format != routes::Format::Default
@@ -1134,6 +1174,19 @@ impl Site {
             ) {
                 return Err("Этот адрес уже занят.");
             }
+        }
+        if self.object_denials.iter().any(|(id, m)| {
+            !id.parse::<u32>()
+                .is_ok_and(|v| v.to_string() == *id && ids.contains(&v))
+                || m.iter().any(|(role, rules)| {
+                    !matches!(role.as_str(), "editor" | "viewer") && !self.has_role(role)
+                        || rules.len() > 5
+                        || rules.iter().any(|s| {
+                            !matches!(s.as_str(), "read" | "edit" | "create" | "publish" | "trash")
+                        })
+                })
+        }) {
+            return Err("Проверьте матрицу прав ресурсов.");
         }
         if self.context_settings.iter().any(|(id, values)| {
             !id.parse::<u32>()

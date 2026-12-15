@@ -1155,6 +1155,15 @@ def management(root):
     detail["page"]["title"]=original
     assert client.post(url,json=dict(detail,action="save")).ok
     original_site=root.get(BASE+"/admin/site").json()
+    matrix={"3":{"editor":["read"]},"2":{"editor":["publish"]}}
+    version=root.post(BASE+"/admin/site",json=original_site|{"object_denials":matrix}).json()
+    assert client.get(url+"/4").status_code==404
+    assert client.get(base+"/tree",params={"q":"#4"}).json()["total"]==0
+    assert client.post(url,json=dict(action="batch",version=version,command="unpublish",ids=[3])).status_code==403
+    entry=client.get(url+"/2").json()
+    entry["page"]["published"]=not entry["page"]["published"]
+    assert client.post(url,json=entry|{"action":"save"}).status_code==403
+    original_site["version"]=version
     forms=original_site["forms"] | {"create/editor":{"hidden":["published"]},"update/editor":{"hidden":["menu"]}}
     version=root.post(BASE+"/admin/site",json=original_site | {"forms":forms}).json()
     new=dict(detail["page"],id=123456,parent=1,slug="action-profile",published=True,menu=False)
