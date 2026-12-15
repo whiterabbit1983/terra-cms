@@ -2,6 +2,8 @@
 
 [Read in Russian](README.ru.md) · [Installation](docs/operations.md) · [Extensions](docs/extensions.md) · [Migration](docs/migration.md) · [Product coverage](docs/product-parity.md) · [Live MODX comparison](docs/modx-live.md)
 
+Press Ctrl+K and type `>` to find manager commands.
+
 Use Alt+1, Alt+2 and Alt+3 for the tree filter, active tab and editor.
 
 Hide navigation to focus on writing and restore it from the header.

@@ -1,5 +1,5 @@
 function searchSite() {
-  workspacePanel("Поиск по сайту");
+  workspacePanel(isEnglish ? "Commands and search" : "Команды и поиск");
   list.innerHTML =
     '<input id="query" type="search" placeholder="ID, адрес, содержимое, категория или имя"><p id="count"></p><div id="results"></div>';
   const entries = [];
@@ -45,14 +45,44 @@ function searchSite() {
   }
   const input = $("#query"),
     results = $("#results");
+  input.placeholder = isEnglish
+    ? "Search content or type > for commands"
+    : "Поиск по сайту или > для команд";
+  const commands = [
+    ...document.querySelectorAll("#tools [data-tool],nav [data-tab]"),
+  ].filter(
+    (el) =>
+      !el.hidden &&
+      !el.disabled &&
+      !["clear", "import"].includes(el.dataset.tool),
+  );
   function refresh() {
     results.replaceChildren();
     const terms = input.value.toLowerCase().trim().split(/\s+/);
-    const matches = entries.filter((item) =>
-      terms.every((t) => item.body.includes(t)),
+    const matches = terms[0].startsWith(">")
+      ? []
+      : entries.filter((item) => terms.every((t) => item.body.includes(t)));
+    const q = input.value.trim().replace(/^>/, "").trim().toLowerCase();
+    const tools = commands.filter((el) =>
+      el.textContent.toLowerCase().includes(q),
     );
-    $("#count").textContent = "Найдено: " + matches.length;
-    for (const hit of matches) {
+    $("#count").textContent =
+      (isEnglish ? "Content: " : "Материалы: ") +
+      matches.length +
+      (matches.length > 100
+        ? " · " + (isEnglish ? "first 100" : "первые 100")
+        : "");
+    const renderCommands = () => {
+      for (const el of tools) {
+        const cmd = button(results, "› " + el.textContent.trim(), () => {
+          panel.close();
+          if (!el.hidden && !el.disabled) el.click();
+        });
+        cmd.dataset.command = el.dataset.tool || el.dataset.tab;
+      }
+    };
+    if (!matches.length || !q) renderCommands();
+    for (const hit of matches.slice(0, 100)) {
       button(results, hit.label, () => {
         panel.close();
         $("#filter").value = "";
@@ -61,10 +91,27 @@ function searchSite() {
         draw();
       }).className = "item";
     }
+    if (matches.length && q) renderCommands();
   }
   input.oninput = refresh;
+  results.onkeydown = (e) => {
+    if (["ArrowUp", "ArrowDown"].includes(e.key)) {
+      e.preventDefault();
+      (e.key === "ArrowUp"
+        ? e.target.previousElementSibling || input
+        : e.target.nextElementSibling || input
+      ).focus();
+    }
+  };
   input.onkeydown = (e) => {
-    if (e.key === "Enter") results.firstElementChild?.click();
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      results.firstElementChild?.focus();
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      results.firstElementChild?.click();
+    }
   };
   refresh();
   input.focus();

@@ -69,6 +69,15 @@ try {
     await p.evaluate(() => document.activeElement.dataset.tab),
     "templates",
   );
+  await p.keyboard.down("Control");
+  await p.keyboard.press("k");
+  await p.keyboard.up("Control");
+  await p.waitForSelector("#query");
+  await p.type("#query", ">chunks");
+  await p.waitForSelector("[data-command=chunks]");
+  await p.keyboard.press("Enter");
+  await p.waitForSelector("#editor textarea.code");
+  assert.equal(await p.evaluate(() => tab), "chunks");
   console.log("Workspace OK");
 } finally {
   await b.close();
