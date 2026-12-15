@@ -188,4 +188,12 @@ with tempfile.TemporaryDirectory() as work:
         preview = post(exchange, components("preview", name="Paper", id=1))
         assert "<main>Paper " in preview["html"] and snapshot() == before
         post(exchange, components("preview", name="Paper", id=child["id"]), 422)
+        switch = components("activate", name="Paper", ids=[1, 2])
+        post(exchange, {**switch, "ids": [1, 1]}, 422)
+        plan_theme = post(exchange, switch)
+        assert len(plan_theme["changes"]) == 2 and snapshot() == before
+        post(exchange, {**switch, "ids": [1], "approval": plan_theme["approval"]}, 409)
+        post(exchange, {**switch, "approval": plan_theme["approval"]})
+        post(exchange, switch, 409)
+        assert "<main>Paper " in requests.get(base + "/about", timeout=10).text
 print("Components OK")

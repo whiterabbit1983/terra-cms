@@ -11,6 +11,12 @@ use serde_json::json;
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
+    Activate {
+        version: u64,
+        name: String,
+        ids: Vec<u32>,
+        approval: Option<String>,
+    },
     Preview {
         version: u64,
         name: String,
@@ -42,7 +48,8 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
     };
     let old = crate::site();
     let version = match &cmd {
-        Command::Preview { version, .. }
+        Command::Activate { version, .. }
+        | Command::Preview { version, .. }
         | Command::Export { version, .. }
         | Command::Import { version, .. } => *version,
     };
@@ -51,6 +58,53 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
     }
     let headers = [("cache-control", "no-store")];
     match cmd {
+        Command::Activate {
+            name,
+            ids,
+            approval,
+            ..
+        } => {
+            let mut selected = ids
+                .iter()
+                .copied()
+                .collect::<std::collections::BTreeSet<_>>();
+            if !(1..=256).contains(&ids.len()) || selected.len() != ids.len() {
+                return Code::UNPROCESSABLE_ENTITY.into_response();
+            }
+            let Some(template) = old.themes.get(&name) else {
+                return Code::NOT_FOUND.into_response();
+            };
+            let mut next = (*old).clone();
+            let mut changes = Vec::new();
+            for p in &mut next.pages {
+                if !selected.remove(&p.id) {
+                    continue;
+                }
+                if !eligible(p) {
+                    return Code::UNPROCESSABLE_ENTITY.into_response();
+                }
+                if p.template != *template {
+                    changes.push(json!({"id":p.id,"title":p.title,"from":p.template,"to":template,"published":p.published}));
+                    p.template.clone_from(template);
+                }
+            }
+            if !selected.is_empty() || changes.is_empty() {
+                return Code::UNPROCESSABLE_ENTITY.into_response();
+            }
+            if let Err(message) = next.validate() {
+                return (Code::UNPROCESSABLE_ENTITY, message).into_response();
+            }
+            let token = crate::store::digest(
+                &serde_json::to_string(&("activate", version, name, ids, &changes)).unwrap(),
+            );
+            let Some(approval) = approval else {
+                return (headers, Json(json!({"changes":changes,"approval":token}))).into_response();
+            };
+            if approval != token {
+                return Code::CONFLICT.into_response();
+            }
+            crate::commit(&u, &old, next, false).await
+        }
         Command::Preview { name, id, .. } => {
             let mut next = (*old).clone();
             let Some(template) = next.themes.get(&name) else {

@@ -46,4 +46,8 @@ A themes map assigns up to 32 short names to stored templates. Export the theme 
 
 Extensions → Website themes renders a proposed template change on one saved HTML document without a model. The real renderer validates the candidate and returns HTML for a scriptless sandbox. External images and styles can still be fetched. This is not a public revision.
 
+## 192 · Switch selected document templates through a versioned activation plan
+
+Enter 1–256 distinct document IDs. Preview uses its own single ID. Activation lists changed IDs, titles, publication flags and old/new templates. Confirmation immediately affects published documents through the ordinary commit path. Model documents and non-HTML resources are excluded. TV data stays stored but may no longer be displayed.
+
 <!-- next -->
