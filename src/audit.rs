@@ -20,7 +20,6 @@ pub async fn init(pool: &AnyPool, sqlite: bool) -> Result<()> {
         id {key},ts BIGINT NOT NULL,actor TEXT NOT NULL,action TEXT NOT NULL,
         target TEXT NOT NULL,revision BIGINT NOT NULL,outcome TEXT NOT NULL,search_key TEXT NOT NULL)"))
         .execute(pool).await?;
-    query("CREATE TABLE IF NOT EXISTS file_versions(id BIGINT PRIMARY KEY,reference TEXT NOT NULL,path TEXT NOT NULL,actor TEXT NOT NULL,ts BIGINT NOT NULL,source TEXT NOT NULL)").execute(pool).await?;
     query("CREATE INDEX IF NOT EXISTS audit_by_actor ON admin_audit(actor,id)")
         .execute(pool)
         .await?;

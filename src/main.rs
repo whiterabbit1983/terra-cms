@@ -15,6 +15,7 @@ mod recovery;
 mod registration;
 mod render;
 mod replica;
+mod schema;
 mod sessions;
 mod site;
 mod store;
@@ -664,6 +665,20 @@ fn main() -> ExitCode {
         .enable_all()
         .build()
         .unwrap();
+    if std::env::args().nth(1).as_deref() == Some("schema") {
+        let args: Vec<_> = std::env::args().skip(2).collect();
+        if args.len() != 1 || replica::enabled() {
+            eprintln!("Usage on writer: schema plan|check|apply");
+            return ExitCode::FAILURE;
+        }
+        return match runtime.block_on(schema::command(&url, &args[0])) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("Schema: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let (store, mut initial) = if replica::enabled() {
         runtime.block_on(replica::attach(&url))
     } else {

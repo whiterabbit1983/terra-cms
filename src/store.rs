@@ -19,6 +19,11 @@ impl Store {
             .max_connections(if sqlite { 1 } else { 5 })
             .connect(url)
             .await?;
+        let mode = std::env::var("TERRA_SCHEMA_MODE").unwrap_or_else(|_| "apply".into());
+        if !matches!(mode.as_str(), "apply" | "check") {
+            return Err(sqlx::Error::Protocol("Invalid TERRA_SCHEMA_MODE".into()));
+        }
+        crate::schema::migrate(&pool, sqlite, &mode).await?;
         let ddl = if sqlite {
             "CREATE TABLE IF NOT EXISTS media(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,mime TEXT NOT NULL,bytes BLOB NOT NULL)"
         } else {
@@ -26,14 +31,12 @@ impl Store {
         };
         for stmt in [
             ddl,
-            "CREATE TABLE IF NOT EXISTS crop_queue(id BIGINT PRIMARY KEY,revision BIGINT NOT NULL,attempts BIGINT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS cache_clock(id BIGINT PRIMARY KEY,epoch BIGINT NOT NULL)",
             "INSERT INTO cache_clock(id,epoch) VALUES(1,0) ON CONFLICT(id) DO NOTHING",
             "CREATE TABLE IF NOT EXISTS accounts(name TEXT PRIMARY KEY,role TEXT NOT NULL,token TEXT NOT NULL UNIQUE)",
             "CREATE TABLE IF NOT EXISTS revisions(version BIGINT PRIMARY KEY,created TEXT NOT NULL,author TEXT NOT NULL,data TEXT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS visitors(name TEXT PRIMARY KEY, memberships TEXT NOT NULL, token TEXT NOT NULL UNIQUE)",
             "CREATE TABLE IF NOT EXISTS previous_packages(name TEXT PRIMARY KEY,manifest TEXT NOT NULL)",
-            "CREATE TABLE IF NOT EXISTS package_state(name TEXT NOT NULL,pin TEXT NOT NULL,token TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(name,pin))",
             "CREATE TABLE IF NOT EXISTS packages(name TEXT PRIMARY KEY,manifest TEXT NOT NULL,enabled BIGINT NOT NULL)",
         ] {
             query(stmt).execute(&pool).await?;

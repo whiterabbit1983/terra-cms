@@ -480,6 +480,10 @@ In **Рабочие пространства**, choose a role, add tools, reorde
 
 Use **Перенос конфигурации** on the source, then review the JSON offline before importing on the destination. Only trust reviewed markup. `POST /admin/v1/transfer` accepts `export` or `merge` with `version`, `bundle` and optional confirmation `approval`. Format 1 merges templates, chunks, settings, setting_specs, variables, models, crop_presets and dictionaries by top-level key. A locale replaces its entire dictionary. No deletions of top-level keys, script import, file bindings, resource migration or role changes. Bound targets conflict. Review `+` and `~` entries before committing. Standard validation and hooks still apply. Verify extension names, asset references and public settings manually.
 
+## Controlled schema migrations
+
+After setup, stop all nodes and verify an offline backup. From the installation directory run the new binary with `schema plan`, `schema apply`, then `schema check`. These commands start no web server. The first ledger covers crop queue, package state, file archives and their lookup index. Existing tables are adopted with IF NOT EXISTS; verify the actual schema separately. New steps execute in a transaction with ordered SHA-256 checksums. Gaps, unknown future steps and modified checksums fail. `TERRA_SCHEMA_MODE=check` refuses pending ledger steps on writer startup; replicas always check. Default writer mode is `apply`. Legacy bootstrap still runs separately on startup. A create-enabled SQLite URL can create an empty file even for plan. Restore backups for rollback; no down migrations.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

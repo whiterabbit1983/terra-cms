@@ -1594,6 +1594,17 @@ def main():
                 access_key_env="AWS_ACCESS_KEY_ID", secret_key_env="AWS_SECRET_ACCESS_KEY"))
             env["TERRA_FILE_SOURCES"] = json.dumps(sources)
         env["TERRA_DATABASE_URL"] = env.get("TERRA_TEST_DATABASE_URL", "sqlite://storage/terra.sqlite?mode=rwc")
+        def schema(mode,fail=False):
+            r=subprocess.run([ROOT/"target/debug/terra-cms","schema",mode],env=env,cwd=tmp,capture_output=True,timeout=15)
+            assert bool(r.returncode)==fail, r.stderr
+            if not fail:
+                return json.loads(r.stdout)["steps"]
+        steps=schema("plan")
+        assert "archive-lookup" in steps
+        schema("check",fail=True)
+        assert schema("apply")==steps
+        assert schema("check")==schema("apply")==[]
+        env["TERRA_SCHEMA_MODE"]="check"
         for first in (True, False):
             if not first:
                 env.pop("TERRA_ELEMENT_WRITE")

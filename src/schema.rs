@@ -1,0 +1,113 @@
+//! Append-only additive migrations. Legacy bootstrap remains separate.
+use crate::store::digest;
+use sqlx::{AnyPool, Error, Result, query, query_as, query_scalar};
+
+const STEPS: &[(&str, &str)] = &[
+    (
+        "crop-queue",
+        "CREATE TABLE IF NOT EXISTS crop_queue(id BIGINT PRIMARY KEY,revision BIGINT NOT NULL,attempts BIGINT NOT NULL)",
+    ),
+    (
+        "section-data",
+        "CREATE TABLE IF NOT EXISTS package_state(name TEXT NOT NULL,pin TEXT NOT NULL,token TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(name,pin))",
+    ),
+    (
+        "file-archives",
+        "CREATE TABLE IF NOT EXISTS file_versions(id BIGINT PRIMARY KEY,reference TEXT NOT NULL,path TEXT NOT NULL,actor TEXT NOT NULL,ts BIGINT NOT NULL,source TEXT NOT NULL)",
+    ),
+    (
+        "archive-lookup",
+        "CREATE INDEX IF NOT EXISTS file_history_lookup ON file_versions(reference,path,id)",
+    ),
+];
+
+pub async fn migrate(pool: &AnyPool, sqlite: bool, mode: &str) -> Result<Vec<&'static str>> {
+    if !matches!(mode, "plan" | "check" | "apply") {
+        return Err(Error::Protocol(
+            "Expected schema plan, check or apply".into(),
+        ));
+    }
+    let mut tx = pool.begin().await?;
+    let exists:i64=query_scalar(if sqlite{
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='terra_schema'"
+    }else{
+        "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=current_schema() AND table_name='terra_schema'"
+    }).fetch_one(&mut *tx).await?;
+    let rows = if exists == 0 {
+        Vec::new()
+    } else {
+        query_as::<_, (i64, String, String)>(
+            "SELECT step,name,checksum FROM terra_schema ORDER BY step",
+        )
+        .fetch_all(&mut *tx)
+        .await?
+    };
+    for (i, (step, name, hash)) in rows.iter().enumerate() {
+        if *step != i as i64 + 1
+            || !STEPS
+                .get(i)
+                .is_some_and(|(key, sql)| key == name && digest(sql) == *hash)
+        {
+            return Err(Error::Protocol(
+                "Unexpected or modified migration history; check the release and database".into(),
+            ));
+        }
+    }
+    let pending: Vec<_> = STEPS[rows.len()..].iter().map(|(name, _)| *name).collect();
+    if mode == "check" && !pending.is_empty() {
+        return Err(Error::Protocol(
+            "Pending migrations; run schema plan and schema apply offline".into(),
+        ));
+    }
+    if mode == "apply" && !pending.is_empty() {
+        query("CREATE TABLE IF NOT EXISTS terra_schema(step BIGINT PRIMARY KEY,name TEXT NOT NULL,checksum TEXT NOT NULL,applied TEXT NOT NULL)").execute(&mut *tx).await?;
+        for (i, (name, sql)) in STEPS.iter().enumerate().skip(rows.len()) {
+            query(sql).execute(&mut *tx).await?;
+            query("INSERT INTO terra_schema(step,name,checksum,applied) VALUES($1,$2,$3,CAST(CURRENT_TIMESTAMP AS TEXT))").bind(i as i64+1).bind(*name).bind(digest(sql)).execute(&mut *tx).await?;
+        }
+    }
+    tx.commit().await?;
+    Ok(pending)
+}
+
+pub async fn command(url: &str, mode: &str) -> Result<()> {
+    sqlx::any::install_default_drivers();
+    let pool = sqlx::any::AnyPoolOptions::new()
+        .max_connections(1)
+        .connect(url)
+        .await?;
+    let steps = migrate(&pool, url.starts_with("sqlite:"), mode).await?;
+    println!("{}", serde_json::json!({"mode":mode,"steps":steps}));
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[tokio::test]
+    async fn ledger_checks_drift_and_rolls_back() {
+        sqlx::any::install_default_drivers();
+        let db = sqlx::any::AnyPoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        query("CREATE TABLE file_versions(id BIGINT)")
+            .execute(&db)
+            .await
+            .unwrap();
+        assert!(migrate(&db, true, "apply").await.is_err());
+        assert_eq!(migrate(&db, true, "plan").await.unwrap().len(), STEPS.len());
+        query("DROP TABLE file_versions")
+            .execute(&db)
+            .await
+            .unwrap();
+        migrate(&db, true, "apply").await.unwrap();
+        assert!(migrate(&db, true, "check").await.is_ok());
+        query("UPDATE terra_schema SET checksum='changed' WHERE step=1")
+            .execute(&db)
+            .await
+            .unwrap();
+        assert!(migrate(&db, true, "apply").await.is_err());
+    }
+}
