@@ -24,7 +24,8 @@ static ENGINE: LazyLock<Engine> = LazyLock::new(|| {
 static ACTIVE: RwLock<Vec<Arc<Guest>>> = RwLock::new(Vec::new());
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 static UPDATE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-const EVENTS: [&str; 12] = [
+const EVENTS: [&str; 13] = [
+    "dashboard",
     "content",
     "template",
     "render",
@@ -179,6 +180,25 @@ pub fn emit(event: &str, mut body: String) -> Result<String> {
         }
     }
     Ok(body)
+}
+
+pub fn dashboard(input: &str) -> Vec<Value> {
+    let guests = ACTIVE.read().unwrap().clone();
+    guests
+        .into_iter()
+        .filter(|g| g.manifest.events.iter().any(|e| e == "dashboard"))
+        .filter_map(|g| {
+            let text = g
+                .call("dashboard", input)
+                .ok()
+                .filter(|body| body.len() <= 4096 && body.lines().count() <= 16)
+                .unwrap_or_else(|| "Виджет недоступен".to_owned());
+            if text.trim().is_empty() {
+                return None;
+            }
+            Some(json!({"name":g.manifest.name,"lines":text.lines().collect::<Vec<_>>()}))
+        })
+        .collect()
 }
 
 pub fn snippet(name: &str, input: &str) -> Result<String> {

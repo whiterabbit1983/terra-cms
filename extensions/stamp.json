@@ -4,6 +4,7 @@
   "priority": 10,
   "events": [
     "render",
-    "snippet"
+    "snippet",
+    "dashboard"
   ]
 }

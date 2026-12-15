@@ -297,8 +297,12 @@ def extras(root, editor):
             return res.json()
         package("install", package=pkg)
         assert not package("list")[0]["enabled"]
+        assert not action(root,"dashboard")["extensions"]
         package("enable", name="Stamp", enabled=True)
         assert requests.get(BASE + "/about").text.endswith("<!-- Stamp -->")
+        cards=action(root,"dashboard")["extensions"]
+        assert cards[0]["name"]=="Stamp" and cards[0]["lines"][0]=="Stamp is enabled."
+        assert "extensions" not in action(writer,"dashboard")
         site = root.get(url).json()
         site["templates"]["Base"] = "[[@Stamp:upper]]"
         res = root.post(BASE + "/admin/preview", json=dict(site=site, id=1))

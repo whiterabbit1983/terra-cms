@@ -48,10 +48,14 @@ pub async fn summary() -> sqlx::Result<Value> {
     let current = site();
     let now = site::now();
     let content = current.indicators(now, "admin");
+    let input=json!({"version":current.version,"now":now,"active":content["active"],"published":content["published"]}).to_string();
+    let extensions = tokio::task::spawn_blocking(move || crate::packages::dashboard(&input))
+        .await
+        .unwrap_or_default();
     let cache = CACHE.lock().unwrap();
     let fresh = cache.version == current.version && cache.expires > site::now();
     Ok(json!({
-        "version":current.version,"now":now,"content":content,"history":history,
+        "version":current.version,"now":now,"content":content,"history":history,"extensions":extensions,
         "accounts":accounts+1,"visitors":visitors,"pending":pending,"images":images,"downloads":downloads,
         "enabled":enabled,"packages":packages,"cache_pages":if fresh{cache.pages.len()}else{0},
         "cache_bytes":if fresh{cache.bytes}else{0},

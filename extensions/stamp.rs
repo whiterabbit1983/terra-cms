@@ -16,6 +16,11 @@ pub extern "C" fn snippet(_ptr: *const u8, _len: u32) -> u64 {
     output(b"Hello from Stamp")
 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn dashboard(_ptr: *const u8, _len: u32) -> u64 {
+    output(b"Stamp is enabled.\nRendered pages include <!-- Stamp -->.")
+}
+
 /// # Safety
 /// The host passes a readable input buffer returned by alloc.
 #[unsafe(no_mangle)]

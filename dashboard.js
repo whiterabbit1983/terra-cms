@@ -228,6 +228,8 @@ async function dashboard(reload) {
       : ["Нет запланированных публикаций"],
   );
   if (stats.widgets) return;
+  for (const card of stats.extensions || [])
+    widget("extension:" + card.name, "Расширение · " + card.name, card.lines);
   widget("users", "Учётные записи", [
     "Сотрудники: " + stats.accounts,
     "Посетители: " + stats.visitors,
