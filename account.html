@@ -65,6 +65,7 @@
         __BODY__
         <p role="alert"></p>
       </form>
+      __MFA__
       __MAIL__
       __REGISTER__
       <a href="/">← На главную</a>
@@ -162,7 +163,7 @@
           }
           form.querySelector("p").textContent =
             response.status === 401
-              ? "Неверное имя или пароль"
+              ? "Неверное имя, пароль или код"
               : "Обновите страницу и повторите попытку";
         } catch {
           form.querySelector("p").textContent = "Не удалось связаться с сайтом";

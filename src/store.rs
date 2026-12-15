@@ -43,6 +43,7 @@ impl Store {
         .await?;
         crate::diagnostics::init(&pool).await?;
         crate::recovery::init(&pool).await?;
+        crate::mfa::init(&pool).await?;
         crate::jobs::init(&pool).await?;
         crate::drafts::init(&pool).await?;
         crate::sessions::init(&pool).await?;
@@ -106,6 +107,7 @@ impl Store {
             .await?
             .rows_affected();
         if n > 0 {
+            crate::mfa::remove(&mut tx, crate::sessions::MANAGER, name).await?;
             crate::recovery::invalidate(&mut tx, crate::sessions::MANAGER, name, true).await?;
             crate::sessions::clear(&mut tx, crate::sessions::MANAGER, name).await?;
             crate::audit::record(&mut tx, actor, "manager.revoke", name, 0).await?;

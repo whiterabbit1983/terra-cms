@@ -43,6 +43,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Update a deployment file | Enable server writes, read an existing binding, edit it and reject stale edits. | Explicit administrator action; independent of revisions. |
 | Limit manager contexts | Combine read-all with one domain, check inaccessible API records, denied moves and nested languages. | Custom manager policies, not tenant isolation. |
 | Operate multiple sites | Add a domain draft, isolate settings, disable the domain and check other hosts. | Shared manager and element library. |
+| Require a second factor | Enroll a manager and visitor, reject reused codes and confirm password reset preserves MFA. | Optional TOTP; one emergency code, no SMS. |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |
@@ -63,7 +64,7 @@ Reproduce the public behavior checks with [the HTTP suite](operations.md#verific
 ## Remaining product gaps to verify or implement
 
 - **Manager customization:** allow repositioning core controls and adding custom dashboard widgets.
-- **Access:** add MFA and configurable account security policies.
+- **Access:** enforce role-wide MFA and configurable account security policies.
 - **Media:** server-side object moves, additional image sizes and focal point cropping.
 - **Extensions:** automatic dependency installation, multiple repositories and signing-key rotation.
 - **Operations:** audit export and configurable retention; scheduled backups and recovery checks.

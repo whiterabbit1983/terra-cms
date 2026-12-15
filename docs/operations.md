@@ -170,6 +170,12 @@ Custom policies may specify `contexts`, a list of domain-root resource IDs (1 is
 
 The Contexts tool creates a draft domain root or registers an existing first-level page. Set DNS and trusted Host routing separately. A disabled context keeps its domain reserved but prevents public route resolution. Preview remains available. Isolation stops branch settings and TV setting bindings at the domain root without falling back to global settings. Removing a profile keeps the domain and pages but restores inherited settings and routing. Accounts, content storage, extensions, templates, media and manager login remain shared. This is not tenant isolation.
 
+## Two-factor authentication
+
+Generate a dedicated 32-byte key once (`openssl rand -base64 32`). Supply as `TERRA_MFA_KEY` via a private environment, outside the database. Keep an independent secured backup. Do not rotate without re-enrolling accounts. Missing or incorrect keys do not silently turn protection off. Use HTTPS and synchronized clocks. Rate-limit sign-in and enrollment at the proxy.
+
+Enrollment is optional for managers including the owner, and visitors. Use the current password and manually enter the displayed secret into a TOTP app (SHA-1, six digits, 30 seconds). Confirm within five minutes. Enrollment ends all prior logins. The confirmation step cannot be reused for sign-in. Login JSON accepts `code`; at most one adjacent step of clock skew, five failed codes per minute per account. Password reset alone does not remove the factor. The emergency code displayed once can replace a TOTP code alongside a valid password, removes the factor and revokes existing sessions. Re-enroll immediately. Protect backups from replay of old credentials and emergency codes.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

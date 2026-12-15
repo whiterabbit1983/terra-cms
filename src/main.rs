@@ -6,6 +6,7 @@ mod drafts;
 mod files;
 mod jobs;
 mod manager;
+mod mfa;
 mod packages;
 mod passwords;
 mod recovery;
@@ -100,6 +101,7 @@ async fn admin(s: Session) -> Response {
             .replace("__WORKSPACE__", include_str!("../workspace.js"))
             .replace("__MORE__", include_str!("../more.js"))
             .replace("__TOOLS__", include_str!("../tools.js"))
+            .replace("__MFA__",if mfa::enabled(){r#"<button onclick="window.open('/account/mfa?manager','_blank','noopener')">Двойная проверка</button>"#}else{""})
             .replace("__OWNER__", if u.name == "root" { "true" } else { "false" })
             .replace("__FILE_SOURCES__", &files::visible(&u.role).to_string())
             .replace(
@@ -139,6 +141,8 @@ async fn admin(s: Session) -> Response {
 #[derive(Deserialize)]
 struct Login {
     password: String,
+    #[serde(default)]
+    code: String,
 }
 
 async fn login(s: Session, Json(input): Json<Login>) -> laravel::Result<StatusCode> {
@@ -147,6 +151,11 @@ async fn login(s: Session, Json(input): Json<Login>) -> laravel::Result<StatusCo
         tokio::time::sleep(std::time::Duration::from_millis(650)).await;
         return Ok(StatusCode::UNAUTHORIZED);
     };
+    let _guard = recovery::LOCK.lock().await;
+    if identify(&hash).await.is_none() || !mfa::login(sessions::MANAGER, &u.name, &input.code).await
+    {
+        return Ok(StatusCode::UNAUTHORIZED);
+    }
     s.regenerate()?;
     if sessions::start(&s, sessions::MANAGER, &u.name, hash)
         .await
@@ -543,6 +552,7 @@ fn web(r: &mut Router) {
     passwords::routes(r);
     registration::routes(r);
     recovery::routes(r);
+    mfa::routes(r);
     downloads::routes(r);
     r.post("/admin/packages", packages::manage);
     r.post("/admin/files", files::manage);

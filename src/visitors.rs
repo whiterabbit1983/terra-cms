@@ -54,7 +54,7 @@ pub fn screen(
             escape(&v.name)
         )
     } else {
-        "<label>Имя<input name=name required autocomplete=username autofocus></label><label>Пароль<input name=password type=password required autocomplete=current-password></label><button>Войти</button>".into()
+        "<label>Имя<input name=name required autocomplete=username autofocus></label><label>Пароль<input name=password type=password required autocomplete=current-password></label><label>Код, если включена двойная проверка<input name=code autocomplete=one-time-code></label><button>Войти</button>".into()
     };
     let html = include_str!("../account.html")
         .replace("__TOKEN__", &s.token())
@@ -64,6 +64,7 @@ pub fn screen(
         )
         .replace("__REGISTER__",if register {r#"<details><summary>Подать заявку на регистрацию</summary><form id="signup"><label>Имя: от трёх букв или цифр, допускаются - и _<input name="name" required minlength="3" maxlength="96" autocomplete="off"></label><button>Подать заявку</button><p role="alert"></p></form></details>"#}else{""})
         .replace("__MAIL__",if !crate::recovery::configured(){""}else if visitor.is_some(){r#"<p><a href="/account/recovery?bind">Подтвердить почту</a></p>"#}else{r#"<p><a href="/account/recovery">Забыли пароль?</a></p>"#})
+        .replace("__MFA__",if visitor.is_some()&&crate::mfa::enabled(){r#"<p><a href="/account/mfa">Двойная проверка</a></p>"#}else{""})
         .replace("__HEADING__", heading)
         .replace("__BODY__", &body);
     (
@@ -92,6 +93,8 @@ async fn account(s: Session) -> Response {
 #[derive(Deserialize)]
 struct Credentials {
     name: String,
+    #[serde(default)]
+    code: String,
     password: String,
 }
 
@@ -102,6 +105,12 @@ async fn login(s: Session, Json(credentials): Json<Credentials>) -> laravel::Res
     };
     if !result.is_some_and(|v| v.name == credentials.name.trim()) {
         tokio::time::sleep(std::time::Duration::from_millis(650)).await;
+        return Ok(StatusCode::UNAUTHORIZED);
+    }
+    let _guard = crate::recovery::LOCK.lock().await;
+    if lookup(&hash).await.ok().flatten().is_none()
+        || !crate::mfa::login(VISITOR, credentials.name.trim(), &credentials.code).await
+    {
         return Ok(StatusCode::UNAUTHORIZED);
     }
     s.regenerate()?;
@@ -179,6 +188,7 @@ async fn execute(cmd: Command, actor: &str) -> sqlx::Result<Value> {
             Ok(json!(result.rows_affected()))
         }
         Command::Revoke { name } => {
+            crate::mfa::remove(pool, VISITOR, &name).await?;
             crate::recovery::invalidate(pool, VISITOR, &name, true).await?;
             sessions::clear(pool, VISITOR, &name).await?;
             let result = query("DELETE FROM visitors WHERE name=$1")

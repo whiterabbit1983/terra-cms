@@ -1,5 +1,6 @@
 """Run against a disposable Terra instance: python3 tests/smoke.py (requires requests)."""
 import base64
+import hmac
 import http.server
 import threading
 import functools
@@ -778,6 +779,48 @@ def run(root):
     assert editor.get(url).status_code == 401
 
 
+def mfa(root):
+    endpoint=BASE+"/account/mfa"
+    def totp(seed,step):
+        mac=hmac.digest(base64.b32decode(seed),step.to_bytes(8,"big"),"sha1")
+        pos=mac[-1]&15
+        return f"{(int.from_bytes(mac[pos:pos+4],'big')&0x7fffffff)%1000000:06}"
+    for kind in ("manager","visitor"):
+        if kind=="manager":
+            password=action(root,"create",name="factor",role="editor")["key"]
+            owner=login(password)
+            url=BASE+"/admin/v1/login"
+        else:
+            password=root.post(BASE+"/admin/visitors",json=dict(action="create",name="factor",groups=[])).json()["key"]
+            owner=requests.Session()
+            owner.headers["X-CSRF-TOKEN"]=owner.get(BASE+"/admin/v1/session").json()["csrf"]
+            url=BASE+"/account/login"
+            assert owner.post(url,json=dict(name="factor",password=password)).ok
+        owner.headers["X-CSRF-TOKEN"]=owner.get(BASE+"/admin/v1/session").json()["csrf"]
+        def call(action,code=""):
+            return owner.post(endpoint,json=dict(kind=kind,action=action,password=password,code=code))
+        seed=call("begin").json()["secret"]
+        assert call("confirm","invalid").status_code==403
+        step=int(time.time())//30
+        first=totp(seed,step)
+        backup=call("confirm",first).json()["backup"]
+        assert len(backup)==32 and call("begin").status_code==401
+        def attempt(code):
+            client=requests.Session()
+            client.headers["X-CSRF-TOKEN"]=client.get(BASE+"/admin/v1/session").json()["csrf"]
+            return client.post(url,json=dict(password=password,name="factor",code=code)).status_code
+        assert attempt("")==401 and attempt(first)==401
+        current=totp(seed,step+1)
+        assert attempt(current)==204 and attempt(current)==401
+        password=root.post(BASE+"/admin/reset",json=dict(kind=kind,name="factor")).json()["key"]
+        assert attempt("")==401
+        assert attempt(backup)==204 and attempt("")==204
+        if kind=="manager":
+            action(root,"revoke",name="factor")
+        else:
+            assert root.post(BASE+"/admin/visitors",json=dict(action="revoke",name="factor")).ok
+
+
 def management(root):
     base = BASE + "/admin/v1"
     client = requests.Session()
@@ -951,6 +994,7 @@ def main():
         (mount / "test.txt").write_text("mount")
         env = os.environ.copy()
         sink = mailbox_fixture.start(env)
+        env["TERRA_MFA_KEY"]=base64.b64encode(os.urandom(32)).decode()
         catalog = folder / "catalog"
         catalog.mkdir()
         if os.getenv("TERRA_TEST_WASM"):
@@ -998,6 +1042,7 @@ def main():
                     run(root)
                     recovery(root,sink)
                     management(root)
+                    mfa(root)
                     if remote:
                         entry = folder/"repository/index.json"
                         entry.write_text(entry.read_text().replace("1.1.0","1.1.1"))

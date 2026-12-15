@@ -51,6 +51,10 @@
         autocomplete="current-password"
         required
         autofocus /></label
+    ><label
+      >Код, если включена двойная проверка<input
+        id="code"
+        autocomplete="one-time-code" /></label
     ><button>Войти →</button>
     <p role="alert"></p>
     __MAIL__
@@ -66,13 +70,14 @@
         },
         body: JSON.stringify({
           password: document.querySelector("input").value,
+          code: document.querySelector("#code").value.trim(),
         }),
       });
       if (res.ok) location.reload();
       else
         document.querySelector("p").textContent =
           res.status === 401
-            ? "Неверный пароль"
+            ? "Неверный пароль или код"
             : "Обновите страницу и повторите вход";
     };
   </script>

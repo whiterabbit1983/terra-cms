@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Двойная проверка · Terra</title>
+  <style>
+    body {
+      background: #eef2ec;
+      color: #183d33;
+      font: 16px/1.5 system-ui;
+      margin: 0;
+      padding: 16px;
+    }
+    main {
+      max-width: 460px;
+      margin: 6vh auto;
+      background: white;
+      border-radius: 20px;
+      padding: 26px;
+    }
+    input,
+    button {
+      box-sizing: border-box;
+      font: inherit;
+      width: 100%;
+      margin: 6px 0;
+      padding: 10px;
+      border: 1px solid #ccd6cf;
+      border-radius: 9px;
+    }
+    button {
+      background: #15584c;
+      color: white;
+      cursor: pointer;
+    }
+    a {
+      color: inherit;
+    }
+    output {
+      overflow-wrap: anywhere;
+      user-select: all;
+    }
+  </style>
+  <main>
+    <h1>Двойная проверка</h1>
+    <p>
+      Войдите в нужную учётную запись. При изменении защиты завершатся все её
+      сеансы.
+    </p>
+    <form>
+      <label
+        >Текущий пароль<input
+          id="password"
+          type="password"
+          required
+          autocomplete="current-password"
+      /></label>
+      <button type="button" id="begin">Получить ключ для приложения</button>
+      <output></output>
+      <label
+        >Код из приложения<input id="code" autocomplete="one-time-code"
+      /></label>
+      <button type="button" id="confirm" hidden>Подтвердить включение</button>
+      <button type="button" id="disable">Отключить проверку</button>
+    </form>
+    <p role="status"></p>
+    <a href="/account">Личный кабинет</a> · <a href="/admin">Панель</a>
+  </main>
+  <script>
+    const kind = location.search.includes("manager") ? "manager" : "visitor",
+      f = document.querySelector("form"),
+      msg = document.querySelector("[role=status]");
+    document.querySelector("h1").textContent +=
+      kind === "manager" ? " · панель" : " · посетитель";
+    f.onsubmit = (e) => e.preventDefault();
+    for (const button of f.querySelectorAll("button"))
+      button.onclick = async () => {
+        if (!f.reportValidity()) return;
+        f.inert = true;
+        try {
+          const res = await fetch("/account/mfa", {
+            method: "POST",
+            headers: {
+              "X-CSRF-TOKEN": "__TOKEN__",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              kind,
+              action: button.id,
+              password: f.querySelector("#password").value,
+              code: f.querySelector("#code").value.trim(),
+            }),
+          });
+          if (!res.ok)
+            throw Error(
+              res.status === 409
+                ? "Проверка уже включена."
+                : "Проверьте вход, пароль и код. Используйте новый код.",
+            );
+          msg.textContent = "";
+          if (res.status === 204) {
+            f.remove();
+            msg.textContent = "Проверка отключена. Войдите заново.";
+            return;
+          }
+          const data = await res.json();
+          if (data.secret) {
+            f.querySelector("output").textContent =
+              "Добавьте ключ в приложение (TOTP, SHA1, 6 цифр, 30 секунд) и введите код за 5 минут: " +
+              data.secret;
+            f.querySelector("#confirm").hidden = false;
+            f.querySelector("#disable").hidden = true;
+          } else {
+            f.remove();
+            msg.textContent =
+              "Защита включена. Сохраните одноразовый резервный код отдельно от пароля. Вход с ним отключит защиту. Для обычного входа дождитесь следующего кода приложения.";
+            const input = document.createElement("input");
+            input.readOnly = true;
+            input.value = data.backup;
+            msg.append(input);
+            input.select();
+          }
+        } catch (e) {
+          msg.textContent = e.message;
+        } finally {
+          f.inert = false;
+        }
+      };
+  </script>
+</html>
