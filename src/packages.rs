@@ -24,7 +24,8 @@ static ENGINE: LazyLock<Engine> = LazyLock::new(|| {
 static ACTIVE: RwLock<Vec<Arc<Guest>>> = RwLock::new(Vec::new());
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 static UPDATE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-const EVENTS: [&str; 14] = [
+const EVENTS: [&str; 15] = [
+    "resource",
     "section",
     "dashboard",
     "content",
@@ -326,14 +327,17 @@ pub fn dashboard(input: &str) -> Vec<Value> {
 }
 
 pub fn snippet(name: &str, input: &str) -> Result<String> {
+    named(name, "snippet", input)
+}
+pub(crate) fn named(name: &str, event: &str, input: &str) -> Result<String> {
     let g = ACTIVE
         .read()
         .unwrap()
         .iter()
-        .find(|g| g.manifest.name == name && g.manifest.events.iter().any(|e| e == "snippet"))
+        .find(|g| g.manifest.name == name && g.manifest.events.iter().any(|e| e == event))
         .cloned()
         .ok_or("Missing extension")?;
-    g.call("snippet", input)
+    g.call(event, input)
 }
 
 pub fn validate(event: &str, body: String) -> Result<()> {

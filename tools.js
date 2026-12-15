@@ -696,7 +696,7 @@ async function openTool(tool, title) {
     );
     line.insertAdjacentHTML(
       "beforeend",
-      '<input id="modelKey" placeholder="Ключ"><input id="modelLabel" placeholder="Название"><select id="modelTemplate"></select><input id="modelFields" placeholder="Ключи TV через запятую">',
+      '<input id="modelKey" placeholder="Ключ"><input id="modelLabel" placeholder="Название"><select id="modelTemplate"></select><input id="modelFields" placeholder="Ключи TV через запятую"><input id="modelHandler" placeholder="Пакет обработчика (необязательно)">',
     );
     for (const t of Object.keys(site.templates))
       $("#modelTemplate").add(new Option(t, t));
@@ -706,6 +706,7 @@ async function openTool(tool, title) {
         throw Error("Проверьте ключ");
       models[k] = {
         label: $("#modelLabel").value.trim(),
+        handler: $("#modelHandler").value.trim(),
         template: $("#modelTemplate").value,
         required: $("#modelFields")
           .value.split(",")
@@ -728,6 +729,7 @@ async function openTool(tool, title) {
       button(item, "Изменить", () => {
         $("#modelKey").value = k;
         $("#modelLabel").value = m.label;
+        $("#modelHandler").value = m.handler || "";
         $("#modelTemplate").value = m.template;
         $("#modelFields").value = m.required.join(",");
       });

@@ -110,6 +110,8 @@ struct Policy {
 
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
 struct Model {
+    #[serde(default)]
+    handler: String,
     label: String,
     template: String,
     required: Vec<String>,
@@ -1089,6 +1091,11 @@ impl Site {
                     || m.label.trim().is_empty()
                     || m.label.len() > 160
                     || !self.templates.contains_key(&m.template)
+                    || m.handler.len() > 48
+                    || !m
+                        .handler
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || c == b'_')
                     || m.required.len() > 32
                     || m.required.iter().any(|k| {
                         !self
@@ -1359,6 +1366,16 @@ impl Site {
                 }
             }
         }
+        let generated;
+        let content = if let Some(model) =
+            self.models.get(&p.model).filter(|m| !m.handler.is_empty())
+        {
+            let input = json!({"model":p.model,"id":p.id,"title":p.title,"fields":p.fields,"content":content});
+            generated = crate::packages::named(&model.handler, "resource", &input.to_string())?;
+            generated.as_str()
+        } else {
+            content
+        };
         let body = match location.format {
             routes::Format::Txt | routes::Format::Json | routes::Format::Xml => content.to_owned(),
             _ => markdown(content),

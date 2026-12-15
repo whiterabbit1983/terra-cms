@@ -6,6 +6,7 @@
     "hook":{"kind":"select","label":"Hook","options":["render","snippet"],"required":true}
   },
   "events": [
+    "resource",
     "render",
     "snippet",
     "dashboard",

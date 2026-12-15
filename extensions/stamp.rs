@@ -12,6 +12,11 @@ fn output(bytes: &[u8]) -> u64 {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn resource(_ptr:*const u8,_len:u32)->u64 {
+    output(b"**Stamp document**")
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn snippet(_ptr: *const u8, _len: u32) -> u64 {
     output(b"Hello from Stamp")
 }

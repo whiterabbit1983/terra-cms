@@ -547,6 +547,15 @@ def extras(root, editor):
         assert not action(root,"dashboard")["extensions"]
         package("enable", name="Stamp", enabled=True)
         assert requests.get(BASE + "/about").text.endswith("<!-- Stamp -->")
+        model_site=root.get(url).json()
+        model_site["models"]["Stamped"]=dict(label="Stamp",template="Base",required=[],handler="Stamp")
+        home=next(p for p in model_site["pages"] if p["id"]==1)
+        home.update(model="Stamped",template="Base")
+        model_site["templates"]["Base"]="[[*content]]"
+        check_model=lambda: root.post(BASE+"/admin/preview",json=dict(site=model_site,id=1))
+        assert "<strong>Stamp document</strong>" in check_model().text
+        model_site["models"]["Stamped"]["handler"]="Unknown"
+        assert check_model().status_code==422
         assert action(root,"sections")==["Stamp"]
         assert editor.post(BASE+"/admin/action",json=dict(action="sections")).status_code==403
         assert action(root,"section",name="Stamp",query="")["rows"][0]==["render","<!-- Stamp -->"]

@@ -388,6 +388,10 @@ The primary advances `cache_clock` in each package mutation transaction and on e
 
 Set `TERRA_SEARCH_WARM=1` per process for a single background builder. Notifications coalesce; immutable snapshots keep older results isolated. An early query may still build its own index. Allow extra CPU and memory for an in-flight snapshot. The admin dashboard API reports `search_index` as cold, ready or limit. Default remains lazy.
 
+## Document model handlers
+
+Set the optional model `handler` to the exact enabled package name exporting `resource`. Stamp demonstrates the contract in [extensions](extensions.md). The handler runs before Markdown sanitation and output formatting. Missing or disabled handlers cause a render error, including in preview. Remove the binding before disabling the package. Existing models default to no handler.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
