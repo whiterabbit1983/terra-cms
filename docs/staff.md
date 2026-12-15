@@ -10,4 +10,8 @@ Use Profile for your own display name, department and bio. Administrators may op
 
 Profile owners and administrators can select an existing media ID, or clear the avatar. It is a public file, not a private portrait store. Deleting the image does not rewrite profiles.
 
+## 213 · Organize non-administrator managers in nested staff groups
+
+Users → Staff groups. One assignment per account, up to 128 groups and eight levels. Remove only empty leaves. Commands carry a directory snapshot token and are administrator-only. This is separate from visitor memberships and page resource groups.
+
 <!-- next -->

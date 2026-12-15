@@ -6,6 +6,40 @@ function staffPanel(title) {
   $("#panel h2").textContent = title;
   if (!panel.open) panel.showModal();
 }
+async function staffDirectory() {
+  const { groups, members, token } = await staff("directory", {
+    command: { op: "list" },
+  });
+  staffPanel("Группы сотрудников");
+  async function apply(op, params) {
+    await staff("directory", { command: { op, token, ...params } });
+    await staffDirectory();
+  }
+  const select = (team) => {
+    const el = document.createElement("select");
+    el.add(new Option("Без группы", ""));
+    for (const path of Object.keys(groups)) el.add(new Option(path, path));
+    el.value = team;
+    return el;
+  };
+  const bar = row("Родитель"),
+    parent = select("");
+  bar.append(parent);
+  button(bar, "Создать группу", async () => {
+    const name = prompt("Имя группы");
+    if (name)
+      await apply("create", {
+        path: [parent.value, name].filter(Boolean).join("/"),
+      });
+  });
+  button(bar, "Удалить пустую", () => apply("remove", { path: parent.value }));
+  for (const [owner, [role, team, rules]] of Object.entries(members)) {
+    const r = row(owner + " · " + role),
+      group = select(team);
+    r.append(group);
+    button(r, "Назначить", () => apply("assign", { owner, path: group.value }));
+  }
+}
 async function staffProfile(owner) {
   const data = await staff("read", { owner });
   staffPanel("Профиль · " + data.owner);

@@ -1,4 +1,5 @@
 //! Manager profiles are deliberately separate from credentials and visitor records.
+mod access;
 use crate::{audit, db, user};
 use axum::{
     Json,
@@ -37,6 +38,9 @@ impl Profile {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
+    Directory {
+        command: access::Change,
+    },
     Read {
         owner: Option<String>,
     },
@@ -56,6 +60,12 @@ async fn execute(s: Session, cmd: Command) -> sqlx::Result<Response> {
         return Ok(Code::UNAUTHORIZED.into_response());
     };
     let owner = match &cmd {
+        Command::Directory { command } => {
+            if !u.admin() {
+                return Ok(Code::FORBIDDEN.into_response());
+            }
+            return access::run(&u.name, command).await;
+        }
         Command::Read { owner } | Command::Save { owner, .. } => {
             owner.as_deref().unwrap_or(&u.name)
         }

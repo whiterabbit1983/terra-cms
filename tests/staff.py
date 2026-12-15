@@ -83,4 +83,19 @@ with tempfile.TemporaryDirectory() as work:
         profile["avatar"] = image
         post("save", client=writer, token=state["token"], profile=profile)
         assert post("read", owner="writer")["profile"] == profile
+
+        def directory(op="list", status=200, client=None, **args):
+            if op != "list" and "token" not in args:
+                args["token"] = directory()["token"]
+            return post("directory", status, client, command={"op": op, **args})
+
+        directory(status=403, client=writer)
+        old = directory()["token"]
+        directory("create", path="News")
+        directory("create", 409, path="News/Local", token=old)
+        directory("create", path="News/Local")
+        directory("assign", owner="writer", path="News/Local")
+        directory("remove", 409, path="News/Local")
+        directory("remove", 409, path="News")
+        assert directory()["members"]["writer"][1] == "News/Local"
 print("Staff OK")

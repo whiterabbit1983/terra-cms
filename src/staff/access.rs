@@ -1,0 +1,106 @@
+use super::*;
+use std::collections::BTreeMap;
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Group {}
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Rules {}
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Change {
+    List,
+    Create {
+        path: String,
+        token: String,
+    },
+    Remove {
+        path: String,
+        token: String,
+    },
+    Assign {
+        owner: String,
+        path: String,
+        token: String,
+    },
+}
+type Groups = BTreeMap<String, Group>;
+fn valid_path(path: &str, groups: &Groups) -> bool {
+    path.len() <= 256
+        && path.split('/').count() <= 8
+        && path.split('/').all(|s| {
+            !s.is_empty() && s.trim() == s && s.len() <= 64 && !s.chars().any(char::is_control)
+        })
+        && path
+            .rsplit_once('/')
+            .is_none_or(|(parent, _)| groups.contains_key(parent))
+}
+fn parse<T: serde::de::DeserializeOwned>(data: &str) -> sqlx::Result<T> {
+    serde_json::from_str(data).map_err(|e| sqlx::Error::Decode(Box::new(e)))
+}
+pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
+    let mut tx = db().0.begin().await?;
+    let mut groups = Groups::new();
+    for (path, data) in
+        sqlx::query_as::<_, (String, String)>("SELECT path,data FROM staff_groups ORDER BY path")
+            .fetch_all(&mut *tx)
+            .await?
+    {
+        groups.insert(path, parse(&data)?);
+    }
+    let mut members = BTreeMap::new();
+    for (owner,role,team,data) in sqlx::query_as::<_,(String,String,String,String)>("SELECT a.name,a.role,COALESCE(s.team,''),COALESCE(s.data,'{}') FROM accounts a LEFT JOIN staff_access s ON s.owner=a.name WHERE a.role<>'admin'").fetch_all(&mut *tx).await?{
+ members.insert(owner,(role,team,parse::<Rules>(&data)?));
+ }
+    let token = crate::store::digest(&serde_json::to_string(&(&groups, &members)).unwrap());
+    let expected = match cmd {
+        Change::List => {
+            return Ok(reply(
+                json!({"token":token,"groups":groups,"members":members}),
+            ));
+        }
+        Change::Create { token, .. }
+        | Change::Remove { token, .. }
+        | Change::Assign { token, .. } => token,
+    };
+    if expected != &token {
+        return Ok(Code::CONFLICT.into_response());
+    }
+    let (event, target) = match cmd {
+        Change::List => unreachable!(),
+        Change::Create { path, .. } => {
+            if groups.len() >= 128 || !valid_path(path, &groups) || groups.contains_key(path) {
+                return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+            }
+            query("INSERT INTO staff_groups(path,data) VALUES($1,'{}')")
+                .bind(path)
+                .execute(&mut *tx)
+                .await?;
+            ("staff.create", path)
+        }
+        Change::Remove { path, .. } => {
+            if !groups.contains_key(path)
+                || groups.keys().any(|p| p.starts_with(&format!("{path}/")))
+                || members.values().any(|(_, t, _)| t == path)
+            {
+                return Ok(Code::CONFLICT.into_response());
+            }
+            query("DELETE FROM staff_groups WHERE path=$1")
+                .bind(path)
+                .execute(&mut *tx)
+                .await?;
+            ("staff.remove", path)
+        }
+        Change::Assign { owner, path, .. } => {
+            if !members.contains_key(owner) || !path.is_empty() && !groups.contains_key(path) {
+                return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+            }
+            query("INSERT INTO staff_access(owner,team,data) VALUES($1,$2,'{}') ON CONFLICT(owner) DO UPDATE SET team=excluded.team").bind(owner).bind(path).execute(&mut *tx).await?;
+            ("staff.assign", owner)
+        }
+    };
+    audit::record(&mut tx, actor, event, target, 0).await?;
+    tx.commit().await?;
+    Ok(reply(json!(true)))
+}
