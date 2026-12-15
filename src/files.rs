@@ -17,7 +17,7 @@ use std::{
 
 static LOCAL: OnceLock<Dir> = OnceLock::new();
 static MOUNT: OnceLock<Dir> = OnceLock::new();
-const LIMIT: usize = 1_000_000;
+pub(crate) const LIMIT: usize = 1_000_000;
 pub const UNAVAILABLE: &str = "Исходный файл недоступен или больше 1 МБ.";
 
 pub fn init() {
@@ -40,7 +40,7 @@ fn root(source: &str) -> Option<&'static Dir> {
     }
 }
 
-fn valid(path: &str) -> bool {
+pub(crate) fn valid(path: &str) -> bool {
     path.len() <= 512
         && path.split('/').all(|segment| {
             !segment.is_empty()
@@ -51,7 +51,7 @@ fn valid(path: &str) -> bool {
         })
 }
 
-fn mime(path: &str) -> Option<&'static str> {
+pub(crate) fn mime(path: &str) -> Option<&'static str> {
     Some(
         match path.rsplit_once('.')?.1.to_ascii_lowercase().as_str() {
             "jpg" | "jpeg" => "image/jpeg",

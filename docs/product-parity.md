@@ -12,11 +12,12 @@ The reference is the workflow in MODX Revolution, not its storage layout. A feat
 | Manage branches | Move nested selections, publish or hide selected pages, trash a branch and restore it. A denied change or invalid destination must prevent the entire write. | Bulk actions require a clean workspace. Home is excluded. Restoration includes previously trashed descendants. |
 | Find and group elements | Assign a category to a template. Search by category, source, resource ID or unsaved body text and open the result without losing other drafts. | Flat categories, grouped within each element type. Search covers active pages and, for administrators, templates, chunks, snippets, plugins and settings. |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
-| Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation-only visitor accounts. Files remain public; typed-in links may still lead to a sign-in screen. |
+| Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation-only visitor accounts. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Audit changes | Filter the journal by actor, object, section and date. Follow an edit to its revision, and verify that a site rollback does not erase the activity record. | Administrators only. Tracking starts on upgrade; legacy snapshots do not reconstruct past activity. |
 | Redirect visitors | Select **Ссылка**, enter a page ID and publish. Move the target; the redirect follows it. Preview shows the destination without navigating. | Temporary redirect; external destinations must use HTTP or HTTPS. |
 | Reuse one article in another section | Select **Зеркало**, choose a source, publish, then change the original. The second URL shows the updated original without redirecting. | Source body, fields and template; mirror URL and navigation context. Mirrors cannot point at redirects. |
 | Remove a linked source | Unpublish the source or a parent. Internal redirects and mirrors return not found. Republish to restore the references. | Resolve references before permanently removing the target. |
+| Protect an attachment | Upload a private file, open its direct URL before and after visitor login, then remove the authorized group while the session is active. | Separate file permissions, no inheritance from pages. Up to 1 MB per attachment. |
 | Publish from a file | Choose **Из файла**, select a public text file, and publish. Replace the file without saving the page; the next visit shows the change. | Public text sources only. A missing file returns not found. The file itself does not become private. |
 | Migrate a section | Convert a sample export, load the snapshot and verify each resource type by visiting its URL. | Unsupported targets become unpublished drafts for review. Test representative real content before switching over. |
 
@@ -25,7 +26,7 @@ Reproduce the public behavior checks with [the HTTP suite](operations.md#verific
 ## Remaining product gaps to verify or implement
 
 - **Manager customization:** add nested element categories, category-level permissions and configurable field ordering.
-- **Access:** provide self-service password recovery and protected downloads outside public storage.
+- **Access:** provide self-service password recovery and active session management.
 - **Media:** organize folders in a writable remote source and apply source-specific user permissions. The external source currently supports browsing only.
 - **Extensions:** discover and update packages from a catalog, check dependencies, and roll back an update from the manager. Local package installation does not cover this workflow.
 - **Operations:** audit export and configurable retention; scheduled backups and recovery checks.

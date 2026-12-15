@@ -255,24 +255,46 @@ def team_access(root, editor):
         assert client.post(BASE + "/account/login", json=dict(name="subscriber", password=password)).status_code == 204
         assert "subscriber" in account()
 
+    downloads = BASE + "/admin/downloads"
+    assert editor.post(downloads, json={"action": "list"}).status_code == 403
+    upload = dict(action="upload", name="Отчёт.pdf", data="AAEC/w==", groups=["premium"])
+    for bad in (dict(groups=[]), dict(groups=["*"]), dict(name="../test.txt")):
+        assert root.post(downloads, json=upload | bad).status_code == 400
+    item = root.post(downloads, json=upload).json()["id"]
+    link = BASE + "/account/download/" + item
+    assert requests.get(link).status_code == root.get(link).status_code == 404
+    assert upload["data"] not in root.post(downloads, json={"action":"list"}).text
     sign_in()
+    assert client.get(link).status_code == 404
     assert client.get(url).status_code == 401
     assert client.get(BASE + "/routes").ok
     assert client.get(protected).status_code == 403
     assert client.get(BASE + "/about").status_code == 403
     assert 'URL:/routes' in client.get(BASE + "/").text
     visitor("assign", name="subscriber", groups=["premium", "team"])
+    file = client.get(link)
+    assert file.ok and file.content == bytes([0,1,2,255])
+    assert "no-store" in file.headers["Cache-Control"]
+    assert file.headers["Content-Disposition"].startswith("attachment; filename*=UTF-8")
+    assert root.post(downloads, json=dict(action="assign", id=item, groups=["team"])).ok
     allowed = client.get(protected)
     assert allowed.ok and "no-store" in allowed.headers["Cache-Control"]
     assert client.get(BASE + "/about").ok
     assert requests.get(protected).status_code == 401
     assert 'URL:/routes' not in requests.get(BASE + "/").text
     visitor("assign", name="subscriber", groups=["premium"])
+    assert client.get(link).status_code == 404
+    assert root.post(downloads, json=dict(action="assign", id=item, groups=["premium"])).ok
+    assert client.get(link).ok
     assert client.get(protected).status_code == 403
     assert client.post(BASE + "/account/logout", json={}).status_code == 204
     assert client.get(protected).status_code == 401
     sign_in()
+    assert client.get(link).ok
     visitor("revoke", name="subscriber")
+    assert client.get(link).status_code == 404
+    assert root.post(downloads, json=dict(action="delete", id=item)).ok
+    assert root.post(downloads, json=dict(action="list")).json() == []
     assert client.get(BASE + "/routes").status_code == 401
 
     page = editor.get(url).json()["pages"][3]
@@ -350,6 +372,7 @@ def run(root):
                journal(category="resource", actor="writer")["events"])
     assert any(e["action"] == "file.move" and e["outcome"] == "done" for e in
                journal(category="file")["events"])
+    assert any(e["action"] == "download.delete" for e in journal(category="download")["events"])
     assert any(e["action"] == "visitor.revoke" for e in journal(category="visitor")["events"])
     if os.getenv("TERRA_TEST_WASM"):
         assert any(e["action"] == "package.install" for e in journal(category="package")["events"])

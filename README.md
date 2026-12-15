@@ -66,6 +66,8 @@ Under **Формы** (Forms), choose an editorial role and optionally a template
 
 Group changes and revocations apply on the next request. This protects pages, not media: files and images remain public at their direct URLs. Do not store confidential documents in the public file manager.
 
+For restricted attachments, open **Закрытые файлы** (Private files), select a file up to 1 MB, specify visitor groups separated by commas and upload. Copy the resulting link into a page. Visitors must sign in at `/account` and belong to at least one listed group. File permissions are independent of page permissions. Changing the groups or deleting a file takes effect immediately.
+
 ## Managing a site
 
 - **Languages and domains.** Set a language at a branch root to start a separate menu. Descendants inherit that context. Give translations the same `translation` field value to link them with `[[Languages]]`. The home page and its immediate children can have their own domains.

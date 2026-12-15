@@ -1,4 +1,55 @@
 // Manager roles and public visitor memberships are deliberately independent.
+async function downloadTools(reload) {
+  const request = async (action, args = {}) =>
+    JSON.parse(await api("downloads", { action, ...args }));
+  row(
+    "Скачивание доступно после входа через /account участникам хотя бы одной указанной группы. Права страницы не применяются. Изменения действуют сразу.",
+  );
+  const upload = row("До 1 МБ");
+  upload.insertAdjacentHTML(
+    "beforeend",
+    '<input type="file" id="privateFile" aria-label="Файл"><input id="privateGroups" aria-label="Группы" placeholder="Группы через запятую">',
+  );
+  button(upload, "Загрузить", async () => {
+    const file = $("#privateFile").files[0];
+    const groups = groupNames($("#privateGroups").value);
+    if (!groups.length || !file?.size || file.size > 1000000)
+      throw Error("Укажите группы и непустой файл до 1 МБ");
+    const data = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(",")[1]);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    await request("upload", { name: file.name, data, groups });
+    await reload();
+  });
+  for (const { id, name, groups, size } of await request("list")) {
+    const r = row(name + " · " + Math.ceil(size / 1000) + " КБ");
+    const input = document.createElement("input");
+    input.value = groups.join(", ");
+    input.setAttribute("aria-label", "Группы: " + name);
+    r.append(input);
+    button(r, "Изменить доступ", async () => {
+      await request("assign", { id, groups: groupNames(input.value) });
+      await reload();
+    });
+    button(r, "Удалить", async () => {
+      if (confirm("Удалить " + name + " без возможности восстановления?")) {
+        await request("delete", { id });
+        await reload();
+      }
+    });
+    const link = document.createElement("input");
+    link.value = "/account/download/" + id;
+    link.readOnly = true;
+    link.setAttribute("aria-label", "Ссылка: " + name);
+    link.onclick = () => link.select();
+    link.style.width = "100%";
+    r.append(link);
+  }
+}
+
 function groupNames(input) {
   return [
     ...new Set(

@@ -1,4 +1,5 @@
 mod audit;
+mod downloads;
 mod files;
 mod manager;
 mod packages;
@@ -366,6 +367,7 @@ fn web(r: &mut Router) {
         .middleware(LimitBody::megabytes(16));
     manager::routes(r);
     visitors::routes(r);
+    downloads::routes(r);
     r.post("/admin/packages", packages::manage);
     r.post("/admin/files", files::manage);
     r.get("/files/{*path}", files::serve);

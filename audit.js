@@ -3,7 +3,7 @@ async function auditPanel() {
  <form id="auditFilters">
  <div class="row"><input name="text" type="search" placeholder="Поиск: #ID, имя или путь" aria-label="Поиск"><input name="actor" placeholder="Точное имя исполнителя" aria-label="Исполнитель">
  <select name="category" aria-label="Раздел">
- <option value="">Все разделы</option><option value="resource">Ресурсы</option><option value="element">Элементы</option><option value="access">Права и формы</option><option value="manager">Панель</option><option value="visitor">Посетители</option><option value="package">Расширения</option><option value="file">Файлы</option><option value="media">Медиатека</option><option value="system">Система</option></select></div>
+ <option value="">Все разделы</option><option value="resource">Ресурсы</option><option value="element">Элементы</option><option value="access">Права и формы</option><option value="manager">Панель</option><option value="visitor">Посетители</option><option value="package">Расширения</option><option value="download">Закрытые файлы</option><option value="file">Файлы</option><option value="media">Медиатека</option><option value="system">Система</option></select></div>
  <div class="row"><label>С<input type="date" name="from"></label><label>По<input type="date" name="until"></label><button class="primary">Найти</button></div>
  </form><p><small>Время местное. Для элементов: + создание, ~ изменение, − удаление.</small></p><div id="auditRows"></div>`;
   const form = $("#auditFilters"),
@@ -27,6 +27,9 @@ async function auditPanel() {
     "visitor.revoke": "Удаление посетителя",
     "media.upload": "Загрузка изображения",
     "media.delete": "Удаление изображения",
+    "download.upload": "Загрузка закрытого файла",
+    "download.groups": "Доступ к закрытому файлу",
+    "download.delete": "Удаление закрытого файла",
     "file.mkdir": "Новая папка",
     "file.move": "Перемещение файла",
     "file.delete": "Удаление файла",
