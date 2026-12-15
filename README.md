@@ -1,6 +1,6 @@
 # Terra CMS
 
-[Читать на русском](README.ru.md) · [Installation](docs/operations.md) · [Extensions](docs/extensions.md) · [Migration](docs/migration.md) · [Product coverage](docs/product-parity.md) · [Live MODX comparison](docs/modx-live.md)
+[Read in Russian](README.ru.md) · [Installation](docs/operations.md) · [Extensions](docs/extensions.md) · [Migration](docs/migration.md) · [Product coverage](docs/product-parity.md) · [Live MODX comparison](docs/modx-live.md)
 
 Terra is a content management system for sites organized as a tree of pages. Reuse a layout across a section, give editors access to specific branches, and preview changes before publishing. The manager interface currently uses Russian.
 
@@ -18,35 +18,35 @@ Open the [demo site](http://127.0.0.1:8000/) or the [manager](http://127.0.0.1:8
 
 ## Your first page
 
-1. Select the parent in **Страницы** (Pages) and choose **Новая страница** (New page). The parent and alias determine the address.
+1. Select the parent in **Pages** and choose **New page**. The parent and alias determine the address.
 2. Enter a title and body, choose a template, and set any custom fields. You can switch between source and visual editing. Visual edits convert the body to formatted markup.
-3. Choose **Предпросмотр** (Preview). This shows unsaved changes without making the page public.
-4. Choose **Опубликовано** (Published) or leave the page as a draft. Optional start and end times use your browser's local time. Hiding a parent hides its descendants.
-5. Click **Сохранить страницу** (Save page, Ctrl/Cmd+S) to commit just this page. Other drafts stay in the current tab. **Сохранить всё** (Save all) commits the whole workspace, including templates, categories and sibling order. Save new parent pages and templates before pages that depend on them.
+3. Choose **Preview**. This shows unsaved changes without making the page public.
+4. Choose **Published** or leave the page as a draft. Optional start and end times use your browser's local time. Hiding a parent hides its descendants.
+5. Click **Save page** (Ctrl/Cmd+S) to commit just this page. Other drafts stay in the current tab. **Save all** commits the whole workspace, including templates, categories and sibling order. Save new parent pages and templates before pages that depend on them.
 
-The tree also supports filtering, copying, moving, sibling ordering and trash. Administrators can use **Версии страницы** (Page versions) to compare an earlier version with the editor, restore selected fields, preview the result and save just that page. Address, parent, access rules and publication state stay unchanged. **История** (History) retains 50 whole-site revisions. Loading one replaces the editor state; save again to apply it. Accounts, installed extensions and files change separately and are not restored by page history.
+The tree also supports filtering, copying, moving, sibling ordering and trash. Administrators can use **Page versions** to compare an earlier version with the editor, restore selected fields, preview the result and save just that page. Address, parent, access rules and publication state stay unchanged. **History** retains 50 whole-site revisions. Loading one replaces the editor state; save again to apply it. Accounts, installed extensions and files change separately and are not restored by page history.
 
 ### Working across sections
 
-- **Category permissions.** Under **Категории → Права**, allow reading, hide source or delegate editing existing templates and chunks. The nearest rule for the role wins. Staff use **Исходники** and Save all. Grant markup editing only to trusted staff: shared layouts can affect the entire site.
-- **Galleries.** Upload several images at once or drop them into the media library. Create a **Галерея** TV, choose images and edit their order, captions and alternative text. Use a [gallery chunk](docs/tags.md#gallery) to link thumbnails to originals.
+- **Category permissions.** Under **Categories → Permissions**, allow reading, hide source or delegate editing existing templates and chunks. The nearest rule for the role wins. Staff use **Sources** and Save all. Grant markup editing only to trusted staff: shared layouts can affect the entire site.
+- **Galleries.** Upload several images at once or drop them into the media library. Create a **Gallery** TV, choose images and edit their order, captions and alternative text. Use a [gallery chunk](docs/tags.md#gallery) to link thumbnails to originals.
 - **Dynamic templates.** Pass fields to chunks, select a chunk with `If`, iterate choices with `Each`, or mark a page dynamic with an uncached tag. See [examples](docs/tags.md#arguments).
-- **Repeating fields.** In **Поля TV**, choose **Группа строк**, name it `cards` and enter `title|price:number|photo:image` as options. Add, duplicate and reorder rows in the page editor. Render them with a [row chunk](docs/tags.md#repeating-fields).
+- **Repeating fields.** In **TV fields**, choose **Repeating rows**, name it `cards` and enter `title|price:number|photo:image` as options. Add, duplicate and reorder rows in the page editor. Render them with a [row chunk](docs/tags.md#repeating-fields).
 - **Drag and drop.** Save outstanding changes first. Drop a branch on the middle of a row to nest it, or near the top or bottom to insert it before or after a sibling. Confirm to commit immediately. Check inherited access and URLs after moving.
-- **Field tabs.** In Forms, give each TV a label, a tab name and a numeric position. Unassigned fields stay under **Общие**. The layout can differ by role and template.
-- **Branch settings.** Open **Настройки ветки** on a page, override a setting and Save all. `[[++brand]]` uses the closest override, then the global value. Remove the override to inherit again.
-- **Dictionaries.** Translate a key in **Словари**, save and use `[[%nav.home]]` in templates. A missing regional translation falls back to the base language, then Russian.
+- **Field tabs.** In Forms, give each TV a label, a tab name and a numeric position. Unassigned fields stay under **General**. The layout can differ by role and template.
+- **Branch settings.** Open **Branch settings** on a page, override a setting and Save all. `[[++brand]]` uses the closest override, then the global value. Remove the override to inherit again.
+- **Dictionaries.** Translate a key in **Dictionaries**, save and use `[[%nav.home]]` in templates. A missing regional translation falls back to the base language, then Russian.
 - **File-backed elements.** Place a trusted file in `storage/elements` and enter its relative path in the template, chunk, snippet or plugin editor. Clear the path to switch back to the stored code.
-- **Redirects and errors.** Under **Адреса и ошибки**, map a retired path to a page or select published pages for HTTP 403, 404 and 500. Active routes take precedence.
-- **Dashboard.** Open **Сводка** for saved content counts, upcoming publication events, accounts, assets, recent versions and request counters. Hide unused widgets in this browser.
-- **Errors.** Search **Ошибки** by message, page or version. Repeated failures are grouped. Resolve an entry after fixing its cause; a new occurrence appears again.
+- **Redirects and errors.** Under **URLs and errors**, map a retired path to a page or select published pages for HTTP 403, 404 and 500. Active routes take precedence.
+- **Dashboard.** Open **Dashboard** for saved content counts, upcoming publication events, accounts, assets, recent versions and request counters. Hide unused widgets in this browser.
+- **Errors.** Search **Errors** by message, page or version. Repeated failures are grouped. Resolve an entry after fixing its cause; a new occurrence appears again.
 - **Tasks.** Schedule cache clearing, expired session and recovery-copy cleanup, or element-file checks. Run once or repeat hourly, daily or weekly. The queue survives restarts.
 - **Backups.** [Create and verify an offline backup](docs/operations.md#offline-backups), then rehearse recovery into a new directory without replacing the live site.
 - **Resource API.** [List, read and change pages](docs/operations.md#resource-management-api) with a dedicated manager account. Changes require the current site version.
 - **Signed repository.** Connect a [trusted repository](docs/operations.md#signed-repository) and check the signature indicator before selecting an extension.
 - **Large trees.** The manager groups pages by parent in one pass. Repeated anonymous reads can reuse a rendered page without rebuilding navigation and access views.
-- **Inherited fields.** Select **Наследовать от родителя** in a TV definition. Override the value on a child, clear it explicitly, or resume inheritance.
-- **Field sources.** Use the page title, slug or a context setting as the live default of a text field. Select **Авто** to remove a local override.
+- **Inherited fields.** Select **Inherit from parent** in a TV definition. Override the value on a child, clear it explicitly, or resume inheritance.
+- **Field sources.** Use the page title, slug or a context setting as the live default of a text field. Select **Auto** to remove a local override.
 - **Field output.** Choose date formats, thumbnail URLs, page titles or display labels separately from the value stored in the editor.
 - **Action profiles.** Configure separate editor forms for a new page and an existing one. The first save switches the page to the editing profile.
 - **Page formats.** Administrators can publish templates at .html, .txt, .xml or .json addresses. ID-based links follow the suffix.
@@ -62,7 +62,7 @@ The tree also supports filtering, copying, moving, sibling ordering and trash. A
 - **Mirror presentation.** Keep the source presentation or use the mirror's own title, template and fields while sharing the source body.
 - **Web link status.** Choose a 301, 302, 307 or 308 status on each link. Preview shows the code and destination without following the redirect.
 - **Search metadata.** Add `[[Seo]]` instead of a title tag to emit page-specific metadata and social previews.
-- **Crawler files.** Set the public origin and robots rules per domain in **Адреса и ошибки**. Terra then serves `/sitemap.xml` and `/robots.txt`.
+- **Crawler files.** Set the public origin and robots rules per domain in **URLs and errors**. Terra then serves `/sitemap.xml` and `/robots.txt`.
 - **Resource lists.** List published descendants through a chunk with filters, sorting and a configurable limit.
 - **Nested menus.** Render a nested navigation tree with a dedicated active-page chunk.
 - **Breadcrumbs and pagination.** Show a breadcrumb trail and paginate resource lists without sharing query-specific results through the page cache.
@@ -164,14 +164,14 @@ The tree also supports filtering, copying, moving, sibling ordering and trash. A
 - **Branch exports.** Download non-overlapping resource branches in a portable JSON bundle.
 - **Reviewed branch import.** Import reviewed branches with fresh resource IDs and unpublished defaults.
 - **Cross-installation editorial rehearsal.** Follow the [two-installation rehearsal](docs/review-150.md) from review to transfer and publication.
-- **Categories.** Use **Категории** to create, move and rename nested categories. Assign elements in their editor. Search matches parent names too. Save all to publish the tree.
+- **Categories.** Use **Categories** to create, move and rename nested categories. Assign elements in their editor. Search matches parent names too. Save all to publish the tree.
 - **Search** (Ctrl/Cmd+K) finds pages by ID, title, alias, body and fields, including unsaved edits. Administrators can also search element names, categories and source. Type a category in the element editor or select an existing one.
-- **Групповые действия** (Bulk actions) works on a saved workspace. Select pages to publish or unpublish, or move, trash and restore branches. Moving a branch preserves its internal tree. Restoring a branch also restores previously deleted descendants. Confirmation applies the operation immediately, in one revision.
+- **Bulk actions** work on a saved workspace. Select pages to publish or unpublish, or move, trash and restore branches. Moving a branch preserves its internal tree. Restoring a branch also restores previously deleted descendants. Confirmation applies the operation immediately, in one revision.
 - **Concurrent edits.** With no other local edits, changes to different pages can be saved independently. If two people edit the same page, review the comparison and choose between conflicting values. Merging updates your editor, not the live site. If other drafts are open or the page is no longer available, copy your changes before reloading.
 
 ### Resource types
 
-Choose a type in **Тип ресурса**. A document has its own body. A link redirects to a page ID or an external web address. A mirror shows another page at a second address without copying the content. A file-backed page reads a public text file on each request. Internal references follow page moves and stop serving a source that is no longer published.
+Choose a type in **Resource type**. A document has its own body. A link redirects to a page ID or an external web address. A mirror shows another page at a second address without copying the content. A file-backed page reads a public text file on each request. Internal references follow page moves and stop serving a source that is no longer published.
 
 ## Reusable layouts
 
@@ -193,31 +193,31 @@ Create the referenced chunks and setting before using this example. Tags are eva
 
 ## Tailor the editor
 
-Under **Формы** (Forms), choose an editorial role and optionally a template. Rename the title and body labels, set starting text and field values, hide controls, or require specific template variables for publication. Choose **Применить**, then **Сохранить всё**. A template-specific form replaces the role's general form. Defaults apply to new pages, not existing content. Hiding a control prevents edits; it does not make the stored value confidential.
+Under **Forms**, choose an editorial role and optionally a template. Rename the title and body labels, set starting text and field values, hide controls, or require specific template variables for publication. Choose **Apply**, then **Save all**. A template-specific form replaces the role's general form. Defaults apply to new pages, not existing content. Hiding a control prevents edits; it does not make the stored value confidential.
 
 ## Create a members-only section
 
-1. Under **Посетители** (Visitors), create an account with a group such as `partners`. Copy the generated password now. This account cannot open the manager.
-2. On the section root, use **Доступ посетителей** to require sign-in or select **Указанные группы** and enter `partners`. Save the page. Children inherit the rule; their own rules can narrow access further.
+1. Under **Visitors**, create an account with a group such as `partners`. Copy the generated password now. This account cannot open the manager.
+2. On the section root, use **Visitor access** to require sign-in or select **Selected groups** and enter `partners`. Save the page. Children inherit the rule; their own rules can narrow access further.
 3. Open a child page in a private window. Sign in there to continue, or visit [the account page](http://127.0.0.1:8000/account). Add `[[Account]]` to an existing header for a permanent sign-in and sign-out link.
 
-Optional registration is off by default. In **Посетители**, choose **Открыть регистрацию** to accept applications at `/account`. Applicants save their generated password once but cannot sign in until approved. Verify the applicant independently before granting access, even without groups. Closing registration stops new submissions without removing pending ones.
+Optional registration is off by default. In **Visitors**, choose **Open registration** to accept applications at `/account`. Applicants save their generated password once but cannot sign in until approved. Verify the applicant independently before granting access, even without groups. Closing registration stops new submissions without removing pending ones.
 
 Group changes and revocations apply on the next request. This protects pages, not media: files and images remain public at their direct URLs. Do not store confidential documents in the public file manager.
 
-For restricted attachments, open **Закрытые файлы** (Private files), select a file up to 1 MB, specify visitor groups separated by commas and upload. Copy the resulting link into a page. Visitors must sign in at `/account` and belong to at least one listed group. File permissions are independent of page permissions. Changing the groups or deleting a file takes effect immediately.
+For restricted attachments, open **Private files**, select a file up to 1 MB, specify visitor groups separated by commas and upload. Copy the resulting link into a page. Visitors must sign in at `/account` and belong to at least one listed group. File permissions are independent of page permissions. Changing the groups or deleting a file takes effect immediately.
 
 ## Managing a site
 
 - **Languages and domains.** Set a language at a branch root to start a separate menu. Descendants inherit that context. Give translations the same `translation` field value to link them with `[[Languages]]`. The home page and its immediate children can have their own domains.
-- **Access.** Administrators manage users, policies and extensions. Editors manage pages and upload images. Viewers can inspect the site and drafts. For narrower access, group resource branches under **Политики** (Policies), create a policy, save, then assign it under **Пользователи** (Users).
-- **Files.** Insert images from the media library. Use **Файлы** (Files) to select a [configured source](docs/operations.md#public-file-sources), search a folder and manage public files according to your role. For object storage, enter the full object path on upload. Folders appear automatically. Deleting a file takes effect immediately.
-- **Extensions.** Install a reviewed package under **Расширения** (Extensions), then enable it. Packages can provide tags, process a page or reject a change. Use **Каталог и обновления** for locally reviewed releases. Enable required dependencies first. Updates and rollbacks require re-enabling. One previous version is retained.
+- **Access.** Administrators manage users, policies and extensions. Editors manage pages and upload images. Viewers can inspect the site and drafts. For narrower access, group resource branches under **Policies**, create a policy, save, then assign it under **Users**.
+- **Files.** Insert images from the media library. Use **Files** to select a [configured source](docs/operations.md#public-file-sources), search a folder and manage public files according to your role. For object storage, enter the full object path on upload. Folders appear automatically. Deleting a file takes effect immediately.
+- **Extensions.** Install a reviewed package under **Extensions**, then enable it. Packages can provide tags, process a page or reject a change. Use **Catalog and updates** for locally reviewed releases. Enable required dependencies first. Updates and rollbacks require re-enabling. One previous version is retained.
 - **Import and export.** Download a site snapshot or load one into the editor. Existing MODX content can be [converted for import](docs/migration.md). Review the result before saving.
-- **Recovery copies.** After a short pause, changes to the title, body and fields of an existing page are copied privately. Use **Автокопии** to compare and restore selected fields from the last seven days. Tabs are independent. This does not publish or replace Save. Save new pages once before relying on recovery.
-- **Passwords.** Staff can use **Мой пароль** and visitors can use `/account` to replace a known password. If [mail delivery](docs/operations.md#recovery-email) is configured, verify an address while signed in. Use **Забыли пароль?** with your account name and that address to receive a single-use code. Otherwise ask an administrator to use **Сбросить пароль** under Users or Visitors. Save the generated password immediately. Previous sessions end automatically. The owner key is managed separately.
-- **Sessions.** Administrators can use **Сессии** to review manager and visitor logins and disconnect a single browser. Other logins stay active.
-- **Audit journal.** Administrators can open **Журнал** and search by resource ID (for example `#42`), file path or other object name. Filter by actor, section and local dates. Page events include the site revision. Restoring content does not rewind the journal.
+- **Recovery copies.** After a short pause, changes to the title, body and fields of an existing page are copied privately. Use **Recovery copies** to compare and restore selected fields from the last seven days. Tabs are independent. This does not publish or replace Save. Save new pages once before relying on recovery.
+- **Passwords.** Staff can use **My password** and visitors can use `/account` to replace a known password. If [mail delivery](docs/operations.md#recovery-email) is configured, verify an address while signed in. Use **Forgot password?** with your account name and that address to receive a single-use code. Otherwise ask an administrator to use **Reset password** under Users or Visitors. Save the generated password immediately. Previous sessions end automatically. The owner key is managed separately.
+- **Sessions.** Administrators can use **Sessions** to review manager and visitor logins and disconnect a single browser. Other logins stay active.
+- **Audit journal.** Administrators can open **Journal** and search by resource ID (for example `#42`), file path or other object name. Filter by actor, section and local dates. Page events include the site revision. Restoring content does not rewind the journal.
 - **Caching.** Public pages are cached until the next site revision, package change or scheduled publication boundary. Administrators can clear the cache manually.
 
 ## Scope
