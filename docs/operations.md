@@ -544,6 +544,10 @@ In a clean administrator workspace run **Проверка ссылок**. The se
 
 **Перед публикацией** sends the proposed site to /admin/preflight for revision, form-independent site validation, binding and pre-commit guest checks. It lists up to 200 proposed audit items, plus static warnings about anonymous links, absent chunks and media. No revision, delivery, scheduled work or public state update is created. Diagnostics may record binding errors. Results are not a lock or approval: actual save checks again.
 
+## Multi-editor rehearsal
+
+See [editorial rehearsal](review-135.md) for standalone HTTP, Node and optional Firefox checks. Never reuse a test database between scripts.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

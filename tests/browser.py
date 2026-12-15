@@ -1,0 +1,21 @@
+"""Run Firefox on isolated local content with a generated installation key."""
+
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+from replica import ROOT, serve
+
+with tempfile.TemporaryDirectory() as work:
+    folder = Path(work)
+    for name in ("setup.sh", "demo.json"):
+        shutil.copy(ROOT / name, folder)
+    subprocess.run(["sh", "setup.sh"], cwd=work, check=True)
+    with serve(folder) as base:
+        subprocess.run(
+            ["node", ROOT / "tests/editorial.mjs", base],
+            cwd=work,
+            check=True,
+            timeout=60,
+        )

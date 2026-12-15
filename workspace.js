@@ -748,8 +748,24 @@ async function editorial(id) {
         )
           throw Error("Публикация отменена. Сохраните изменения в редакторе.");
         await call(action, { token });
-        if (action === "publish") location.reload();
-        else await editorial(id);
+        if (action !== "publish") return editorial(id);
+        const saved = JSON.parse(await api("site"));
+        if (dirty)
+          throw Error(
+            "Версия опубликована. Сохраните локальные правки отдельно перед обновлением.",
+          );
+        site = saved;
+        acknowledge();
+        permissions();
+        if (
+          !site.pages.some((p) => p.id === key && !p.deleted && !p.restricted)
+        )
+          key = 1;
+        panel.close();
+        draw();
+        statusText(
+          "Рабочая версия опубликована · версия сайта " + site.version,
+        );
       });
     if (date) {
       row(

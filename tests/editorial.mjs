@@ -1,0 +1,114 @@
+import { createRequire } from "node:module";
+const puppeteer = createRequire(import.meta.url)("puppeteer-core");
+const base = process.argv[2];
+if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
+  throw Error("Use tests/browser.py");
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const b = await puppeteer.launch({
+  browser: "firefox",
+  executablePath: "/usr/bin/firefox",
+  headless: true,
+});
+try {
+  const p = await b.newPage();
+  p.setDefaultTimeout(5000);
+  p.on("pageerror", (e) => {
+    console.log(e.message);
+    process.exitCode = 1;
+  });
+  await p.goto(base + "/admin");
+  await p.type("input", fs.readFileSync("storage/admin.key", "utf8").trim());
+  await p.click("button");
+  await p.waitForSelector("#name");
+  const key = await p.evaluate(
+    async () =>
+      (await action("create", { name: "journalist", role: "editor" })).key,
+  );
+  const ctx = await b.createBrowserContext();
+  const v = await ctx.newPage();
+  v.setDefaultTimeout(5000);
+  v.on("pageerror", (e) => {
+    console.log(e.message);
+    process.exitCode = 1;
+  });
+  await v.goto(base + "/admin");
+  await v.type("input", key);
+  await v.click("button");
+  await v.waitForSelector("#name");
+  const click = async (page, text) => {
+    await page.waitForFunction(
+      (t) =>
+        Array.from(document.querySelectorAll("#panel button")).some(
+          (btn) => btn.textContent === t,
+        ),
+      {},
+      text,
+    );
+    await page.evaluate(
+      (t) =>
+        Array.from(document.querySelectorAll("#panel button"))
+          .find((btn) => btn.textContent === t)
+          .click(),
+      text,
+    );
+  };
+  for (const page of [p, v])
+    page.on("dialog", async (d) => {
+      if (d.type() !== "confirm") {
+        console.error(d.message());
+        process.exitCode = 1;
+      }
+      await d.accept();
+    });
+  await v.evaluate(() => document.querySelector("#editorial").click());
+  await v.waitForSelector('#panel textarea[aria-label="Рабочий текст"]');
+  await v.evaluate(
+    () =>
+      (document.querySelector("#panel textarea").value = "Editorial Firefox"),
+  );
+  await click(v, "Сохранить черновик");
+  await click(v, "На проверку");
+  await v.waitForFunction(() =>
+    document.querySelector("#panel").textContent.includes("На проверке"),
+  );
+  assert(
+    !(await v.evaluate(() =>
+      document.querySelector("#panel").textContent.includes("Согласовать"),
+    )),
+  );
+  const publicHome = async () => await (await fetch(base + "/")).text();
+  assert(!(await publicHome()).includes("Editorial Firefox"));
+  await p.evaluate(() => document.querySelector("#editorial").click());
+  await click(p, "Согласовать");
+  await click(p, "Опубликовать");
+  await p.waitForFunction(
+    () =>
+      !document.querySelector("#panel").open &&
+      document.querySelector("#content").value === "Editorial Firefox",
+  );
+  await p.waitForSelector("#name");
+  assert((await publicHome()).includes("Editorial Firefox"));
+  for (const [tool, marker] of [
+    ["preflight", "Проверки сохранения пройдены"],
+    ["calendar", "местному времени"],
+    ["impact", "templates:Base"],
+    ["links", "Недоступные для гостя"],
+    ["unused", "Кандидаты:"],
+    ["csv", "Выгрузить CSV"],
+  ]) {
+    await p.evaluate(
+      (t) => document.querySelector('[data-tool="' + t + '"]').click(),
+      tool,
+    );
+    await p.waitForFunction(
+      (m) => document.querySelector("#panel").textContent.includes(m),
+      {},
+      marker,
+    );
+    await p.evaluate(() => document.querySelector("#panel").close());
+  }
+  console.log("Firefox editorial and review panels OK");
+} finally {
+  await b.close();
+}

@@ -1,8 +1,10 @@
 """Staged document changes on a separate temporary site."""
 
+import os
 import shutil
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import requests
@@ -40,7 +42,7 @@ def call(action, status=200, client=None, page=2, **args):
 def create(name, role):
     r = owner.post(
         base + "/admin/action",
-        json=dict(action="create", name=name, role=role),
+        json={"action": "create", "name": name, "role": role},
         timeout=10,
     )
     return r.json()["key"]
@@ -52,23 +54,42 @@ with tempfile.TemporaryDirectory() as work:
         shutil.copy(ROOT / name, folder)
     subprocess.run(["sh", "setup.sh"], cwd=work, check=True)
     password = (folder / "storage/admin.key").read_text().strip()
-    with serve(folder) as base:
+    extra = {}
+    if url := os.environ.get("TERRA_TEST_DATABASE_URL"):
+        extra["TERRA_DATABASE_URL"] = url
+    with serve(folder, extra=extra) as base:
         owner = login(password)
         editor_key = create("author", "editor")
         editor = login(editor_key)
         viewer = login(create("reader", "viewer"))
         call("read", 403, viewer)
+        assert (
+            editor.post(
+                base + "/admin/action", json={"action": "link_audit"}, timeout=10
+            ).status_code
+            == 403
+        )
+        assert (
+            editor.post(
+                base + "/admin/preflight",
+                json=editor.get(base + "/admin/site", timeout=10).json(),
+                timeout=10,
+            ).status_code
+            == 403
+        )
         call("read", 404, page=99999)
         before = requests.get(base + "/about", timeout=10).text
         state = call("read", client=editor)
         assert not state["draft"]
-        data = dict(
-            base=state["live"]["base"], title="Working", content="Private marker"
-        )
+        data = {
+            "base": state["live"]["base"],
+            "title": "Working",
+            "content": "Private marker",
+        }
         call("save", client=editor, **data)
         call("save", 409, **data)
         assert requests.get(base + "/about", timeout=10).text == before
-    rules = {"TERRA_REVIEW_ROLES": '{"publish":["admin"],"discard":["admin"]}'}
+    rules = {**extra, "TERRA_REVIEW_ROLES": '{"publish":["admin"],"discard":["admin"]}'}
     with serve(folder, extra=rules) as base:
         owner = login(password)
         editor = login(editor_key)
@@ -76,7 +97,24 @@ with tempfile.TemporaryDirectory() as work:
         draft = call("read")["draft"]
         assert draft["content"] == "Private marker" and draft["author"] == "author"
         call("discard", 409, token="old")
-        call("discard", token=draft["token"])
+
+        def compete(client):
+            payload = data | {
+                "action": "save",
+                "page": 2,
+                "token": draft["token"],
+                "content": "Owner" if client is owner else "Editor",
+            }
+            return client.post(
+                base + "/admin/editorial", json=payload, timeout=10
+            ).status_code
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(compete, [owner, editor]))
+        assert sorted(outcomes) == [200, 409]
+        winner = call("read")["draft"]
+        assert winner["content"] == ("Owner" if outcomes[0] == 200 else "Editor")
+        call("discard", token=winner["token"])
         assert not call("read")["draft"]
         call("save", client=editor, **data)
         assert requests.get(base + "/about", timeout=10).text == before
@@ -155,7 +193,7 @@ with tempfile.TemporaryDirectory() as work:
         ) == [[now + 1000, 2, "start"]]
         call("calendar", 400, **{"from": now, "until": now + 40 * 86400})
         history = owner.post(
-            base + "/admin/action", json=dict(action="page_history", id=2), timeout=10
+            base + "/admin/action", json={"action": "page_history", "id": 2}, timeout=10
         ).json()
         revision = history[-1]["version"]
         current = call("read")["live"]["base"]

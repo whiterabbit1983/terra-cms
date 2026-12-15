@@ -1,5 +1,6 @@
 """Content tools on a separate temporary site."""
 
+import os
 import shutil
 import subprocess
 import tempfile
@@ -32,7 +33,10 @@ with tempfile.TemporaryDirectory() as work:
         shutil.copy(ROOT / name, folder)
     subprocess.run(["sh", "setup.sh"], cwd=work, check=True)
     password = (folder / "storage/admin.key").read_text().strip()
-    with serve(folder) as base:
+    extra = {}
+    if url := os.environ.get("TERRA_TEST_DATABASE_URL"):
+        extra["TERRA_DATABASE_URL"] = url
+    with serve(folder, extra=extra) as base:
         owner = login(password)
         api = base + "/admin/v1/pages"
 
@@ -40,19 +44,23 @@ with tempfile.TemporaryDirectory() as work:
             return owner.get(api + "/" + str(page), timeout=10).json()
 
         site = owner.get(base + "/admin/site", timeout=10).json()
-        site["variables"]["stock"] = dict(
-            template="", kind="number", fallback="1", options=[]
-        )
+        site["variables"]["stock"] = {
+            "template": "",
+            "kind": "number",
+            "fallback": "1",
+            "options": [],
+        }
         owner.post(base + "/admin/site", json=site, timeout=10).raise_for_status()
         version = get()["version"]
 
         def tv(status, **args):
-            payload = (
-                dict(
-                    version=version, action="tv", ids=[2, 3], name="stock", reset=False
-                )
-                | args
-            )
+            payload = {
+                "version": version,
+                "action": "tv",
+                "ids": [2, 3],
+                "name": "stock",
+                "reset": False,
+            } | args
             r = owner.post(api, json=payload, timeout=10)
             assert r.status_code == status, r.text
             if status == 200:
