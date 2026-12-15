@@ -5,6 +5,8 @@ use std::{collections::HashMap, sync::OnceLock};
 
 #[derive(Default)]
 pub(super) struct Lookup {
+    pub(super) branches:
+        std::sync::Mutex<HashMap<String, std::sync::Arc<super::management::BranchIndex>>>,
     positions: OnceLock<HashMap<u32, usize>>,
     pub routes: Option<HashMap<String, u32>>,
     stable: bool,

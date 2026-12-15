@@ -78,8 +78,43 @@ struct Branch {
     offset: usize,
     version: Option<u64>,
     q: String,
+    limit: Option<usize>,
 }
 
+#[derive(Default)]
+pub(super) struct BranchIndex {
+    visible: Vec<usize>,
+    children: std::collections::HashMap<u32, Vec<usize>>,
+}
+impl Site {
+    fn branch_index(&self, role: &str) -> std::sync::Arc<BranchIndex> {
+        let cache = &self.lookup.branches;
+        if let Some(index) = cache.lock().unwrap().get(role) {
+            return index.clone();
+        }
+        let mut index = BranchIndex::default();
+        for (i, p) in self.pages.iter().enumerate() {
+            if !p.deleted && self.readable(role, p) {
+                index.visible.push(i)
+            }
+        }
+        let allowed: std::collections::HashSet<_> =
+            index.visible.iter().map(|&i| self.pages[i].id).collect();
+        for &i in &index.visible {
+            let parent = self.pages[i].parent;
+            let root = if allowed.contains(&parent) { parent } else { 0 };
+            index.children.entry(root).or_default().push(i);
+        }
+        let mut cache = cache.lock().unwrap();
+        if cache.len() >= 8 {
+            cache.clear()
+        }
+        cache
+            .entry(role.to_owned())
+            .or_insert_with(|| std::sync::Arc::new(index))
+            .clone()
+    }
+}
 async fn tree(s: Session, Query(filter): Query<Branch>) -> Response {
     let Some(u) = user(&s).await else {
         return StatusCode::UNAUTHORIZED.into_response();
@@ -92,41 +127,47 @@ async fn tree(s: Session, Query(filter): Query<Branch>) -> Response {
         return StatusCode::BAD_REQUEST.into_response();
     }
     let q = filter.q.trim().to_lowercase();
-    let allowed: std::collections::HashSet<_> = site
-        .pages
-        .iter()
-        .filter(|p| !p.deleted && site.readable(&u.role, p))
-        .map(|p| p.id)
-        .collect();
-    let parents: std::collections::HashSet<_> = site
-        .pages
-        .iter()
-        .filter(|p| allowed.contains(&p.id))
-        .map(|p| p.parent)
-        .collect();
-    let mut pages = site
-        .pages
-        .iter()
-        .filter(|p| {
-            allowed.contains(&p.id)
-                && if q.is_empty() {
-                    if filter.parent == 0 {
-                        !allowed.contains(&p.parent)
-                    } else {
-                        filter.parent == p.parent && allowed.contains(&p.parent)
-                    }
-                } else {
-                    p.title.to_lowercase().contains(&q) || q == format!("#{}", p.id)
-                }
-        })
-        .skip(filter.offset);
-    let entries: Vec<_> = pages
-        .by_ref()
-        .take(50)
-        .map(|p| json!({"id":p.id,"title":p.title,"children":parents.contains(&p.id)}))
-        .collect();
-    let next = pages.next().map(|_| filter.offset + 50);
-    reply(json!({"version":site.version,"pages":entries,"next":next}))
+    let limit = filter.limit.unwrap_or(50);
+    if !(1..=100).contains(&limit) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let index = site.branch_index(&u.role);
+    let slice = if q.is_empty() {
+        index
+            .children
+            .get(&filter.parent)
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+    } else {
+        &index.visible
+    };
+    let mut entries = Vec::new();
+    let mut total = if q.is_empty() {
+        filter.offset.min(slice.len())
+    } else {
+        0
+    };
+    for &pos in &slice[total..] {
+        let p = &site.pages[pos];
+        if !q.is_empty() && !p.title.to_lowercase().contains(&q) && q != format!("#{}", p.id) {
+            continue;
+        }
+        if total >= filter.offset && entries.len() < limit {
+            entries.push(
+                json!({"id":p.id,"title":p.title,"children":index.children.contains_key(&p.id)}),
+            );
+        }
+        total += 1;
+        if q.is_empty() && entries.len() == limit {
+            break;
+        }
+    }
+    if q.is_empty() {
+        total = slice.len()
+    }
+    let end = filter.offset.saturating_add(limit);
+    let next = (end < total).then_some(end);
+    reply(json!({"version":site.version,"pages":entries,"next":next,"total":total}))
 }
 
 async fn detail(s: Session, Path(id): Path<u32>) -> Response {
@@ -134,11 +175,7 @@ async fn detail(s: Session, Path(id): Path<u32>) -> Response {
         return StatusCode::UNAUTHORIZED.into_response();
     };
     let site = site();
-    match site
-        .pages
-        .iter()
-        .find(|p| p.id == id && site.readable(&u.role, p))
-    {
+    match site.by_id(id).filter(|p| site.readable(&u.role, p)) {
         Some(page) => reply(
             json!({"version":site.version,"page":page,"editable":u.editor()&&site.can_draft(&u.role,id)}),
         ),

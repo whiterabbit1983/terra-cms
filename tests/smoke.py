@@ -1071,6 +1071,11 @@ def management(root):
     assert root.post(elements,json=change|dict(version=change["version"]+1,source=item["source"])).ok
     first = client.get(url, params={"limit":1}).json()
     assert first["next"]==1 and "content" not in first["pages"][0]
+    tree=base+"/tree"
+    branch=client.get(tree,params=dict(parent=1,limit=1)).json()
+    assert branch["next"]==1 and branch["total"]>=2
+    assert client.get(tree,params=dict(parent=1,limit=1,offset=1)).json()["pages"][0]!=branch["pages"][0]
+    assert client.get(tree,params=dict(limit=101)).status_code==400
     assert client.get(url,params={"limit":101}).status_code==400
     detail = client.get(url+"/1").json()
     assert detail["editable"] and "pages" not in detail
