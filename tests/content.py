@@ -84,4 +84,7 @@ with tempfile.TemporaryDirectory() as work:
         for image in ids:
             action("crop", id=image, x=50, y=50)
         assert all(m["x"] == 50 and m["alt"] == 'Точка "1"' for m in action("media"))
+        routes = action("link_audit")
+        assert [2, "/about", True] in routes["routes"]
+        assert routes["version"] == version
     print("Content tools OK")

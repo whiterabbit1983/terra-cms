@@ -712,6 +712,15 @@ impl Site {
         }
     }
 
+    pub(crate) fn link_audit(&self) -> serde_json::Value {
+        let public = self.public_view(None);
+        let routes: Vec<_> = public
+            .pages
+            .iter()
+            .map(|p| (p.id, public.path(p, true), public.visible_url(p).is_some()))
+            .collect();
+        json!({"version":self.version,"routes":routes})
+    }
     fn visible_url(&self, p: &Page) -> Option<String> {
         if matches!(p.resource, Resource::Symlink(_) | Resource::Weblink(_)) {
             self.target(p, false).ok()?;

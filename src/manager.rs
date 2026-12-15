@@ -46,6 +46,7 @@ enum Action {
         version: i64,
     },
     Media,
+    LinkAudit,
     Describe {
         ids: Vec<i64>,
         alt: String,
@@ -103,6 +104,7 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
         return StatusCode::FORBIDDEN.into_response();
     }
     let result: sqlx::Result<Value> = match op {
+        Action::LinkAudit => Ok(site().link_audit()),
         Action::Dashboard => crate::dashboard::summary().await,
         Action::Suggestions { title, content } => {
             match crate::packages::suggestions(&title, &content) {

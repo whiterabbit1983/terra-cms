@@ -49,4 +49,32 @@ assert.deepEqual(
   ["settings:hello", "pages:2", "packages:Stamp", "snippets:Hello"],
 );
 console.log("Impact paths OK");
+const links = {
+  version: 2,
+  pages: [
+    {
+      id: 2,
+      content:
+        '[ok](/about?x) [redirect](/old) [missing](/bad) <a href="/private">x</a>',
+    },
+    { id: 4, content: "[cross](/about)" },
+  ],
+  templates: { Base: "[[~3]] [[~2]]" },
+  chunks: {},
+  redirects: { "/old": { target: 2 } },
+};
+const routes = {
+  version: 2,
+  routes: [
+    [1, "/", true],
+    [2, "/about", true],
+    [3, "/private", false],
+    [4, "//example.org/", true],
+  ],
+};
+assert.deepEqual(
+  Array.from(ctx.brokenLinks(links, routes), (p) => p[1]),
+  ["/bad", "/private", "//example.org/about", "#3"],
+);
+console.log("Internal links OK");
 console.log("CSV review OK");

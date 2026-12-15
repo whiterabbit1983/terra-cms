@@ -224,6 +224,63 @@ function impactPanel() {
   };
   search.oninput();
 }
+function brokenLinks(snapshot, report) {
+  if (report.version !== snapshot.version)
+    throw Error("Версия сайта изменилась");
+  const paths = new Set(),
+    prefixes = new Map(),
+    notes = [],
+    active = new Set();
+  for (const [id, path, visible] of report.routes) {
+    prefixes.set(id, path?.match(/^\/\/[^/]+/)?.[0] || "");
+    if (visible) {
+      paths.add(path);
+      active.add(id);
+    }
+  }
+  function check(key, source, prefix, markup) {
+    if (markup)
+      for (const m of source.matchAll(/\[\[!?~(\d+)\b/g))
+        if (!active.has(+m[1])) notes.push([key, "#" + m[1]]);
+    for (const m of source.matchAll(
+      /\bhref\s*=\s*["'](\/(?!\/)[^"'\s]*)["']|\]\((\/(?!\/)[^\s)]*)/gi,
+    )) {
+      const path = (m[1] || m[2]).split(/[?#]/)[0];
+      if (
+        path.includes("[[") ||
+        /^\/(?:admin|account|media|files)(?:\/|$)|^\/(?:sitemap\.xml|robots\.txt)$/.test(
+          path,
+        )
+      )
+        continue;
+      if (paths.has(prefix + path)) continue;
+      const target = snapshot.redirects?.[path]?.target;
+      if (active.has(target) && prefixes.get(target) === prefix) continue;
+      notes.push([key, prefix + path]);
+    }
+  }
+  for (const p of snapshot.pages)
+    if (!p.deleted)
+      check("pages:" + p.id, p.content || "", prefixes.get(p.id) || "", false);
+  for (const type of ["templates", "chunks"])
+    for (const [name, source] of Object.entries(snapshot[type]))
+      check(type + ":" + name, source, prefixes.get(1) || "", true);
+  return notes;
+}
+async function linksPanel() {
+  if (dirty) throw Error("Сохраните изменения перед проверкой");
+  const notes = brokenLinks(site, await action("link_audit"));
+  row(
+    "Недоступные для гостя цели: " +
+      notes.length +
+      " · первые 250. Проверьте права, даты и домены. Общие элементы проверяются для главного сайта.",
+  );
+  for (const [source, path] of notes.slice(0, 250)) {
+    const r = row(source + " → " + path);
+    if (source.startsWith("pages:"))
+      button(r, "Открыть", () => openPage(+source.slice(6)));
+  }
+}
 function csvPanel() {
   if (dirty) {
     row("Сохраните изменения перед обменом.");
