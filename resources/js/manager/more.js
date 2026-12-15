@@ -237,8 +237,8 @@ function accessTools(reload) {
 }
 
 async function packageTools(reload) {
-  button(list,"Темы сайта",()=>themePanel(reload)).id="websiteThemes";
-  button(list,"Обмен компонентами",()=>componentPanel(reload));
+  button(list, "Темы сайта", () => themePanel(reload)).id = "websiteThemes";
+  button(list, "Обмен компонентами", () => componentPanel(reload));
   const request = async (action, args = {}) =>
     JSON.parse(await api("packages", { action, ...args }));
   row(
@@ -296,7 +296,7 @@ async function packageTools(reload) {
         await request("upgrade", { digests, approval });
         await reload();
       });
-    const grid=cardGrid("extensions");
+    const grid = cardGrid("extensions");
     for (const pkg of entries) {
       const r = row(
         pkg.name +
@@ -402,40 +402,54 @@ async function packageTools(reload) {
       await reload();
     });
     if (pkg.bundle)
-      for(const update of pkg.previous?[false,true]:[false])
-      button(r, update?"Обновить элементы":"Установить элементы", async () => {
-        if (dirty) throw Error("Сохраните изменения сайта");
-        const data = { name: pkg.name, version: site.version,update };
-        const review = JSON.parse(await api("packages/provision", data));
-        list.replaceChildren();
-        const options = row(
-          "Проверьте код. Элементы сохранятся независимо от пакета.",
+      for (const update of pkg.previous ? [false, true] : [false])
+        button(
+          r,
+          update ? "Обновить элементы" : "Установить элементы",
+          async () => {
+            if (dirty) throw Error("Сохраните изменения сайта");
+            const data = { name: pkg.name, version: site.version, update };
+            const review = JSON.parse(await api("packages/provision", data));
+            list.replaceChildren();
+            const options = row(
+              "Проверьте код. Элементы сохранятся независимо от пакета.",
+            );
+            const pre = document.createElement("pre");
+            pre.style.whiteSpace = "pre-wrap";
+            const summary = document.createElement("ol");
+            for (const label of review.items) {
+              const li = document.createElement("li");
+              li.textContent = label;
+              summary.append(li);
+            }
+            const details = document.createElement("details"),
+              caption = document.createElement("summary");
+            caption.textContent = "Исходный код и значения";
+            pre.textContent = JSON.stringify(
+              update
+                ? { before: review.previous, after: review.bundle }
+                : review.bundle,
+              null,
+              2,
+            );
+            details.append(caption, pre);
+            list.append(summary, details);
+            if (review.conflicts.length) {
+              row("Конфликты: " + review.conflicts.join(", "));
+              button(options, "Назад", reload);
+              return;
+            }
+            button(options, "Подтвердить установку", async () => {
+              if (dirty) throw Error("Сохраните изменения сайта");
+              await api("packages/provision", {
+                ...data,
+                approval: review.approval,
+              });
+              location.reload();
+            });
+            button(options, "Отмена", reload);
+          },
         );
-        const pre = document.createElement("pre");
-        pre.style.whiteSpace = "pre-wrap";
-        const summary=document.createElement("ol");
-        for(const label of review.items){
-          const li=document.createElement("li");li.textContent=label;summary.append(li);
-        }
-        const details=document.createElement("details"),caption=document.createElement("summary");
-        caption.textContent="Исходный код и значения";
-        pre.textContent = JSON.stringify(update?{before:review.previous,after:review.bundle}:review.bundle, null, 2);
-        details.append(caption,pre);list.append(summary,details);
-        if(review.conflicts.length){
-          row("Конфликты: "+review.conflicts.join(", "));
-          button(options,"Назад",reload);
-          return;
-        }
-        button(options, "Подтвердить установку", async () => {
-          if (dirty) throw Error("Сохраните изменения сайта");
-          await api("packages/provision", {
-            ...data,
-            approval: review.approval,
-          });
-          location.reload();
-        });
-        button(options, "Отмена", reload);
-      });
     if (pkg.previous && pkg.enabled) {
       const cb = document.createElement("input");
       cb.type = "checkbox";
@@ -456,9 +470,18 @@ async function packageTools(reload) {
         await reload();
       });
     button(r, "Удалить", async () => {
-      const dependents=installed.filter(p=>Object.hasOwn(p.requires,pkg.name));
-      if(dependents.length)throw Error("Зависимые пакеты: "+dependents.map(p=>p.name).join(", "));
-      if (confirm("Удалить пакет, его данные и предыдущую версию? Элементы сайта и страницы останутся.")) {
+      const dependents = installed.filter((p) =>
+        Object.hasOwn(p.requires, pkg.name),
+      );
+      if (dependents.length)
+        throw Error(
+          "Зависимые пакеты: " + dependents.map((p) => p.name).join(", "),
+        );
+      if (
+        confirm(
+          "Удалить пакет, его данные и предыдущую версию? Элементы сайта и страницы останутся.",
+        )
+      ) {
         await request("remove", { name: pkg.name });
         await reload();
       }

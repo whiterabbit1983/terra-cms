@@ -58,4 +58,45 @@ Each resources/themes JSON file contains one responsive template, style chunk, e
 
 Extensions → Website themes provides local theme cards and reviewed installation. Cards are style samples; use the actual page preview after installation. The separate extension grid retains repository labels, dependency plans and digest confirmation. Neither search filter grants any new access.
 
-<!-- next -->
+## 195 · Rehearse installation, updates, removal and switching
+
+### Try it in the manager
+
+1. In a clean full editor open **Расширения → Темы сайта**. Filter the cards by name. Review the definitions before installing a theme.
+2. Enter the ID of an ordinary saved HTML document and click **Предпросмотр**. For the standard demo, use 1.
+3. Enter the IDs to change, for example `1,2`. Choose **План переключения**. Verify the list in the plan itself, including publication states, before confirming. Reopen the plan after changing the selection.
+4. To apply another look repeat with another theme. To return to a non-theme template use the normal page editor. The theme registry does not record previous assignments.
+5. For your own design use **Обмен компонентами**. Pick components to export. To register a theme include a `themes` map as in the examples below. Never import untrusted markup.
+
+[Folio](../resources/themes/Folio.json) · [Orbit](../resources/themes/Orbit.json) · [Grove](../resources/themes/Grove.json)
+
+### Standalone file example
+
+```json
+{
+  "format": 2,
+  "description": "Small course site",
+  "templates": {"Course": "<!doctype html><title>[[*title]]</title><h1>[[*title]]</h1>[[*content]]<p>[[*fee]]</p>"},
+  "themes": {"Course": "Course"},
+  "variables": {"fee": {"template": "Course", "kind": "number", "fallback": "", "options": []}},
+  "models": {"Lesson": {"label": "Lesson", "template": "Course", "required": ["fee"]}},
+  "examples": [{"title":"Pottery","slug":"pottery","template":"Course","model":"Lesson","fields":{"fee":"20"}}]
+}
+```
+
+As a guest manifest, put these definitions under `bundle` before signing. As a standalone component file, import the JSON object directly. Application of definitions can affect live pages through shared values; unpublished examples are not a staging area for configuration.
+
+### Repeatable checks
+
+Build the example guest and debug binary, then run in an isolated environment:
+
+```sh
+./extensions/build.sh
+cargo build --locked
+python3 tests/components.py
+python3 tests/browser.py --themes
+```
+
+The HTTP test exercises package validation, dependency failures, a successful component update, protection for a locally changed chunk, removal with retained definitions, invalid approvals, editor denials, draft visibility, exports, multiple theme switches and restart. For PostgreSQL use only a disposable empty database via `TERRA_TEST_DATABASE_URL`. The [Firefox harness](review-180.md) filters cards, installs two themes, checks sandboxed source, verifies that preview has not switched the public page and then confirms activation.
+
+These are Terra checks on temporary installations. They do not compare a live MODX marketplace or test arbitrary third-party themes.

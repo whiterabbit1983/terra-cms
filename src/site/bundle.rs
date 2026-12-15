@@ -86,11 +86,15 @@ impl Bundle {
             }
             let (kind, id) = key.split_once(':')?;
             macro_rules! copy {
- ($($field:ident),*)=>{match kind{
- $(stringify!($field)=>{output.$field.insert(id.to_owned(),site.$field.get(id)?.clone());},)*
- _=>return None,
- }};
- }
+                ($($field:ident),*) => {
+                    match kind {
+                        $(stringify!($field) => {
+                            output.$field.insert(id.to_owned(), site.$field.get(id)?.clone());
+                        },)*
+                        _ => return None,
+                    }
+                };
+            }
             copy!(
                 themes,
                 templates,
@@ -106,10 +110,12 @@ impl Bundle {
     pub(crate) fn inventory(&self, update: bool) -> Vec<String> {
         let mut rows = Vec::new();
         macro_rules! list {
- ($($field:ident),*)=>{$(
- for key in self.$field.keys(){rows.push(format!("{}:{key}", stringify!($field)));}
- )*};
- }
+            ($($field:ident),*) => {$(
+                for key in self.$field.keys() {
+                    rows.push(format!("{}:{key}", stringify!($field)));
+                }
+            )*};
+        }
         list!(
             themes,
             templates,

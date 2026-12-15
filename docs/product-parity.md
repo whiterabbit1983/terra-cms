@@ -6,6 +6,10 @@ The reference is the workflow in MODX Revolution, not its storage layout. A feat
 
 See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, evidence and gaps. See also the [live MODX 3.2.4-pl comparison](modx-live.md) for a limited two-installation migration and public HTTP test.
 
+## Components and website themes
+
+See the [installation and switching checks](components.md). Signed guest packages and separate trusted component files support different workflows. This is not a MODX transport package reader or a marketplace, and uninstalling a guest does not erase provisioned content.
+
 ## Resource scenarios
 
 | User goal | Acceptance check | Current boundary |

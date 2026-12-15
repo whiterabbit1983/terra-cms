@@ -11,6 +11,8 @@ Upload `target/packages/stamp.json` in **Расширения**, enable Stamp an
 
 ## Optional element bundle
 
+See [component format 2](components.md) for variables, models, typed settings, example pages, theme registration and reviewed updates. Removal checks all installed dependents, including disabled ones, and named model or field bindings.
+
 Include `"bundle":{"templates":{"Offer":"[[$Card]]"},"chunks":{"Card":"[[++label]]"},"settings":{"label":"Example"}}` in the package manifest before signing. Limit: 64 entries and 256,000 serialized bytes. POST `/admin/packages/provision` with `name` and site `version` to review. Repeat with the returned `approval` to commit. A changed package digest, changed revision or existing key requires a new review. This operation never enables the package.
 
 ## Administrative form

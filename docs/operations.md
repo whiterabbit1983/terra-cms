@@ -2,6 +2,10 @@
 
 [English](../README.md) · [Русский](../README.ru.md)
 
+## Deployment of components
+
+Read [components and themes](components.md) before importing. Keep a backup before updating templates used by public pages. Package rollback does not revert site revisions, and restoring a site revision does not roll back guest binaries. Deploy the same application version on all nodes before installing format 2 packages.
+
 ## Manager workspace
 
 See [workspace checks and source layout](review-180.md). Use one compatible binary across the deployment and apply the additive manager-preferences schema step before starting replicas.

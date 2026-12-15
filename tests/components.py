@@ -1,9 +1,10 @@
 """Verify components between independent disposable installations."""
 
+import json
+import os
 import shutil
 import subprocess
 import tempfile
-import json
 from pathlib import Path
 
 import requests
@@ -48,7 +49,10 @@ def snapshot():
 with tempfile.TemporaryDirectory() as work:
     folder = Path(work) / "site"
     password = setup(folder)
-    with serve(folder) as base:
+    extra = {}
+    if url := os.environ.get("TERRA_TEST_DATABASE_URL"):
+        extra["TERRA_DATABASE_URL"] = url
+    with serve(folder, extra=extra) as base:
         owner = login(password)
         pkg = json.loads((ROOT / "target/packages/stamp.json").read_text())
         bundle = {
@@ -208,4 +212,27 @@ with tempfile.TemporaryDirectory() as work:
             )
         gallery = post(exchange, components("gallery"))
         assert [next(iter(g["themes"])) for g in gallery] == ["Folio", "Orbit", "Grove"]
+        editor = login(
+            post("action", {"action": "create", "name": "writer", "role": "editor"})[
+                "key"
+            ]
+        )
+        for request in [
+            components("gallery"),
+            components("export", keys=["themes:Paper"]),
+            components("preview", name="Paper", id=2),
+            components("activate", name="Folio", ids=[1]),
+            components("import", bundle=theme),
+        ]:
+            post(exchange, request, 403, editor)
+        for name in ("Orbit", "Grove"):
+            move = components("activate", name=name, ids=[1])
+            post(exchange, {**move, "approval": post(exchange, move)["approval"]})
+    with serve(folder, extra=extra) as base:
+        owner = login(password)
+        assert 'data-theme="Grove"' in requests.get(base + "/", timeout=10).text
+        assert "<main>Paper " in requests.get(base + "/about", timeout=10).text
+        assert snapshot()["chunks"]["LabelKit"] == "Local"
+        assert not snapshot()["pages"][-1]["published"]
+        print("Theme restart and access checks OK")
 print("Components OK")

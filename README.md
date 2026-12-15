@@ -4,6 +4,12 @@
 
 Terra is a content management system for sites organized as a tree of pages. Reuse a layout across a section, give editors access to specific branches, and preview changes before publishing. Russian is the default manager language. Use **EN / RU** to save your choice, or try English navigation and core editing controls at `/admin?workspace&lang=en`. Some advanced dialogs and errors remain in Russian.
 
+## Themes and components
+
+Open **Extensions** in the full manager to browse three website themes. Install Folio, Orbit or Grove, preview it on a saved document and review the list of pages to switch. Installing a theme does not change existing pages. Confirming a switch changes published pages immediately.
+
+Use component exchange to share selected templates, chunks, fields, models and preferences. Review any imported code first. [Component guide and examples](docs/components.md)
+
 ## Personal workspace
 
 - Choose a light or dark theme, place navigation on either side or hide it. On narrow screens the editor opens first.
