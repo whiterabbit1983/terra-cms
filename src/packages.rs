@@ -220,10 +220,28 @@ pub enum Command {
     Remove { name: String },
 }
 
-async fn update(cmd: Command) -> Result<serde_json::Value> {
+async fn update(cmd: Command, actor: &str) -> Result<serde_json::Value> {
     let _guard = UPDATE.lock().await;
     let pool = &db().0;
-    match cmd {
+    let (action, target) = match &cmd {
+        Command::List => ("", "".into()),
+        Command::Install { package } => (
+            "package.install",
+            format!("{} {}", package.name, package.version),
+        ),
+        Command::Enable { name, enabled } => (
+            if *enabled {
+                "package.enable"
+            } else {
+                "package.disable"
+            },
+            name.clone(),
+        ),
+        Command::Remove { name } => ("package.remove", name.clone()),
+    };
+    let mut tx = pool.begin().await.map_err(|_| "Storage error")?;
+    let pool = &mut *tx;
+    let result=match cmd {
         Command::List=>{
             let rows=sqlx::query_as::<_,(String,i64)>("SELECT manifest,enabled FROM packages ORDER BY name").fetch_all(pool).await.map_err(|_|"Storage error")?;
             let mut list=Vec::new();
@@ -237,22 +255,29 @@ async fn update(cmd: Command) -> Result<serde_json::Value> {
             let raw=serde_json::to_string(&package).unwrap();
             let guest=Guest::compile(package)?;
             let name=&guest.manifest.name;
-            let count:i64=sqlx::query_scalar("SELECT COUNT(*) FROM packages WHERE name<>$1").bind(name).fetch_one(pool).await.map_err(|_|"Storage error")?;
+            let count:i64=sqlx::query_scalar("SELECT COUNT(*) FROM packages WHERE name<>$1").bind(name).fetch_one(&mut *pool).await.map_err(|_|"Storage error")?;
             if count>=16{return Err("Maximum 16 packages")}
             sqlx::query("INSERT INTO packages(name,manifest,enabled) VALUES($1,$2,0) ON CONFLICT(name) DO UPDATE SET manifest=excluded.manifest,enabled=0").bind(name).bind(raw).execute(pool).await
         }
         Command::Enable{name,enabled}=>sqlx::query("UPDATE packages SET enabled=$1 WHERE name=$2").bind(i64::from(enabled)).bind(name).execute(pool).await,
         Command::Remove{name}=>sqlx::query("DELETE FROM packages WHERE name=$1").bind(name).execute(pool).await,
     }.map_err(|_|"Storage error")?;
+    if result.rows_affected() == 0 {
+        return Err("Package not found");
+    }
+    crate::audit::record(&mut tx, actor, action, &target, 0)
+        .await
+        .map_err(|_| "Audit error")?;
+    tx.commit().await.map_err(|_| "Storage error")?;
     load().await?;
     Ok(json!(true))
 }
 
 pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
-    if !user(&s).await.is_some_and(|u| u.admin()) {
+    let Some(u) = user(&s).await.filter(|v| v.admin()) else {
         return StatusCode::FORBIDDEN.into_response();
-    }
-    match update(cmd).await {
+    };
+    match update(cmd, &u.name).await {
         Ok(v) => Json(v).into_response(),
         Err(e) => (StatusCode::UNPROCESSABLE_ENTITY, e).into_response(),
     }

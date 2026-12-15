@@ -144,6 +144,9 @@ impl Store {
         let mut tx = self.0.begin().await?;
         let now = Self::timestamp(&mut tx).await?;
         Self::write(&mut tx, Some(before), site, author, &now).await?;
+        for (action, target) in before.audit_changes(site) {
+            crate::audit::record(&mut tx, author, action, &target, site.version).await?;
+        }
         tx.commit().await
     }
 

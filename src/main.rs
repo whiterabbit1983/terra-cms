@@ -1,3 +1,4 @@
+mod audit;
 mod files;
 mod manager;
 mod packages;
@@ -79,6 +80,7 @@ async fn user(s: &Session) -> Option<User> {
 async fn admin(s: Session) -> Response {
     let source = if let Some(u) = user(&s).await {
         include_str!("../admin.html")
+            .replace("__AUDIT__", include_str!("../audit.js"))
             .replace("__REVISIONS__", include_str!("../revisions.js"))
             .replace("__TEAM__", include_str!("../team.js"))
             .replace("__WORKSPACE__", include_str!("../workspace.js"))
@@ -102,9 +104,15 @@ struct Login {
 
 async fn login(s: Session, Json(input): Json<Login>) -> laravel::Result<StatusCode> {
     let hash = digest(&input.password);
-    if identify(&hash).await.is_none() {
+    let Some(u) = identify(&hash).await else {
         tokio::time::sleep(std::time::Duration::from_millis(650)).await;
         return Ok(StatusCode::UNAUTHORIZED);
+    };
+    if audit::event(&u.name, "manager.login", "admin")
+        .await
+        .is_err()
+    {
+        return Ok(StatusCode::SERVICE_UNAVAILABLE);
     }
     s.regenerate()?;
     s.put("token", hash);
@@ -112,6 +120,13 @@ async fn login(s: Session, Json(input): Json<Login>) -> laravel::Result<StatusCo
 }
 
 async fn logout(s: Session) -> laravel::Result<StatusCode> {
+    if let Some(u) = user(&s).await
+        && audit::event(&u.name, "manager.logout", "admin")
+            .await
+            .is_err()
+    {
+        eprintln!("Failed to record manager logout");
+    }
     s.forget("token");
     s.regenerate()?;
     Ok(StatusCode::NO_CONTENT)
@@ -340,6 +355,7 @@ fn web(r: &mut Router) {
     r.get("/admin", admin);
     r.post("/admin/login", login);
     r.post("/admin/logout", logout);
+    r.post("/admin/audit", audit::search);
     r.get("/admin/site", data);
     use laravel::http::middleware::LimitBody;
     r.post("/admin/site", save)

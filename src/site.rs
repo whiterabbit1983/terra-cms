@@ -1,3 +1,4 @@
+mod audit;
 pub mod customize;
 pub mod resources;
 use crate::render;

@@ -297,7 +297,8 @@ def run(root):
     assert requests.get(url).status_code == 401
     site = root.get(url).json()
     viewer = login(action(root, "create", name="reader", role="viewer")["key"])
-    editor = login(action(root, "create", name="writer", role="editor")["key"])
+    writer_key = action(root, "create", name="writer", role="editor")["key"]
+    editor = login(writer_key)
     team_access(root, editor)
     resource_writes(root, editor, viewer)
     site = root.get(url).json()
@@ -325,6 +326,33 @@ def run(root):
     action(root, "delete", id=image_id)
     assert requests.get(media_url).status_code == 404
     extras(root, editor)
+    audit = BASE + "/admin/audit"
+    assert editor.post(audit, json={}).status_code == 403
+    assert viewer.post(audit, json={}).status_code == 403
+    assert requests.post(audit, json={}).status_code != 200
+
+    def journal(**filters):
+        res = root.post(audit, json=filters, timeout=5)
+        assert res.ok, (res.status_code, res.text[:100])
+        return res.json()
+
+    latest = journal()
+    assert latest["more"] and len(latest["events"]) == 50
+    last_id = latest["events"][-1]["id"]
+    assert journal(before=last_id)["events"][0]["id"] < last_id
+    assert not journal(until=1)["events"]
+    assert not journal(text=writer_key)["events"]
+    assert not journal(text="Editorial A")["events"]
+    uploads = journal(actor="writer", category="media", text="DOT.PNG")["events"]
+    assert len(uploads) == 1 and uploads[0]["action"] == "media.upload"
+    assert any(e["action"] == "access.policy" for e in journal(category="access")["events"])
+    assert any(e["action"] == "resource.update" and e["version"] for e in
+               journal(category="resource", actor="writer")["events"])
+    assert any(e["action"] == "file.move" and e["outcome"] == "done" for e in
+               journal(category="file")["events"])
+    assert any(e["action"] == "visitor.revoke" for e in journal(category="visitor")["events"])
+    if os.getenv("TERRA_TEST_WASM"):
+        assert any(e["action"] == "package.install" for e in journal(category="package")["events"])
     action(root, "revoke", name="writer")
     assert editor.get(url).status_code == 401
 

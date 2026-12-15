@@ -73,6 +73,7 @@ Group changes and revocations apply on the next request. This protects pages, no
 - **Files.** Insert images from the media library. Use **Файлы** (Files) to organize public folders or browse a read-only external source. Deleting a file takes effect immediately.
 - **Extensions.** Install a reviewed package under **Расширения** (Extensions), then enable it. Packages can provide tags, process a page or reject a change. Updates require re-enabling.
 - **Import and export.** Download a site snapshot or load one into the editor. Existing MODX content can be [converted for import](docs/migration.md). Review the result before saving.
+- **Audit journal.** Administrators can open **Журнал** and search by resource ID (for example `#42`), file path or other object name. Filter by actor, section and local dates. Page events include the site revision. Restoring content does not rewind the journal.
 - **Caching.** Public pages are cached until the next site revision, package change or scheduled publication boundary. Administrators can clear the cache manually.
 
 ## Scope

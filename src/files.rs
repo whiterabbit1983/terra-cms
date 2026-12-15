@@ -139,13 +139,38 @@ fn execute(cmd: Command) -> io::Result<Value> {
 }
 
 pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
-    if !user(&s).await.is_some_and(|u| u.admin()) {
+    let Some(u) = user(&s).await.filter(|v| v.admin()) else {
         return StatusCode::FORBIDDEN.into_response();
-    }
+    };
     if cmd.action == "upload" && crate::packages::validate("upload", cmd.path.clone()).is_err() {
         return StatusCode::UNPROCESSABLE_ENTITY.into_response();
     }
-    match tokio::task::spawn_blocking(move || execute(cmd)).await {
+    let pending = match cmd.action.as_str() {
+        "list" => None,
+        "mkdir" | "delete" | "move" | "upload" if cmd.source == "local" && valid(&cmd.path) => {
+            let mut target = cmd.path.clone();
+            if cmd.action == "move" && valid(&cmd.dest) {
+                target.push_str(" → ");
+                target.push_str(&cmd.dest)
+            }
+            let Ok(id) =
+                crate::audit::start_file(&u.name, &format!("file.{}", cmd.action), &target).await
+            else {
+                return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            };
+            Some(id)
+        }
+        _ => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    let result = tokio::task::spawn_blocking(move || execute(cmd)).await;
+    if let Some(id) = pending
+        && crate::audit::finish_file(id, matches!(result, Ok(Ok(_))))
+            .await
+            .is_err()
+    {
+        eprintln!("Failed to finalize file audit event {id}");
+    }
+    match result {
         Ok(Ok(value)) => Json(value).into_response(),
         _ => (
             StatusCode::BAD_REQUEST,

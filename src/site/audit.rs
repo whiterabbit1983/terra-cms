@@ -1,0 +1,123 @@
+use super::Site;
+use std::collections::{BTreeMap, HashMap};
+
+type Events = Vec<(&'static str, String)>;
+
+fn changed<V: PartialEq>(
+    events: &mut Events,
+    kind: &'static str,
+    a: &BTreeMap<String, V>,
+    b: &BTreeMap<String, V>,
+) {
+    for key in a.keys().chain(b.keys().filter(|k| !a.contains_key(*k))) {
+        if a.get(key) != b.get(key) {
+            let op = if !a.contains_key(key) {
+                "+"
+            } else if !b.contains_key(key) {
+                "-"
+            } else {
+                "~"
+            };
+            events.push((kind, format!("{op} {key}")));
+        }
+    }
+}
+
+impl Site {
+    pub fn audit_changes(&self, next: &Site) -> Events {
+        let mut events = Events::new();
+        let mut previous: HashMap<_, _> = self.pages.iter().map(|p| (p.id, p)).collect();
+        for p in &next.pages {
+            let target = format!("#{}", p.id);
+            let Some(old) = previous.remove(&p.id) else {
+                events.push(("resource.create", target));
+                continue;
+            };
+            if p == old {
+                continue;
+            }
+            let mut add = |event| events.push((event, target.clone()));
+            if old.audience != p.audience {
+                add("access.audience")
+            }
+            if old.deleted != p.deleted {
+                add(if p.deleted {
+                    "resource.trash"
+                } else {
+                    "resource.restore"
+                })
+            }
+            if old.published != p.published {
+                add(if p.published {
+                    "resource.publish"
+                } else {
+                    "resource.unpublish"
+                })
+            }
+            if old.parent != p.parent || old.slug != p.slug || old.domain != p.domain {
+                add("resource.move")
+            }
+            if old.content != p.content
+                || old.title != p.title
+                || old.template != p.template
+                || old.fields != p.fields
+                || old.menu != p.menu
+                || old.lang != p.lang
+                || old.resource != p.resource
+                || old.start != p.start
+                || old.end != p.end
+            {
+                add("resource.update")
+            }
+        }
+        for id in previous.keys() {
+            events.push(("resource.purge", format!("#{id}")))
+        }
+        if self.pages.len() == next.pages.len()
+            && previous.is_empty()
+            && self
+                .pages
+                .iter()
+                .map(|p| p.id)
+                .ne(next.pages.iter().map(|p| p.id))
+        {
+            events.push(("resource.reorder", "tree".into()))
+        }
+        changed(&mut events, "access.policy", &self.policies, &next.policies);
+        changed(&mut events, "access.group", &self.groups, &next.groups);
+        changed(&mut events, "access.form", &self.forms, &next.forms);
+        changed(
+            &mut events,
+            "element.template",
+            &self.templates,
+            &next.templates,
+        );
+        changed(&mut events, "element.chunk", &self.chunks, &next.chunks);
+        changed(&mut events, "element.plugin", &self.plugins, &next.plugins);
+        changed(
+            &mut events,
+            "element.snippet",
+            &self.snippets,
+            &next.snippets,
+        );
+        changed(
+            &mut events,
+            "element.setting",
+            &self.settings,
+            &next.settings,
+        );
+        changed(
+            &mut events,
+            "element.variable",
+            &self.variables,
+            &next.variables,
+        );
+        changed(
+            &mut events,
+            "element.category",
+            &self.categories,
+            &next.categories,
+        );
+        events
+    }
+}

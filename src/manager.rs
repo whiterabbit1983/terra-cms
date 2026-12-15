@@ -66,17 +66,17 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
             {
                 return (StatusCode::BAD_REQUEST, "Проверьте имя и группу").into_response();
             }
-            db().create_user(&name, &role)
+            db().create_user(&u.name, &name, &role)
                 .await
                 .map(|key| json!({"key":key}))
         }
-        Action::Revoke { name } => db().revoke(&name).await.map(|n| json!(n)),
+        Action::Revoke { name } => db().revoke(&u.name, &name).await.map(|n| json!(n)),
         Action::History => db().history().await.map(|list| json!(list)),
         Action::Revision { version } => db().revision(version).await.map(|s| json!(s)),
         Action::PageHistory { id, before } => db().page_history(id, before).await.map(Value::Array),
         Action::PageRevision { id, version } => db().page_revision(id, version).await,
         Action::Media => db().media().await.map(|list| json!(list)),
-        Action::Delete { id } => db().delete_image(id).await.map(|n| json!(n)),
+        Action::Delete { id } => db().delete_image(&u.name, id).await.map(|n| json!(n)),
         Action::Upload { name, data } => {
             if let Err(e) = crate::packages::validate("upload", name.clone()) {
                 return (StatusCode::UNPROCESSABLE_ENTITY, e).into_response();
@@ -90,10 +90,18 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
             let Some(mime) = image_type(&bytes) else {
                 return (StatusCode::BAD_REQUEST, "Только PNG, JPEG, GIF, WebP").into_response();
             };
-            db().upload(&name, mime, &bytes).await.map(|n| json!(n))
+            db().upload(&u.name, &name, mime, &bytes)
+                .await
+                .map(|n| json!(n))
         }
         Action::Format { content } => Ok(json!(site::markdown(&content))),
         Action::Clear => {
+            if crate::audit::event(&u.name, "system.clear", "cache")
+                .await
+                .is_err()
+            {
+                return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            }
             *CACHE.lock().unwrap() = Cache::default();
             Ok(json!(true))
         }

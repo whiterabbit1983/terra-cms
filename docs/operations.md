@@ -24,6 +24,12 @@ Use a dedicated **public** directory for `TERRA_MEDIA_MOUNT` if enabling an exte
 - Anonymous requests for a protected page receive a sign-in form (401). Signed-in visitors without the right membership receive 403. The server checks membership on every request. Signed-in responses bypass the shared cache. Never configure a proxy to cache authenticated pages. Navigation, translation links, ID references and mirrors honor the publication view. Handwritten links and public files are not filtered.
 - Membership changes are independent of site history; restoring or importing a site can replace its page restrictions. Review access before saving a restored snapshot. Treat storage/public, mounted files and the media library as public, including source files for file-backed pages.
 
+## Admin audit journal
+
+The administrator-only journal starts at upgrade time and is not part of snapshot exports. It records successful manager login/logout, resource changes and ordering, changed setting and element names, access rules, account and group management, packages, media, file operations and cache resets. It does not record page bodies, field values, passwords, package binaries or file contents. Names and paths are visible to administrators. Dates are stored as Unix seconds and displayed in the browser's local time.
+
+Database mutations and their audit records commit together. Local filesystem writes first create a pending record, then mark it done or failed. Check pending entries against the filesystem after interruptions. This is an application activity journal, not a tamper-proof compliance log. It does not record ordinary reads or rejected login attempts. There is no automatic expiration. Plan storage, backup and retention accordingly.
+
 ## Security and backups
 
 - Do not expose the development server directly. For evaluation keep it on loopback. Before deployment review TLS, trusted Host routing, request limits, login throttling, backups, logs and permissions. Do not serve the project directory.

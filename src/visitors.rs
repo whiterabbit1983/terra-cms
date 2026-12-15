@@ -112,9 +112,20 @@ enum Command {
     Revoke { name: String },
 }
 
-async fn execute(cmd: Command) -> sqlx::Result<Value> {
-    let pool = &db().0;
-    match cmd {
+async fn execute(cmd: Command, actor: &str) -> sqlx::Result<Value> {
+    let mut tx = db().0.begin().await?;
+    let (action, target) = match &cmd {
+        Command::List => ("", "".to_owned()),
+        Command::Create { name, groups } => {
+            ("visitor.create", format!("{name} · {}", groups.join(", ")))
+        }
+        Command::Assign { name, groups } => {
+            ("visitor.groups", format!("{name} · {}", groups.join(", ")))
+        }
+        Command::Revoke { name } => ("visitor.revoke", name.clone()),
+    };
+    let pool = &mut *tx;
+    let result: sqlx::Result<Value> = match cmd {
         Command::List => {
             let rows = query_as::<_, (String, String)>(
                 "SELECT name,memberships FROM visitors ORDER BY name",
@@ -154,13 +165,19 @@ async fn execute(cmd: Command) -> sqlx::Result<Value> {
                 .await?;
             Ok(json!(result.rows_affected()))
         }
+    };
+    let value = result?;
+    if !action.is_empty() && value != json!(0) {
+        crate::audit::record(&mut tx, actor, action, &target, 0).await?;
     }
+    tx.commit().await?;
+    Ok(value)
 }
 
 async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
-    if !user(&s).await.is_some_and(|u| u.admin()) {
+    let Some(u) = user(&s).await.filter(|v| v.admin()) else {
         return StatusCode::FORBIDDEN.into_response();
-    }
+    };
     if let Command::Create { name, groups } | Command::Assign { name, groups } = &cmd
         && (name.is_empty()
             || name.trim() != name
@@ -174,7 +191,7 @@ async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
         )
             .into_response();
     }
-    match execute(cmd).await {
+    match execute(cmd, &u.name).await {
         Ok(v) => ([("cache-control", "no-store")], Json(v)).into_response(),
         Err(sqlx::Error::Database(e)) if e.is_unique_violation() => {
             (StatusCode::CONFLICT, "Имя уже занято").into_response()
