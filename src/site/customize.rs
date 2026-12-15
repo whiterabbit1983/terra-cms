@@ -10,8 +10,17 @@ pub(super) struct Form {
     labels: Fields,
     defaults: Fields,
     required: Vec<String>,
+    layout: BTreeMap<String, Placement>,
     menu: bool,
     content: String,
+}
+
+#[derive(Clone, Deserialize, Serialize, Default, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+struct Placement {
+    tab: String,
+    label: String,
+    order: u16,
 }
 
 pub fn valid_groups(groups: &[String], wildcard: bool) -> bool {
@@ -36,6 +45,17 @@ impl Site {
                 || (!template.is_empty() && !self.templates.contains_key(template))
             {
                 return Err("Проверьте политику и шаблон формы.");
+            }
+            if f.layout.iter().any(|(key, v)| {
+                !self.variables.get(key).is_some_and(|tv| {
+                    template.is_empty() || tv.template.is_empty() || tv.template == template
+                }) || v.tab.chars().count() > 48
+                    || v.label.chars().count() > 80
+                    || v.tab.trim() != v.tab
+                    || v.label.trim() != v.label
+                    || v.tab.chars().chain(v.label.chars()).any(char::is_control)
+            }) {
+                return Err("Проверьте вкладки, подписи и привязку полей формы.");
             }
             if f.hidden.iter().any(|k| {
                 !matches!(

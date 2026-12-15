@@ -57,6 +57,10 @@ New public library uploads are decoded before acceptance. The 1 MB per-file limi
 
 A leading `!` on an evaluated template tag suppresses insertion into the shared page cache. This is page-wide, not fragment caching. Nested argument values are limited to scalar tag substitutions; chunk depth and tag count limits also apply to loops.
 
+## Form layouts
+
+`forms[role:template].layout` maps TV names to `{tab, label, order}`. Position is an integer from 0 to 65535. Core page controls stay in place. Hidden fields are excluded before grouping. Tab changes do not bypass server-side locks.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

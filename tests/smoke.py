@@ -323,6 +323,10 @@ def team_access(root, editor):
     site["variables"]["byline"] = dict(template="Base", kind="text", fallback="", options=[])
     site["forms"]["editor:Base"] = dict(hidden=["menu", "published"], required=["byline"],
                                         labels={"title": "Headline"}, defaults={"byline": "Staff"})
+    form = site["forms"]["editor:Base"]
+    form["layout"] = {"missing":{"tab":"Details"}}
+    assert root.post(url,json=site).status_code == 422
+    form["layout"] = {"byline":dict(tab="Details",label="Author",order=2)}
     site["pages"][2]["audience"] = ["team"]
     site["pages"][3]["audience"] = ["premium"]
     site["pages"][1]["resource"] = {"type": "symlink", "target": "4"}
@@ -448,6 +452,7 @@ def team_access(root, editor):
     assert root.post(downloads, json=dict(action="list")).json() == []
     assert client.get(BASE + "/routes").status_code == 401
 
+    assert editor.get(url).json()["forms"]["editor:Base"]["layout"] == form["layout"]
     page = editor.get(url).json()["pages"][3]
     updates = BASE + "/admin/resources"
     def save(status, **props):

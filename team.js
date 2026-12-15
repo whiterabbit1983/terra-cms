@@ -332,6 +332,58 @@ function switchTemplate(page, next) {
   newPageDefaults(page, true);
   if (after?.hidden?.includes("published")) page.published = false;
 }
+let activeFieldTab;
+function layoutFields(page, form) {
+  const layout = form.layout || {};
+  if (!Object.keys(layout).length) return;
+  const root = $("#fields");
+  const visible = [...root.querySelectorAll(".field")].filter(
+    (el) => !el.hidden,
+  );
+  const groups = new Map();
+  for (const el of visible) {
+    const name = el.dataset.tv,
+      config = Object.hasOwn(layout, name) ? layout[name] : {};
+    const tabName = config.tab || "Общие";
+    if (!groups.has(tabName)) groups.set(tabName, []);
+    groups.get(tabName).push({ el, order: config.order || 0 });
+    if (config.label) {
+      el.children[0].value =
+        config.label + (form.required?.includes(name) ? " *" : "");
+      el.children[0].title = name;
+      el.children[1].setAttribute("aria-label", config.label);
+    }
+  }
+  const tabs = document.createElement("div");
+  tabs.className = "row";
+  tabs.id = "fieldTabs";
+  const buttons = new Map();
+  function activate(name) {
+    activeFieldTab = { id: page.id, name };
+    for (const [tab, items] of groups) {
+      for (const { el } of items) el.hidden = tab !== name;
+      const b = buttons.get(tab);
+      b.classList.toggle("active", tab === name);
+      b.setAttribute("aria-pressed", String(tab === name));
+    }
+  }
+  for (const [tab, items] of groups) {
+    items.sort((a, b) => a.order - b.order);
+    for (const { el } of items) root.append(el);
+    buttons.set(
+      tab,
+      button(tabs, tab, () => activate(tab)),
+    );
+  }
+  if (groups.size > 1) {
+    root.prepend(tabs);
+    activate(
+      activeFieldTab?.id === page.id && groups.has(activeFieldTab.name)
+        ? activeFieldTab.name
+        : groups.keys().next().value,
+    );
+  }
+}
 function applyForm(p) {
   const initial = baseline.pages.find((original) => original.id === p.id);
   const oldForm = initial && formFor(initial);
@@ -362,6 +414,7 @@ function applyForm(p) {
   }
   for (const field of document.querySelectorAll("#fields .field")) {
     const k = field.children[0].value;
+    field.dataset.tv = k;
     field.hidden =
       hidden.includes("tv:" + k) ||
       (hidden.includes("custom") && !Object.hasOwn(site.variables, k));
@@ -371,6 +424,7 @@ function applyForm(p) {
       field.title = "Обязательно для публикации";
     }
   }
+  layoutFields(p, form);
 }
 
 function formTools() {
@@ -382,7 +436,7 @@ function formTools() {
  <label>Начальный текст новых страниц<textarea id="initialContent"></textarea></label>
  <label><input id="initialMenu" type="checkbox"> Новые страницы показывать в меню</label>
  <h3>Скрыть и заблокировать</h3><div id="hiddenFields"></div>
- <h3>Дополнительные поля</h3><div id="tvRules"></div><div class="row" id="profileActions"></div><small id="profileNote"></small>`;
+ <h3>Дополнительные поля</h3><p>Поля без вкладки попадают в «Общие». Порядок внутри вкладки — от 0 до 65535. Подпись не меняет имя TV.</p><div id="tvRules"></div><div class="row" id="profileActions"></div><small id="profileNote"></small>`;
   const roles = $("#profileRole"),
     templates = $("#profileTemplate");
   roles.add(new Option("Редактор", "editor"));
@@ -431,7 +485,19 @@ function formTools() {
       required.onchange = () => {
         if (required.checked) hidden.checked = false;
       };
-      tvRules.push({ name, value, hidden, required });
+      const place = Object.hasOwn(form.layout || {}, name)
+        ? form.layout[name]
+        : {};
+      const inputs = document.createElement("div");
+      inputs.className = "row";
+      inputs.innerHTML =
+        '<input placeholder="Подпись" maxlength="80"><input placeholder="Вкладка" maxlength="48"><input type="number" placeholder="Порядок" min="0" max="65535">';
+      const [label, tab, order] = inputs.children;
+      label.value = place.label || "";
+      tab.value = place.tab || "";
+      order.value = place.order ?? "";
+      line.append(inputs);
+      tvRules.push({ name, value, hidden, required, label, tab, order });
       $("#tvRules").append(line);
     }
     if (!tvRules.length)
@@ -453,8 +519,25 @@ function formTools() {
       hidden: Object.keys(locks).filter((k) => locks[k].checked),
       defaults: {},
       required: [],
+      layout: {},
     };
-    for (const { name, value, hidden, required } of tvRules) {
+    for (const {
+      name,
+      value,
+      hidden,
+      required,
+      label,
+      tab,
+      order,
+    } of tvRules) {
+      if (!order.checkValidity())
+        throw Error("Порядок: целое число от 0 до 65535");
+      if (label.value.trim() || tab.value.trim() || order.value)
+        form.layout[name] = {
+          label: label.value.trim(),
+          tab: tab.value.trim(),
+          order: Number(order.value),
+        };
       if (value.value) form.defaults[name] = value.value;
       if (hidden.checked) form.hidden.push("tv:" + name);
       if (required.checked) form.required.push(name);

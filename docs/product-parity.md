@@ -19,6 +19,7 @@ The reference is the workflow in MODX Revolution, not its storage layout. A feat
 | Build dynamic templates | Pass a nested field to a chunk, select a branch for each option, and use an uncached tag. | Scalar nesting only. A dynamic tag disables whole-page caching. |
 | Edit repeated data | Add two cards, duplicate and move a row, save and render each through a chunk. | One level of typed columns, not a MIGX configuration importer. |
 | Enter typed values | Save multiple options, a date and a page reference. Check invalid dates and duplicate options are rejected and links respect visitor access. | Dates and times are separate local values. Page references emit URLs, not link markup. |
+| Organize TVs | Set labels, tabs and numeric ordering, then sign in as the target role. Verify that locked fields stay hidden across tab changes. | TV area only, core controls stay in place. |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Generated passwords; lost credentials require administrator assistance. |
@@ -38,7 +39,7 @@ Reproduce the public behavior checks with [the HTTP suite](operations.md#verific
 
 ## Remaining product gaps to verify or implement
 
-- **Manager customization:** add configurable field ordering.
+- **Manager customization:** allow repositioning core controls and configuring dashboard widgets.
 - **Access:** provide self-service password recovery.
 - **Media:** server-side object moves, additional image sizes and focal point cropping.
 - **Extensions:** signed external repositories and automatic dependency installation.
