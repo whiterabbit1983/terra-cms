@@ -11,6 +11,11 @@ use serde_json::json;
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
+    Preview {
+        version: u64,
+        name: String,
+        id: u32,
+    },
     Export {
         version: u64,
         keys: Vec<String>,
@@ -21,6 +26,15 @@ pub enum Command {
         approval: Option<String>,
     },
 }
+fn eligible(p: &super::Page) -> bool {
+    !p.deleted
+        && matches!(p.resource, super::Resource::Document)
+        && matches!(
+            p.format,
+            super::routes::Format::Default | super::routes::Format::Html
+        )
+        && p.model.is_empty()
+}
 pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
     let _guard = crate::SAVE.lock().await;
     let Some(u) = crate::user(&s).await.filter(|u| u.admin()) else {
@@ -28,13 +42,35 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
     };
     let old = crate::site();
     let version = match &cmd {
-        Command::Export { version, .. } | Command::Import { version, .. } => *version,
+        Command::Preview { version, .. }
+        | Command::Export { version, .. }
+        | Command::Import { version, .. } => *version,
     };
     if old.version != version {
         return Code::CONFLICT.into_response();
     }
     let headers = [("cache-control", "no-store")];
     match cmd {
+        Command::Preview { name, id, .. } => {
+            let mut next = (*old).clone();
+            let Some(template) = next.themes.get(&name) else {
+                return Code::NOT_FOUND.into_response();
+            };
+            let Some(page) = next.pages.iter_mut().find(|p| p.id == id && eligible(p)) else {
+                return Code::UNPROCESSABLE_ENTITY.into_response();
+            };
+            page.template = template.clone();
+            if let Err(message) = next.validate() {
+                return (Code::UNPROCESSABLE_ENTITY, message).into_response();
+            }
+            drop(_guard);
+            match next.output(next.by_id(id).unwrap(), true).await {
+                Ok(super::Output::Html { body, .. }) => {
+                    (headers, Json(json!({"html":body}))).into_response()
+                }
+                _ => Code::UNPROCESSABLE_ENTITY.into_response(),
+            }
+        }
         Command::Export { keys, .. } => match Bundle::select(&old, &keys) {
             Some(out) => (headers, Json(out)).into_response(),
             None => Code::UNPROCESSABLE_ENTITY.into_response(),

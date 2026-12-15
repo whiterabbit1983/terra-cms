@@ -42,4 +42,8 @@ In Extensions choose component exchange. POST /admin/components export takes ver
 
 A themes map assigns up to 32 short names to stored templates. Export the theme key and its template and chunks together. Installation adds a registry entry without reassigning any document. A template used by a theme cannot be deleted or bound to a file.
 
+## 191 · Preview registered themes on a chosen page inside a sandbox
+
+Extensions → Website themes renders a proposed template change on one saved HTML document without a model. The real renderer validates the candidate and returns HTML for a scriptless sandbox. External images and styles can still be fetched. This is not a public revision.
+
 <!-- next -->

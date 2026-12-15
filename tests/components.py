@@ -184,4 +184,8 @@ with tempfile.TemporaryDirectory() as work:
             exchange, components("export", keys=["themes:Paper", "templates:Paper"])
         )
         assert exported["themes"] == theme["themes"]
+        before = snapshot()
+        preview = post(exchange, components("preview", name="Paper", id=1))
+        assert "<main>Paper " in preview["html"] and snapshot() == before
+        post(exchange, components("preview", name="Paper", id=child["id"]), 422)
 print("Components OK")

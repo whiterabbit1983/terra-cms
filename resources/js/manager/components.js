@@ -1,3 +1,19 @@
+function themePanel(reload){
+ if(dirty)throw Error("Сохраните изменения сайта");
+ list.replaceChildren();button(list,"←",reload);
+ const page=document.createElement("input");page.type="number";page.min=1;page.value=tab==="pages"?key:1;page.id="themePage";
+ row("ID страницы для просмотра").append(page);
+ const output=document.createElement("div");
+ for(const [name,template] of Object.entries(site.themes||{})){
+ const r=row(name+" · "+template);
+ button(r,"Предпросмотр",async()=>{
+ const result=JSON.parse(await api("components",{action:"preview",name,id:page.valueAsNumber,version:site.version}));
+ const frame=document.createElement("iframe");frame.setAttribute("sandbox","");frame.title=name;frame.style.cssText="width:100%;height:50vh";frame.srcdoc=result.html;output.replaceChildren(frame);
+ }).dataset.previewTheme=name;
+ }
+ if(!Object.keys(site.themes||{}).length)row("Добавьте тему через обмен компонентами.");
+ list.append(output);
+}
 function componentPanel(reload){
  if(dirty)throw Error("Сначала сохраните сайт");
  list.replaceChildren();button(list,"←",reload);
