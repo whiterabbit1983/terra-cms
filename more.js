@@ -250,6 +250,28 @@ async function packageTools(reload) {
           await reload();
         },
       );
+      if (!pkg.current && Object.keys(pkg.requires || {}).length)
+        button(r, "С зависимостями", async () => {
+          const { plan, approval } = await request("resolve", {
+            digest: pkg.digest,
+          });
+          const lines = plan.map(
+            (p) =>
+              p.name +
+              " " +
+              p.version +
+              (p.existing ? " (уже активен)" : " · " + p.digest),
+          );
+          if (
+            !confirm(
+              "Установить по плану? Новые пакеты будут выключены. Включайте по порядку.\n" +
+                lines.join("\n"),
+            )
+          )
+            return;
+          await request("resolve", { digest: pkg.digest, approval });
+          await reload();
+        });
     }
   });
   for (const pkg of await request("list")) {

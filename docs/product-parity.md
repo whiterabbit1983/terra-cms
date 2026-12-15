@@ -31,7 +31,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Schedule maintenance | Submit an immediate check, restart with a pending periodic job, verify completion and cancel the periodic job. | Fixed set of maintenance jobs; no arbitrary scripts. |
 | Recover from a backup | Verify a bundle, reject corruption and existing destinations, start a restored copy and inspect persisted tasks and rendered content. | Offline operator tool; remote buckets require separate mirrors. |
 | Integrate a resource client | Sign in without parsing HTML, list scoped pages, update one, reject a stale write and sign out. | Session-based v1 API for resources. |
-| Verify remote extensions | Pin the publisher, select an update, reject changed bytes, expired catalogs and wrong keys. | One signed feed, manually installed dependencies. |
+| Verify remote extensions | Pin the publisher, select an update, reject changed bytes, expired catalogs and wrong keys. | One signed feed, optional dependency plans. |
 | Read large sites | Verify page order after restart, tree moves, host-isolated cache hits and invalidation on content changes. | Streaming SQL reads, not lazy page loading or distributed invalidation. |
 | Inherit a field | Change a parent banner, override or clear it on a child and resume inheritance. | Within one domain and publication view. |
 | Bind text defaults | Change a parent setting and see the new value without editing the child. | Text and textarea only; mirrors use the source. |
@@ -45,6 +45,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Operate multiple sites | Add a domain draft, isolate settings, disable the domain and check other hosts. | Shared manager and element library. |
 | Require a second factor | Enroll a manager and visitor, reject reused codes and confirm password reset preserves MFA. | Optional TOTP; one emergency code, no SMS. |
 | Crop a library image | Select opposite focal points, compare results, confirm the original stays intact and deletion removes derivatives. | Two fixed public variants. |
+| Resolve a package tree | Choose a lower compatible transitive version, reject a stale plan and install the full set atomically. | New catalog installs only; no automatic enable or upgrade. |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |
@@ -67,5 +68,5 @@ Reproduce the public behavior checks with [the HTTP suite](operations.md#verific
 - **Manager customization:** allow repositioning core controls and adding custom dashboard widgets.
 - **Access:** enforce role-wide MFA and configurable account security policies.
 - **Media:** server-side object moves and configurable crop presets.
-- **Extensions:** automatic dependency installation, multiple repositories and signing-key rotation.
+- **Extensions:** multiple repositories, coordinated upgrades and signing-key rotation.
 - **Operations:** audit export and configurable retention; scheduled backups and recovery checks.

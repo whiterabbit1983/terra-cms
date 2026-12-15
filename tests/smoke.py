@@ -343,9 +343,11 @@ def extras(root, editor):
         assert res.text == "HELLO FROM STAMPHOOK<!-- Stamp -->", res.text[-100:]
         available = package("catalog")
         assert available[0]["signed"] == bool(os.getenv("TERRA_TEST_REMOTE"))
-        assert len(available)==1 and available[0]["newer"] and "wasm" not in available[0]
+        assert len(available)==4 and "wasm" not in available[0]
+        stamp=next(p for p in available if p["name"]=="Stamp")
+        assert stamp["newer"]
         assert root.post(packages,json=dict(action="select",digest="stale")).status_code == 422
-        package("select", digest=available[0]["digest"])
+        package("select", digest=stamp["digest"])
         updated = package("list")[0]
         assert updated["version"] == "1.1.0" and updated["previous"] == "1.0.0" and not updated["enabled"]
         package("rollback",name="Stamp")
@@ -363,6 +365,18 @@ def extras(root, editor):
         package("remove",name="Dependent")
         package("remove", name="Stamp")
         assert package("list") == []
+        bundle=next(p for p in available if p["name"]=="Bundle")
+        plan=package("resolve",digest=bundle["digest"])
+        assert [p["name"] for p in plan["plan"]]==["Stamp","Bridge","Bundle"]
+        assert plan["plan"][1]["version"]=="1.0.0"
+        assert root.post(packages,json=dict(action="resolve",digest=bundle["digest"],approval="stale")).status_code==422
+        assert package("list")==[]
+        package("resolve",digest=bundle["digest"],approval=plan["approval"])
+        assert len(package("list"))==3 and not any(p["enabled"] for p in package("list"))
+        for name in ("Stamp","Bridge","Bundle"):
+            package("enable",name=name,enabled=True)
+        for name in ("Bundle","Bridge","Stamp"):
+            package("remove",name=name)
 
 
 def resource_writes(root, editor, viewer):
@@ -983,7 +997,7 @@ def repository(folder,env):
     subprocess.run(["openssl","genpkey","-algorithm","ED25519","-out",key],check=True)
     env["TERRA_REPOSITORY_KEY"] = subprocess.check_output([
         "python3",ROOT/"scripts/sign_catalog.py",key,directory/"index.json",
-        folder/"catalog/update.json"],text=True).strip()
+        *sorted((folder/"catalog").glob("*.json"))],text=True).strip()
     handler = functools.partial(http.server.SimpleHTTPRequestHandler,directory=directory)
     server = http.server.ThreadingHTTPServer(("127.0.0.1",0),handler)
     threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -1009,6 +1023,11 @@ def main():
         if os.getenv("TERRA_TEST_WASM"):
             pkg = json.loads((ROOT / "target/packages/stamp.json").read_text())
             (catalog / "update.json").write_text(json.dumps(pkg | {"version":"1.1.0"}))
+            for filename,name,version,req in [
+                ("a","Bundle","1.0.0",{"Bridge":"^1"}),
+                ("b","Bridge","1.0.0",{"Stamp":"^1"}),
+                ("c","Bridge","1.2.0",{"Stamp":"^2"})]:
+                (catalog/(filename+".json")).write_text(json.dumps(pkg | dict(name=name,version=version,requires=req,events=["snippet"])))
         env.pop("TERRA_REPOSITORY_URL",None)
         remote = repository(folder,env) if os.getenv("TERRA_TEST_REMOTE") else None
         env["TERRA_PACKAGE_CATALOG"] = str(catalog)

@@ -180,6 +180,10 @@ Enrollment is optional for managers including the owner, and visitors. Use the c
 
 Administrators can generate square (up to 256×256) and wide (up to 960×540) PNGs for a library image. Select the focal position with a click. Stored percentages are clamped to available crop bounds. Originals and standard thumbnails remain unchanged. The two public URLs `/media/ID/crop/square` and `/media/ID/crop/wide` exist after generation and disappear on deletion. Regenerating replaces both outputs. No on-demand resizing by public clients.
 
+## Dependency plans
+
+For a new catalog package use **С зависимостями**. The resolver tries newer compatible releases first with bounded backtracking (4096 steps). Existing enabled versions are pinned. It will not replace or activate installed packages; resolve incompatible or disabled dependencies manually. Cycles, missing dependencies and more than 16 installed packages fail. The server recomputes the plan and verifies the reviewed fingerprint before committing all new packages together. Enable them in the listed order. Direct installation and replacement remain separate actions.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

@@ -5,7 +5,7 @@ use std::io::Read;
 
 mod remote;
 
-async fn scan() -> Result<Vec<(String, Package)>> {
+pub(super) async fn scan() -> Result<Vec<(String, Package)>> {
     if std::env::var_os("TERRA_REPOSITORY_URL").is_some() {
         return remote::fetch().await;
     }
