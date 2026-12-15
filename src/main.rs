@@ -157,7 +157,9 @@ async fn save(s: Session, Json(mut next): Json<Site>) -> Response {
     };
     let old = site();
     if !u.editor()
-        || (!u.admin() && (!next.same_elements(&old) || !old.restore_masked(&mut next, &u.role)))
+        || (!u.admin()
+            && (!old.restore_sources(&mut next, &u.role)
+                || !old.restore_masked(&mut next, &u.role)))
     {
         return StatusCode::FORBIDDEN.into_response();
     }
@@ -253,11 +255,11 @@ struct Preview {
     site: Site,
 }
 
-async fn preview(s: Session, Json(input): Json<Preview>) -> Response {
+async fn preview(s: Session, Json(mut input): Json<Preview>) -> Response {
     let Some(u) = user(&s).await else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
-    if !u.admin() && !input.site.same_elements(&site()) {
+    if !u.admin() && !site().restore_sources(&mut input.site, &u.role) {
         return StatusCode::FORBIDDEN.into_response();
     }
     if let Err(msg) = input.site.validate() {

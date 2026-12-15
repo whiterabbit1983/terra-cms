@@ -54,6 +54,7 @@ async function auditPanel() {
     "element.chunk": "Чанк",
     "element.plugin": "Плагин",
     "element.snippet": "Сниппет",
+    "access.category": "Права категории",
     "element.folder": "Дерево категорий",
     "element.category": "Категория",
     "element.setting": "Настройка",

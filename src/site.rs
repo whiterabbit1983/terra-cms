@@ -1,4 +1,5 @@
 mod audit;
+mod categories;
 pub mod customize;
 pub mod resources;
 use crate::render;
@@ -60,6 +61,8 @@ pub struct Site {
     categories: Fields,
     #[serde(default)]
     category_parents: Fields,
+    #[serde(default)]
+    category_access: BTreeMap<String, Fields>,
     #[serde(default)]
     forms: BTreeMap<String, customize::Form>,
 }
@@ -123,6 +126,11 @@ impl Site {
     pub fn same_elements(&self, other: &Self) -> bool {
         self.templates == other.templates
             && self.chunks == other.chunks
+            && self.same_configuration(other)
+    }
+
+    fn same_configuration(&self, other: &Self) -> bool {
+        self.category_access == other.category_access
             && self.snippets == other.snippets
             && self.plugins == other.plugins
             && self.settings == other.settings
@@ -173,6 +181,7 @@ impl Site {
 
     pub fn manager_view(&self, role: &str) -> serde_json::Value {
         let mut view = json!(self);
+        self.mask_sources(role, &mut view);
         for (i, p) in self.pages.iter().enumerate() {
             if !self.readable(role, p) {
                 view["pages"][i]["content"] = json!("");
@@ -243,7 +252,8 @@ impl Site {
                 .get(role)
                 .is_some_and(|policy| s.in_group(p, policy))
         };
-        if !self.same_elements(next) || !grant("edit") || !self.preserves_boundaries(next) {
+        if !self.allowed_elements(next, role) || !grant("edit") || !self.preserves_boundaries(next)
+        {
             return false;
         }
         let mut previous = Vec::new();
@@ -480,6 +490,7 @@ impl Site {
         {
             return Err("Имена элементов: латиница, цифры, дефис или подчёркивание.");
         }
+        self.validate_category_access()?;
         for category in self.category_parents.keys() {
             if category.trim().is_empty()
                 || category.chars().count() > 80

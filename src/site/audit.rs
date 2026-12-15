@@ -124,6 +124,12 @@ impl Site {
             &self.category_parents,
             &next.category_parents,
         );
+        changed(
+            &mut events,
+            "access.category",
+            &self.category_access,
+            &next.category_access,
+        );
         events
     }
 }

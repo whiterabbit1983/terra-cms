@@ -15,7 +15,7 @@ function permissions() {
     b.hidden =
       b.dataset.tool === "password"
         ? __OWNER__
-        : !admin && !["media", "trash"].includes(b.dataset.tool);
+        : !admin && !["media", "trash", "sources"].includes(b.dataset.tool);
     b.onclick = guarded(() => openTool(b.dataset.tool, b.textContent));
   }
   $("#editor").inert = viewer;
@@ -69,6 +69,7 @@ async function openTool(tool, title) {
   if (tool === "password") return passwordTools();
   if (tool === "sessions") return sessionTools(reload);
   if (tool === "audit") return auditPanel();
+  if (tool === "sources") return sourceTools();
   if (tool === "categories") return categoryTools(reload);
   if (tool === "forms") return formTools();
   if (tool === "visitors") return visitorTools(reload);

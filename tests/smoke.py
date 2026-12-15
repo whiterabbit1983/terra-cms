@@ -102,6 +102,11 @@ def extras(root, editor):
     snapshot["category_parents"] = {"Layout":"Design", "Design":"Layout"}
     assert root.post(url, json=snapshot).status_code == 422
     snapshot["category_parents"]["Design"] = ""
+    snapshot["category_access"] = {"Design":{"writer":"edit", "editor":"deny"}, "Layout":{"writer":"read"}}
+    snapshot["chunks"]["Delegated"] = "old"
+    snapshot["categories"]["chunks:Delegated"] = "Design"
+    snapshot["settings"]["PrivateSource"] = "masked"
+    snapshot["categories"]["settings:PrivateSource"] = "Design"
     snapshot["pages"][2]["domain"] = "news.test"
     snapshot["pages"][3]["slug"] = "pines"
     assert root.post(url, json=snapshot).ok
@@ -114,6 +119,25 @@ def extras(root, editor):
     assert site["categories"]["templates:Base"] == "Layout"
     assert site["category_parents"]["Layout"] == "Design"
     assert writer.post(url, json=site | {"category_parents":{}}).status_code == 403
+    masked = editor.get(url).json()
+    assert masked["templates"]["Base"] == masked["settings"]["PrivateSource"] == ""
+    assert editor.post(BASE + "/admin/preview", json=dict(site=masked, id=1)).ok
+    assert editor.post(url, json=masked).ok
+    assert root.get(url).json()["settings"]["PrivateSource"] == "masked"
+    masked = editor.get(url).json()
+    masked["templates"]["Base"] = "forged"
+    assert editor.post(url, json=masked).status_code == 403
+    assert editor.post(BASE + "/admin/preview", json=dict(site=masked, id=1)).status_code == 403
+    site = writer.get(url).json()
+    assert site["element_access"]["templates:Base"] == "read"
+    assert site["element_access"]["chunks:Delegated"] == "edit"
+    assert writer.post(url, json=site | {"category_access":{}}).status_code == 403
+    for kind, name in [("templates","Base"),("settings","PrivateSource"),("chunks","new")]:
+        assert writer.post(url, json=site | {kind:site[kind] | {name:"no"}}).status_code == 403
+    site["chunks"]["Delegated"] = "new source"
+    assert writer.post(url, json=site).ok
+    assert root.get(url).json()["chunks"]["Delegated"] == "new source"
+    site = writer.get(url).json()
     res = writer.post(BASE + "/admin/resources", json=dict(version=site["version"], action="batch",
                                                           command="unpublish", ids=[2, 4]))
     assert res.status_code == 403

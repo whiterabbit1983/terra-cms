@@ -186,6 +186,91 @@ function categoryNames() {
     categoryPath(a).join("/").localeCompare(categoryPath(b).join("/"), "ru"),
   );
 }
+function sourceTools() {
+  row("Элементы с категориями. Для применения правок нажмите «Сохранить всё».");
+  const select = document.createElement("select"),
+    code = document.createElement("textarea");
+  code.className = "code";
+  code.spellcheck = false;
+  code.style.width = "100%";
+  code.rows = 16;
+  for (const [ref, category] of Object.entries(site.categories || {})) {
+    if (role !== "admin" && !Object.hasOwn(site.element_access || {}, ref))
+      continue;
+    select.add(
+      new Option(categoryPath(category).join(" / ") + " · " + ref, ref),
+    );
+  }
+  if (!select.options.length) {
+    row("Нет доступных элементов");
+    return;
+  }
+  list.append(select, code);
+  select.onchange = () => {
+    const [kind, name] = select.value.split(":");
+    code.value = site[kind][name];
+    code.readOnly =
+      role !== "admin" && site.element_access[select.value] !== "edit";
+    code.oninput = () => {
+      site[kind][name] = code.value;
+      changed();
+      if (tab === kind && key === name) draw();
+    };
+  };
+  select.onchange();
+}
+function categoryPermissions(name, reload) {
+  list.replaceChildren();
+  button(list, "← Категории", reload);
+  row(
+    categoryPath(name).join(" / ") +
+      " · По умолчанию доступно чтение. Ближайшее правило заменяет родительское. Правка только для доверенных сотрудников: шаблоны и чанки влияют на весь сайт.",
+  );
+  const rules = Object.hasOwn(site.category_access || {}, name)
+    ? site.category_access[name]
+    : {};
+  const controls = new Map();
+  for (const roleName of new Set([
+    "editor",
+    "viewer",
+    ...Object.keys(site.policies || {}),
+    ...Object.keys(rules),
+  ])) {
+    const select = document.createElement("select");
+    for (const [id, title] of [
+      ["", "Наследовать"],
+      ["deny", "Скрыть исходник"],
+      ["read", "Чтение"],
+      ["edit", "Правка разметки"],
+    ]) {
+      if (
+        id === "edit" &&
+        roleName !== "editor" &&
+        !site.policies?.[roleName]?.grants?.includes("edit")
+      )
+        continue;
+      select.add(new Option(title, id));
+    }
+    select.value = Object.hasOwn(rules, roleName) ? rules[roleName] : "";
+    row(roleName).append(select);
+    controls.set(roleName, select);
+  }
+  button(list, "Применить", () => {
+    const entries = [...controls]
+      .filter(([, s]) => s.value)
+      .map(([k, s]) => [k, s.value]);
+    const access = new Map(Object.entries(site.category_access || {}));
+    if (entries.length) access.set(name, Object.fromEntries(entries));
+    else access.delete(name);
+    site.category_access = Object.fromEntries(access);
+    site.category_parents = {
+      ...site.category_parents,
+      [name]: categoryPath(name).at(-2) || "",
+    };
+    changed();
+    reload();
+  });
+}
 function categoryTools(reload) {
   row(
     "Названия уникальны во всём дереве. После изменений нажмите «Сохранить всё».",
@@ -222,6 +307,17 @@ function categoryTools(reload) {
       const updated = Object.fromEntries(parents);
       for (const n of parents.keys()) categoryPath(n, updated);
       site.category_parents = updated;
+      if (
+        name &&
+        name !== next &&
+        Object.hasOwn(site.category_access || {}, name)
+      ) {
+        site.category_access = {
+          ...site.category_access,
+          [next]: site.category_access[name],
+        };
+        delete site.category_access[name];
+      }
       if (name)
         for (const [ref, n] of Object.entries(site.categories || {}))
           if (n === name) site.categories[ref] = next;
@@ -229,8 +325,10 @@ function categoryTools(reload) {
       draw();
       reload();
     });
+    if (name) button(r, "Права", () => categoryPermissions(name, reload));
     if (
       name &&
+      !Object.hasOwn(site.category_access || {}, name) &&
       !Object.values(site.categories || {}).includes(name) &&
       !Object.values(site.category_parents || {}).includes(name)
     ) {
