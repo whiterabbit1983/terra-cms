@@ -47,6 +47,7 @@ function repeatControl(tv, value, set, depth = 0) {
           "type",
           "text:textarea",
           "photo:image",
+          "widths",
           "alt",
           "left",
           "right",
@@ -333,7 +334,7 @@ function repeatControl(tv, value, set, depth = 0) {
           tvControl({ fields }, key, { kind, options: [] }, () => {
             set(JSON.stringify(rows));
             if (preview) preview.textContent = fields.text || "";
-            if (blocks && key === "photo") paint();
+            if (blocks && key === "photo") {if(fields.type==="image"){delete fields.widths;set(JSON.stringify(rows))}paint()}
             if (
               gallery &&
               key === "photo" &&
@@ -344,6 +345,17 @@ function repeatControl(tv, value, set, depth = 0) {
           }),
         );
         card.append(label);
+      }
+      if(blocks&&fields.type==="image"){
+        button(card,fields.widths?"Оригинал вместо WebP":"Адаптивные варианты WebP",async()=>{
+          if(fields.widths)delete fields.widths;
+          else{
+            const file=(await action("media")).find(f=>"/media/"+f.id===fields.photo);
+            if(!file?.webp?.length)throw Error("Выберите изображение с WebP");
+            fields.widths=file.webp.join(",");
+          }
+          update();
+        }).className="responsiveImage";
       }
       const actions = document.createElement("div");
       actions.className = "row";

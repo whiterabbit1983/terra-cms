@@ -42,4 +42,8 @@ Limit the longer edge to 1–8192 pixels with no enlargement. Output must fit fo
 
 The optional /media/ID/optimized URL returns lossless WebP when an existing candidate has the original pixel dimensions and fewer bytes. Otherwise it serves the original, including legacy files. Original URLs and upload semantics are unchanged. Metadata such as EXIF is not copied into derivatives.
 
+## 206 · Add responsive WebP sources to visual image blocks
+
+Opt in on a chosen image block to store up to three ascending widths from its library record. The renderer emits picture, sizes=100vw and a lazy original fallback. Only numeric widths up to 1440 are accepted. Existing blocks keep the old markup. Imported values are syntax checked, not proof of available files.
+
 <!-- next -->

@@ -2,6 +2,7 @@
 
 import base64
 import io
+import json
 from PIL import Image
 import os
 import shutil
@@ -108,4 +109,27 @@ with tempfile.TemporaryDirectory() as work:
             requests.get(base + f"/media/{gif_id}/optimized", timeout=5).content
             == gif.getvalue()
         )
+        site = owner.get(base + "/admin/site", timeout=10).json()
+        site["templates"]["Base"] += "[[Blocks? &field=`photos`]]"
+        site["variables"]["photos"] = {
+            "kind": "blocks",
+            "options": [],
+            "template": "Base",
+            "fallback": "",
+        }
+        image = {
+            "type": "image",
+            "photo": "/media/" + str(ids[0]),
+            "alt": "A < B",
+            "widths": "120",
+        }
+        site["pages"][0]["fields"]["photos"] = json.dumps([image])
+        site["version"] = post(site, route="site")
+        html = requests.get(base + "/", timeout=10).text
+        assert "/webp/120 120w" in html and "A &lt; B" in html
+        for bad in ["120,120", "100,50", "1441", "x", "0"]:
+            site["pages"][0]["fields"]["photos"] = json.dumps(
+                [{**image, "widths": bad}]
+            )
+            post(site, 422, route="site")
 print("Media OK")

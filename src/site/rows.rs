@@ -1,5 +1,20 @@
 use super::{BTreeMap, Fields, Variable};
 
+fn valid_widths(s: &str) -> bool {
+    let mut last = 0;
+    s.len() <= 14
+        && s.split(',').count() <= 3
+        && s.split(',').all(|part| {
+            let Ok(w) = part.parse::<u32>() else {
+                return false;
+            };
+            if w <= last || w > 1440 || part != w.to_string() {
+                return false;
+            }
+            last = w;
+            true
+        })
+}
 pub(crate) fn group_style(row: &super::Fields) -> Option<String> {
     let mut out = String::new();
     for (key, value) in row {
@@ -180,7 +195,8 @@ impl Variable {
                     "heading" | "paragraph" | "quote"
                         if row.len() == 2 && !row.get("text")?.trim().is_empty() => {}
                     "image"
-                        if row.len() == 3
+                        if (row.len() == 3
+                            || row.len() == 4 && valid_widths(row.get("widths")?))
                             && row.contains_key("alt")
                             && row
                                 .get("photo")?

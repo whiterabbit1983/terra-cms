@@ -181,11 +181,22 @@ impl Renderer<'_> {
                 "paragraph" => "p",
                 "quote" => "blockquote",
                 "image" => {
-                    self.push(&format!(
-                        r#"<figure><img loading="lazy" src="{}" alt="{}"></figure>"#,
-                        escape(&row["photo"]),
+                    let photo = escape(&row["photo"]);
+                    let img = format!(
+                        r#"<img loading="lazy" src="{}" alt="{}">"#,
+                        photo,
                         escape(&row["alt"])
-                    ))?;
+                    );
+                    if let Some(widths) = row.get("widths") {
+                        let srcset = widths
+                            .split(',')
+                            .map(|w| format!("{photo}/webp/{w} {w}w"))
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        self.push(&format!(r#"<figure><picture><source type="image/webp" srcset="{}" sizes="100vw">{img}</picture></figure>"#,escape(&srcset)))?;
+                    } else {
+                        self.push(&format!("<figure>{img}</figure>"))?;
+                    }
                     continue;
                 }
                 name => {
