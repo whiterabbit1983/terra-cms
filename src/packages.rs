@@ -62,7 +62,7 @@ pub struct Package {
     #[serde(default)]
     requires: std::collections::BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    bundle: Option<provision::Bundle>,
+    bundle: Option<crate::site::bundle::Bundle>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     form: std::collections::BTreeMap<String, Control>,
     wasm: String,

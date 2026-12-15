@@ -1,0 +1,80 @@
+"""Verify components between independent disposable installations."""
+
+import shutil
+import subprocess
+import tempfile
+import json
+from pathlib import Path
+
+import requests
+from replica import ROOT, serve
+
+
+def setup(folder):
+    folder.mkdir()
+    for name in ("setup.sh", "demo.json"):
+        shutil.copy(ROOT / name, folder)
+    subprocess.run(["sh", "setup.sh"], cwd=folder, check=True)
+    return (folder / "storage/admin.key").read_text().strip()
+
+
+def login(key):
+    session = requests.Session()
+
+    def csrf():
+        session.headers["X-CSRF-TOKEN"] = session.get(
+            base + "/admin/v1/session", timeout=10
+        ).json()["csrf"]
+
+    csrf()
+    session.post(
+        base + "/admin/v1/login", json={"password": key}, timeout=10
+    ).raise_for_status()
+    csrf()
+    return session
+
+
+def post(route, data, expected=200, client=None):
+    r = (client or owner).post(base + "/admin/" + route, json=data, timeout=15)
+    assert r.status_code == expected, (route, r.status_code, r.text[:200])
+    if expected == 200:
+        return r.json()
+
+
+def snapshot():
+    return owner.get(base + "/admin/site", timeout=10).json()
+
+
+with tempfile.TemporaryDirectory() as work:
+    folder = Path(work) / "site"
+    password = setup(folder)
+    with serve(folder) as base:
+        owner = login(password)
+        pkg = json.loads((ROOT / "target/packages/stamp.json").read_text())
+        bundle = {
+            "format": 2,
+            "description": "Studio components",
+            "templates": {"Kit": "[[*title]] [[$LabelKit]]"},
+            "chunks": {"LabelKit": "Hello"},
+        }
+
+        def install(data, status=200, **changes):
+            return post(
+                "packages",
+                {"action": "install", "package": {**pkg, "bundle": data, **changes}},
+                status,
+            )
+
+        def plan(**changes):
+            return {"name": pkg["name"], "version": snapshot()["version"], **changes}
+
+        route = "packages/provision"
+        install({**bundle, "format": 3}, 422)
+        install({**bundle, "description": "x" * 1025}, 422)
+        install(bundle)
+        review = post(route, plan())
+        assert review["bundle"]["description"] == "Studio components"
+        assert "Kit" not in snapshot()["templates"]
+        post(route, plan(approval=review["approval"]))
+        assert snapshot()["chunks"]["LabelKit"] == "Hello"
+print("Components OK")

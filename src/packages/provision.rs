@@ -1,35 +1,4 @@
 use super::*;
-use std::collections::BTreeMap;
-
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct Bundle {
-    #[serde(default)]
-    pub(crate) templates: BTreeMap<String, String>,
-    #[serde(default)]
-    pub(crate) chunks: BTreeMap<String, String>,
-    #[serde(default)]
-    pub(crate) settings: BTreeMap<String, String>,
-}
-
-impl Bundle {
-    pub(super) fn valid(&self) -> bool {
-        let n = self.templates.len() + self.chunks.len() + self.settings.len();
-        (1..=64).contains(&n)
-            && serde_json::to_vec(self).is_ok_and(|v| v.len() <= 256000)
-            && self
-                .templates
-                .keys()
-                .chain(self.chunks.keys())
-                .chain(self.settings.keys())
-                .all(|k| {
-                    !k.is_empty()
-                        && k.len() <= 64
-                        && k.bytes()
-                            .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
-                })
-    }
-}
 
 #[derive(Deserialize)]
 pub struct Request {
@@ -58,7 +27,7 @@ pub async fn apply(s: Session, Json(req): Json<Request>) -> Response {
     let Some(bundle) = decode(&raw).ok().and_then(|p| p.bundle) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let fingerprint = crate::store::digest(&raw);
+    let fingerprint = crate::store::digest(&format!("provision:{}:{}", old.version, raw));
     let Some(token) = req.approval else {
         return (
             [("cache-control", "no-store")],

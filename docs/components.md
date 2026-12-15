@@ -1,0 +1,9 @@
+# Components and themes
+
+Use trusted administrator-reviewed sources only. Installing a WebAssembly package, enabling it and applying its optional site definitions are separate operations. Test on a disposable installation before deploying.
+
+## 181 · Version component bundles and bind approval to the site revision
+
+Omitting format preserves legacy serialization. Format 2 adds an optional description (1024 bytes). Unknown formats fail. The 64 item and 256000 byte limits remain. Approval is specific to the installed manifest and current site revision.
+
+<!-- next -->
