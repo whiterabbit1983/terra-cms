@@ -87,6 +87,18 @@ with tempfile.TemporaryDirectory() as work:
                 "required": True,
             }
         }
+        demo = {"slug": "lessons", "title": "Lessons", "template": "Kit"}
+        install({**bundle, "examples": [{**demo, "parent": 1}]}, 422)
+        bundle["examples"] = [
+            demo,
+            {
+                **demo,
+                "parent": 1,
+                "slug": "cup",
+                "model": "Lesson",
+                "fields": {"fee": "15"},
+            },
+        ]
         install(bundle)
         review = post(route, plan())
         assert review["bundle"]["description"] == "Studio components"
@@ -96,4 +108,11 @@ with tempfile.TemporaryDirectory() as work:
         assert snapshot()["variables"]["fee"]["kind"] == "number"
         assert snapshot()["models"]["Lesson"]["required"] == ["fee"]
         assert snapshot()["setting_specs"]["kitLabel"]["required"]
+        first, child = snapshot()["pages"][-2:]
+        assert (
+            child["parent"] == first["id"]
+            and not child["menu"]
+            and not child["published"]
+        )
+        assert requests.get(base + "/lessons", timeout=5).status_code == 404
 print("Components OK")

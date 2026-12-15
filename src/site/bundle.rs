@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Bundle {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    examples: Vec<Example>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     variables: BTreeMap<String, Variable>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -22,6 +24,51 @@ pub(crate) struct Bundle {
     pub(crate) settings: BTreeMap<String, String>,
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Example {
+    title: String,
+    slug: String,
+    template: String,
+    #[serde(default)]
+    parent: usize,
+    #[serde(default)]
+    content: String,
+    #[serde(default)]
+    fields: Fields,
+    #[serde(default)]
+    model: String,
+}
+
+fn add_examples(next: &mut Site, examples: Vec<Example>) -> bool {
+    let mut ids = vec![1];
+    let mut id = next.pages.iter().map(|p| p.id).max().unwrap_or_default();
+    for example in examples {
+        let Some(new_id) = id.checked_add(1) else {
+            return false;
+        };
+        id = new_id;
+        let Some(parent) = ids.get(example.parent) else {
+            return false;
+        };
+        if example.fields.keys().any(|k| {
+            next.variables.get(k).is_none_or(|tv| {
+                tv.kind == "resource"
+                    || (!tv.template.is_empty() && tv.template != example.template)
+            })
+        }) {
+            return false;
+        }
+        let Ok(page) = serde_json::from_value::<Page>(serde_json::json!({
+        "id":id,"parent":parent,"title":example.title,"slug":example.slug,"template":example.template,"content":example.content,"fields":example.fields,"model":example.model,"menu":false,"published":false
+        })) else {
+            return false;
+        };
+        next.pages.push(page);
+        ids.push(id);
+    }
+    true
+}
 impl Bundle {
     pub(crate) fn provision(self, next: &mut Site) -> bool {
         macro_rules! apply {($($field:ident),*)=>{{
@@ -36,17 +83,22 @@ impl Bundle {
             models,
             setting_specs
         );
-        true
+        add_examples(next, self.examples)
     }
     pub(crate) fn valid(&self) -> bool {
         if self.format != Some(2)
-            && (!self.variables.is_empty()
+            && (!self.examples.is_empty()
+                || !self.variables.is_empty()
                 || !self.models.is_empty()
                 || !self.setting_specs.is_empty())
         {
             return false;
         }
-        let n = self.models.len()
+        if self.examples.len() > 32 || self.examples.iter().enumerate().any(|(i, e)| e.parent > i) {
+            return false;
+        }
+        let n = self.examples.len()
+            + self.models.len()
             + self.setting_specs.len()
             + self.variables.len()
             + self.templates.len()

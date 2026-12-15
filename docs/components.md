@@ -14,4 +14,8 @@ Format 2 accepts variables keyed by TV name. The same site validation as manual 
 
 Models reference existing or bundled templates and TVs. Typed preferences use settings and setting_specs. Named extension handlers require separately enabled guests.
 
+## 184 · Create nested unpublished example documents from reviewed bundles
+
+Format 2 examples are ordered parent-first. Parent 0 selects home; otherwise use a previous example's one-based position. At most 32 documents with fresh IDs, no menu, publication, schedules or resource TVs. Only compatible declared fields are accepted.
+
 <!-- next -->
