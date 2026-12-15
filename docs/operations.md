@@ -232,6 +232,10 @@ See [template examples](tags.md) for asynchronous intake. No background retries 
 
 With SMTP configured, set `TERRA_FORM_NOTIFY` to one operator-controlled email address. Notifications contain a form key and receipt only. Invalid addresses or absent configuration disable delivery. The sender is the configured SMTP identity, never a visitor. Alerts run in process after insertion without retries. Inbox reads and deletions are audited by receipt. Protect the database, use TLS and remove stale entries manually; deletion does not erase backups.
 
+## Collection views
+
+See [template examples](tags.md) for collection views. Up to 100 rows per field, without nesting.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

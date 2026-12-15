@@ -265,7 +265,45 @@ impl Renderer<'_> {
                         self.groups.get(&args["field"]),
                         d["chunks"][&args["tpl"]].as_str(),
                     ) {
-                        for row in rows {
+                        let mut selected: Vec<_> = rows
+                            .iter()
+                            .filter(|row| {
+                                args.get("where").is_none_or(|key| {
+                                    row.get(key).is_some_and(|v| Some(v) == args.get("equals"))
+                                })
+                            })
+                            .collect();
+                        if let Some(key) = args.get("sort") {
+                            selected.sort_by(|a, b| {
+                                let order = if args.get("numeric").is_some_and(|v| v == "1") {
+                                    let number = |r: &Params| {
+                                        r.get(key)
+                                            .and_then(|v| v.parse::<f64>().ok())
+                                            .unwrap_or_default()
+                                    };
+                                    number(a).total_cmp(&number(b))
+                                } else {
+                                    a.get(key).cmp(&b.get(key))
+                                };
+                                if args.get("order").is_some_and(|v| v == "desc") {
+                                    order.reverse()
+                                } else {
+                                    order
+                                }
+                            })
+                        }
+                        let count = |name: &str, default: usize| {
+                            args.get(name)
+                                .map(|v| v.parse::<usize>())
+                                .transpose()
+                                .map(|n| n.unwrap_or(default))
+                                .map_err(|_| "Проверьте диапазон строк.")
+                        };
+                        for row in selected
+                            .into_iter()
+                            .skip(count("offset", 0)?)
+                            .take(count("limit", 100)?)
+                        {
                             self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;
                             self.render(chunk, depth + 1, row)?;
                         }

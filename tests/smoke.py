@@ -636,6 +636,8 @@ def team_access(root, editor):
     site["pages"][0]["fields"]["cards"] = json.dumps([{"price":"invalid"}])
     assert root.post(url, json=site).status_code == 422
     site["pages"][0]["fields"]["cards"] = json.dumps([{"title":"<red>", "price":"1"},{"title":"Blue","price":"2"}])
+    site["templates"]["Base"]+="SORT:[[Rows? &field=`cards` &tpl=`Card` &sort=`price` &numeric=`1` &order=`desc` &limit=`1`]]|FILTER:[[Rows? &field=`cards` &tpl=`Card` &where=`price` &equals=`1`]]|"
+    assert "SORT:<b>2:Blue:2</b>|FILTER:<b>1:&lt;red&gt;:1</b>|" in root.post(BASE+"/admin/preview",json=dict(site=site,id=1)).text
     for name, kind, value in [("related","resource","3"), ("topics","multiselect","A|B"),
                              ("swatch","color","#abcdef"), ("day","date","2024-02-29"),
                              ("hour","time","09:30"), ("featured","checkbox","1"), ("pick","radio","A")]:

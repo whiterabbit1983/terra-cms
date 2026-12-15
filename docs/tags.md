@@ -59,6 +59,14 @@ In **Формы сайта** set a key, title, success message and up to 16 text
 
 A small inline script submits the same form using fetch. If scripts are blocked, native POST still works. A successful response clears fields and keeps the button disabled for this receipt. On transport errors, retry with the same receipt to prevent duplicate records. The client never inserts returned markup. Request `Accept: application/json` for a 201 JSON confirmation.
 
+## Collection views
+
+```
+[[Rows? &field=`cards` &tpl=`Card` &where=`available` &equals=`1` &sort=`price` &numeric=`1` &order=`desc` &offset=`0` &limit=`6`]]
+```
+
+Exact matches are filtered before stable sorting and slicing. Numeric mode treats unparseable values as zero. `idx` stays the original one-based position. In the editor, search affects visibility only. Export includes all rows; import appends an array of objects with string values and known keys, subject to normal validation on save.
+
 ## Translation keys
 
 Use `[[%nav.home]]` for a dictionary entry. With `welcome` set to `Hello {name}`, use:

@@ -38,6 +38,60 @@ function repeatControl(tv, value, set) {
   }
   function paint() {
     box.replaceChildren();
+    const search = document.createElement("input");
+    search.type = "search";
+    search.placeholder = "Поиск по строкам";
+    search.oninput = () => {
+      const q = search.value.toLowerCase();
+      box
+        .querySelectorAll(":scope > fieldset")
+        .forEach(
+          (el, i) =>
+            (el.hidden =
+              !Object.values(rows[i]).some((v) =>
+                v.toLowerCase().includes(q),
+              ) && !!q),
+        );
+    };
+    box.append(search);
+    button(box, "Экспорт JSON", () => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" }),
+      );
+      a.download = "rows.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    });
+    const file = document.createElement("input");
+    file.type = "file";
+    file.accept = ".json";
+    file.onchange = guarded(async () => {
+      const f = file.files[0];
+      if (!f) return;
+      if (f.size > 256000) throw Error("Файл слишком большой");
+      const data = JSON.parse(await f.text());
+      if (
+        !Array.isArray(data) ||
+        data.length + rows.length > 100 ||
+        data.some(
+          (r) =>
+            !r ||
+            Array.isArray(r) ||
+            typeof r !== "object" ||
+            Object.entries(r).some(
+              ([k, v]) =>
+                typeof v !== "string" || !columns.some(([name]) => name === k),
+            ),
+        )
+      )
+        throw Error("Проверьте размер и столбцы");
+      if (confirm("Добавить строк: " + data.length + "?")) {
+        rows.push(...data);
+        update();
+      }
+    });
+    button(box, "Импорт JSON", () => file.click());
     rows.forEach((fields, i) => {
       const card = document.createElement("fieldset");
       const title = document.createElement("legend");
