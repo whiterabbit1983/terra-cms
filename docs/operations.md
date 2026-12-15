@@ -584,6 +584,10 @@ Stored page pairs show changed body lines. In the lightweight source editor the 
 
 A visible full editor sends present to /admin/team approximately every 25 seconds. Presence expires after 75 seconds and is visible only to authorized editors of that resource. At most 4096 page/account pairs and 50 other names per response. No body, cursor or draft text is shared. Status reads do not refresh presence or renew a lease.
 
+## Drag-sort editor forms
+
+Under Формы drag a row onto another within its own group. TV reordering renumbers all listed controls without changing tab assignments. Arrow buttons and numeric inputs remain alternatives. Apply the profile and save the workspace to persist it. Hidden, required and role rules still apply.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

@@ -119,6 +119,22 @@ try {
         .textContent.includes("Editorial Firefox"),
   );
   await p.evaluate(() => document.querySelector("#panel").close());
+  await p.evaluate(() => document.querySelector('[data-tool="forms"]').click());
+  await p.waitForSelector("#coreOrder .row");
+  assert(
+    await p.evaluate(() => {
+      const area = document.querySelector("#coreOrder");
+      const first = area.children[0],
+        target = area.children[2],
+        name = first.textContent;
+      const dataTransfer = new DataTransfer();
+      first.dispatchEvent(new DragEvent("dragstart", { dataTransfer }));
+      target.dispatchEvent(
+        new DragEvent("drop", { dataTransfer, cancelable: true }),
+      );
+      return area.children[2].textContent === name;
+    }),
+  );
   console.log("Firefox editorial and review panels OK");
 } finally {
   await b.close();

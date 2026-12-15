@@ -1021,6 +1021,33 @@ function workspaceBuilder() {
   });
 }
 
+function sortableProfile(area, done) {
+  let source = null;
+  for (const line of area.children) {
+    line.draggable = true;
+    line.title = "Перетащите на другую строку";
+    line.ondragstart = (e) => {
+      source = line;
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", "profile-row");
+    };
+    line.ondragend = () => {
+      source = null;
+    };
+    line.ondragover = (e) => {
+      if (source && source !== line) e.preventDefault();
+    };
+    line.ondrop = (e) => {
+      if (!source || source === line) return;
+      e.preventDefault();
+      const rows = [...area.children],
+        from = rows.indexOf(source),
+        to = rows.indexOf(line);
+      if (from >= 0 && to >= 0) done(from, to);
+      source = null;
+    };
+  }
+}
 function formTools() {
   site.forms ??= {};
   list.innerHTML = `<p>Для какой команды настроить редактор? Сначала ищется форма действия для шаблона, затем для всей роли. Если их нет, используется общая форма шаблона или роли. Правила не складываются. Скрытые поля нельзя изменить при сохранении.</p>
@@ -1078,6 +1105,10 @@ function formTools() {
         b.setAttribute("aria-label", direction + " · " + coreFields[key]);
       }
     });
+    sortableProfile(area, (from, to) => {
+      orderFields.splice(to, 0, orderFields.splice(from, 1)[0]);
+      renderOrder();
+    });
   }
   function loadForm() {
     const form = site.forms[ref()] || {};
@@ -1124,9 +1155,19 @@ function formTools() {
       tab.value = place.tab || "";
       order.value = place.order ?? "";
       line.append(inputs);
-      tvRules.push({ name, value, hidden, required, label, tab, order });
+      tvRules.push({ line, name, value, hidden, required, label, tab, order });
       $("#tvRules").append(line);
     }
+    const area = $("#tvRules");
+    tvRules.sort((a, b) => Number(a.order.value) - Number(b.order.value));
+    for (const entry of tvRules) area.append(entry.line);
+    sortableProfile(area, (from, to) => {
+      tvRules.splice(to, 0, tvRules.splice(from, 1)[0]);
+      tvRules.forEach(({ line, order }, index) => {
+        order.value = index + 1;
+        area.append(line);
+      });
+    });
     if (!tvRules.length)
       $("#tvRules").textContent = "Нет полей TV для выбранного шаблона.";
     $("#profileNote").textContent = site.forms[ref()]
