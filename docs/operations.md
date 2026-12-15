@@ -640,6 +640,10 @@ Choose Связать in a top-level block library to place an @shared reference
 
 Use Править в макете for stored HTML templates with literal title, pagetitle or content tags in the body. The manager adds edit markers only to its preview copy. Scripts, form submission and external resources are disabled. Changed body markup becomes HTML. Apply stages local edits only; cancel discards them. Save and review permissions still apply.
 
+## Template variables on the canvas
+
+The visual canvas replaces simple literal TV tags with native controls using a separate page copy. It honors the template assignment and hidden fields. Apply transfers changed values only. Normal validation, policies and mandatory review still apply on save.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

@@ -203,6 +203,12 @@ try {
   );
   await p.evaluate(() => {
     document.querySelector("#panel").close();
+    site.variables.heading = {
+      template: "",
+      kind: "text",
+      options: [],
+      fallback: "",
+    };
     document.querySelector("#editCanvas").click();
   });
   await p.waitForFunction(() =>
@@ -214,13 +220,19 @@ try {
     const node = document
       .querySelector("#canvasFrame")
       .contentDocument.querySelector("[contenteditable=true]");
+    const field = node.ownerDocument.querySelector("[data-canvas-tv=heading]");
+    field.value = "Inline TV";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
     node.textContent = "Edited on canvas";
     node.dispatchEvent(new Event("input", { bubbles: true }));
     document.querySelector("#canvasApply").click();
   });
   assert(
     await p.evaluate(
-      () => dirty && site.pages[0].content.includes("Edited on canvas"),
+      () =>
+        dirty &&
+        site.pages[0].fields.heading === "Inline TV" &&
+        site.pages[0].content.includes("Edited on canvas"),
     ),
   );
   assert(!(await publicHome()).includes("Edited on canvas"));

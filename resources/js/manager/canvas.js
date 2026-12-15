@@ -5,6 +5,7 @@ async function editCanvas(page) {
   const marker = "terra" + crypto.randomUUID().replaceAll("-", "");
   const hidden = role === "admin" ? [] : formFor(page)?.hidden || [];
   const editable = new Map();
+  const staged = structuredClone(page);
   const raw = preview.templates[page.template];
   if (preview.element_files?.["templates:" + page.template])
     throw Error("Для файлового шаблона используйте обычный редактор");
@@ -12,8 +13,29 @@ async function editCanvas(page) {
     /\[\[\*([a-zA-Z0-9_-]+)\]\]/g,
     (tag, k) => {
       const name = k === "pagetitle" ? "title" : k;
-      if (!["title", "content"].includes(name) || hidden.includes(name))
-        return tag;
+      if (!["title", "content"].includes(name)) {
+        const tv = Object.hasOwn(site.variables, k) && site.variables[k];
+        if (
+          !tv ||
+          (tv.template && tv.template !== page.template) ||
+          hidden.includes("tv:" + k) ||
+          ![
+            "text",
+            "textarea",
+            "number",
+            "date",
+            "color",
+            "time",
+            "select",
+            "multiselect",
+            "radio",
+            "checkbox",
+            "resource",
+            "custom",
+          ].includes(tv.kind)
+        )
+          return tag;
+      } else if (hidden.includes(name)) return tag;
       editable.set(k, name);
       return "<span data-" + marker + '="' + k + '">' + tag + "</span>";
     },
@@ -33,7 +55,7 @@ async function editCanvas(page) {
     doc.addEventListener(
       "click",
       (e) => {
-        if (e.target.closest("a,button,input,form")) e.preventDefault();
+        if (e.target.closest("a,button,form")) e.preventDefault();
       },
       true,
     );
@@ -47,6 +69,16 @@ async function editCanvas(page) {
         "display:" +
         (name === "content" ? "block" : "inline-block") +
         ";min-width:3em;min-height:1em;outline:2px dashed #008476;outline-offset:3px;cursor:text";
+      if (!["title", "content"].includes(name)) {
+        const control = tvControl(staged, name, site.variables[name], () => {
+          edits.set("tv:" + name, staged.fields[name]);
+          apply.disabled = false;
+        });
+        control.setAttribute("aria-label", name);
+        control.dataset.canvasTv = name;
+        node.replaceChildren(control);
+        continue;
+      }
       node.contentEditable = "true";
       node.onpaste = (e) => {
         e.preventDefault();
@@ -76,6 +108,8 @@ async function editCanvas(page) {
       throw Error("Укажите заголовок");
     if (edits.has("content")) page.content = edits.get("content");
     if (edits.has("title")) page.title = edits.get("title");
+    for (const [k, v] of edits)
+      if (k.startsWith("tv:")) page.fields[k.slice(3)] = v;
     view.close();
     changed();
     draw();
