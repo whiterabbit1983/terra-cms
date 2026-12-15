@@ -15,6 +15,24 @@ Tags are expanded in templates and chunks. Values are not reinterpreted as templ
 | `[[$Header]]` | Reusable chunk, up to 12 nesting levels |
 | `[[@Stamp]]` | Installed extension snippet |
 
+## Repeating fields
+
+Create a repeater TV named `cards` with options `title|price:number|photo:image`. Add this to the template:
+
+```text
+[[Rows? &field=`cards` &tpl=`Card`]]
+```
+
+Create a chunk named `Card`:
+
+```html
+<article><h3>[[+idx]]. [[+title]]</h3><span>[[+price]]</span></article>
+```
+
+Each row gets a one-based `idx`. Values are escaped and are not evaluated as tags. Empty lists render nothing. Rows share the page's rendering budget.
+
+## Arguments
+
 Pass literal arguments to chunks and extensions:
 
 ```text

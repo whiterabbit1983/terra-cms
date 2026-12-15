@@ -3,17 +3,97 @@ const panel = $("#panel"),
 async function action(action, args = {}) {
   return JSON.parse(await api("action", { action, ...args }));
 }
-function tvControl(page, name, tv) {
+function repeatControl(tv, value, set) {
+  const box = document.createElement("div");
+  box.className = "repeat";
+  let rows;
+  const columns = tv.options.map((option) => option.split(":"));
+  try {
+    rows = JSON.parse(value || "[]");
+    if (
+      !Array.isArray(rows) ||
+      rows.some(
+        (r) =>
+          !r ||
+          typeof r !== "object" ||
+          Array.isArray(r) ||
+          Object.values(r).some((v) => typeof v !== "string"),
+      ) ||
+      columns.some(([, kind]) => kind === "repeater")
+    )
+      throw Error();
+  } catch {
+    const raw = document.createElement("textarea");
+    raw.value = value;
+    raw.oninput = () => set(raw.value);
+    box.append("Исправьте JSON или сбросьте значение.", raw);
+    return box;
+  }
+  function update() {
+    set(JSON.stringify(rows));
+    paint();
+  }
+  function paint() {
+    box.replaceChildren();
+    rows.forEach((fields, i) => {
+      const card = document.createElement("fieldset");
+      const title = document.createElement("legend");
+      title.textContent = "Строка " + (i + 1);
+      card.append(title);
+      for (const [key, kind = "text"] of columns) {
+        const label = document.createElement("label");
+        label.append(
+          key,
+          tvControl({ fields }, key, { kind, options: [] }, () =>
+            set(JSON.stringify(rows)),
+          ),
+        );
+        card.append(label);
+      }
+      const actions = document.createElement("div");
+      actions.className = "row";
+      button(actions, "↑", () => {
+        rows.splice(i - 1, 0, ...rows.splice(i, 1));
+        update();
+      }).disabled = i === 0;
+      button(actions, "↓", () => {
+        rows.splice(i + 1, 0, ...rows.splice(i, 1));
+        update();
+      }).disabled = i === rows.length - 1;
+      button(actions, "Копировать", () => {
+        rows.splice(i + 1, 0, structuredClone(fields));
+        update();
+      }).disabled = rows.length >= 100;
+      button(actions, "Убрать", () => {
+        if (confirm("Убрать строку " + (i + 1) + "?")) {
+          rows.splice(i, 1);
+          update();
+        }
+      });
+      card.append(actions);
+      box.append(card);
+    });
+    button(box, "Добавить строку", () => {
+      rows.push({});
+      update();
+    }).disabled = rows.length >= 100;
+  }
+  paint();
+  return box;
+}
+
+function tvControl(page, name, tv, notify = changed) {
   const value = Object.hasOwn(page.fields, name)
     ? page.fields[name]
     : tv?.fallback || "";
   const kind = tv?.kind || "text";
   function set(value) {
     page.fields[name] = value;
-    changed();
+    notify();
   }
   let control;
-  if (kind === "radio") {
+  if (kind === "repeater") control = repeatControl(tv, value, set);
+  else if (kind === "radio") {
     control = document.createElement("div");
     control.setAttribute("role", "radiogroup");
     for (const option of tv.options) {
@@ -161,9 +241,12 @@ async function openTool(tool, title) {
   if (tool === "variables") {
     site.variables ??= {};
     list.innerHTML =
-      '<div class="row"><input id="tvName" placeholder="Имя TV"><select id="tvKind"><option value="text">Строка</option><option value="number">Число</option><option value="textarea">Текст</option><option value="select">Список</option><option value="image">Изображение</option><option value="resource">Страница</option><option value="checkbox">Флажок</option><option value="radio">Переключатели</option><option value="multiselect">Несколько вариантов</option><option value="color">Цвет</option><option value="date">Дата</option><option value="time">Время</option></select><select id="tvTemplate"><option value="">Все шаблоны</option></select><input id="tvDefault" placeholder="По умолчанию"><input id="tvOptions" placeholder="Варианты через |"></div>';
+      '<div class="row"><input id="tvName" placeholder="Имя TV"><select id="tvKind"><option value="text">Строка</option><option value="number">Число</option><option value="textarea">Текст</option><option value="select">Список</option><option value="image">Изображение</option><option value="resource">Страница</option><option value="checkbox">Флажок</option><option value="radio">Переключатели</option><option value="multiselect">Несколько вариантов</option><option value="color">Цвет</option><option value="date">Дата</option><option value="time">Время</option><option value="repeater">Группа строк</option></select><select id="tvTemplate"><option value="">Все шаблоны</option></select><input id="tvDefault" placeholder="По умолчанию"><input id="tvOptions" placeholder="Варианты через |"></div>';
     row(
       "Варианты и множественные значения разделяйте |. Флажок: 1 или 0. Страница: ID. Дата: ГГГГ-ММ-ДД. Время: ЧЧ:ММ. Цвет: #RRGGBB.",
+    );
+    row(
+      "Группа строк: в вариантах задайте столбцы, например title|price:number|photo:image. В шаблоне: [[Rows? &field=`cards` &tpl=`Card`]]. В чанке: [[+idx]] · [[+title]].",
     );
     for (const k of Object.keys(site.templates))
       $("#tvTemplate").add(new Option(k, k));

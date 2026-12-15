@@ -2,6 +2,7 @@ mod audit;
 mod categories;
 pub mod customize;
 pub mod resources;
+mod rows;
 use crate::render;
 use pulldown_cmark::{Parser, html};
 use serde::{Deserialize, Serialize};
@@ -66,6 +67,7 @@ impl Variable {
                     .parse::<u32>()
                     .is_ok_and(|id| id > 0 && id.to_string() == value),
                 "date" => valid_date(value),
+                "repeater" => self.rows(value).is_some(),
                 "time" => {
                     value.len() == 5
                         && value.split_once(':').is_some_and(|(h, m)| {
@@ -611,7 +613,9 @@ impl Site {
                         | "time"
                         | "color"
                         | "resource"
+                        | "repeater"
                 )
+                || (tv.kind == "repeater" && tv.columns().is_none())
                 || (matches!(tv.kind.as_str(), "select" | "radio" | "multiselect")
                     && tv.options.is_empty())
                 || (matches!(tv.kind.as_str(), "radio" | "multiselect")
@@ -720,11 +724,19 @@ impl Site {
 
     fn render(&self, p: &Page, location: &Page, content: &str) -> Result<String, &'static str> {
         let mut fields = p.fields.clone();
+        let mut groups = BTreeMap::new();
         for (name, tv) in &self.variables {
             if tv.template.is_empty() || tv.template == p.template {
                 let value = fields
                     .entry(name.clone())
                     .or_insert_with(|| tv.fallback.clone());
+                if tv.kind == "repeater" {
+                    let mut rows = tv.rows(value).ok_or("Проверьте строки TV.")?;
+                    for (i, row) in rows.iter_mut().enumerate() {
+                        row.insert("idx".into(), (i + 1).to_string());
+                    }
+                    groups.insert(name.clone(), rows);
+                }
                 if tv.kind == "resource" {
                     *value = value
                         .parse::<u32>()
@@ -779,7 +791,8 @@ impl Site {
             .iter()
             .filter_map(|x| self.visible_url(x).map(|path| (x.id.to_string(), path)))
             .collect();
-        render::run(
+        render::with_rows(
+            &groups,
             &json!({"template":self.templates[&p.template],"chunks":self.chunks,"menu":menu,"languages":languages,"html":body,"fields":fields,"links":links,"settings":self.settings,"snippets":self.snippets,"plugins":self.plugins}),
         )
     }

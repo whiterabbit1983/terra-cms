@@ -29,6 +29,8 @@ Use a dedicated **public** directory for `TERRA_MEDIA_MOUNT` if enabling an exte
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
 
+Repeater TVs store JSON arrays of objects with string values. Limits: 100 rows, 16 columns and 256,000 bytes per value. Column definitions use `name:type`, defaulting to text. Allowed types: text, textarea, number, checkbox, date, time, color and image. Remove obsolete values before removing a column.
+
 ## Element organization
 
 Categories have globally unique names, a maximum depth of 16 and one optional parent. Existing flat assignments stay at the root until moved. Only empty leaves can be deleted in the manager.

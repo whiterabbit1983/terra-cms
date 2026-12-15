@@ -291,6 +291,12 @@ def team_access(root, editor):
     site["pages"][1]["resource"] = {"type": "symlink", "target": "4"}
     site["pages"][4].update(published=True, resource={"type": "weblink", "target": "3"})
     site["templates"]["Base"] += "URL:[[~3]] TV:[[*related]] CHOICE:[[*topics]]"
+    site["variables"]["cards"] = dict(template="", kind="repeater", fallback="", options=["title","price:number"])
+    site["chunks"]["Card"] = "<b>[[+idx]]:[[+title]]:[[+price]]</b>"
+    site["templates"]["Base"] += "[[Rows? &field=`cards` &tpl=`Card`]]"
+    site["pages"][0]["fields"]["cards"] = json.dumps([{"price":"invalid"}])
+    assert root.post(url, json=site).status_code == 422
+    site["pages"][0]["fields"]["cards"] = json.dumps([{"title":"<red>", "price":"1"},{"title":"Blue","price":"2"}])
     for name, kind, value in [("related","resource","3"), ("topics","multiselect","A|B"),
                              ("swatch","color","#abcdef"), ("day","date","2024-02-29"),
                              ("hour","time","09:30"), ("featured","checkbox","1"), ("pick","radio","A")]:
@@ -309,6 +315,7 @@ def team_access(root, editor):
     assert requests.get(BASE + "/about").status_code == 401
     homepage = requests.get(BASE + "/").text
     # Body copy may contain a manually authored sign-in link. Generated navigation must not.
+    assert "<b>1:&lt;red&gt;:1</b><b>2:Blue:2</b>" in homepage
     assert "TV:/routes" not in homepage and "CHOICE:A|B" in homepage
     nav = homepage.split("<nav>", 1)[1].split("</nav>", 1)[0]
     assert 'href="/routes"' not in nav and 'URL:/routes' not in homepage

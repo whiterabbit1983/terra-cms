@@ -51,7 +51,9 @@ fn script(code: &str, data: &Value, body: String) -> Result<String, &'static str
         .map_err(|_| "Ошибка Rhai: проверьте тип результата и лимиты")
 }
 
+type Groups = std::collections::BTreeMap<String, Vec<Params>>;
 struct Renderer<'a> {
+    groups: &'a Groups,
     data: &'a Value,
     out: String,
     budget: usize,
@@ -87,6 +89,17 @@ impl Renderer<'_> {
             match name {
                 "*content" if filters.is_empty() => self.push(d["html"].as_str().unwrap_or(""))?,
                 "*content" => self.filtered(d["html"].as_str().unwrap_or(""), &filters)?,
+                "Rows" if args.contains_key("field") && args.contains_key("tpl") => {
+                    if let (Some(rows), Some(chunk)) = (
+                        self.groups.get(&args["field"]),
+                        d["chunks"][&args["tpl"]].as_str(),
+                    ) {
+                        for row in rows {
+                            self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;
+                            self.render(chunk, depth + 1, row)?;
+                        }
+                    }
+                }
                 "Account" => self.push(r#"<a href="/account">Личный кабинет</a>"#)?,
                 name @ ("Menu" | "Languages") => {
                     let list = if name == "Menu" { "menu" } else { "languages" };
@@ -135,8 +148,14 @@ impl Renderer<'_> {
     }
 }
 
-pub fn run(data: &Value) -> Result<String, &'static str> {
+#[cfg(test)]
+fn run(data: &Value) -> Result<String, &'static str> {
+    with_rows(&Groups::new(), data)
+}
+
+pub fn with_rows(groups: &Groups, data: &Value) -> Result<String, &'static str> {
     let mut r = Renderer {
+        groups,
         data,
         out: String::new(),
         budget: 4096,
@@ -160,6 +179,16 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    #[test]
+    fn rows_escape_values_and_bound_recursion() {
+        let groups: Groups =
+            serde_json::from_value(json!({"cards":[{"text":"<a> [[Menu]]"},{"text":"B"}]}))
+                .unwrap();
+        let mut d = json!({"template":"[[Rows? &field=`cards` &tpl=`Card`]]","chunks":{"Card":"[[+text]];"}});
+        assert_eq!(with_rows(&groups, &d).unwrap(), "&lt;a&gt; [[Menu]];B;");
+        d["chunks"]["Card"] = d["template"].clone();
+        assert!(with_rows(&groups, &d).is_err());
+    }
     #[test]
     fn fields_are_not_code() {
         let d = json!({"template":"[[$a]]", "chunks":{"a":"[[*title]]"},
