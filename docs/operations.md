@@ -528,6 +528,10 @@ Administrator tool **Обмен CSV** exports all or selected non-deleted docume
 
 Select 1–50 library images as administrator. **Описание alt** stores up to 512 bytes per image in one transaction. This default is used by the library Insert action, not retroactively applied to pages, gallery rows or other editors. **Обновить кадры** submits individual audited crop requests using the listed focus or center. Keep the dialog open; failures list unchanged files. Original uploads are not rewritten.
 
+## Unused source candidates
+
+Administrator **Неиспользуемые элементы** checks the workspace, including unpublished and trashed resources. Templates attached to pages, models and TVs, and block chunks are starting points. Literal chunk calls and common chunk arguments are followed recursively. Media IDs are searched separately in stored strings including field JSON. Bound elements are excluded from candidates. This is a review list, not proof: inspect scripts, external files, private drafts, old revisions, cached pages and off-site links before deleting anything.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

@@ -22,4 +22,15 @@ for (const invalid of [
   source + "bad",
 ])
   assert.throws(() => ctx.csvChanges(invalid, site));
+const fixture = {
+  pages: [
+    { id: 1, template: "Base", fields: { photos: '[{"src":"/media/12"}]' } },
+  ],
+  templates: { Base: "[[$A]]", Old: "[[$Z]]" },
+  chunks: { A: "[[Resources? &tpl=\x60B\x60]]", B: "ok", Z: "[[$Z]]" },
+};
+const report = ctx.inventory(fixture, [{ id: 1 }, { id: 12 }]);
+assert.deepEqual([...report.unused], ["templates:Old", "chunks:Z", "media:1"]);
+assert(report.reachable.has("chunks:B"));
+console.log("Unused candidates OK");
 console.log("CSV review OK");

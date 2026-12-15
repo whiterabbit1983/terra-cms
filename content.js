@@ -67,6 +67,89 @@ function csvChanges(text, site) {
   if (!seen.size) error();
   return changes;
 }
+function inventory(snapshot, media) {
+  const { pages, templates, chunks, models, variables, ...settings } = snapshot;
+  const graph = new Map(),
+    assets = new Set(),
+    roots = new Set();
+  function connect(source, to) {
+    if (!graph.has(source)) graph.set(source, new Set());
+    graph.get(source).add(to);
+  }
+  function scan(source, value) {
+    if (typeof value === "string") {
+      for (const m of value.matchAll(/\/media\/(\d+)\b/g)) {
+        const key = "media:" + m[1];
+        assets.add(key);
+        connect(source, key);
+      }
+    } else if (value && typeof value === "object")
+      for (const item of Object.values(value)) scan(source, item);
+  }
+  for (const p of pages) {
+    const key = "pages:" + p.id;
+    roots.add(key);
+    connect(key, "templates:" + p.template);
+    scan(key, p);
+  }
+  for (const [name, v] of Object.entries(models || {}))
+    roots.add("templates:" + v.template);
+  for (const [name, v] of Object.entries(variables || {})) {
+    if (v.template) roots.add("templates:" + v.template);
+    if (v.kind === "blocks")
+      for (const option of v.options || [])
+        roots.add("chunks:" + option.split("=")[0]);
+    scan("variables:" + name, v);
+  }
+  scan("configuration", settings);
+  const inventory = [];
+  for (const [type, items] of Object.entries({ templates, chunks })) {
+    for (const [name, source] of Object.entries(items)) {
+      const key = type + ":" + name;
+      inventory.push(key);
+      scan(key, source);
+      for (const m of source.matchAll(
+        /\[\[!?\$([\w-]+)|&(?:tpl|activeTpl|chunk|then|else)\s*=\s*\x60([\w-]+)\x60/g,
+      ))
+        connect(key, "chunks:" + (m[1] || m[2]));
+    }
+  }
+  const reachable = new Set(roots);
+  for (const key of reachable)
+    for (const edge of graph.get(key) || []) reachable.add(edge);
+  const unused = inventory.filter(
+    (k) => !reachable.has(k) && !Object.hasOwn(snapshot.element_files || {}, k),
+  );
+  for (const f of media)
+    if (!assets.has("media:" + f.id)) unused.push("media:" + f.id);
+  return { unused, graph, reachable };
+}
+async function unusedPanel() {
+  const files = await action("media");
+  const { unused } = inventory(site, files);
+  const names = new Map(files.map((f) => ["media:" + f.id, f.name]));
+  row(
+    "Кандидаты: " +
+      unused.length +
+      ". Проверяйте вручную: динамические ссылки, архивы, внешние сайты и файлы развёртывания не анализируются. Ничего не удаляется.",
+  );
+  const query = document.createElement("input"),
+    results = document.createElement("div");
+  query.placeholder = "Поиск · первые 200 совпадений";
+  list.append(query, results);
+  query.oninput = () => {
+    results.replaceChildren();
+    for (const key of unused) {
+      const text = key + " " + (names.get(key) || "");
+      if (!text.toLowerCase().includes(query.value.toLowerCase())) continue;
+      const line = document.createElement("p");
+      line.textContent = text;
+      results.append(line);
+      if (results.childElementCount === 200) break;
+    }
+  };
+  query.oninput();
+}
 function csvPanel() {
   if (dirty) {
     row("Сохраните изменения перед обменом.");
