@@ -703,6 +703,12 @@ async function editorial(id) {
         ] +
         (draft.reviewer ? " · " + draft.reviewer : ""),
     );
+    if (draft.origin)
+      row(
+        "Откат к тексту версии №" +
+          draft.origin +
+          " · согласуйте и назначьте дату",
+      );
     const team = row("Ответственный: " + (draft.assignee || "не назначен"));
     const annotate = async (action, options) => {
       if (title.value !== draft.title || content.value !== draft.content)

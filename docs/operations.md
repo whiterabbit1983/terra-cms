@@ -512,6 +512,10 @@ Open **Календарь публикаций** in the full workspace. Calendar
 
 Only root can schedule an approved working copy (due: Unix timestamp within 366 days) or cancel it. The writer checks for due work in the maintenance loop, including after downtime. Schedule freezes transitions. Published flag, deletion, page fingerprint, admin publish policy and normal commit validation are checked at execution. Blocked attempts remain for inspection and cancellation after the document is accessible again. Audit attributes execution to system.editorial. Isolate restored databases: overdue tasks can run at startup.
 
+## Scheduled text rollback
+
+In page history an administrator can use **Подготовить откат**. The rollback action takes a current page fingerprint and a historical resource revision, respecting ID lifetime boundaries. It explicitly shares the old title and body with the current editorial team. Check for sensitive text first. It cannot replace an existing working copy. A manual edit removes the origin marker. Submit for independent approval, then have the owner schedule it. Restoration writes a new revision and preserves visibility dates, URL, TVs and permissions.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

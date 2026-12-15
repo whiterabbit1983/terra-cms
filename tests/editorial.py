@@ -154,4 +154,24 @@ with tempfile.TemporaryDirectory() as work:
             "calendar", client=editor, **{"from": now, "until": now + 2000}
         ) == [[now + 1000, 2, "start"]]
         call("calendar", 400, **{"from": now, "until": now + 40 * 86400})
+        history = owner.post(
+            base + "/admin/action", json=dict(action="page_history", id=2), timeout=10
+        ).json()
+        revision = history[-1]["version"]
+        current = call("read")["live"]["base"]
+        call("rollback", 403, editor, base=current, revision=revision)
+        call("rollback", 404, base=current, revision=-1)
+        call("rollback", base=current, revision=revision)
+        assert call("read")["draft"]["origin"] == revision
+        call("rollback", 409, base=current, revision=revision)
+        call("submit", token=token())
+        call("approve", client=editor, token=token())
+        call("schedule", token=token(), due=int(time.time()) + 2)
+        for _ in range(50):
+            if not call("read")["draft"]:
+                break
+            time.sleep(0.2)
+        restored = owner.get(pages + "/2", timeout=10).json()["page"]
+        assert restored["content"] == state["live"]["content"]
+        assert restored["start"] == now + 1000 and restored["end"] == now + 2000
     print("Editorial workflow OK")

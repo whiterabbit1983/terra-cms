@@ -33,6 +33,8 @@ pub struct Request {
     #[serde(default)]
     due: u64,
     #[serde(default)]
+    revision: i64,
+    #[serde(default)]
     assignee: String,
 }
 
@@ -53,6 +55,8 @@ struct Draft {
     state: Stage,
     #[serde(default)]
     reviewer: String,
+    #[serde(default)]
+    origin: Option<i64>,
     #[serde(default)]
     assignee: String,
     #[serde(default)]
@@ -271,6 +275,40 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
             }
             Some(work)
         }
+        "rollback" => {
+            if !u.admin() || !allowed("save", &u.role) {
+                return Ok(Code::FORBIDDEN.into_response());
+            }
+            if draft.is_some() || req.base != base {
+                return Ok(Code::CONFLICT.into_response());
+            }
+            let old = match db().page_revision(id, req.revision).await {
+                Ok(v) => serde_json::from_value::<Page>(v)
+                    .map_err(|e| sqlx::Error::Decode(Box::new(e)))?,
+                Err(sqlx::Error::RowNotFound) => return Ok(Code::NOT_FOUND.into_response()),
+                Err(e) => return Err(e),
+            };
+            if old.resource != Resource::Document
+                || old.deleted
+                || old.content.len() > 1_000_000
+                || old.title.len() > 4096
+            {
+                return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+            }
+            Some(Draft {
+                token: String::new(),
+                assignee: String::new(),
+                notes: vec![],
+                state: Stage::Draft,
+                reviewer: String::new(),
+                author: u.name.clone(),
+                ts: now(),
+                base,
+                title: old.title,
+                content: old.content,
+                origin: Some(req.revision),
+            })
+        }
         "save" => {
             if req.base != base || stale || draft.as_ref().is_some_and(|d| d.state != Stage::Draft)
             {
@@ -300,6 +338,7 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
                 notes: draft.map(|d| d.notes).unwrap_or_default(),
                 state: Stage::Draft,
                 reviewer: String::new(),
+                origin: None,
                 author: u.name.clone(),
                 ts: now(),
                 base,

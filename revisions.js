@@ -9,6 +9,14 @@ async function pageVersions(page, before) {
     const r = row(
       "№ " + entry.version + " · " + entry.author + " · " + entry.created,
     );
+    if(page.published && !page.deleted && (page.resource?.type||"document")==="document")
+      button(r,"Подготовить откат",async()=>{
+        const state=JSON.parse(await api("editorial",{action:"read",page:page.id}));
+        if(state.draft)throw Error("У документа уже есть рабочая версия");
+        if(!confirm("Скопировать заголовок и текст версии №"+entry.version+" в общий черновик? Они станут доступны редакторам документа. Для публикации нужно согласование."))return;
+        await api("editorial",{action:"rollback",page:page.id,base:state.live.base,revision:entry.version});
+        await editorial(page.id);
+      });
     button(r, "Сравнить", async () => {
       const old = await action("page_revision", {
         id: page.id,
