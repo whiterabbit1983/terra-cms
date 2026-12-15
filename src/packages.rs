@@ -44,6 +44,8 @@ const EVENTS: [&str; 14] = [
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Package {
+    #[serde(skip)]
+    repository: String,
     name: String,
     version: String,
     events: Vec<String>,

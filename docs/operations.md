@@ -340,6 +340,10 @@ After package installation, an administrator can inspect and separately confirm 
 
 In **Разделы расширений**, select an enabled extension, fill the controls and press **Обновить**. Values go to the sandboxed section callback, not the public site. The initial call has no submitted values. Never enter credentials. See [Stamp](../extensions/stamp.json) for a filterable report.
 
+## Multiple repositories
+
+Set `TERRA_REPOSITORIES` to a JSON array, for example `[{"name":"core","url":"https://repo.example/index.json","key":"BASE64_PUBLIC_KEY"}]`. Unset `TERRA_REPOSITORY_URL` when using this form. Each feed requires an independently pinned key and the same expiry rules. A failed feed or a name claimed by two feeds blocks the entire catalog. Use only mutually trusted feeds: dependency resolution spans all of them. Combined limits: 64 packages and 8 MB.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

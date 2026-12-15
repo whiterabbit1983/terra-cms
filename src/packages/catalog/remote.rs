@@ -1,4 +1,4 @@
-//! A single operator-pinned repository; never follow URLs supplied in a package.
+//! Operator-pinned repositories. A package cannot supply URLs or override another feed.
 use super::{Package, Result, Version, decode};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use ring::signature::{ED25519, UnparsedPublicKey};
@@ -23,7 +23,8 @@ struct Catalog {
     packages: Vec<String>,
 }
 
-fn verify(raw: &[u8], key: &[u8], now: u64) -> Result<Vec<(String, Package)>> {
+type Verified = (u64, Vec<(String, Package)>);
+fn verify(raw: &[u8], key: &[u8], now: u64) -> Result<Verified> {
     let envelope: Envelope =
         serde_json::from_slice(raw).map_err(|_| "Invalid repository envelope")?;
     let signature = STANDARD
@@ -55,20 +56,80 @@ fn verify(raw: &[u8], key: &[u8], now: u64) -> Result<Vec<(String, Package)>> {
         }
         files.push((crate::store::digest(&file), package))
     }
-    Ok(files)
+    Ok((catalog.expires, files))
 }
 
 pub(super) async fn fetch() -> Result<Vec<(String, Package)>> {
     let _guard = DOWNLOAD.try_lock().map_err(|_| "Repository busy")?;
-    let key = env::var("TERRA_REPOSITORY_KEY")
-        .ok()
-        .and_then(|k| STANDARD.decode(k).ok())
-        .filter(|k| k.len() == 32)
-        .ok_or("Missing Ed25519 public key")?;
-    let url = env::var("TERRA_REPOSITORY_URL")
-        .ok()
-        .and_then(|s| reqwest::Url::parse(&s).ok())
-        .ok_or("Invalid repository URL")?;
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Feed {
+        name: String,
+        key: String,
+        url: String,
+    }
+    let feeds: Vec<Feed> = if let Ok(raw) = env::var("TERRA_REPOSITORIES") {
+        if env::var_os("TERRA_REPOSITORY_URL").is_some() {
+            return Err("Use only one repository configuration");
+        }
+        serde_json::from_str(&raw).map_err(|_| "Invalid repository configuration")?
+    } else {
+        vec![Feed {
+            name: "primary".into(),
+            key: env::var("TERRA_REPOSITORY_KEY").unwrap_or_default(),
+            url: env::var("TERRA_REPOSITORY_URL").unwrap_or_default(),
+        }]
+    };
+    if !(1..=4).contains(&feeds.len()) {
+        return Err("Configure one to four repositories");
+    }
+    let mut files = vec![];
+    let mut owners = std::collections::HashMap::new();
+    let mut names = std::collections::HashSet::new();
+    let mut remaining = MAX;
+    let mut expiry = u64::MAX;
+    for feed in feeds {
+        if feed.name.is_empty()
+            || feed.name.len() > 48
+            || !feed
+                .name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+            || !names.insert(feed.name.clone())
+        {
+            return Err("Invalid repository name");
+        }
+        let raw = download(&feed.url, &mut remaining).await?;
+        let key = STANDARD
+            .decode(feed.key)
+            .ok()
+            .filter(|k| k.len() == 32)
+            .ok_or("Missing Ed25519 public key")?;
+        let (expires, batch) = verify(&raw, &key, crate::site::now())?;
+        expiry = expiry.min(expires);
+        for (hash, mut p) in batch {
+            if files.len() >= 64 {
+                return Err("Maximum 64 catalog packages");
+            }
+            if owners
+                .entry(p.name.clone())
+                .or_insert_with(|| feed.name.clone())
+                != &feed.name
+            {
+                return Err("Package name belongs to multiple repositories");
+            }
+            p.repository = feed.name.clone();
+            files.push((hash, p))
+        }
+    }
+    if crate::site::now() >= expiry {
+        return Err("Repository expired during fetch");
+    }
+    Ok(files)
+}
+
+async fn download(address: &str, remaining: &mut usize) -> Result<Vec<u8>> {
+    let url = reqwest::Url::parse(address).map_err(|_| "Invalid repository URL")?;
     if !(url.scheme() == "https" || url.scheme() == "http" && url.host_str() == Some("127.0.0.1"))
         || !url.username().is_empty()
         || url.password().is_some()
@@ -94,12 +155,12 @@ pub(super) async fn fetch() -> Result<Vec<(String, Package)>> {
         .await
         .map_err(|_| "Repository download failed")?
     {
-        if data.len() + chunk.len() > MAX {
-            return Err("Repository too large");
-        }
+        *remaining = remaining
+            .checked_sub(chunk.len())
+            .ok_or("Repositories too large")?;
         data.extend_from_slice(&chunk)
     }
-    verify(&data, &key, crate::site::now())
+    Ok(data)
 }
 
 #[cfg(test)]

@@ -6,7 +6,9 @@ use std::io::Read;
 mod remote;
 
 pub(super) async fn scan() -> Result<Vec<(String, Package)>> {
-    if std::env::var_os("TERRA_REPOSITORY_URL").is_some() {
+    if std::env::var_os("TERRA_REPOSITORY_URL").is_some()
+        || std::env::var_os("TERRA_REPOSITORIES").is_some()
+    {
         return remote::fetch().await;
     }
     tokio::task::spawn_blocking(|| {
@@ -66,7 +68,7 @@ pub(super) async fn list() -> Result<Value> {
                     .cmp_precedence(&v)
                     .is_gt()
             });
-        entries.push(json!({"signed":std::env::var_os("TERRA_REPOSITORY_URL").is_some(),"name":p.name,"version":p.version,"events":p.events,"requires":p.requires,"digest":digest,"current":current,"newer":newer}));
+        entries.push(json!({"signed":!p.repository.is_empty(),"repository":p.repository,"name":p.name,"version":p.version,"events":p.events,"requires":p.requires,"digest":digest,"current":current,"newer":newer}));
     }
     Ok(json!(entries))
 }

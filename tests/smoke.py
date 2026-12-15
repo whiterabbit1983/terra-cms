@@ -565,6 +565,8 @@ def extras(root, editor):
         available = package("catalog")
         assert available[0]["signed"] == bool(os.getenv("TERRA_TEST_REMOTE"))
         assert len(available)==4 and "wasm" not in available[0]
+        if os.getenv("TERRA_TEST_REMOTE"):
+            assert {p["repository"] for p in available}=={"core","addons"}
         stamp=next(p for p in available if p["name"]=="Stamp")
         assert stamp["newer"]
         assert root.post(packages,json=dict(action="select",digest="stale")).status_code == 422
@@ -1264,11 +1266,16 @@ def repository(folder,env):
     subprocess.run(["openssl","genpkey","-algorithm","ED25519","-out",key],check=True)
     env["TERRA_REPOSITORY_KEY"] = subprocess.check_output([
         "python3",ROOT/"scripts/sign_catalog.py",key,directory/"index.json",
-        *sorted((folder/"catalog").glob("*.json"))],text=True).strip()
+        folder/"catalog/update.json"],text=True).strip()
+    other=folder/"second.pem"
+    subprocess.run(["openssl","genpkey","-algorithm","ED25519","-out",other],check=True)
+    second=subprocess.check_output(["python3",ROOT/"scripts/sign_catalog.py",other,directory/"addons.json",
+        *sorted((folder/"catalog").glob("?.json"))],text=True).strip()
     handler = functools.partial(http.server.SimpleHTTPRequestHandler,directory=directory)
     server = http.server.ThreadingHTTPServer(("127.0.0.1",0),handler)
     threading.Thread(target=server.serve_forever,daemon=True).start()
-    env["TERRA_REPOSITORY_URL"] = f"http://127.0.0.1:{server.server_port}/index.json"
+    origin=f"http://127.0.0.1:{server.server_port}"
+    env["TERRA_REPOSITORIES"]=json.dumps([dict(name="core",url=origin+"/index.json",key=env.pop("TERRA_REPOSITORY_KEY")),dict(name="addons",url=origin+"/addons.json",key=second)])
     return server
 
 
@@ -1297,6 +1304,7 @@ def main():
                 ("c","Bridge","1.2.0",{"Stamp":"^2"})]:
                 (catalog/(filename+".json")).write_text(json.dumps(pkg | dict(name=name,version=version,requires=req,events=["snippet"],form={})))
         env.pop("TERRA_REPOSITORY_URL",None)
+        env.pop("TERRA_REPOSITORIES",None)
         remote = repository(folder,env) if os.getenv("TERRA_TEST_REMOTE") else None
         env["TERRA_PACKAGE_CATALOG"] = str(catalog)
         env["TERRA_ELEMENT_ROOT"] = str(folder / "storage/elements")

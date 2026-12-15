@@ -225,7 +225,9 @@ async function packageTools(reload) {
         pkg.name +
           " " +
           pkg.version +
-          (pkg.signed ? " · подпись проверена" : " · локальный файл") +
+          (pkg.signed
+            ? " · подпись проверена · " + pkg.repository
+            : " · локальный файл") +
           " · " +
           pkg.events.join(", ") +
           (pkg.current ? " · установлена " + pkg.current : "") +
