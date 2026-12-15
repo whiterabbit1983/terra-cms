@@ -38,6 +38,31 @@ async function jobTools(reload) {
     await reload();
   });
   button(form, "Обновить", reload);
+  const notices = JSON.parse(await api("deliveries", { action: "list" }));
+  if (notices.length) row("Уведомления о сохранении · до 100 записей");
+  for (const d of notices) {
+    const r = row(
+      d.recipient +
+        " · версия " +
+        d.version +
+        " · " +
+        states[d.state] +
+        " · попыток: " +
+        d.attempts,
+    );
+    if (d.state === "failed")
+      for (const action of ["retry", "discard"]) {
+        button(r, action === "retry" ? "Повторить" : "Удалить", async () => {
+          if (
+            action === "discard" &&
+            !confirm("Удалить недоставленное уведомление?")
+          )
+            return;
+          await api("deliveries", { action, id: d.id });
+          await reload();
+        });
+      }
+  }
   for (const job of await request({ action: "list" })) {
     const r = row(
       [

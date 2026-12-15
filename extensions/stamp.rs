@@ -16,8 +16,17 @@ pub extern "C" fn editor(_ptr: *const u8, _len: u32) -> u64 {
     output(br#"[{"label":"Example summary","field":"description","value":"Example from Stamp"}]"#)
 }
 
+/// # Safety
+/// The host supplies the input buffer. Opt-in retry example on empty saves.
 #[unsafe(no_mangle)]
-pub extern "C" fn after_commit(_ptr: *const u8, _len: u32) -> u64 {
+pub unsafe extern "C" fn after_commit(ptr: *const u8, len: u32) -> u64 {
+    let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
+    if std::str::from_utf8(bytes)
+        .unwrap_or_default()
+        .contains(r#""changes":{}"#)
+    {
+        return output(b"retry");
+    }
     output(b"")
 }
 

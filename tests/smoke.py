@@ -565,6 +565,18 @@ def extras(root, editor):
                 break
             time.sleep(.1)
         assert [(d["action"],d["version"]) for d in deliveries]==[("delivery.done",committed)]
+        queue=BASE+"/admin/deliveries"
+        assert editor.post(queue,json=dict(action="list")).status_code==403
+        empty=root.get(url).json()
+        v=root.post(url,json=empty).json()
+        for _ in range(90):
+            notices=root.post(queue,json=dict(action="list")).json()
+            if notices and notices[0]["state"]=="failed":
+                break
+            time.sleep(.1)
+        assert notices[0]["version"]==v and notices[0]["attempts"]==3 and notices[0]["state"]=="failed", notices
+        assert root.post(queue,json=dict(action="retry",id=notices[0]["id"])).ok
+        assert root.post(queue,json=dict(action="discard",id=notices[0]["id"])).status_code==409
         package("remove",name="Observer")
         model_site=root.get(url).json()
         model_site["models"]["Stamped"]=dict(label="Stamp",template="Base",required=[],handler="Stamp")

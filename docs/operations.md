@@ -444,6 +444,10 @@ With administrator file editing enabled, **История файла** lists 25 
 
 Declare `after_commit` in an enabled package. Terra persists a delivery per subscribed manifest in the same SQL transaction as the site revision. A single background worker on the writer invokes the pinned guest only after publication of the snapshot. No page text or credentials in the event. Delivery outcomes appear in audit. Deduplicate using the delivery ID; a crash between execution and acknowledgment can cause replay.
 
+## Delivery retries and recovery
+
+The single writer polls pending deliveries, retrying after one and three seconds. Interrupted calls may be redelivered. Missing or changed recipients fail rather than accepting a new manifest. Administrators can review up to 100 failed/queued entries and retry or discard failed IDs via `/admin/deliveries`. Results are audited; successful rows are removed. Restore backups offline and review pending notifications before resuming the worker.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

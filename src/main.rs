@@ -607,6 +607,7 @@ fn web(r: &mut Router) {
     r.post("/admin/sessions", sessions::manage);
     r.post("/admin/audit", audit::search);
     r.post("/admin/jobs", jobs::manage);
+    r.post("/admin/deliveries", delivery::manage);
     r.post("/admin/diagnostics", diagnostics::manage);
     r.get("/admin/site", data);
     site::management::routes(r);
