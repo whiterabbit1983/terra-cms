@@ -313,6 +313,9 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
     if req.action == "read" {
         return Ok(([("cache-control","no-store")],Json(json!({"eligible":draft.as_ref().is_some_and(|d|d.eligible(&u)),"changed_route":draft.as_ref().is_some_and(|d|d.state!=Stage::Draft&&!d.route_current()),"mandatory":needs_review(&u.role),"date":date,"allowed":ACTIONS.into_iter().filter(|a|allowed(a,&u.role)).collect::<Vec<_>>(),"publisher":publisher,"actor":u.name,"draft":draft,"live":{"base":base,"title":p.title,"content":p.content,"fields":p.fields,"seo":p.seo},"stale":stale}))).into_response());
     }
+    if !matches!(req.action.as_str(), "note" | "cancel") && super::team::blocked(id, &u.name) {
+        return Ok(Code::LOCKED.into_response());
+    }
     if !allowed(&req.action, &u.role) {
         return Ok(Code::FORBIDDEN.into_response());
     }

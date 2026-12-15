@@ -576,6 +576,10 @@ In page history select the first revision, navigate earlier or later batches, th
 
 Stored page pairs show changed body lines. In the lightweight source editor the comparison highlights changes from historical source to the current buffer. After editing, press Сравнить строки to recompute. Plain text, with old and new line numbers and explicit minus and plus markers. Falls back to raw comparisons above 1M characters, 1M comparison cells or 5000 changes.
 
+## Document editing leases
+
+Блокировка uses POST /admin/team with page and status, lock or unlock. A temporary writer-side account lease prevents other accounts changing persisted page data or advancing the draft. Administrators may release another account’s lease. Notes, cancelling jobs, changes to other pages and ordering alone are not locked. A conflicting scheduled publication is blocked for manual review. Up to 1024 active leases.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

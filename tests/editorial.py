@@ -306,4 +306,29 @@ with tempfile.TemporaryDirectory() as work:
         assert not notice(owner, "read", id=item["id"])
         assert notice(editor, "read", id=item["id"])
         assert next(n for n in notice(editor, "list") if n["id"] == item["id"])["seen"]
+
+        def team(client, op, status=200):
+            r = client.post(
+                base + "/admin/team", json={"action": op, "page": 2}, timeout=10
+            )
+            assert r.status_code == status, r.text
+            if status == 200:
+                return r.json()
+
+        assert team(editor, "lock")["lease"]["mine"]
+        assert not team(owner, "status")["lease"]["mine"]
+        team(owner, "lock", 423)
+        call("discard", 423, token=token())
+        record = owner.get(base + "/admin/v1/pages/2", timeout=10).json()
+        record["page"]["content"] = "Locked"
+        assert (
+            owner.post(
+                base + "/admin/v1/pages", json={"action": "save", **record}, timeout=10
+            ).status_code
+            == 423
+        )
+        assert team(owner, "unlock")["lease"] is None
+        team(owner, "lock")
+        team(editor, "unlock", 423)
+        team(owner, "unlock")
     print("Editorial workflow OK")

@@ -300,6 +300,13 @@ async fn commit(u: &User, old: &Site, next: Site, return_site: bool) -> Response
     commit_with_draft(u, old, next, return_site, None).await
 }
 async fn prepare_commit(u: &User, old: &Site, next: &mut Site) -> Result<(), Response> {
+    if site::team::conflict(old, next, &u.name) {
+        return Err((
+            StatusCode::LOCKED,
+            "Документ заблокирован другим сотрудником",
+        )
+            .into_response());
+    }
     if let Err(msg) = next.validate_change(old) {
         return Err((StatusCode::UNPROCESSABLE_ENTITY, msg).into_response());
     }
@@ -665,6 +672,7 @@ fn web(r: &mut Router) {
     r.post("/admin/v1/transfer", site::transfer::manage)
         .middleware(LimitBody::megabytes(16));
     use laravel::http::middleware::LimitBody;
+    r.post("/admin/team", site::team::manage);
     r.post("/admin/notices", notices::manage)
         .middleware(LimitBody::megabytes(1));
     r.post("/admin/editorial", site::editorial::manage)

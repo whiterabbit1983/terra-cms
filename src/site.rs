@@ -7,6 +7,7 @@ pub mod management;
 pub mod resources;
 pub(crate) mod routes;
 mod rows;
+pub mod team;
 pub mod transfer;
 use crate::render;
 use pulldown_cmark::{Parser, html};

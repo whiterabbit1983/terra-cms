@@ -609,6 +609,22 @@ function workspacePanel(title) {
   $("#panel h2").textContent = title;
   panel.showModal();
 }
+async function leasePanel(page, action = "status") {
+  const { lease } = JSON.parse(await api("team", { page, action }));
+  workspacePanel("Блокировка · #" + page);
+  row(
+    lease
+      ? "Редактирует: " + lease.owner + " · осталось " + lease.seconds + " с"
+      : "Документ свободен",
+  );
+  if (!lease || lease.mine)
+    button(list, lease ? "Продлить" : "Занять на 5 минут", () =>
+      leasePanel(page, "lock"),
+    );
+  if (lease && (lease.mine || role === "admin"))
+    button(list, "Освободить", () => leasePanel(page, "unlock"));
+  button(list, "Обновить", () => leasePanel(page));
+}
 async function noticePanel() {
   const items = JSON.parse(await api("notices", { action: "list" }));
   list.replaceChildren();

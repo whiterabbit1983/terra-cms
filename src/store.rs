@@ -131,6 +131,9 @@ impl Store {
             crate::audit::record(&mut tx, actor, "manager.revoke", name, 0).await?;
         }
         tx.commit().await?;
+        if n > 0 {
+            crate::site::team::forget(name)
+        }
         Ok(n)
     }
 
