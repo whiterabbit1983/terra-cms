@@ -133,6 +133,26 @@ async function copyEditor(file, reload) {
     }
   });
   save.id = "saveCopy";
+  let turns = 0,
+    flipX = 1,
+    flipY = 1;
+  button(controls, "↻ 90°", () => {
+    turns = (turns + 1) % 4;
+    draw();
+  }).id = "rotateCopy";
+  button(controls, "Отразить по горизонтали", () => {
+    flipX *= -1;
+    draw();
+  }).id = "flipX";
+  button(controls, "Отразить по вертикали", () => {
+    flipY *= -1;
+    draw();
+  }).id = "flipY";
+  button(controls, "Сбросить поворот и отражения", () => {
+    turns = 0;
+    flipX = flipY = 1;
+    draw();
+  }).id = "resetTransform";
   list.append(summary, canvas);
   function draw() {
     const [x, y, w, h] = [left, top, width, height].map(
@@ -159,11 +179,15 @@ async function copyEditor(file, reload) {
       summary.textContent = "Проверьте границы и размер (до 4 Мп)";
       return false;
     }
-    summary.textContent = w + " × " + h;
-    canvas.width = w;
-    canvas.height = h;
+    canvas.width = turns % 2 ? h : w;
+    canvas.height = turns % 2 ? w : h;
+    summary.textContent =
+      canvas.width + " × " + canvas.height + " · " + turns * 90 + "°";
     const ctx = canvas.getContext("2d");
-    ctx.drawImage(image, x, y, w, h, 0, 0, w, h);
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.scale(flipX, flipY);
+    ctx.rotate((turns * Math.PI) / 2);
+    ctx.drawImage(image, x, y, w, h, -w / 2, -h / 2, w, h);
     return true;
   }
   function point(e) {

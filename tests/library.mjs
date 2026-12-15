@@ -40,6 +40,10 @@ try {
  assert.equal(await p.$$eval("[data-image-id]:not([hidden])",rows=>rows.length),1);
 await click("[data-copy-image]");
 await p.waitForSelector("#copyW");
+const pixel=()=>p.$eval("#copyPreview",c=>Array.from(c.getContext("2d").getImageData(1,1,1,1).data));
+assert.deepEqual(await pixel(),[255,0,0,255]);await click("#flipX");assert.deepEqual(await pixel(),[0,0,255,255]);
+await click("#resetTransform");await click("#rotateCopy");assert.equal(await p.$eval("#copyPreview",c=>c.width),80);
+await click("#flipY");assert.deepEqual(await pixel(),[0,0,255,255]);await click("#resetTransform");
 const size=await p.evaluate(()=>{const w=document.querySelector("#copyW");w.value=60;w.dispatchEvent(new Event("input"));return document.querySelector("#copyPreview").width});
 assert.equal(size,60);
 await click("#saveCopy");await p.waitForFunction(()=>document.querySelectorAll("[data-image-id]").length===3);

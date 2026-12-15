@@ -30,4 +30,8 @@ Only checked fields change. Explicit empty strings clear values. The limits are 
 
 Administrators can drag a rectangle or enter pixel coordinates, review the result and save a separate static PNG through the existing upload validator. Browser canvas output is capped at four megapixels and the server still checks the 1 MB limit. Animated images produce a single frame. Focal crop presets remain independent.
 
+## 203 · Rotate and mirror cropped copies without touching originals
+
+Rotate clockwise in 90 degree increments, then reflect along the displayed axes. Reset preserves the selected input rectangle. A fresh canvas transformation is calculated from the source for every change.
+
 <!-- next -->
