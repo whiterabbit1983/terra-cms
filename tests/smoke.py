@@ -1322,6 +1322,9 @@ def management(root):
     detail["page"]["title"]=original
     assert client.post(url,json=dict(detail,action="save")).ok
     original_site=root.get(BASE+"/admin/site").json()
+    for invalid in [["unknown"],["media","media"]]:
+        assert root.post(BASE+"/admin/site",json=original_site|dict(workspaces={"editor":invalid})).status_code==422
+    original_site["workspaces"]={"editor":["media","audit","drafts"]}
     matrix={"3":{"editor":["read"]},"2":{"editor":["publish"]}}
     version=root.post(BASE+"/admin/site",json=original_site|{"object_denials":matrix}).json()
     assert client.get(url+"/4").status_code==404

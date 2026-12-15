@@ -955,6 +955,72 @@ function contextTools(page) {
   }
 }
 
+function workspaceBuilder() {
+  const profiles = (site.workspaces ??= {});
+  const roles = document.createElement("select"),
+    pick = document.createElement("select"),
+    area = document.createElement("div");
+  for (const name of [
+    "admin",
+    "editor",
+    "viewer",
+    ...Object.keys(site.policies || {}),
+  ])
+    roles.add(new Option(name, name));
+  const names = new Map(
+    [...document.querySelectorAll("#tools [data-tool]")]
+      .filter((b) => b.dataset.tool !== "workspaces")
+      .map((b) => [b.dataset.tool, b.textContent]),
+  );
+  const line = row(
+    "Быстрый доступ по ролям · до 10 инструментов. Недоступные действия не появятся.",
+  );
+  roles.id = "workspaceRole";
+  pick.id = "workspaceTool";
+  line.append(roles, pick);
+  list.append(area);
+  let entries = [];
+  function render() {
+    area.replaceChildren();
+    pick.replaceChildren();
+    for (const [key, text] of names)
+      if (!entries.includes(key)) pick.add(new Option(text, key));
+    entries.forEach((key, i) => {
+      const item = document.createElement("div");
+      item.className = "row";
+      item.textContent = names.get(key);
+      area.append(item);
+      button(item, "Выше", () => {
+        [entries[i], entries[i - 1]] = [entries[i - 1], entries[i]];
+        render();
+      }).disabled = !i;
+      button(item, "Убрать", () => {
+        entries.splice(i, 1);
+        render();
+      });
+    });
+  }
+  roles.onchange = () => {
+    entries = Object.hasOwn(profiles, roles.value)
+      ? [...profiles[roles.value]]
+      : [];
+    render();
+  };
+  roles.onchange();
+  button(line, "Добавить", () => {
+    if (entries.length >= 10) throw Error("До 10 инструментов");
+    if (pick.value) entries.push(pick.value);
+    render();
+  });
+  button(list, "Применить для роли", () => {
+    if (entries.length) profiles[roles.value] = [...entries];
+    else delete profiles[roles.value];
+    changed();
+    permissions();
+    statusText("Сохраните весь сайт для применения рабочего пространства.");
+  });
+}
+
 function formTools() {
   site.forms ??= {};
   list.innerHTML = `<p>Для какой команды настроить редактор? Сначала ищется форма действия для шаблона, затем для всей роли. Если их нет, используется общая форма шаблона или роли. Правила не складываются. Скрытые поля нельзя изменить при сохранении.</p>

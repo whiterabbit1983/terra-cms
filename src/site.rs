@@ -198,6 +198,8 @@ pub struct Site {
     forms: BTreeMap<String, customize::Form>,
     #[serde(default)]
     pub(crate) dashboards: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
+    workspaces: BTreeMap<String, Vec<String>>,
 }
 
 #[derive(Deserialize, Serialize, Default, PartialEq, Clone)]
@@ -340,6 +342,7 @@ impl Site {
             && self.category_parents == other.category_parents
             && self.forms == other.forms
             && self.dashboards == other.dashboards
+            && self.workspaces == other.workspaces
     }
 
     pub fn has_role(&self, name: &str) -> bool {
@@ -894,6 +897,51 @@ impl Site {
             return Err("Нужна главная страница.");
         }
         self.validate_customization()?;
+        for (role, tools) in &self.workspaces {
+            if (!matches!(role.as_str(), "admin" | "editor" | "viewer") && !self.has_role(role))
+                || tools.len() > 10
+                || tools.iter().collect::<HashSet<_>>().len() != tools.len()
+                || tools.iter().any(|key| {
+                    !matches!(
+                        key.as_str(),
+                        "diagnostics"
+                            | "jobs"
+                            | "dashboard"
+                            | "downloads"
+                            | "password"
+                            | "drafts"
+                            | "sessions"
+                            | "audit"
+                            | "sources"
+                            | "catalogFilter"
+                            | "models"
+                            | "preferences"
+                            | "contexts"
+                            | "routes"
+                            | "dictionary"
+                            | "categories"
+                            | "sections"
+                            | "comments"
+                            | "inbox"
+                            | "webforms"
+                            | "forms"
+                            | "visitors"
+                            | "packages"
+                            | "files"
+                            | "access"
+                            | "import"
+                            | "media"
+                            | "trash"
+                            | "history"
+                            | "users"
+                            | "variables"
+                            | "clear"
+                    )
+                })
+            {
+                return Err("Проверьте роль и инструменты рабочего пространства.");
+            }
+        }
         for (role, widgets) in &self.dashboards {
             if !(matches!(role.as_str(), "editor" | "viewer") || self.has_role(role))
                 || widgets.is_empty()

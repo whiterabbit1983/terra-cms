@@ -87,6 +87,12 @@ impl Site {
         changed(&mut events, "access.group", &self.groups, &next.groups);
         changed(
             &mut events,
+            "access.workspace",
+            &self.workspaces,
+            &next.workspaces,
+        );
+        changed(
+            &mut events,
             "access.dashboard",
             &self.dashboards,
             &next.dashboards,

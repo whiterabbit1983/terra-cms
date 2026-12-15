@@ -503,6 +503,18 @@ function permissions() {
                 !["media", "trash", "sources"].includes(b.dataset.tool);
     b.onclick = guarded(() => openTool(b.dataset.tool, b.textContent));
   }
+  const quick = $("#quickTools");
+  quick.replaceChildren();
+  for (const name of Object.hasOwn(site.workspaces || {}, role)
+    ? site.workspaces[role]
+    : []) {
+    const original = document.querySelector(
+      '#tools [data-tool="' + name + '"]',
+    );
+    if (original && !original.hidden)
+      button(quick, original.textContent, () => original.click());
+  }
+  quick.hidden = !quick.children.length;
   $("#editor").inert = viewer;
   $("#add").hidden = $("#save").hidden = viewer;
 }
@@ -681,6 +693,7 @@ async function openTool(tool, title) {
   }
   if (tool === "preferences") return preferenceTools(reload);
   if (tool === "webforms") return webformTools(reload);
+  if (tool === "workspaces") return workspaceBuilder();
   if (tool === "forms") return formTools();
   if (tool === "visitors") return visitorTools(reload);
   if (["access", "packages", "files", "import"].includes(tool))

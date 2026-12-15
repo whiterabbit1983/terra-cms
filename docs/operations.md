@@ -472,6 +472,10 @@ Administrators can set `suffix` (dot and 1–16 lowercase ASCII letters or digit
 
 Use the Up/Down buttons in Forms and save the complete site. The profile's optional `core` sequence contains unique keys from title, template, parent, slug, published and menu. Omitted controls follow in default order. Homepage omits address controls. Moving a field preserves original listeners, locks and the role/template/action matching rules.
 
+## Role workspace builder
+
+In **Рабочие пространства**, choose a role, add tools, reorder, apply the profile and save the full site. Shortcuts mirror the existing manager controls, not new grants. Tools unavailable to a user are omitted and server authorization still applies. An empty selection restores the default sidebar.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
