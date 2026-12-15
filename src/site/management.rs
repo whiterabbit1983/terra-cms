@@ -309,7 +309,67 @@ async fn element(s: Session, Json(cmd): Json<Element>) -> Response {
     reply(json!({"key":key,"source":source,"editable":editable,"version":old.version}))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Patch {
+    version: u64,
+    changes: Vec<Change>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Change {
+    key: String,
+    source: String,
+}
+
+// Only operate on a server-owned copy. Never deserialize configuration into
+// a default Site: missing maps are not requests to reset their contents.
+async fn patch(s: Session, Json(input): Json<Patch>) -> Response {
+    let _guard = crate::SAVE.lock().await;
+    let Some(u) = user(&s).await else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    if !u.admin() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let old = site();
+    if old.version != input.version {
+        return StatusCode::CONFLICT.into_response();
+    }
+    if !(1..=64).contains(&input.changes.len()) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let mut next = (*old).clone();
+    let mut seen = std::collections::HashSet::new();
+    for change in input.changes {
+        if old.element_files.contains_key(&change.key) {
+            return StatusCode::CONFLICT.into_response();
+        }
+        let Some((kind, name)) = change.key.split_once(':') else {
+            return StatusCode::BAD_REQUEST.into_response();
+        };
+        if !seen.insert(change.key.clone()) {
+            return StatusCode::BAD_REQUEST.into_response();
+        }
+        let map = match kind {
+            "templates" => &mut next.templates,
+            "chunks" => &mut next.chunks,
+            "plugins" => &mut next.plugins,
+            "snippets" => &mut next.snippets,
+            "settings" => &mut next.settings,
+            _ => return StatusCode::BAD_REQUEST.into_response(),
+        };
+        if kind != "settings" && !map.contains_key(name) {
+            return StatusCode::NOT_FOUND.into_response();
+        }
+        map.insert(name.into(), change.source);
+    }
+    crate::commit(&u, &old, next, false).await
+}
+
 pub fn routes(r: &mut Router) {
+    r.post("/admin/v1/config", patch)
+        .middleware(laravel::http::middleware::LimitBody::megabytes(2));
     r.post("/admin/v1/elements", element);
     r.get("/admin/v1/session", session);
     r.post("/admin/v1/login", crate::login);

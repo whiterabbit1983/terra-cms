@@ -372,6 +372,10 @@ See [operational review](review-90.md) for reproduction, raw data, single-instan
 
 The server compares the new snapshot against the validated base. Only document title/body edits with nonblank titles qualify. Other differences fall back to complete validation. Permissions, form locks, audit, revision checks and event hooks remain active. The save event payload is serialized only if an enabled guest subscribes.
 
+## Atomic configuration patches
+
+Administrator POST `/admin/v1/config` with `{"version":7,"changes":[{"key":"settings:phone","source":"123"},{"key":"chunks:Footer","source":"Contact"}]}` plus the normal session and CSRF header. Accepts 1–64 unique keys in 2 MiB. Settings can be created; templates, chunks, snippets and plugins must exist. No deletion or file-backed writes. The entire batch commits once or fails. Refresh on 409.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

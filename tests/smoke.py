@@ -1148,6 +1148,20 @@ def management(root):
     assert client.post(base+"/login",json={"password":key}).status_code==204
     assert session()=={"name":"integration","role":"editor"}
     url = base+"/pages"
+    config=base+"/config"
+    before=root.get(BASE+"/admin/site").json()
+    updates=[dict(key="settings:patch_test",source="sample"),dict(key="templates:Base",source=before["templates"]["Base"]+"<!--patched-->")]
+    patch=dict(version=before["version"],changes=updates)
+    assert client.post(config,json=patch).status_code==403
+    assert root.post(config,json=patch|dict(changes=updates*2)).status_code==400
+    assert root.post(config,json=patch|dict(changes=updates+[dict(key="chunks:MissingPatch",source="bad")])).status_code==404
+    assert root.get(BASE+"/admin/site").json()==before
+    assert root.post(config,json=patch).json()==before["version"]+1
+    assert root.post(config,json=patch).status_code==409
+    after=root.get(BASE+"/admin/site").json()
+    assert after["settings"]["patch_test"]=="sample" and after["pages"]==before["pages"]
+    assert "<!--patched-->" in requests.get(BASE+"/").text
+    assert root.post(BASE+"/admin/site",json=before|dict(version=after["version"])).ok
     elements=base+"/elements"
     listing=root.post(elements,json=dict(action="list",offset=0,query="templates:")).json()
     assert "templates:Base" in listing["keys"] and "source" not in listing
