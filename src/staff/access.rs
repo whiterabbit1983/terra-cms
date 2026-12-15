@@ -135,7 +135,7 @@ fn matrix(role: &str, denied: &[String]) -> BTreeMap<&'static str, bool> {
         })
         .collect()
 }
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(tag = "field", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Patch {
     Limit { sessions: u8 },
@@ -314,7 +314,14 @@ pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
             ("staff.assign", owner)
         }
     };
-    audit::record(&mut tx, actor, event, target, 0).await?;
+    let change = match cmd {
+        Change::Set { patch, .. } => json!(patch),
+        Change::Personal { deny, .. } | Change::Policy { deny, .. } => json!({"deny":deny}),
+        Change::Assign { path, .. } => json!({"team":path}),
+        _ => Value::Null,
+    };
+    let detail = json!({"target":target,"change":change}).to_string();
+    audit::record(&mut tx, actor, event, &detail, 0).await?;
     tx.commit().await?;
     if event == "staff.block" {
         crate::site::team::forget(target)

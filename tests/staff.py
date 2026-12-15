@@ -154,4 +154,9 @@ with tempfile.TemporaryDirectory() as work:
         setting("limit", sessions=1)
         writer = login(key)
         post("read", 401, second)
+        post("history", 403, writer)
+        history = post("history")
+        assert history[0][3] == "staff.limit" and '"sessions":1' in history[0][4]
+        assert post("history", before=history[0][0]) == history[1:]
+        assert key not in str(history)
 print("Staff OK")

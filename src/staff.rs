@@ -38,6 +38,9 @@ impl Profile {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
+    History {
+        before: Option<i64>,
+    },
     Inspect {
         role: String,
         page: u32,
@@ -64,6 +67,13 @@ async fn execute(s: Session, cmd: Command) -> sqlx::Result<Response> {
         return Ok(Code::UNAUTHORIZED.into_response());
     };
     let owner = match &cmd {
+        Command::History { before } => {
+            if !u.admin() {
+                return Ok(Code::FORBIDDEN.into_response());
+            }
+            let events=sqlx::query_as::<_,(i64,i64,String,String,String)>("SELECT id,ts,actor,action,target FROM admin_audit WHERE id<$1 AND action LIKE 'staff.%' ORDER BY id DESC LIMIT 50").bind(before.unwrap_or(i64::MAX)).fetch_all(&db().0).await?;
+            return Ok(reply(json!(events)));
+        }
         Command::Inspect { role, page } => {
             if !u.admin() {
                 return Ok(Code::FORBIDDEN.into_response());

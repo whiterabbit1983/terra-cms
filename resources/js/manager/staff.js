@@ -6,11 +6,29 @@ function staffPanel(title) {
   $("#panel h2").textContent = title;
   if (!panel.open) panel.showModal();
 }
+async function staffHistory(before) {
+  const events = await staff("history", { before });
+  staffPanel("История прав");
+  button(list, "Группы сотрудников", staffDirectory);
+  for (const [, ts, actor, action, detail] of events)
+    row(
+      new Date(ts * 1000).toLocaleString() +
+        " · " +
+        actor +
+        " · " +
+        action +
+        " · " +
+        detail,
+    );
+  if (events.length === 50)
+    button(list, "Раньше", () => staffHistory(events.at(-1)[0]));
+}
 async function staffDirectory() {
   const { groups, members, token, gates, rights } = await staff("directory", {
     command: { op: "list" },
   });
   staffPanel("Группы сотрудников");
+  button(list, "История прав", () => staffHistory()).id = "staffHistory";
   const check = row("Проверить роль на странице"),
     rolePick = document.createElement("select"),
     page = document.createElement("input"),
