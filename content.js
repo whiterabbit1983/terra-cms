@@ -473,6 +473,43 @@ function branchPanel() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   });
+  const file = document.createElement("input"),
+    target = document.createElement("input");
+  target.type = "number";
+  target.placeholder = "ID раздела назначения";
+  file.type = "file";
+  file.accept = ".json";
+  list.append(target, file);
+  button(list, "Проверить перенос", async () => {
+    const source = file.files[0];
+    if (!source || source.size > 8_000_000)
+      throw Error("Выберите JSON до 8 МБ");
+    const parent = Number(target.value),
+      bundle = JSON.parse(await source.text());
+    const request = { action: "import", parent, bundle, version: site.version };
+    const plan = JSON.parse(await api("v1/branches", request));
+    if (!file.isConnected || dirty) return;
+    list.replaceChildren();
+    renderImportTree(plan.pages, parent, plan);
+    row(
+      "ID: " +
+        Object.entries(plan.ids)
+          .map(([a, b]) => a + " → " + b)
+          .join(", "),
+    );
+    row(
+      "Документы будут сохранены без публикации и меню. Проверьте встроенные ссылки, SEO, медиа, шаблоны и права вручную. Переводы отвязаны.",
+    );
+    button(list, "Сохранить ветки", async () => {
+      if (dirty || !confirm("Сохранить новые ресурсы одной версией?")) return;
+      await api("v1/branches", { ...request, approval: plan.approval });
+      site = JSON.parse(await api("site"));
+      acknowledge();
+      permissions();
+      panel.close();
+      draw();
+    });
+  });
 }
 function csvPanel() {
   if (dirty) {

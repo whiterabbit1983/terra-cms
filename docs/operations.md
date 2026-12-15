@@ -600,6 +600,10 @@ CSV creation runs site preflight with the proposed rows, then displays a parent-
 
 Administrator tool Перенос веток sends export to /admin/v1/branches with version and roots. Select 1–32 disjoint branches, 256 resources and 8 MB total. Uses site order and includes unpublished content. Trash is skipped; domain roots, the homepage and visitor-restricted branches are not exportable. Protect exports like site backups. Templates, TV definitions, user accounts, access rules, discussions and media files are not included.
 
+## Reviewed branch import
+
+Administrator POST /admin/v1/branches import accepts version, parent and bundle. Inspect ids, pages and routes and repeat with approval. The normalized plan is bound to the target version; the normal commit validates again. Parent IDs, internal mirror and numeric redirect targets and resource TV values are remapped; outside references in these locations are rejected. Static resources are not supported. Publication, menu, schedules and translation associations are cleared. Check trusted source markup, embedded URLs, metadata, assets, templates, layouts, model settings and target permissions separately.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

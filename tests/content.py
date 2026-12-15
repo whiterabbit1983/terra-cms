@@ -134,4 +134,14 @@ with tempfile.TemporaryDirectory() as work:
             (4, 3),
             (5, 0),
         ]
+        req = {"action": "import", "bundle": bundle, "parent": 2}
+        plan = branches(**req)
+        assert [p["id"] for p in plan["pages"]] == [6, 7, 8]
+        assert plan["pages"][1]["parent"] == 6
+        assert get()["version"] == version
+        branches(409, **req, approval="bad")
+        branches(422, action="import", bundle=bundle, parent=1)
+        version = branches(**req, approval=plan["approval"])
+        assert get(7)["page"]["parent"] == 6
+        assert not get(6)["page"]["published"]
     print("Content tools OK")

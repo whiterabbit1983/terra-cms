@@ -20,7 +20,16 @@ pub struct Bundle {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
-    Export { version: u64, roots: Vec<u32> },
+    Export {
+        version: u64,
+        roots: Vec<u32>,
+    },
+    Import {
+        version: u64,
+        parent: u32,
+        bundle: Box<Bundle>,
+        approval: Option<String>,
+    },
 }
 
 fn export(site: &Site, roots: Vec<u32>) -> Result<Bundle, &'static str> {
@@ -80,13 +89,124 @@ fn export(site: &Site, roots: Vec<u32>) -> Result<Bundle, &'static str> {
         pages,
     })
 }
+fn plan(
+    site: &Site,
+    parent: u32,
+    bundle: Bundle,
+) -> Result<(Site, std::collections::BTreeMap<u32, u32>), &'static str> {
+    if !site.by_id(parent).is_some_and(|p| !p.deleted)
+        || bundle.format != 1
+        || bundle.pages.is_empty()
+        || bundle.pages.len() > 256
+        || bundle.roots.is_empty()
+        || bundle.roots.len() > 32
+        || serde_json::to_vec(&bundle).unwrap().len() > 8_000_000
+    {
+        return Err("Проверьте назначение, формат и размер ветки");
+    }
+    let mut ids = std::collections::BTreeMap::new();
+    let mut last = site.pages.iter().map(|p| p.id).max().unwrap_or_default();
+    let mut roots: HashSet<_> = bundle.roots.iter().copied().collect();
+    if roots.len() != bundle.roots.len() {
+        return Err("Повтор корней");
+    }
+    for p in &bundle.pages {
+        last = last.checked_add(1).ok_or("Нет свободных ID")?;
+        if p.id == 0
+            || ids.insert(p.id, last).is_some()
+            || p.deleted
+            || !p.domain.is_empty()
+            || !p.audience.is_empty()
+            || roots.remove(&p.id) != (p.parent == 0)
+        {
+            return Err("Проверьте корни и ID ветки");
+        }
+    }
+    if !roots.is_empty() {
+        return Err("Не найдены корни");
+    }
+    let remap = |value: &mut String| -> Result<(), &'static str> {
+        let id = value
+            .parse::<u32>()
+            .ok()
+            .and_then(|id| ids.get(&id))
+            .ok_or("Ссылка на ресурс вне ветки")?;
+        *value = id.to_string();
+        Ok(())
+    };
+    let mut next = site.clone();
+    for mut p in bundle.pages {
+        p.id = ids[&p.id];
+        p.parent = if p.parent == 0 {
+            parent
+        } else {
+            *ids.get(&p.parent).ok_or("Нет родителя")?
+        };
+        p.published = false;
+        p.menu = false;
+        p.start = 0;
+        p.end = 0;
+        p.fields.remove("translation");
+        match &mut p.resource {
+            super::Resource::Static(_) => return Err("Файловые страницы переносите отдельно"),
+            super::Resource::Weblink(v)
+                if v.starts_with("https://") || v.starts_with("http://") => {}
+            super::Resource::Symlink(v) | super::Resource::Weblink(v) => remap(v)?,
+            _ => {}
+        }
+        for (key, value) in &mut p.fields {
+            let target = site.variables.get(key);
+            if target.map(|v| &v.kind) != bundle.types.get(key)
+                || target.is_some_and(|v| !v.template.is_empty() && v.template != p.template)
+            {
+                return Err("Несовместимая привязка TV");
+            }
+            if !value.is_empty() && target.is_some_and(|v| v.kind == "resource") {
+                remap(value)?
+            }
+        }
+        next.pages.push(p);
+    }
+    next.validate_change(site)?;
+    Ok((next, ids))
+}
 pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
     let _guard = crate::SAVE.lock().await;
-    let Some(_user) = crate::user(&s).await.filter(|u| u.admin()) else {
+    let Some(user) = crate::user(&s).await.filter(|u| u.admin()) else {
         return Code::FORBIDDEN.into_response();
     };
     let site = crate::site();
     match cmd {
+        Command::Import {
+            version,
+            parent,
+            bundle,
+            approval,
+        } => {
+            if version != site.version {
+                return Code::CONFLICT.into_response();
+            }
+            let (next, ids) = match plan(&site, parent, *bundle) {
+                Ok(result) => result,
+                Err(msg) => return (Code::UNPROCESSABLE_ENTITY, msg).into_response(),
+            };
+            let pages = &next.pages[site.pages.len()..];
+            let token = crate::store::digest(
+                &serde_json::to_string(&("branches:1", version, parent, &ids, pages)).unwrap(),
+            );
+            if let Some(approval) = approval {
+                if token != approval {
+                    return Code::CONFLICT.into_response();
+                }
+                return crate::commit(&user, &site, next, false).await;
+            }
+            let routes: Vec<_> = pages.iter().map(|p| (p.id, next.path(p, true))).collect();
+            (
+                [("cache-control", "no-store")],
+                Json(serde_json::json!({"approval":token,"ids":ids,"routes":routes,"pages":pages})),
+            )
+                .into_response()
+        }
         Command::Export { version, roots } => {
             if version != site.version {
                 return Code::CONFLICT.into_response();
