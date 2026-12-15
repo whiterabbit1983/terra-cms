@@ -42,6 +42,7 @@ impl Store {
         .execute(&pool)
         .await?;
         let binary = if sqlite { "BLOB" } else { "BYTEA" };
+        query(&format!("CREATE TABLE IF NOT EXISTS named_crops(id BIGINT NOT NULL REFERENCES media(id) ON DELETE CASCADE,name TEXT NOT NULL,bytes {binary} NOT NULL,PRIMARY KEY(id,name))")).execute(&pool).await?;
         query(&format!("CREATE TABLE IF NOT EXISTS image_crops(id BIGINT PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,x BIGINT NOT NULL,y BIGINT NOT NULL,square {binary} NOT NULL,wide {binary} NOT NULL)")).execute(&pool).await?;
         crate::diagnostics::init(&pool).await?;
         crate::recovery::init(&pool).await?;
@@ -170,6 +171,10 @@ impl Store {
             .fetch_optional(&mut *tx)
             .await?;
         if let Some(ref name) = name {
+            query("DELETE FROM named_crops WHERE id=$1")
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
             query("DELETE FROM image_crops WHERE id=$1")
                 .bind(id)
                 .execute(&mut *tx)

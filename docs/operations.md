@@ -264,6 +264,10 @@ See [template examples](tags.md) for nested column layouts. At most two layout l
 
 Administrators can add, replace or remove sets in a blocks TV. Save the **entire site** to commit library edits. Other staff can insert copies. Sets are shared with all manager roles, not restricted to the source page: never save private material. Up to 64 named sets and 2 MB combined. Migrate or remove affected sets before changing a field schema.
 
+## Named crop presets
+
+Administrators can add up to eight presets under Media, using lowercase ASCII keys, digits and hyphens. Width and height must each be 16–1920 pixels, total area at most 4 MP. Save the full site, then open the crop editor for each affected image and save variants. `/media/ID/crop/banner` serves a previously generated PNG. Small inputs are not enlarged. Changed dimensions take effect on regeneration, not on request. Removing a preset hides the URL; stale bytes remain until regeneration or deletion.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

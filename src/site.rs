@@ -139,6 +139,8 @@ pub struct Site {
     #[serde(default)]
     crawlers: BTreeMap<String, seo::Crawler>,
     #[serde(default)]
+    pub(crate) crop_presets: BTreeMap<String, [u32; 2]>,
+    #[serde(default)]
     block_library: BTreeMap<String, BlockSet>,
     #[serde(default)]
     pub(crate) webforms: BTreeMap<String, crate::webforms::Definition>,
@@ -248,6 +250,7 @@ impl Site {
             && self.crawlers == other.crawlers
             && self.webforms == other.webforms
             && self.block_library == other.block_library
+            && self.crop_presets == other.crop_presets
             && self.variables == other.variables
             && self.groups == other.groups
             && self.policies == other.policies
@@ -741,6 +744,24 @@ impl Site {
         }
         self.validate_routes()?;
         self.validate_crawlers()?;
+        if self.crop_presets.len() > 8
+            || self.crop_presets.iter().any(|(name, [w, h])| {
+                name.is_empty()
+                    || name.len() > 32
+                    || matches!(
+                        name.as_str(),
+                        "wide" | "square" | "constructor" | "prototype"
+                    )
+                    || !name
+                        .bytes()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+                    || !(16..=1920).contains(w)
+                    || !(16..=1920).contains(h)
+            })
+            || self.crop_presets.values().map(|[w, h]| w * h).sum::<u32>() > 4_000_000
+        {
+            return Err("Проверьте пресеты: до 8 размеров, 16–1920 пикселей, суммарно до 4 Мп.");
+        }
         if self.block_library.len() > 64
             || self
                 .block_library

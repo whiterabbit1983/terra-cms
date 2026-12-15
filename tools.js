@@ -734,6 +734,35 @@ async function openTool(tool, title) {
       });
     }
   } else if (tool === "media") {
+    if (role === "admin") {
+      const presets = (site.crop_presets ??= {});
+      const editor = row(
+        "Пресеты. Сохраните весь сайт, затем заново кадрируйте нужные изображения.",
+      );
+      editor.insertAdjacentHTML(
+        "beforeend",
+        '<input id="presetName" placeholder="Ключ: banner"><input id="presetW" type="number" value="800" aria-label="Ширина"><input id="presetH" type="number" value="400" aria-label="Высота">',
+      );
+      button(editor, "Применить размер", () => {
+        const name = $("#presetName").value;
+        if (
+          !/^[a-z0-9-]{1,32}$/.test(name) ||
+          ["square", "wide"].includes(name) ||
+          name in Object.prototype
+        )
+          throw Error("Проверьте ключ");
+        presets[name] = [+$("#presetW").value, +$("#presetH").value];
+        changed();
+        reload();
+      });
+      for (const [name, size] of Object.entries(presets)) {
+        button(row(name + " · " + size.join("×")), "Удалить пресет", () => {
+          delete presets[name];
+          changed();
+          reload();
+        });
+      }
+    }
     if (role !== "viewer") {
       const input = document.createElement("input");
       input.type = "file";
@@ -783,6 +812,10 @@ async function openTool(tool, title) {
         for (const [kind, title] of [
           ["wide", "Широкий"],
           ["square", "Квадрат"],
+          ...Object.keys(baseline.crop_presets || {}).map((name) => [
+            name,
+            name,
+          ]),
         ]) {
           const preview = new Image();
           preview.src = url + "/crop/" + kind;

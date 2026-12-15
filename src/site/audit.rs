@@ -93,6 +93,12 @@ impl Site {
         );
         changed(
             &mut events,
+            "element.crop",
+            &self.crop_presets,
+            &next.crop_presets,
+        );
+        changed(
+            &mut events,
             "element.blocks",
             &self.block_library,
             &next.block_library,

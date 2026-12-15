@@ -88,13 +88,22 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
             let Ok((_, raw)) = db().image(id).await else {
                 return StatusCode::NOT_FOUND.into_response();
             };
-            let Some((square, wide)) = crate::thumbnails::variants(raw, x, y).await else {
+            let Some(crate::thumbnails::Crops {
+                square,
+                wide,
+                custom,
+            }) = crate::thumbnails::variants(raw, x, y, site().crop_presets.clone()).await
+            else {
                 return StatusCode::UNPROCESSABLE_ENTITY.into_response();
             };
             async{
                 let mut tx=db().0.begin().await?;
                 sqlx::query("INSERT INTO image_crops(id,x,y,square,wide) VALUES($1,$2,$3,$4,$5) ON CONFLICT(id) DO UPDATE SET x=excluded.x,y=excluded.y,square=excluded.square,wide=excluded.wide")
                   .bind(id).bind(i64::from(x)).bind(i64::from(y)).bind(square).bind(wide).execute(&mut *tx).await?;
+                sqlx::query("DELETE FROM named_crops WHERE id=$1").bind(id).execute(&mut *tx).await?;
+                for(name,bytes)in custom{
+                    sqlx::query("INSERT INTO named_crops(id,name,bytes) VALUES($1,$2,$3)").bind(id).bind(name).bind(bytes).execute(&mut *tx).await?;
+                }
                 crate::audit::record(&mut tx,&u.name,"media.crop",&format!("#{id}"),0).await?;
                 tx.commit().await?;
                 Ok(json!(true))
@@ -179,16 +188,19 @@ async fn thumbnail(Path(id): Path<i64>) -> Response {
 }
 
 async fn variant(Path((id, kind)): Path<(i64, String)>) -> Response {
-    let sql = match kind.as_str() {
-        "wide" => "SELECT wide FROM image_crops WHERE id=$1",
-        "square" => "SELECT square FROM image_crops WHERE id=$1",
+    let query = match kind.as_str() {
+        "wide" => {
+            sqlx::query_scalar::<_, Vec<u8>>("SELECT wide FROM image_crops WHERE id=$1").bind(id)
+        }
+        "square" => sqlx::query_scalar("SELECT square FROM image_crops WHERE id=$1").bind(id),
+        _ if site().crop_presets.contains_key(&kind) => {
+            sqlx::query_scalar("SELECT bytes FROM named_crops WHERE id=$1 AND name=$2")
+                .bind(id)
+                .bind(kind)
+        }
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
-    match sqlx::query_scalar::<_, Vec<u8>>(sql)
-        .bind(id)
-        .fetch_optional(&db().0)
-        .await
-    {
+    match query.fetch_optional(&db().0).await {
         Ok(Some(bytes)) => (
             [
                 ("content-type", "image/png"),

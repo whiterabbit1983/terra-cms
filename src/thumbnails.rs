@@ -53,7 +53,17 @@ fn crop(image: &image::DynamicImage, x: u32, y: u32, w: u32, h: u32) -> Option<V
     Some(png.into_inner())
 }
 
-pub async fn variants(bytes: Vec<u8>, x: u32, y: u32) -> Option<(Vec<u8>, Vec<u8>)> {
+pub struct Crops {
+    pub square: Vec<u8>,
+    pub wide: Vec<u8>,
+    pub custom: Vec<(String, Vec<u8>)>,
+}
+pub async fn variants(
+    bytes: Vec<u8>,
+    x: u32,
+    y: u32,
+    presets: std::collections::BTreeMap<String, [u32; 2]>,
+) -> Option<Crops> {
     if x > 100 || y > 100 {
         return None;
     }
@@ -61,7 +71,15 @@ pub async fn variants(bytes: Vec<u8>, x: u32, y: u32) -> Option<(Vec<u8>, Vec<u8
     tokio::task::spawn_blocking(move || {
         let _slot = slot;
         let image = decode(&bytes)?;
-        Some((crop(&image, x, y, 256, 256)?, crop(&image, x, y, 960, 540)?))
+        let mut custom = Vec::new();
+        for (name, [w, h]) in presets {
+            custom.push((name, crop(&image, x, y, w, h)?))
+        }
+        Some(Crops {
+            square: crop(&image, x, y, 256, 256)?,
+            wide: crop(&image, x, y, 960, 540)?,
+            custom,
+        })
     })
     .await
     .ok()?
