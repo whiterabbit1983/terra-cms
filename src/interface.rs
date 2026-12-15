@@ -1,8 +1,33 @@
 use super::*;
 
+// Only embedded interface assets pass through this dictionary, never stored site data.
+fn english(source: &str) -> String {
+    static WORDS: std::sync::LazyLock<std::collections::HashMap<String, String>> =
+        std::sync::LazyLock::new(|| {
+            serde_json::from_str(include_str!("../resources/en.json")).expect("manager dictionary")
+        });
+    let russian = |c: char| matches!(c, 'А'..='я' | 'ё' | 'Ё');
+    let mut output = String::with_capacity(source.len());
+    let mut rest = source;
+    while let Some(i) = rest.find(russian) {
+        output.push_str(&rest[..i]);
+        rest = &rest[i..];
+        let n = rest.find(|c| !russian(c) && c != ' ').unwrap_or(rest.len());
+        let key = rest[..n].trim_end();
+        output.push_str(WORDS.get(key).map_or(key, String::as_str));
+        rest = &rest[key.len()..];
+    }
+    output.push_str(rest);
+    output.replacen("lang=\"ru\"", "lang=\"en\"", 1)
+}
+
 pub(super) async fn admin(s: Session, uri: Uri) -> Response {
+    let mode = uri.query().unwrap_or("").split('&').next().unwrap_or("");
+    let en = uri
+        .query()
+        .is_some_and(|q| q.split('&').any(|p| p == "lang=en"));
     let source = if let Some(u) = user(&s).await {
-        if uri.query() == Some("sections") {
+        if mode == "sections" {
             if !u.admin() {
                 return StatusCode::FORBIDDEN.into_response();
             }
@@ -12,7 +37,7 @@ pub(super) async fn admin(s: Session, uri: Uri) -> Response {
                     "__SECTION__",
                     include_str!("../resources/js/manager/section.js"),
                 )
-        } else if uri.query() == Some("elements") {
+        } else if mode == "elements" {
             include_str!("../resources/views/elements.html")
                 .replace("__STYLE__", include_str!("../resources/css/elements.css"))
                 .replace("__CODE__", include_str!("../resources/js/manager/code.js"))
@@ -20,8 +45,7 @@ pub(super) async fn admin(s: Session, uri: Uri) -> Response {
                     "__LINES__",
                     include_str!("../resources/js/manager/lines.js"),
                 )
-        } else if uri.query() == Some("tree") || (uri.query().is_none() && site().pages.len() > 250)
-        {
+        } else if mode == "tree" || (uri.query().is_none() && site().pages.len() > 250) {
             include_str!("../resources/views/tree.html")
                 .replace("__STYLE__", include_str!("../resources/css/tree.css"))
         } else {
@@ -72,7 +96,7 @@ pub(super) async fn admin(s: Session, uri: Uri) -> Response {
     };
     (
         [("cache-control", "no-store"), ("x-frame-options", "DENY")],
-        Html(source.replace("__TOKEN__", &s.token())),
+        Html((if en { english(&source) } else { source }).replace("__TOKEN__", &s.token())),
     )
         .into_response()
 }

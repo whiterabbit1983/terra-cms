@@ -2,6 +2,8 @@
 
 [Read in Russian](README.ru.md) · [Installation](docs/operations.md) · [Extensions](docs/extensions.md) · [Migration](docs/migration.md) · [Product coverage](docs/product-parity.md) · [Live MODX comparison](docs/modx-live.md)
 
+Open `/admin?workspace&lang=en` for English navigation and core editing controls.
+
 Manager view assembly and public delivery now use separate modules.
 
 The full editor separates block, field, page and workflow controls.
