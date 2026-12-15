@@ -5,6 +5,8 @@ pub struct Request {
     name: String,
     version: u64,
     approval: Option<String>,
+    #[serde(default)]
+    update: bool,
 }
 
 pub async fn apply(s: Session, Json(req): Json<Request>) -> Response {
@@ -30,8 +32,24 @@ pub async fn apply(s: Session, Json(req): Json<Request>) -> Response {
     let Some(bundle) = package.bundle else {
         return StatusCode::NOT_FOUND.into_response();
     };
+    let previous = if req.update {
+        let Ok(prior) =
+            query_scalar::<_, String>("SELECT manifest FROM previous_packages WHERE name=$1")
+                .bind(&req.name)
+                .fetch_one(&db().0)
+                .await
+        else {
+            return StatusCode::CONFLICT.into_response();
+        };
+        let Some(base) = decode(&prior).ok().and_then(|p| p.bundle) else {
+            return StatusCode::CONFLICT.into_response();
+        };
+        Some(base)
+    } else {
+        None
+    };
     let mut next = (*old).clone();
-    let mut conflicts = bundle.stage(&mut next);
+    let mut conflicts = bundle.stage(&mut next, previous.as_ref());
     for (name, requirement) in &package.requires {
         let active = ACTIVE.read().unwrap();
         if !active.iter().any(|g| {
@@ -43,11 +61,13 @@ pub async fn apply(s: Session, Json(req): Json<Request>) -> Response {
             conflicts.push(format!("requires:{name} {requirement}"));
         }
     }
-    let fingerprint = crate::store::digest(&format!("provision:{}:{}", old.version, raw));
+    let fingerprint = crate::store::digest(
+        &serde_json::to_string(&("provision", old.version, &raw, &previous)).unwrap(),
+    );
     let Some(token) = req.approval else {
         return (
             [("cache-control", "no-store")],
-            Json(json!({"approval":fingerprint,"conflicts":conflicts,"requires":package.requires,"items":bundle.inventory(),"bundle":bundle})),
+            Json(json!({"approval":fingerprint,"conflicts":conflicts,"requires":package.requires,"previous":previous,"items":bundle.inventory(req.update),"bundle":bundle})),
         )
             .into_response();
     };

@@ -398,9 +398,10 @@ async function packageTools(reload) {
       await reload();
     });
     if (pkg.bundle)
-      button(r, "Установить элементы", async () => {
+      for(const update of pkg.previous?[false,true]:[false])
+      button(r, update?"Обновить элементы":"Установить элементы", async () => {
         if (dirty) throw Error("Сохраните изменения сайта");
-        const data = { name: pkg.name, version: site.version };
+        const data = { name: pkg.name, version: site.version,update };
         const review = JSON.parse(await api("packages/provision", data));
         list.replaceChildren();
         const options = row(
@@ -414,7 +415,7 @@ async function packageTools(reload) {
         }
         const details=document.createElement("details"),caption=document.createElement("summary");
         caption.textContent="Исходный код и значения";
-        pre.textContent = JSON.stringify(review.bundle, null, 2);
+        pre.textContent = JSON.stringify(update?{before:review.previous,after:review.bundle}:review.bundle, null, 2);
         details.append(caption,pre);list.append(summary,details);
         if(review.conflicts.length){
           row("Конфликты: "+review.conflicts.join(", "));

@@ -26,4 +26,8 @@ Choose Install elements in the package list. Check the names and draft titles, t
 
 The review returns conflicts including exact existing keys, missing or incompatible enabled requirements and validation failures. The server repeats checks on confirmation. This does not discover arbitrary embedded links.
 
+## 187 · Guard reviewed component updates against local edits
+
+Update mode compares each incoming definition with the previous installed manifest, not a claim of ownership. Existing keys must match the old values; newly introduced keys must be absent. File bindings block writes. Omitted definitions and all existing example pages are left alone. No automatic baseline beyond one package generation.
+
 <!-- next -->

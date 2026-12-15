@@ -126,4 +126,23 @@ with tempfile.TemporaryDirectory() as work:
         blocked = post(route, plan(name="Dependent"))
         assert "requires:Missing ^1" in blocked["conflicts"]
         assert "Fresh" not in snapshot()["chunks"]
+        updated = {**bundle, "chunks": {"LabelKit": "Changed"}}
+        install(updated, version="2.1.0")
+        update = post(route, plan(update=True))
+        assert not update["conflicts"] and len(update["items"]) == 6
+        post(route, plan(update=True, approval=update["approval"]))
+        assert snapshot()["chunks"]["LabelKit"] == "Changed"
+        assert snapshot()["pages"][-1] == child
+        post(
+            "v1/config",
+            {
+                "version": snapshot()["version"],
+                "changes": [{"key": "chunks:LabelKit", "source": "Local"}],
+            },
+        )
+        install(bundle, version="2.2.0")
+        refused = post(route, plan(update=True))
+        assert "chunks:LabelKit" in refused["conflicts"]
+        post(route, plan(update=True, approval=refused["approval"]), 409)
+        assert snapshot()["chunks"]["LabelKit"] == "Local"
 print("Components OK")

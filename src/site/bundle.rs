@@ -70,7 +70,7 @@ fn add_examples(next: &mut Site, examples: Vec<Example>) -> bool {
     true
 }
 impl Bundle {
-    pub(crate) fn inventory(&self) -> Vec<String> {
+    pub(crate) fn inventory(&self, update: bool) -> Vec<String> {
         let mut rows = Vec::new();
         macro_rules! list {
  ($($field:ident),*)=>{$(
@@ -85,18 +85,19 @@ impl Bundle {
             models,
             setting_specs
         );
-        for (i, page) in self.examples.iter().enumerate() {
+        for (i, page) in self.examples.iter().filter(|_| !update).enumerate() {
             rows.push(format!("draft:{}:{} /{}", i + 1, page.title, page.slug));
         }
         rows
     }
-    pub(crate) fn stage(&self, next: &mut Site) -> Vec<String> {
+    pub(crate) fn stage(&self, next: &mut Site, previous: Option<&Self>) -> Vec<String> {
         let mut conflicts = vec![];
         macro_rules! merge {
             ($($field:ident),*) => {$(
                 for (key,value) in &self.$field {
                     let reference=format!("{}:{key}",stringify!($field));
-                    if next.$field.contains_key(key)||next.element_files.contains_key(&reference){
+                    let baseline=previous.and_then(|p|p.$field.get(key));
+                    if next.$field.get(key)!=baseline||next.element_files.contains_key(&reference){
                         conflicts.push(reference);
                     }else{
                         next.$field.insert(key.clone(),value.clone());
@@ -113,7 +114,7 @@ impl Bundle {
             setting_specs
         );
         if conflicts.is_empty() {
-            if !add_examples(next, self.examples.clone()) {
+            if previous.is_none() && !add_examples(next, self.examples.clone()) {
                 conflicts.push("Invalid example fields or IDs".into());
             } else if let Err(message) = next.validate() {
                 conflicts.push(message.into());
