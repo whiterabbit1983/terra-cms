@@ -93,6 +93,12 @@ impl Site {
         );
         changed(
             &mut events,
+            "element.blocks",
+            &self.block_library,
+            &next.block_library,
+        );
+        changed(
+            &mut events,
             "element.webform",
             &self.webforms,
             &next.webforms,

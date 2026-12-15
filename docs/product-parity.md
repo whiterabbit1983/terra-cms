@@ -65,6 +65,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Rich text | Media insertion at selection, links, lists and block styles | Native editing commands vary by browser |
 | Custom block sections | Define custom block types through a chunk and typed fields in the block palette. | Changing or deleting a schema requires migrating existing blocks first. |
 | Nested column layouts | Compose responsive two- and three-column sections using built-in and custom blocks. | At most two layout levels and 100 total entries per field, including containers. |
+| Block library | Shared, revisioned kits; administrator curation | Copied layouts are not linked to the original |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |

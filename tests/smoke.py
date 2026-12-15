@@ -181,6 +181,11 @@ def import_check(root, folder):
     def columns(*children):
         return dict(type="columns",left=json.dumps(children),right="[]")
     pair=columns(dict(type="Offer",cost="42"))
+    formats["block_library"]={"Offer kit":dict(field="story",data=json.dumps([pair]))}
+    assert preview_list().status_code==200
+    formats["block_library"]["Offer kit"]["field"]="badge"
+    assert preview_list().status_code==422
+    formats["block_library"]["Offer kit"]["field"]="story"
     assert "<section>:42</section>" in blocks(columns(pair)).text
     assert blocks(columns(columns(pair))).status_code==422
     assert blocks(columns(*[dict(type="paragraph",text="x")]*100)).status_code==422

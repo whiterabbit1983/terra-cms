@@ -106,6 +106,12 @@ struct Policy {
     grants: Vec<String>,
 }
 
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
+struct BlockSet {
+    field: String,
+    data: String,
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Site {
     pub version: u64,
@@ -132,6 +138,8 @@ pub struct Site {
     contexts: BTreeMap<String, routes::Context>,
     #[serde(default)]
     crawlers: BTreeMap<String, seo::Crawler>,
+    #[serde(default)]
+    block_library: BTreeMap<String, BlockSet>,
     #[serde(default)]
     pub(crate) webforms: BTreeMap<String, crate::webforms::Definition>,
     #[serde(default)]
@@ -239,6 +247,7 @@ impl Site {
             && self.contexts == other.contexts
             && self.crawlers == other.crawlers
             && self.webforms == other.webforms
+            && self.block_library == other.block_library
             && self.variables == other.variables
             && self.groups == other.groups
             && self.policies == other.policies
@@ -732,6 +741,24 @@ impl Site {
         }
         self.validate_routes()?;
         self.validate_crawlers()?;
+        if self.block_library.len() > 64
+            || self
+                .block_library
+                .values()
+                .map(|b| b.data.len())
+                .sum::<usize>()
+                > 2_000_000
+            || self.block_library.iter().any(|(name, b)| {
+                name.trim().is_empty()
+                    || name.len() > 128
+                    || name.chars().any(char::is_control)
+                    || !self.variables.get(&b.field).is_some_and(|tv| {
+                        tv.kind == "blocks" && tv.rows(&b.data).is_some_and(|rows| !rows.is_empty())
+                    })
+            })
+        {
+            return Err("Проверьте библиотеку секций, типы полей и объём данных.");
+        }
         if self.webforms.len() > 64 || self.webforms.iter().any(|(name, form)| !form.valid(name)) {
             return Err(
                 "Проверьте публичные формы: заголовок, сообщение, уникальные ключи и от 1 до 16 полей.",

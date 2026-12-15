@@ -260,6 +260,10 @@ See [template examples](tags.md) for custom block sections. Changing or deleting
 
 See [template examples](tags.md) for nested column layouts. At most two layout levels and 100 total entries per field, including containers.
 
+## Shared block library
+
+Administrators can add, replace or remove sets in a blocks TV. Save the **entire site** to commit library edits. Other staff can insert copies. Sets are shared with all manager roles, not restricted to the source page: never save private material. Up to 64 named sets and 2 MB combined. Migrate or remove affected sets before changing a field schema.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

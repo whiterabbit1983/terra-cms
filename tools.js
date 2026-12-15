@@ -15,6 +15,23 @@ function repeatControl(tv, value, set, depth = 0) {
     quote: "Цитата",
     image: "Иллюстрация",
   };
+  const field =
+    blocks && Object.keys(site.variables).find((k) => site.variables[k] === tv);
+  function saveSet(items) {
+    const name = prompt(
+      "Название для всех сотрудников. Не добавляйте закрытые данные.",
+    )?.trim();
+    if (!name || name in Object.prototype) return;
+    const library = (site.block_library ??= {});
+    if (
+      Object.hasOwn(library, name) &&
+      !confirm("Заменить набор «" + name + "»?")
+    )
+      return;
+    library[name] = { field, data: JSON.stringify(items) };
+    changed();
+    statusText("Набор добавлен. Сохраните весь сайт.");
+  }
   const sections = new Map();
   if (blocks)
     for (const option of tv.options) {
@@ -234,6 +251,9 @@ function repeatControl(tv, value, set, depth = 0) {
           update();
         }
       });
+      if (field && role === "admin")
+        button(actions, "В библиотеку", () => saveSet([fields])).className =
+          "saveBlock";
       card.append(actions);
       box.append(card);
     });
@@ -272,6 +292,35 @@ function repeatControl(tv, value, set, depth = 0) {
       return;
     }
     if (blocks) {
+      if (field) {
+        if (role === "admin" && rows.length)
+          button(box, "Сохранить набор", () => saveSet(rows));
+        button(box, "Библиотека секций", () => {
+          workspacePanel("Секции · " + field);
+          const sets = Object.entries(site.block_library || {}).filter(
+            ([, v]) => v.field === field,
+          );
+          if (!sets.length) row("Нет сохранённых наборов для этого поля");
+          for (const [name, v] of sets) {
+            const data = JSON.parse(v.data),
+              line = row(name + " · " + data.length);
+            button(line, "Вставить копию", () => {
+              if (rows.length + data.length > 100) throw Error("До 100 блоков");
+              rows.push(...data);
+              panel.close();
+              update();
+            }).className = "insertBlock";
+            if (role === "admin")
+              button(line, "Удалить", () => {
+                if (confirm("Удалить набор? Вставленные копии останутся.")) {
+                  delete site.block_library[name];
+                  line.remove();
+                  changed();
+                }
+              });
+          }
+        }).className = "openBlocks";
+      }
       for (const [type, label] of Object.entries(types)) {
         button(box, "+ " + label, () => {
           rows.push(
