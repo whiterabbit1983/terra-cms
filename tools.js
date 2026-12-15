@@ -1190,6 +1190,9 @@ function pageTools(p) {
   if (role === "admin")
     button(tools, "Настройки ветки", () => contextTools(p)).id =
       "contextSettings";
+  if (role === "admin")
+    button(tools, "Переводы", () => translationTools(p)).id =
+      "translationLinks";
   button(tools, "Копировать", () => {
     const id = Math.max(...site.pages.map((x) => x.id)) + 1;
     site.pages.push({

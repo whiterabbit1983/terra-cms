@@ -83,6 +83,10 @@ Create an `Offer` chunk (`<section>[[+title]] · [[+cost]]</section>`). In a blo
 
 Choose **+ 2 колонки** or **+ 3 колонки** in a blocks TV. Expand each column to edit its independent list. `[[Blocks]]` renders a responsive grid. The `columns` record has `left`, `right` and optional `third` keys containing serialized block lists. Columns are ordered left to right. Override `.terra-columns` in your template if needed.
 
+## Translation workspace
+
+Administrators open **Переводы** on a page. Link an unassigned resource, detach a member or create a draft document under a parent with a different effective language. Review copied fields, references and inherited access before publishing. Save the whole site. `[[Languages]]` lists visible siblings. Put `[[Alternates]]` in the head for the first visible indexable URL per language. Configure crawler origins for absolute URLs. Links from other domains to an unconfigured main origin are omitted rather than pointing to the wrong host.
+
 ## Translation keys
 
 Use `[[%nav.home]]` for a dictionary entry. With `welcome` set to `Hello {name}`, use:

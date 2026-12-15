@@ -692,6 +692,100 @@ function siteContexts(reload) {
     });
   }
 }
+function translationTools(p) {
+  workspacePanel("Переводы · " + p.title);
+  const pages = site.pages.filter((x) => !x.deleted && !x.restricted),
+    byId = new Map(pages.map((x) => [x.id, x]));
+  function lang(x) {
+    while (x && !x.lang && !x.domain && x.id !== 1) x = byId.get(x.parent);
+    return (x?.lang || "ru").toLowerCase().replaceAll("_", "-");
+  }
+  const group = p.fields.translation;
+  const members = group
+    ? pages.filter((x) => x.fields.translation === group)
+    : [p];
+  const used = new Set(members.map(lang));
+  const options = pages.filter((x) => !used.has(lang(x)));
+  const missing = [...new Set(options.map(lang))];
+  row(
+    "Язык: " +
+      lang(p) +
+      " · отсутствуют: " +
+      (missing.join(", ") || "нет") +
+      ". Сохраните весь сайт после изменений.",
+  );
+  function link(x) {
+    const id = group || "tr-" + crypto.randomUUID();
+    p.fields.translation = id;
+    x.fields.translation = id;
+    changed();
+    panel.close();
+    draw();
+    translationTools(p);
+  }
+  for (const x of members) {
+    const line = row(
+      lang(x) +
+        " · #" +
+        x.id +
+        " " +
+        x.title +
+        (x.published ? "" : " · черновик"),
+    );
+    if (x !== p)
+      button(line, "Открыть", () => {
+        panel.close();
+        key = x.id;
+        draw();
+      });
+    if (group)
+      button(line, "Отвязать", () => {
+        delete x.fields.translation;
+        changed();
+        panel.close();
+        draw();
+        translationTools(p);
+      });
+  }
+  for (const create of [false, true]) {
+    const line = row(create ? "Родитель нового перевода" : "Готовый перевод");
+    const select = document.createElement("select");
+    select.id = create ? "translationParent" : "translationTarget";
+    line.append(select);
+    for (const x of options)
+      if (create || !x.fields.translation)
+        select.add(new Option(lang(x) + " · #" + x.id + " " + x.title, x.id));
+    button(line, create ? "Создать черновик" : "Связать", () => {
+      const target = byId.get(+select.value);
+      if (!target) return;
+      if (!create) return link(target);
+      if (
+        !confirm(
+          "Скопировать текст и поля в другую ветку? Проверьте унаследованные права перед публикацией.",
+        )
+      )
+        return;
+      const id = Math.max(...site.pages.map((x) => x.id)) + 1;
+      const copy = {
+        ...structuredClone(p),
+        id,
+        parent: target.id,
+        slug: "translation-" + id,
+        lang: "",
+        domain: "",
+        published: false,
+        start: 0,
+        end: 0,
+        menu: false,
+        seo: {},
+      };
+      site.pages.push(copy);
+      link(copy);
+    }).disabled =
+      !select.length ||
+      (create && (p.resource?.type || "document") !== "document");
+  }
+}
 function preferenceTools(reload) {
   const specs = (site.setting_specs ??= {});
   const header = row(

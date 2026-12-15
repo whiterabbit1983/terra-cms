@@ -1142,15 +1142,31 @@ impl Site {
             })
             .collect();
         let mut languages = Vec::new();
-        if let Some(group) = p.fields.get("translation").filter(|s| !s.is_empty()) {
+        let mut alternates = String::new();
+        let mut seen = std::collections::HashSet::new();
+        if let Some(group) = location.fields.get("translation").filter(|s| !s.is_empty()) {
             for x in self
                 .pages
                 .iter()
                 .filter(|x| x.fields.get("translation") == Some(group))
             {
-                if let Some(url) = self.visible_url(x) {
+                if let Some(path) = self.visible_url(x)
+                    && let Some(url) = self.translation_url(&path, &fields["url"])
+                {
                     let lang = &self.context(x).lang;
-                    languages.push(json!({"url":url,"title":if lang.is_empty(){"ru"}else{lang}}));
+                    let code = if lang.is_empty() {
+                        "ru".to_owned()
+                    } else {
+                        lang.to_ascii_lowercase().replace('_', "-")
+                    };
+                    if !x.seo.noindex && url.starts_with("http") && seen.insert(code.clone()) {
+                        alternates.push_str(&format!(
+                            r#"<link rel="alternate" hreflang="{}" href="{}">"#,
+                            render::escape(&code),
+                            render::escape(&url)
+                        ));
+                    }
+                    languages.push(json!({"url":url,"title":code}));
                 }
             }
         }
@@ -1164,7 +1180,7 @@ impl Site {
             .iter()
             .filter_map(|x| self.visible_url(x).map(|path| (x.id.to_string(), path)))
             .collect();
-        let mut data = json!({"seo":location.metadata(),"template":self.templates[&p.template],"chunks":self.chunks,"menu":menu,"languages":languages,"html":body,"fields":fields,"links":links,"settings":self.effective_settings(location),"dictionary":self.dictionary(lang),"snippets":self.snippets,"plugins":self.plugins});
+        let mut data = json!({"alternates":alternates,"seo":location.metadata(),"template":self.templates[&p.template],"chunks":self.chunks,"menu":menu,"languages":languages,"html":body,"fields":fields,"links":links,"settings":self.effective_settings(location),"dictionary":self.dictionary(lang),"snippets":self.snippets,"plugins":self.plugins});
         for (reference, value) in external {
             let (kind, key) = reference
                 .split_once(':')

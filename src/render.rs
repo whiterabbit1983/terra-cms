@@ -189,6 +189,7 @@ impl Renderer<'_> {
                 self.arguments(&mut args, params, None)?
             }
             match name {
+                "Alternates" => self.push(d["alternates"].as_str().unwrap_or(""))?,
                 "Seo" => self.push(d["seo"].as_str().unwrap_or(""))?,
                 "*content" if filters.is_empty() => self.push(d["html"].as_str().unwrap_or(""))?,
                 "*content" => self.filtered(d["html"].as_str().unwrap_or(""), &filters)?,

@@ -169,6 +169,16 @@ def import_check(root, folder):
     assert len(inbox("list",offset=0,unread=True).json()["entries"])==1
     assert inbox("delete",id=entry).ok and inbox("read",id=entry).status_code==404
     formats["webforms"]={}
+    formats["templates"]["Base"]="[[Alternates]]"
+    formats["crawlers"]={"1":dict(origin="https://main.test",robots="User-agent: *")}
+    formats["pages"][0]["fields"]["translation"]="main"
+    sample["fields"]["translation"]="main"
+    sample["lang"]="en_US"
+    assert 'hreflang="en-us" href="https://main.test/about"' in preview_list().text
+    sample["published"]=False
+    assert "en-us" not in preview_list().text
+    sample["published"]=True
+    sample["lang"]=""
     formats["setting_specs"]={"accent":dict(group="Brand",label="Color",kind="color",required=True)}
     formats["settings"]["accent"]="#dc5612"
     formats["templates"]["Base"]="[[++accent]]"

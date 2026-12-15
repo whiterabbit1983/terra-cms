@@ -7,6 +7,21 @@ pub(super) struct Crawler {
 }
 
 impl Site {
+    pub(super) fn translation_url(&self, path: &str, local: &str) -> Option<String> {
+        if let Some(remote) = path.strip_prefix("//") {
+            let (host, tail) = remote.split_once('/')?;
+            let config = self.crawlers.values().find(|c| {
+                reqwest::Url::parse(&c.origin).is_ok_and(|url| url.host_str() == Some(host))
+            });
+            return Some(config.map_or_else(|| path.into(), |c| format!("{}/{tail}", c.origin)));
+        }
+        match self.crawlers.get("1") {
+            Some(c) => Some(format!("{}{path}", c.origin)),
+            None if local.starts_with("//") => None,
+            None => Some(path.into()),
+        }
+    }
+
     pub(super) fn validate_crawlers(&self) -> Result<(), &'static str> {
         let mut hosts = std::collections::HashSet::new();
         for (id, config) in &self.crawlers {
