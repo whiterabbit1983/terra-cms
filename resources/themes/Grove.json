@@ -1,0 +1,16 @@
+{
+  "format": 2,
+  "description": "Calm botanical layout with sidebar navigation and a pale sage canvas.",
+  "themes": {
+    "Grove": "Grove"
+  },
+  "templates": {
+    "Grove": "<!doctype html>\n<html lang=\"[[*lang]]\">\n<head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n[[Seo]]\n[[$GroveStyle]]\n</head>\n<body data-theme=\"Grove\">\n<header><a href=\"/\">[[++GroveBrand]]</a><nav>[[Menu]] [[Languages]]</nav></header>\n<main><h1>[[*pagetitle]]</h1><article>[[*content]]</article></main>\n<footer><a href=\"/\">[[++GroveBrand]]</a> [[Account]]</footer>\n</body></html>"
+  },
+  "chunks": {
+    "GroveStyle": "<style>\n*{box-sizing:border-box}body{margin:auto;max-width:72rem;padding:0 clamp(1rem,5vw,4rem);font:1.04rem/1.7 system-ui;overflow-wrap:anywhere}\nheader,footer,nav,nav ul{display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap}header,footer{justify-content:space-between;padding:1.5rem 0}nav ul{list-style:none;padding:0}a{color:inherit;text-underline-offset:.25em}header>a{text-decoration:none}a:focus-visible{outline:3px solid;outline-offset:3px}main{min-width:0;margin:3rem 0 5rem}h1,h2,h3{line-height:1.1}img,video{max-width:100%;height:auto}pre,table{display:block;overflow-x:auto}blockquote{padding-left:1rem;margin-inline:0;border-left:.2rem solid}button,input,textarea,select{font:inherit;max-width:100%}\nbody{background:#ecf1e7;color:#193e34}header>a{font:italic 2rem Georgia,serif}h1{font:400 clamp(2.5rem,7vw,5rem)/1 Georgia,serif}article{padding:clamp(1rem,4vw,3rem);background:#fffef6;border-radius:.5rem 3rem .5rem .5rem;border-left:.35rem solid #b5ce84}article a{color:#386834}h2{font-family:Georgia,serif}footer{border-top:1px solid #a9beac}@media(min-width:54rem){body{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2rem}body header{flex-direction:column;align-items:start;justify-content:start;padding-top:4rem}body nav,body nav ul{flex-direction:column;align-items:start}footer{grid-column:2}}\n</style>"
+  },
+  "settings": {
+    "GroveBrand": "Grove"
+  }
+}

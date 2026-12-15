@@ -98,7 +98,8 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
                 &serde_json::to_string(&("activate", version, name, ids, &changes)).unwrap(),
             );
             let Some(approval) = approval else {
-                return (headers, Json(json!({"changes":changes,"approval":token}))).into_response();
+                return (headers, Json(json!({"changes":changes,"approval":token})))
+                    .into_response();
             };
             if approval != token {
                 return Code::CONFLICT.into_response();

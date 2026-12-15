@@ -196,4 +196,14 @@ with tempfile.TemporaryDirectory() as work:
         post(exchange, {**switch, "approval": plan_theme["approval"]})
         post(exchange, switch, 409)
         assert "<main>Paper " in requests.get(base + "/about", timeout=10).text
+        for name in ("Folio", "Orbit", "Grove"):
+            kit = json.loads((ROOT / "resources/themes" / (name + ".json")).read_text())
+            add = components("import", bundle=kit)
+            post(exchange, {**add, "approval": post(exchange, add)["approval"]})
+            html = post(exchange, components("preview", name=name, id=1))["html"]
+            assert (
+                f'data-theme="{name}"' in html
+                and "<style>" in html
+                and "[[" not in html
+            )
 print("Components OK")

@@ -50,4 +50,8 @@ Extensions → Website themes renders a proposed template change on one saved HT
 
 Enter 1–256 distinct document IDs. Preview uses its own single ID. Activation lists changed IDs, titles, publication flags and old/new templates. Confirmation immediately affects published documents through the ordinary commit path. Model documents and non-HTML resources are excluded. TV data stays stored but may no longer be displayed.
 
+## 193 · Ship Folio, Orbit and Grove as self-contained theme bundles
+
+Each resources/themes JSON file contains one responsive template, style chunk, editable brand setting and registry entry. Import via component exchange. The themes display title and body, not arbitrary TV or form layouts. No external fonts, scripts or images are required.
+
 <!-- next -->

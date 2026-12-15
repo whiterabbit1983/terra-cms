@@ -1,0 +1,16 @@
+{
+  "format": 2,
+  "description": "Editorial layout with a serif headline, an ivory page and a ruled masthead.",
+  "themes": {
+    "Folio": "Folio"
+  },
+  "templates": {
+    "Folio": "<!doctype html>\n<html lang=\"[[*lang]]\">\n<head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n[[Seo]]\n[[$FolioStyle]]\n</head>\n<body data-theme=\"Folio\">\n<header><a href=\"/\">[[++FolioBrand]]</a><nav>[[Menu]] [[Languages]]</nav></header>\n<main><h1>[[*pagetitle]]</h1><article>[[*content]]</article></main>\n<footer><a href=\"/\">[[++FolioBrand]]</a> [[Account]]</footer>\n</body></html>"
+  },
+  "chunks": {
+    "FolioStyle": "<style>\n*{box-sizing:border-box}body{margin:auto;max-width:72rem;padding:0 clamp(1rem,5vw,4rem);font:1.04rem/1.7 system-ui;overflow-wrap:anywhere}\nheader,footer,nav,nav ul{display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap}header,footer{justify-content:space-between;padding:1.5rem 0}nav ul{list-style:none;padding:0}a{color:inherit;text-underline-offset:.25em}header>a{text-decoration:none}a:focus-visible{outline:3px solid;outline-offset:3px}main{min-width:0;margin:3rem 0 5rem}h1,h2,h3{line-height:1.1}img,video{max-width:100%;height:auto}pre,table{display:block;overflow-x:auto}blockquote{padding-left:1rem;margin-inline:0;border-left:.2rem solid}button,input,textarea,select{font:inherit;max-width:100%}\nbody{background:#fffcf1;color:#242920;font-family:Georgia,serif}header{border-block:3px double;margin-top:1rem}header>a{font-size:1.55rem;font-style:italic}nav,footer{font:600 .85rem system-ui;letter-spacing:.04em}h1{font-weight:400;text-align:center;text-wrap:balance;font-size:clamp(2.6rem,9vw,6.8rem);letter-spacing:-.05em}article{max-width:39rem;margin:auto;font-size:1.18rem}article>p:first-of-type:first-letter{float:left;font-size:3.75rem;line-height:1;padding-right:.5rem}article a{color:#8f3429}footer{border-top:1px solid}\n</style>"
+  },
+  "settings": {
+    "FolioBrand": "Folio"
+  }
+}
