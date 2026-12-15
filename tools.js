@@ -147,6 +147,7 @@ function tvDefault(page, name, tv) {
     for (let i = 0; i <= 32 && page; i++) {
       const values = site.context_settings?.[page.id] || {};
       if (Object.hasOwn(values, key)) return values[key];
+      if (site.contexts?.[page.id]?.isolated) return tv.fallback;
       if (page.id === 1) break;
       page = site.pages.find((p) => p.id === page.parent);
     }
@@ -337,6 +338,7 @@ async function openTool(tool, title) {
   if (tool === "diagnostics") return diagnosticsTools(reload);
   if (tool === "jobs") return jobTools(reload);
   if (tool === "dashboard") return dashboard(reload);
+  if (tool === "contexts") return siteContexts(reload);
   if (tool === "routes") return routeTools(reload);
   if (tool === "dictionary") return dictionaryTools();
   if (tool === "categories") return categoryTools(reload);

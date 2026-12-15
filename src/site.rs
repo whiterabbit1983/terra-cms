@@ -127,6 +127,8 @@ pub struct Site {
     #[serde(default)]
     context_settings: BTreeMap<String, Fields>,
     #[serde(default)]
+    contexts: BTreeMap<String, routes::Context>,
+    #[serde(default)]
     variables: BTreeMap<String, Variable>,
     #[serde(default)]
     groups: BTreeMap<String, Vec<u32>>,
@@ -218,6 +220,7 @@ impl Site {
             && self.element_files == other.element_files
             && self.dictionaries == other.dictionaries
             && self.context_settings == other.context_settings
+            && self.contexts == other.contexts
             && self.variables == other.variables
             && self.groups == other.groups
             && self.policies == other.policies
@@ -580,6 +583,15 @@ impl Site {
             {
                 return None;
             }
+            if !preview
+                && (p.id == 1 || !p.domain.is_empty())
+                && self
+                    .contexts
+                    .get(&p.id.to_string())
+                    .is_some_and(|c| c.disabled)
+            {
+                return None;
+            }
             if !p.domain.is_empty() && domain.is_none() {
                 domain = Some(&p.domain);
             }
@@ -905,6 +917,9 @@ impl Site {
                 for (k, v) in values {
                     settings.entry(k.clone()).or_insert_with(|| v.clone());
                 }
+            }
+            if self.isolated(p) {
+                return settings;
             }
             if p.id == 1 {
                 break;

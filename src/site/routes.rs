@@ -37,8 +37,41 @@ impl Format {
     }
 }
 
+#[derive(Serialize, Deserialize, PartialEq, Clone)]
+pub(super) struct Context {
+    name: String,
+    #[serde(default)]
+    pub(super) disabled: bool,
+    #[serde(default)]
+    isolated: bool,
+}
+
 impl Site {
+    pub(super) fn isolated(&self, page: &Page) -> bool {
+        !self.contexts.is_empty()
+            && self
+                .contexts
+                .get(&page.id.to_string())
+                .is_some_and(|c| c.isolated)
+    }
     pub(super) fn validate_routes(&self) -> Result<(), &'static str> {
+        let mut names = std::collections::HashSet::new();
+        for (root, c) in &self.contexts {
+            if c.name.trim().is_empty()
+                || c.name.trim() != c.name
+                || c.name.chars().count() > 80
+                || !names.insert(c.name.to_lowercase())
+                || !self.pages.iter().any(|p| {
+                    p.id.to_string() == *root
+                        && (p.id == 1 || !p.domain.is_empty())
+                        && !matches!(p.resource, Resource::Weblink(_))
+                })
+            {
+                return Err(
+                    "Проверьте название и корень контекста. Названия должны быть уникальны.",
+                );
+            }
+        }
         for p in &self.pages {
             if p.format != Format::Default
                 && (p.id == 1

@@ -101,6 +101,22 @@ def import_check(root, folder):
         bound.update(binding="",kind=kind,fallback=raw,output=output,options=["A","B"] if kind=="multiselect" else [])
         assert banner(raw)=="Banner:"+formatted
     formats=root.get(url).json()
+    formats["contexts"]={"3":{"name":"News","isolated":True}}
+    assert root.post(url,json=formats).status_code==422
+    formats["pages"][2]["domain"]="section.test"
+    formats["settings"]["brand"]="Main"
+    formats["templates"]["Base"]="Brand:[[++brand]]"
+    formats["version"]=root.post(url,json=formats).json()
+    branch={"Host":"section.test"}
+    assert requests.get(BASE+"/",headers=branch).text=="Brand:"
+    assert requests.get(BASE+"/").text=="Brand:Main"
+    formats["context_settings"]={"3":{"brand":"Local"}}
+    formats["version"]=root.post(url,json=formats).json()
+    assert requests.get(BASE+"/pines",headers=branch).text=="Brand:Local"
+    formats["contexts"]["3"]["disabled"]=True
+    formats["version"]=root.post(url,json=formats).json()
+    assert requests.get(BASE+"/pines",headers=branch).status_code==404
+    assert requests.get(BASE+"/").text=="Brand:Main"
     formats["pages"][0]["format"]="txt"
     assert root.post(url,json=formats).status_code==422
     formats["pages"][0]["format"]="default"
@@ -185,7 +201,7 @@ def import_check(root, folder):
     diag = BASE + "/admin/diagnostics"
     entries = root.post(diag,json={"action":"list"}).json()
     assert "not-for-log" not in str(entries)
-    event = next(e for e in entries if e["area"] == "render")
+    event = next(e for e in entries if e["area"] == "render" and e["page"] == 4)
     assert event["hits"] == 2 and event["page"] == 4
     resolve = dict(action="resolve",id=event["id"],hits=2)
     assert root.post(diag,json=resolve | {"hits":1}).status_code == 409

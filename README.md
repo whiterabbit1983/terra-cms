@@ -54,6 +54,7 @@ The tree also supports filtering, copying, moving, sibling ordering and trash. A
 - **Extension widgets.** Enabled packages can add a plain-text card to the administrator dashboard. The Stamp example includes one.
 - **File editing.** When enabled by the operator, administrators can edit a linked element file in place. File changes take effect immediately, independently of page versions.
 - **Context permissions.** Limit a custom manager role to selected domain roots, even when it can read all pages in those contexts.
+- **Contexts.** Create a named site on its own domain, isolate its settings or temporarily disable the entire domain without unpublishing its pages.
 - **Categories.** Use **Категории** to create, move and rename nested categories. Assign elements in their editor. Search matches parent names too. Save all to publish the tree.
 - **Search** (Ctrl/Cmd+K) finds pages by ID, title, alias, body and fields, including unsaved edits. Administrators can also search element names, categories and source. Type a category in the element editor or select an existing one.
 - **Групповые действия** (Bulk actions) works on a saved workspace. Select pages to publish or unpublish, or move, trash and restore branches. Moving a branch preserves its internal tree. Restoring a branch also restores previously deleted descendants. Confirmation applies the operation immediately, in one revision.

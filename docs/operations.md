@@ -166,6 +166,10 @@ Disabled by default. Set `TERRA_ELEMENT_WRITE=1` only for a dedicated private el
 
 Custom policies may specify `contexts`, a list of domain-root resource IDs (1 is the main site). Missing or empty means all contexts. Scope intersects group grants; `read_all` bypasses groups only inside allowed contexts. Language changes are not security boundaries. Reassign roles before removing domain roots. The manager tree may still expose titles and structure. Global sources, account grants and rendered public pages are not isolated tenants.
 
+## Domain profiles
+
+The Contexts tool creates a draft domain root or registers an existing first-level page. Set DNS and trusted Host routing separately. A disabled context keeps its domain reserved but prevents public route resolution. Preview remains available. Isolation stops branch settings and TV setting bindings at the domain root without falling back to global settings. Removing a profile keeps the domain and pages but restores inherited settings and routing. Accounts, content storage, extensions, templates, media and manager login remain shared. This is not tenant isolation.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

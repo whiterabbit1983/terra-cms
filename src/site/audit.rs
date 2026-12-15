@@ -91,6 +91,7 @@ impl Site {
             &self.dashboards,
             &next.dashboards,
         );
+        changed(&mut events, "element.site", &self.contexts, &next.contexts);
         changed(&mut events, "access.form", &self.forms, &next.forms);
         changed(
             &mut events,

@@ -558,6 +558,106 @@ function dictionaryTools(locale = "ru") {
   }
 }
 
+function siteContexts(reload) {
+  site.contexts ??= {};
+  row(
+    "Корни контекстов — главная или страницы первого уровня с доменом. Для нового контекста создаётся черновик. Сохраните всё для применения.",
+  );
+  const form = row("Контекст");
+  form.insertAdjacentHTML(
+    "beforeend",
+    '<select id="contextRoot"><option value="">Новая страница</option></select><input id="contextName" placeholder="Название"><input id="contextHost" placeholder="example.org"><input id="contextLang" placeholder="Язык"><label><input id="isolated" type="checkbox">Только свои настройки</label><label><input id="disabledContext" type="checkbox">Отключён</label>',
+  );
+  const root = $("#contextRoot");
+  for (const p of site.pages)
+    if (
+      (p.id === 1 || p.parent === 1) &&
+      p.resource?.type !== "weblink" &&
+      (!p.deleted || site.contexts[p.id])
+    )
+      root.add(new Option("#" + p.id + " " + p.title, p.id));
+  root.onchange = () => {
+    const page = site.pages.find((p) => p.id === Number(root.value)),
+      ctx = site.contexts[root.value];
+    $("#contextName").value = ctx?.name || page?.title || "";
+    $("#contextHost").value = page?.domain || "";
+    $("#contextLang").value = page?.lang || "";
+    $("#isolated").checked = ctx?.isolated ?? !page;
+    $("#disabledContext").checked = !!ctx?.disabled;
+  };
+  root.onchange();
+  button(form, "Применить", () => {
+    const name = $("#contextName").value.trim(),
+      domain = $("#contextHost").value.trim().toLowerCase();
+    if (!name || (!domain && root.value !== "1"))
+      throw Error("Укажите название и домен");
+    if (
+      domain &&
+      site.pages.some((p) => p.id !== Number(root.value) && p.domain === domain)
+    )
+      throw Error("Домен уже занят");
+    let page = site.pages.find((p) => p.id === Number(root.value));
+    if (!page) {
+      const id = Math.max(...site.pages.map((p) => p.id)) + 1;
+      page = {
+        id,
+        parent: 1,
+        slug: "context-" + id,
+        title: name,
+        content: "",
+        template: site.pages.find((p) => p.id === 1).template,
+        fields: {},
+        published: false,
+        menu: false,
+        audience: [],
+      };
+      site.pages.push(page);
+    }
+    page.domain = domain;
+    page.lang = $("#contextLang").value.trim();
+    site.contexts[page.id] = {
+      name,
+      isolated: $("#isolated").checked,
+      disabled: $("#disabledContext").checked,
+    };
+    changed();
+    draw();
+    reload();
+  }).id = "applyContext";
+  for (const [id, c] of Object.entries(site.contexts)) {
+    const p = site.pages.find((p) => p.id === Number(id));
+    const r = row(
+      c.name +
+        " · " +
+        (p?.domain || "Основной сайт") +
+        (c.disabled ? " · отключён" : ""),
+    );
+    button(r, "Изменить", () => {
+      root.value = id;
+      root.onchange();
+    });
+    if (p) {
+      button(r, "Настройки", () => contextTools(p));
+      button(r, "К странице", () => {
+        panel.close();
+        key = p.id;
+        tab = "pages";
+        draw();
+      });
+    }
+    button(r, "Снять профиль", () => {
+      if (
+        !confirm(
+          "Домен и страницы сохранятся. Отключение и изоляция настроек будут сняты. Продолжить?",
+        )
+      )
+        return;
+      delete site.contexts[id];
+      changed();
+      reload();
+    });
+  }
+}
 function contextTools(page) {
   if (!panel.open) workspacePanel("Настройки ветки · #" + page.id);
   list.replaceChildren();
@@ -578,9 +678,12 @@ function contextTools(page) {
     chain.unshift(parent);
     parent = site.pages.find((p) => p.id === parent.parent);
   }
-  for (const p of chain)
+  for (const p of chain) {
+    if (site.contexts?.[p.id]?.isolated) inherited.clear();
     for (const [k, v] of Object.entries(settings[p.id] || {}))
       inherited.set(k, { v, source: "#" + p.id });
+  }
+  if (site.contexts?.[page.id]?.isolated) inherited.clear();
   const line = row("Ключ и значение");
   line.insertAdjacentHTML(
     "beforeend",

@@ -98,6 +98,9 @@ impl Site {
                 {
                     return value;
                 }
+                if self.isolated(page) {
+                    return &tv.fallback;
+                }
                 if page.id == 1 {
                     break;
                 }
