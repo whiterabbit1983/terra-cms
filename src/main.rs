@@ -1,4 +1,5 @@
 mod audit;
+mod dashboard;
 mod downloads;
 mod drafts;
 mod files;
@@ -88,6 +89,7 @@ async fn admin(s: Session) -> Response {
         include_str!("../admin.html")
             .replace("__AUDIT__", include_str!("../audit.js"))
             .replace("__REVISIONS__", include_str!("../revisions.js"))
+            .replace("__DASHBOARD__", include_str!("../dashboard.js"))
             .replace("__DRAFTS__", include_str!("../drafts.js"))
             .replace("__TEAM__", include_str!("../team.js"))
             .replace("__WORKSPACE__", include_str!("../workspace.js"))
@@ -303,6 +305,12 @@ async fn custom_error(current: &Site, status: StatusCode, host: &str) -> Option<
 }
 
 async fn page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Response {
+    let response = public_page(s, uri, headers).await;
+    dashboard::response(response.status().as_u16());
+    response
+}
+
+async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Response {
     let Ok(visitor) = visitors::current(&s).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
@@ -380,6 +388,7 @@ async fn deliver(current: &Site, p: &site::Page, cache_key: String, shared: bool
             };
         }
         if let Some(html) = cache.pages.get(&cache_key) {
+            dashboard::hit();
             return Html(html.clone()).into_response();
         }
     }

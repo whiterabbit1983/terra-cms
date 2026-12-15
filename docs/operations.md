@@ -77,6 +77,10 @@ Store locale names in lowercase, e.g. `en-gb`. Values are plain text up to 16 Ki
 
 The public page handler accepts exact ASCII paths without query strings, reserved prefixes or trailing slashes. Supported codes: 301, 302, 307 and 308. Only accessible same-host destinations resolve. Managed pages take precedence; 401 keeps the login form. Custom error pages retain the status code and fall back to a plain response if rendering fails. API and file routes are separate.
 
+## Dashboard
+
+The administrator dashboard reports committed data. Published counts refer to the flag, not current visibility. Public page requests, cache hits, 404 and 5xx counters are in memory since process start, not unique visitors. The browser stores only hidden widget preferences.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

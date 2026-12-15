@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 enum Action {
+    Dashboard,
     Users,
     Create { name: String, role: String },
     Revoke { name: String },
@@ -56,6 +57,7 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
         return StatusCode::FORBIDDEN.into_response();
     }
     let result: sqlx::Result<Value> = match op {
+        Action::Dashboard => crate::dashboard::summary().await,
         Action::Users => db().users().await.map(|list| json!(list)),
         Action::Create { name, role } => {
             if name == "root"

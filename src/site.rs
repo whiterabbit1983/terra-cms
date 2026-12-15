@@ -395,6 +395,26 @@ impl Site {
         true
     }
 
+    pub fn indicators(&self, now: u64) -> serde_json::Value {
+        let mut active = 0;
+        let mut published = 0;
+        let mut scheduled = vec![];
+        for p in self.pages.iter().filter(|p| !p.deleted) {
+            active += 1;
+            if p.published {
+                published += 1;
+                for (ts, start) in [(p.start, true), (p.end, false)] {
+                    if ts > now {
+                        scheduled.push((ts, start, p.id, &p.title))
+                    }
+                }
+            }
+        }
+        scheduled.sort_unstable_by_key(|event| event.0);
+        scheduled.truncate(5);
+        json!({"active":active,"published":published,"total":self.pages.len(),"schedule":scheduled})
+    }
+
     pub fn expires(&self) -> u64 {
         let t = now();
         self.pages

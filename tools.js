@@ -296,6 +296,7 @@ async function openTool(tool, title) {
   if (tool === "audit") return auditPanel();
   if (tool === "sources") return sourceTools();
   if (tool === "drafts") return draftTools(reload);
+  if (tool === "dashboard") return dashboard(reload);
   if (tool === "routes") return routeTools(reload);
   if (tool === "dictionary") return dictionaryTools();
   if (tool === "categories") return categoryTools(reload);
@@ -652,7 +653,9 @@ function pageTools(p) {
   if (role === "admin" && baseline.pages.some((x) => x.id === p.id)) {
     button(tools, "Версии страницы", () => pageVersions(p)).id = "pageVersions";
   }
-  if(role==="admin")button(tools,"Настройки ветки",()=>contextTools(p)).id="contextSettings";
+  if (role === "admin")
+    button(tools, "Настройки ветки", () => contextTools(p)).id =
+      "contextSettings";
   button(tools, "Копировать", () => {
     const id = Math.max(...site.pages.map((x) => x.id)) + 1;
     site.pages.push({

@@ -248,6 +248,18 @@
       [hidden] {
         display: none !important;
       }
+      #summaryGrid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 12px;
+      }
+      #summaryGrid section {
+        background: #f4f6f3;
+        padding: 16px;
+        border-radius: 12px;
+        line-height: 1.75;
+        overflow-wrap: anywhere;
+      }
       #tools {
         display: grid;
         grid-template-columns: repeat(2, 1fr);
@@ -403,6 +415,7 @@
         <button id="batch">Групповые действия</button>
         <small>● Зелёный — опубликовано<br />● Жёлтый — черновик</small>
         <div id="tools">
+          <button data-tool="dashboard">Сводка</button>
           <button data-tool="downloads">Закрытые файлы</button>
           <button data-tool="password">Мой пароль</button>
           <button data-tool="drafts">Автокопии</button>
@@ -514,6 +527,7 @@
       __WORKSPACE__;
       __TEAM__;
       __DRAFTS__;
+      __DASHBOARD__;
       __AUDIT__;
       __REVISIONS__;
       $("#filter").oninput = tree;

@@ -589,6 +589,12 @@ def run(root):
         assert res.ok, (res.status_code, res.text[:100])
         return res.json()
 
+    assert editor.post(BASE + "/admin/action",json=dict(action="dashboard")).status_code == 403
+    before = action(root,"dashboard")
+    requests.get(BASE + "/unknown-route")
+    after = action(root,"dashboard")
+    assert after["requests"] == before["requests"] + 1 and after["missing"] == before["missing"] + 1
+    assert after["history"][0]["version"] == after["version"]
     latest = journal()
     assert latest["more"] and len(latest["events"]) == 50
     last_id = latest["events"][-1]["id"]

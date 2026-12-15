@@ -24,6 +24,7 @@ The reference is the workflow in MODX Revolution, not its storage layout. A feat
 | Translate interface labels | Define a regional translation, a base-language key and a Russian fallback. Check parameter escaping in a child page. | Public templates and chunks only. |
 | Bind an element | Link HTML and script files, edit a chunk on disk, then detach it to restore the stored version. | Private deployment directory only. No filesystem editing in the manager. |
 | Retire a URL | Map a legacy URL, move its target, restrict access, and check that unauthorized visitors never receive a target URL. | Internal page IDs only; no wildcard matching. |
+| Review dashboard | Hide one widget and refresh. Check publication dates and changes in request counters. | Admin-only, process counters restart with the application. |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Generated passwords; lost credentials require administrator assistance. |
@@ -43,7 +44,7 @@ Reproduce the public behavior checks with [the HTTP suite](operations.md#verific
 
 ## Remaining product gaps to verify or implement
 
-- **Manager customization:** allow repositioning core controls and configuring dashboard widgets.
+- **Manager customization:** allow repositioning core controls and adding custom dashboard widgets.
 - **Access:** provide self-service password recovery.
 - **Media:** server-side object moves, additional image sizes and focal point cropping.
 - **Extensions:** signed external repositories and automatic dependency installation.
