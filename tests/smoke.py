@@ -178,6 +178,12 @@ def import_check(root, folder):
     assert blocks(dict(type="Offer",title="x")).status_code==422
     formats["chunks"]["Offer"]="<section>[[+title]]:[[+cost]]</section>"
     assert blocks(dict(type="Offer",title="<x>",cost="23")).text=="<section>&lt;x&gt;:23</section>"
+    def columns(*children):
+        return dict(type="columns",left=json.dumps(children),right="[]")
+    pair=columns(dict(type="Offer",cost="42"))
+    assert "<section>:42</section>" in blocks(columns(pair)).text
+    assert blocks(columns(columns(pair))).status_code==422
+    assert blocks(columns(*[dict(type="paragraph",text="x")]*100)).status_code==422
     assert blocks(dict(type="Offer",cost="free")).status_code==422
     assert blocks(dict(type="Offer",extra="x")).status_code==422
     assert blocks(dict(type="raw",text="bad")).status_code==422

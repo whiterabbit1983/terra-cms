@@ -79,6 +79,10 @@ Create a blocks TV called story. Use the block palette in the page editor. The i
 
 Create an `Offer` chunk (`<section>[[+title]] · [[+cost]]</section>`). In a blocks TV’s options enter `Offer=title,cost:number|Banner=body:textarea,photo:image` after creating both named chunks. Each entry adds a palette button. Built-in blocks still work. Up to 24 types with 16 optional fields each. Field types match repeaters. Only the configured chunks are dispatched; values remain escaped data.
 
+## Nested column layouts
+
+Choose **+ 2 колонки** or **+ 3 колонки** in a blocks TV. Expand each column to edit its independent list. `[[Blocks]]` renders a responsive grid. The `columns` record has `left`, `right` and optional `third` keys containing serialized block lists. Columns are ordered left to right. Override `.terra-columns` in your template if needed.
+
 ## Translation keys
 
 Use `[[%nav.home]]` for a dictionary entry. With `welcome` set to `Hello {name}`, use:

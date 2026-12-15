@@ -87,6 +87,10 @@ impl Variable {
     }
 
     pub(super) fn rows(&self, value: &str) -> Option<Vec<Fields>> {
+        self.rows_at(value, 0, &mut 100)
+    }
+
+    fn rows_at(&self, value: &str, depth: usize, remaining: &mut usize) -> Option<Vec<Fields>> {
         if value.is_empty() {
             return Some(vec![]);
         }
@@ -95,12 +99,15 @@ impl Variable {
         }
         if self.kind == "blocks" {
             let rows: Vec<Fields> = serde_json::from_str(value).ok()?;
-            if rows.len() > 100 {
-                return None;
-            }
+            *remaining = remaining.checked_sub(rows.len())?;
             let sections = self.sections()?;
             for row in &rows {
                 match row.get("type")?.as_str() {
+                    "columns" if depth < 2 && (3..=4).contains(&row.len()) => {
+                        for key in ["left", "right", "third"].iter().take(row.len() - 1) {
+                            self.rows_at(row.get(*key)?, depth + 1, remaining)?;
+                        }
+                    }
                     "heading" | "paragraph" | "quote"
                         if row.len() == 2 && !row.get("text")?.trim().is_empty() => {}
                     "image"

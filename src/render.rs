@@ -126,6 +126,49 @@ impl Renderer<'_> {
         Ok(())
     }
 
+    fn render_blocks(&mut self, rows: &[Params], depth: usize) -> Result<(), &'static str> {
+        let d = self.data;
+        for row in rows {
+            self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;
+            let tag = match row["type"].as_str() {
+                "columns" => {
+                    self.push(r#"<div class="terra-columns" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem">"#)?;
+                    for key in ["left", "right", "third"] {
+                        if let Some(value) = row.get(key) {
+                            let children: Vec<Params> =
+                                serde_json::from_str(value).map_err(|_| "Проверьте колонки.")?;
+                            self.push("<div>")?;
+                            self.render_blocks(&children, depth + 1)?;
+                            self.push("</div>")?;
+                        }
+                    }
+                    self.push("</div>")?;
+                    continue;
+                }
+                "heading" => "h2",
+                "paragraph" => "p",
+                "quote" => "blockquote",
+                "image" => {
+                    self.push(&format!(
+                        r#"<figure><img loading="lazy" src="{}" alt="{}"></figure>"#,
+                        escape(&row["photo"]),
+                        escape(&row["alt"])
+                    ))?;
+                    continue;
+                }
+                name => {
+                    let chunk = d["chunks"][name].as_str().ok_or("Нет чанка секции.")?;
+                    self.render(chunk, depth + 1, row)?;
+                    continue;
+                }
+            };
+            self.push(&format!(
+                "<{tag}>{}</{tag}>",
+                escape(&row["text"]).replace('\n', "<br>")
+            ))?
+        }
+        Ok(())
+    }
     fn render(&mut self, mut src: &str, depth: usize, params: &Params) -> Result<(), &'static str> {
         if depth > 12 {
             return Err("chunk nesting limit");
@@ -265,28 +308,7 @@ impl Renderer<'_> {
                     if let Some(rows) = self.groups.get(key)
                         && self.listing.is_some_and(|l| l.blocks(key))
                     {
-                        for row in rows {
-                            self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;
-                            let tag = match row["type"].as_str() {
-                                "heading" => "h2",
-                                "paragraph" => "p",
-                                "quote" => "blockquote",
-                                "image" => {
-                                    self.push(&format!(r#"<figure><img loading="lazy" src="{}" alt="{}"></figure>"#,escape(&row["photo"]),escape(&row["alt"])))?;
-                                    continue;
-                                }
-                                name => {
-                                    let chunk =
-                                        d["chunks"][name].as_str().ok_or("Нет чанка секции.")?;
-                                    self.render(chunk, depth + 1, row)?;
-                                    continue;
-                                }
-                            };
-                            self.push(&format!(
-                                "<{tag}>{}</{tag}>",
-                                escape(&row["text"]).replace('\n', "<br>")
-                            ))?
-                        }
+                        self.render_blocks(rows, depth)?;
                     }
                 }
                 "Rows" if args.contains_key("field") && args.contains_key("tpl") => {

@@ -256,6 +256,10 @@ In the visual editor select text for links, or set a caret before opening the im
 
 See [template examples](tags.md) for custom block sections. Changing or deleting a schema requires migrating existing blocks first.
 
+## Nested column layouts
+
+See [template examples](tags.md) for nested column layouts. At most two layout levels and 100 total entries per field, including containers.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

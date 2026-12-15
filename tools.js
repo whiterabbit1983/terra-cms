@@ -3,7 +3,7 @@ const panel = $("#panel"),
 async function action(action, args = {}) {
   return JSON.parse(await api("action", { action, ...args }));
 }
-function repeatControl(tv, value, set) {
+function repeatControl(tv, value, set, depth = 0) {
   const box = document.createElement("div");
   box.className = "repeat";
   let rows;
@@ -29,7 +29,15 @@ function repeatControl(tv, value, set) {
     }
   const columns = (
     blocks
-      ? ["type", "text:textarea", "photo:image", "alt"]
+      ? [
+          "type",
+          "text:textarea",
+          "photo:image",
+          "alt",
+          "left",
+          "right",
+          "third",
+        ]
       : gallery
         ? ["photo:image", "alt", "caption"]
         : tv.options
@@ -132,7 +140,36 @@ function repeatControl(tv, value, set) {
         card.append(img);
       }
       let preview;
-      const custom = sections.get(fields.type);
+      const layout = blocks && fields.type === "columns";
+      if (layout) {
+        title.textContent = "Колонки " + (i + 1);
+        if (depth < 2) {
+          for (const k of ["left", "right", "third"]) {
+            if (!Object.hasOwn(fields, k)) continue;
+            const section = document.createElement("details");
+            const summary = document.createElement("summary");
+            summary.textContent = {
+              left: "Первая колонка",
+              right: "Вторая колонка",
+              third: "Третья колонка",
+            }[k];
+            section.append(
+              summary,
+              repeatControl(
+                tv,
+                fields[k],
+                (value) => {
+                  fields[k] = value;
+                  set(JSON.stringify(rows));
+                },
+                depth + 1,
+              ),
+            );
+            card.append(section);
+          }
+        } else card.append("Превышена глубина вложения.");
+      }
+      const custom = layout ? [] : sections.get(fields.type);
       if (blocks && !custom && fields.type !== "image") {
         preview = document.createElement(
           fields.type === "heading"
@@ -247,6 +284,18 @@ function repeatControl(tv, value, set) {
           update();
         }).dataset.block = type;
       }
+      if (depth < 2)
+        for (const n of [2, 3]) {
+          button(box, "+ " + n + " колонки", () => {
+            rows.push({
+              type: "columns",
+              left: "[]",
+              right: "[]",
+              ...(n === 3 ? { third: "[]" } : {}),
+            });
+            update();
+          }).dataset.block = "columns" + n;
+        }
       if (rows.length >= 100)
         box
           .querySelectorAll("[data-block]")
