@@ -188,6 +188,25 @@ def extras(root, editor):
         site["templates"]["Base"] = "[[@Stamp:upper]]"
         res = root.post(BASE + "/admin/preview", json=dict(site=site, id=1))
         assert res.text == "HELLO FROM STAMPHOOK<!-- Stamp -->", res.text[-100:]
+        available = package("catalog")
+        assert len(available)==1 and available[0]["newer"] and "wasm" not in available[0]
+        assert root.post(packages,json=dict(action="select",digest="stale")).status_code == 422
+        package("select", digest=available[0]["digest"])
+        updated = package("list")[0]
+        assert updated["version"] == "1.1.0" and updated["previous"] == "1.0.0" and not updated["enabled"]
+        package("rollback",name="Stamp")
+        assert package("list")[0]["version"] == "1.0.0"
+        dependent = pkg | dict(name="Dependent",requires={"Stamp":"^1.0"},events=["snippet"])
+        package("install", package=dependent)
+        assert root.post(packages,json=dict(action="enable",name="Dependent",enabled=True)).status_code == 422
+        package("enable", name="Stamp", enabled=True)
+        package("enable", name="Dependent", enabled=True)
+        for op in [dict(action="remove",name="Stamp"),dict(action="rollback",name="Stamp"),
+                   dict(action="enable",name="Stamp",enabled=False)]:
+            assert root.post(packages,json=op).status_code == 422
+        assert all(p["enabled"] for p in package("list"))
+        assert requests.get(BASE + "/about").text.endswith("<!-- Stamp -->")
+        package("remove",name="Dependent")
         package("remove", name="Stamp")
         assert package("list") == []
 
@@ -583,6 +602,12 @@ def main():
         mount.mkdir()
         (mount / "test.txt").write_text("mount")
         env = os.environ.copy()
+        catalog = folder / "catalog"
+        catalog.mkdir()
+        if os.getenv("TERRA_TEST_WASM"):
+            pkg = json.loads((ROOT / "target/packages/stamp.json").read_text())
+            (catalog / "update.json").write_text(json.dumps(pkg | {"version":"1.1.0"}))
+        env["TERRA_PACKAGE_CATALOG"] = str(catalog)
         env["TERRA_MEDIA_MOUNT"] = str(mount)
         (folder / "press").mkdir()
         (folder / "archive").mkdir()

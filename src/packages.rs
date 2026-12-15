@@ -47,6 +47,8 @@ pub struct Package {
     events: Vec<String>,
     #[serde(default)]
     priority: i32,
+    #[serde(default)]
+    requires: std::collections::BTreeMap<String, String>,
     wasm: String,
 }
 
@@ -70,6 +72,18 @@ impl Guest {
             || !manifest.events.iter().all(|e| EVENTS.contains(&e.as_str()))
         {
             return Err("Invalid manifest or event name");
+        }
+        if manifest.requires.len() > 15
+            || manifest.requires.iter().any(|(name, req)| {
+                name == &manifest.name
+                    || name.is_empty()
+                    || name.len() > 48
+                    || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                    || req.len() > 128
+                    || semver::VersionReq::parse(req).is_err()
+            })
+        {
+            return Err("Invalid dependency specification");
         }
         let bytes = STANDARD
             .decode(&manifest.wasm)
@@ -192,22 +206,50 @@ pub fn validate(event: &str, body: String) -> Result<()> {
     Ok(())
 }
 
-pub async fn load() -> Result<()> {
-    let rows = sqlx::query_scalar::<_, String>(
-        "SELECT manifest FROM packages WHERE enabled=1 ORDER BY name",
-    )
-    .fetch_all(&db().0)
-    .await
-    .map_err(|_| "Cannot load packages")?;
+mod catalog;
+use serde_json::Value;
+use sqlx::{AnyConnection, query, query_as, query_scalar};
+
+fn decode(raw: &str) -> Result<Package> {
+    serde_json::from_str(raw).map_err(|_| "Invalid manifest")
+}
+
+async fn prepare(conn: &mut AnyConnection) -> Result<Vec<Arc<Guest>>> {
+    let rows =
+        query_scalar::<_, String>("SELECT manifest FROM packages WHERE enabled=1 ORDER BY name")
+            .fetch_all(conn)
+            .await
+            .map_err(|_| "Storage error")?;
     let mut active = Vec::new();
     for raw in rows {
-        active.push(Arc::new(Guest::compile(
-            serde_json::from_str(&raw).map_err(|_| "Invalid manifest")?,
-        )?));
+        active.push(Arc::new(Guest::compile(decode(&raw)?)?));
+    }
+    for guest in &active {
+        for (name, req) in &guest.manifest.requires {
+            let version = active
+                .iter()
+                .find(|g| &g.manifest.name == name)
+                .and_then(|g| semver::Version::parse(&g.manifest.version).ok());
+            if !version.is_some_and(|v| semver::VersionReq::parse(req).is_ok_and(|r| r.matches(&v)))
+            {
+                return Err(
+                    "Нужная зависимость не включена или её версия не подходит. Перед обновлением отключите зависимые пакеты.",
+                );
+            }
+        }
     }
     active.sort_by_key(|g| g.manifest.priority);
+    Ok(active)
+}
+
+fn activate(active: Vec<Arc<Guest>>) {
     *ACTIVE.write().unwrap() = active;
     GENERATION.fetch_add(1, Ordering::Release);
+}
+
+pub async fn load() -> Result<()> {
+    let mut conn = db().0.acquire().await.map_err(|_| "Storage error")?;
+    activate(prepare(&mut conn).await?);
     Ok(())
 }
 
@@ -215,61 +257,125 @@ pub async fn load() -> Result<()> {
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum Command {
     List,
+    Catalog,
+    Select { digest: String },
     Install { package: Package },
+    Rollback { name: String },
     Enable { name: String, enabled: bool },
     Remove { name: String },
 }
 
-async fn update(cmd: Command, actor: &str) -> Result<serde_json::Value> {
-    let _guard = UPDATE.lock().await;
-    let pool = &db().0;
-    let (action, target) = match &cmd {
-        Command::List => ("", "".into()),
-        Command::Install { package } => (
-            "package.install",
-            format!("{} {}", package.name, package.version),
-        ),
-        Command::Enable { name, enabled } => (
-            if *enabled {
-                "package.enable"
-            } else {
-                "package.disable"
-            },
-            name.clone(),
-        ),
-        Command::Remove { name } => ("package.remove", name.clone()),
-    };
-    let mut tx = pool.begin().await.map_err(|_| "Storage error")?;
-    let pool = &mut *tx;
-    let result=match cmd {
-        Command::List=>{
-            let rows=sqlx::query_as::<_,(String,i64)>("SELECT manifest,enabled FROM packages ORDER BY name").fetch_all(pool).await.map_err(|_|"Storage error")?;
-            let mut list=Vec::new();
-            for (raw,enabled) in rows{
-                let p:Package=serde_json::from_str(&raw).map_err(|_|"Invalid manifest")?;
-                list.push(json!({"name":p.name,"version":p.version,"priority":p.priority,"events":p.events,"enabled":enabled==1}));
-            }
-            return Ok(json!(list))
-        }
-        Command::Install{package}=>{
-            let raw=serde_json::to_string(&package).unwrap();
-            let guest=Guest::compile(package)?;
-            let name=&guest.manifest.name;
-            let count:i64=sqlx::query_scalar("SELECT COUNT(*) FROM packages WHERE name<>$1").bind(name).fetch_one(&mut *pool).await.map_err(|_|"Storage error")?;
-            if count>=16{return Err("Maximum 16 packages")}
-            sqlx::query("INSERT INTO packages(name,manifest,enabled) VALUES($1,$2,0) ON CONFLICT(name) DO UPDATE SET manifest=excluded.manifest,enabled=0").bind(name).bind(raw).execute(pool).await
-        }
-        Command::Enable{name,enabled}=>sqlx::query("UPDATE packages SET enabled=$1 WHERE name=$2").bind(i64::from(enabled)).bind(name).execute(pool).await,
-        Command::Remove{name}=>sqlx::query("DELETE FROM packages WHERE name=$1").bind(name).execute(pool).await,
-    }.map_err(|_|"Storage error")?;
-    if result.rows_affected() == 0 {
-        return Err("Package not found");
+async fn installed() -> Result<Value> {
+    let rows=query_as::<_,(String,i64,String)>("SELECT p.manifest,p.enabled,COALESCE(b.manifest,'') FROM packages p LEFT JOIN previous_packages b ON p.name=b.name ORDER BY p.name")
+        .fetch_all(&db().0).await.map_err(|_|"Storage error")?;
+    let mut list = Vec::new();
+    for (raw, enabled, backup) in rows {
+        let p = decode(&raw)?;
+        let previous = if backup.is_empty() {
+            None
+        } else {
+            Some(decode(&backup)?.version)
+        };
+        list.push(json!({"name":p.name,"version":p.version,"priority":p.priority,"events":p.events,"requires":p.requires,"enabled":enabled==1,"previous":previous}));
     }
+    Ok(json!(list))
+}
+
+async fn replace(conn: &mut AnyConnection, p: Package) -> Result<()> {
+    let raw = serde_json::to_string(&p).unwrap();
+    let guest = Guest::compile(p)?;
+    let name = &guest.manifest.name;
+    let count: i64 = query_scalar("SELECT COUNT(*) FROM packages WHERE name<>$1")
+        .bind(name)
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(|_| "Storage error")?;
+    if count >= 16 {
+        return Err("Maximum 16 packages");
+    }
+    query("INSERT INTO previous_packages(name,manifest) SELECT name,manifest FROM packages WHERE name=$1 ON CONFLICT(name) DO UPDATE SET manifest=excluded.manifest")
+        .bind(name).execute(&mut *conn).await.map_err(|_|"Backup error")?;
+    query("INSERT INTO packages(name,manifest,enabled) VALUES($1,$2,0) ON CONFLICT(name) DO UPDATE SET manifest=excluded.manifest,enabled=0")
+        .bind(name).bind(raw).execute(conn).await.map_err(|_|"Storage error")?;
+    Ok(())
+}
+
+async fn update(cmd: Command, actor: &str) -> Result<Value> {
+    let _guard = UPDATE.lock().await;
+    let cmd = match cmd {
+        Command::List => return installed().await,
+        Command::Catalog => return catalog::list().await,
+        Command::Select { digest } => Command::Install {
+            package: catalog::find(digest).await?,
+        },
+        cmd => cmd,
+    };
+    let mut tx = db().0.begin().await.map_err(|_| "Storage error")?;
+    let (action, target) = match cmd {
+        Command::Install { package } => {
+            let target = format!("{} {}", package.name, package.version);
+            replace(&mut tx, package).await?;
+            ("package.install", target)
+        }
+        Command::Rollback { name } => {
+            let raw =
+                query_scalar::<_, String>("SELECT manifest FROM previous_packages WHERE name=$1")
+                    .bind(name)
+                    .fetch_one(&mut *tx)
+                    .await
+                    .map_err(|_| "No previous version")?;
+            let p = decode(&raw)?;
+            let target = format!("{} {}", p.name, p.version);
+            replace(&mut tx, p).await?;
+            ("package.rollback", target)
+        }
+        Command::Enable { name, enabled } => {
+            if query("UPDATE packages SET enabled=$1 WHERE name=$2")
+                .bind(i64::from(enabled))
+                .bind(&name)
+                .execute(&mut *tx)
+                .await
+                .map_err(|_| "Storage error")?
+                .rows_affected()
+                == 0
+            {
+                return Err("Package not found");
+            }
+            (
+                if enabled {
+                    "package.enable"
+                } else {
+                    "package.disable"
+                },
+                name,
+            )
+        }
+        Command::Remove { name } => {
+            if query("DELETE FROM packages WHERE name=$1")
+                .bind(&name)
+                .execute(&mut *tx)
+                .await
+                .map_err(|_| "Storage error")?
+                .rows_affected()
+                == 0
+            {
+                return Err("Package not found");
+            }
+            query("DELETE FROM previous_packages WHERE name=$1")
+                .bind(&name)
+                .execute(&mut *tx)
+                .await
+                .map_err(|_| "Storage error")?;
+            ("package.remove", name)
+        }
+        _ => unreachable!(),
+    };
+    let active = prepare(&mut tx).await?;
     crate::audit::record(&mut tx, actor, action, &target, 0)
         .await
         .map_err(|_| "Audit error")?;
     tx.commit().await.map_err(|_| "Storage error")?;
-    load().await?;
+    activate(active);
     Ok(json!(true))
 }
 

@@ -4305,6 +4305,7 @@ dependencies = [
  "pulldown-cmark",
  "rand 0.9.5",
  "rhai",
+ "semver",
  "serde",
  "serde_json",
  "sha2 0.11.3",

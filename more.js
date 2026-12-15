@@ -188,6 +188,47 @@ async function packageTools(reload) {
     },
     ".json",
   );
+  const requires = (pkg) =>
+    Object.entries(pkg.requires || {})
+      .map(([name, range]) => name + " " + range)
+      .join(", ");
+  button(list, "Каталог и обновления", async () => {
+    const entries = await request("catalog");
+    list.replaceChildren();
+    button(list, "← Установленные", reload);
+    if (!entries.length)
+      row("Каталог пуст. Настройте TERRA_PACKAGE_CATALOG на сервере.");
+    for (const pkg of entries) {
+      const r = row(
+        pkg.name +
+          " " +
+          pkg.version +
+          " · " +
+          pkg.events.join(", ") +
+          (pkg.current ? " · установлена " + pkg.current : "") +
+          (requires(pkg) ? " · требует " + requires(pkg) : ""),
+      );
+      button(
+        r,
+        pkg.newer ? "Обновить" : pkg.current ? "Заменить" : "Установить",
+        async () => {
+          if (
+            !confirm(
+              "Установить " +
+                pkg.name +
+                " " +
+                pkg.version +
+                "? Пакет будет выключен. SHA-256 (Base64): " +
+                pkg.digest,
+            )
+          )
+            return;
+          await request("select", { digest: pkg.digest });
+          await reload();
+        },
+      );
+    }
+  });
   for (const pkg of await request("list")) {
     const r = row(
       pkg.name +
@@ -196,14 +237,26 @@ async function packageTools(reload) {
         " · " +
         pkg.events.join(", ") +
         " · приоритет " +
-        pkg.priority,
+        pkg.priority +
+        (requires(pkg) ? " · требует " + requires(pkg) : ""),
     );
     button(r, pkg.enabled ? "Отключить" : "Включить", async () => {
       await request("enable", { name: pkg.name, enabled: !pkg.enabled });
       await reload();
     });
+    if (pkg.previous)
+      button(r, "Откатить на " + pkg.previous, async () => {
+        if (
+          !confirm(
+            "Заменить пакет предыдущей версией? После отката включите его вручную.",
+          )
+        )
+          return;
+        await request("rollback", { name: pkg.name });
+        await reload();
+      });
     button(r, "Удалить", async () => {
-      if (confirm("Удалить пакет?")) {
+      if (confirm("Удалить пакет вместе с предыдущей версией?")) {
         await request("remove", { name: pkg.name });
         await reload();
       }

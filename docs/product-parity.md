@@ -15,6 +15,7 @@ The reference is the workflow in MODX Revolution, not its storage layout. A feat
 | Delegate markup | Grant editing on a parent category, override a child to read-only and verify denied source is absent from manager data. | Existing templates and chunks only. Other categorized elements support read or hide. |
 | Find and group elements | Assign a category to a template. Search by category, source, resource ID or unsaved body text and open the result without losing other drafts. | Nested categories, grouped within each element type. Search covers active pages and, for administrators, templates, chunks, snippets, plugins and settings. |
 | Build a gallery | Drop several images in the library, select them in a gallery TV, reorder and render thumbnail links through a chunk. | One fixed thumbnail size; no crop or focal point control. |
+| Maintain extensions | Discover a release in the catalog, update it, roll back and verify a required package cannot be removed while in use. | Operator-managed local directory, manual activation, one rollback slot. |
 | Build dynamic templates | Pass a nested field to a chunk, select a branch for each option, and use an uncached tag. | Scalar nesting only. A dynamic tag disables whole-page caching. |
 | Edit repeated data | Add two cards, duplicate and move a row, save and render each through a chunk. | One level of typed columns, not a MIGX configuration importer. |
 | Enter typed values | Save multiple options, a date and a page reference. Check invalid dates and duplicate options are rejected and links respect visitor access. | Dates and times are separate local values. Page references emit URLs, not link markup. |
@@ -39,6 +40,6 @@ Reproduce the public behavior checks with [the HTTP suite](operations.md#verific
 
 - **Manager customization:** add configurable field ordering.
 - **Access:** provide self-service password recovery.
-- **Media:** organize folders in a writable remote source and apply source-specific user permissions. The external source currently supports browsing only.
-- **Extensions:** discover and update packages from a catalog, check dependencies, and roll back an update from the manager. Local package installation does not cover this workflow.
+- **Media:** server-side object moves, additional image sizes and focal point cropping.
+- **Extensions:** signed external repositories and automatic dependency installation.
 - **Operations:** audit export and configurable retention; scheduled backups and recovery checks.

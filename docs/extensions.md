@@ -11,7 +11,13 @@ Upload `target/packages/stamp.json` in **Расширения**, enable Stamp an
 
 ## Contract
 
-A package is a JSON object with name (1–48 ASCII letters, digits or underscores), version (1–48 characters), optional signed integer priority, events (array of exported names) and wasm (standard Base64). A matching name replaces the previous package and disables it. Keep a copy to roll back. Only install reviewed packages. No signature checking or dependency resolution is provided.
+A package is a JSON object with name (1–48 ASCII letters, digits or underscores), version (1–48 characters), optional signed integer priority, events (array of exported names) and wasm (standard Base64). A matching name replaces the previous package and disables it. Terra keeps one previous manifest and module in the database, swaps them on rollback and removes both versions on uninstall. Only install reviewed packages. There is no signature verification.
+
+### Catalog and dependencies
+
+Set `TERRA_PACKAGE_CATALOG` to a trusted directory of built JSON packages outside public storage. For the demo, run `./extensions/build.sh`, then point the setting to the absolute path of `target/packages`. The catalog reads up to 64 JSON files, each up to 1,500,000 bytes. Use semantic versions such as `1.1.0`. The manager compares installed versions and selects a specific file by its Base64 SHA-256 digest. If it changes, refresh the list before installing. This guards against accidental replacement, not an untrusted publisher.
+
+An optional `requires` map declares dependency version ranges, for example `"requires":{"Stamp":"^1.0"}`. Install and enable dependencies manually first. Activation checks the complete enabled set before committing. Disable dependents before disabling, updating, rolling back or removing a required package. Priority still determines callback order. Cycles cannot be activated one package at a time. A failed operation does not replace the live set.
 
 Compile as a WebAssembly library without imports. Export linear memory as `memory`, an allocation function `alloc(i32) -> i32` and each callback as `(i32, i32) -> i64`. The host asks for a buffer, writes UTF-8 bytes and passes the pointer and length. The result packs the output pointer in the high 32 bits and byte count in the low 32 bits. Return valid UTF-8, not a NUL-terminated string. Each invocation gets a fresh instance, discarded after the return buffer is read.
 

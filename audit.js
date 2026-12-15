@@ -42,6 +42,7 @@ async function auditPanel() {
     "file.move": "Перемещение файла",
     "file.delete": "Удаление файла",
     "file.upload": "Загрузка файла",
+    "package.rollback": "Откат пакета",
     "package.install": "Установка пакета",
     "package.enable": "Включение пакета",
     "package.disable": "Отключение пакета",

@@ -14,6 +14,10 @@ Stop the old application and back up the database before upgrading. The first la
 
 The default location is `storage/terra.sqlite`. To start with a dedicated PostgreSQL database instead, set `TERRA_DATABASE_URL` in the environment or private `.env` before launch. Example: `postgres://terra@127.0.0.1/terra`. Allow table creation in an empty schema. Use a protected connection and keep credentials out of version control. Switching databases does not migrate records: export a snapshot first and import it into the new site. Accounts, images and packages must be handled separately.
 
+## Package catalog
+
+Configure a private, operator-maintained `TERRA_PACKAGE_CATALOG` directory as described in [extensions](extensions.md#catalog-and-dependencies). Do not share it with a writable file source. Package versions and rollback state are stored outside site snapshots. Back up the database before upgrades.
+
 ## Public file sources
 
 Set `TERRA_FILE_SOURCES` to a JSON object and restart. Example:
