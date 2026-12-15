@@ -60,6 +60,7 @@ async function auditPanel() {
     "element.redirect": "Перенаправление",
     "element.error_page": "Страница ошибки",
     "element.dictionary": "Словарь",
+    "element.write": "Запись файла элемента",
     "element.file": "Привязка файла",
     "system.schedule": "Планирование задачи",
     "system.cancel": "Отмена задачи",

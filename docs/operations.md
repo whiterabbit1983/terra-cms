@@ -158,6 +158,10 @@ Administrators assign `content` and/or `schedule` per manager role. An empty sel
 
 Enabled packages with a dashboard export may contribute one plain-text widget each. Only the administrator dashboard calls this export. The server sends aggregate counts, not account or page data. Failed widgets are isolated from the remaining cards. See [the extension contract](extensions.md).
 
+## Editing deployment files
+
+Disabled by default. Set `TERRA_ELEMENT_WRITE=1` only for a dedicated private element directory where administrators are trusted to deploy markup and scripts. Save the binding first. Reopen the element, choose Open file and explicitly confirm writing. Reads and writes require an administrator and a committed binding. Checks site version, source digest, sizes and script syntax. All current bindings must be readable. Uses a sibling temporary file and atomic rename (new file owned by the service, mode 0600 on Unix). Do not use symlinks, shared mounts or simultaneous external writers. The digest check is not a distributed lock. Keep an independent backup: no file undo, autosave or history. Changes affect all bindings to the same file.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

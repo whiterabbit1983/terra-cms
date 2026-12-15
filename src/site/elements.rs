@@ -1,3 +1,4 @@
+pub mod editor;
 use super::{Fields, Site};
 use cap_std::{ambient_authority, fs::Dir};
 use std::{io::Read, sync::OnceLock};

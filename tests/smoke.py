@@ -159,6 +159,19 @@ def import_check(root, folder):
     migrated["element_files"] = {"templates:Original":"layout.html","chunks:Header":"header.html","snippets:Code":"code.rhai"}
     save()
     assert requests.get(BASE + "/alias").text == "From file: One script"
+    endpoint=BASE+"/admin/element"
+    read=dict(action="read",reference="chunks:Header")
+    assert root.post(endpoint,json=dict(action="read",reference="../header.html")).status_code==404
+    staff=login(action(root,"create",name="filetest",role="editor")["key"])
+    assert staff.post(endpoint,json=read).status_code==403
+    action(root,"revoke",name="filetest")
+    write=root.post(endpoint,json=read).json() | dict(action="write",reference="chunks:Header",source="Saved")
+    assert root.post(endpoint,json=write).ok
+    assert (elements/"header.html").read_text()=="Saved"
+    assert requests.get(BASE+"/alias").text=="From file: Saved script"
+    assert root.post(endpoint,json=write).status_code==409
+    script=root.post(endpoint,json=dict(action="read",reference="snippets:Code")).json()
+    assert root.post(endpoint,json=script | dict(action="write",reference="snippets:Code",source="let =")).status_code==422
     (elements / "header.html").write_text("Two")
     assert requests.get(BASE + "/alias").text == "From file: Two script"
     assert requests.get(BASE + "/files/local/header.html").status_code == 404
@@ -927,6 +940,7 @@ def main():
         remote = repository(folder,env) if os.getenv("TERRA_TEST_REMOTE") else None
         env["TERRA_PACKAGE_CATALOG"] = str(catalog)
         env["TERRA_ELEMENT_ROOT"] = str(folder / "storage/elements")
+        env["TERRA_ELEMENT_WRITE"]="1"
         env["TERRA_MEDIA_MOUNT"] = str(mount)
         (folder / "press").mkdir()
         (folder / "archive").mkdir()
@@ -943,6 +957,8 @@ def main():
             env["TERRA_FILE_SOURCES"] = json.dumps(sources)
         env["TERRA_DATABASE_URL"] = env.get("TERRA_TEST_DATABASE_URL", "sqlite://storage/terra.sqlite?mode=rwc")
         for first in (True, False):
+            if not first:
+                env.pop("TERRA_ELEMENT_WRITE")
             proc = subprocess.Popen(
                 [ROOT / "target/debug/terra-cms", "serve", "--port", str(PORT)],
                 cwd=tmp, stdout=subprocess.DEVNULL, env=env,
@@ -972,6 +988,7 @@ def main():
                     later = root.post(jobs,json=dict(action="schedule",kind="clear",due=int(time.time())+600,period=3600)).json()["id"]
                 else:
                     root = login((folder / "storage/admin.key").read_text().strip())
+                    assert root.post(BASE+"/admin/element",json=dict(action="read",reference="chunks:Header")).status_code==403
                     for _ in range(25):
                         queue = root.post(BASE + "/admin/jobs",json={"action":"list"}).json()
                         if sum(job["state"]=="done" for job in queue)==2:

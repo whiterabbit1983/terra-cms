@@ -631,7 +631,7 @@
             site[tab][key] = code.value;
             changed();
           };
-          el.querySelector("button").onclick = () => {
+          el.querySelector("button.danger").onclick = () => {
             if (
               tab === "templates" &&
               site.pages.some((x) => x.template === key)

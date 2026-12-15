@@ -24,7 +24,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Organize TVs | Set labels, tabs and numeric ordering, then sign in as the target role. Verify that locked fields stay hidden across tab changes. | TV area only, core controls stay in place. |
 | Override settings | Set the same key globally and on a branch; verify inheritance and a mirror outside the branch. | Applies to rendered settings, not server configuration. |
 | Translate interface labels | Define a regional translation, a base-language key and a Russian fallback. Check parameter escaping in a child page. | Public templates and chunks only. |
-| Bind an element | Link HTML and script files, edit a chunk on disk, then detach it to restore the stored version. | Private deployment directory only. No filesystem editing in the manager. |
+| Bind an element | Link HTML and script files, edit a chunk on disk, then detach it to restore the stored version. | Private deployment directory only. Editing requires server opt-in. |
 | Retire a URL | Map a legacy URL, move its target, restrict access, and check that unauthorized visitors never receive a target URL. | Internal page IDs only; no wildcard matching. |
 | Review dashboard | Hide one widget and refresh. Check publication dates and changes in request counters. | Process counters are admin-only and restart with the application. |
 | Diagnose failures | Request a missing file-backed page twice, check the grouped incident and resolve it. | Bounded to 500 incident groups. No raw request capture. |
@@ -40,6 +40,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Publish non-HTML pages | Change a page suffix, check ID links, cached MIME and rejection of malformed JSON. | Fixed type list, no custom headers. |
 | Assign a dashboard | Grant a custom role only page counts and compare with its readable resources. | Restricted to editorial widgets, no administrative metrics. |
 | Extend a dashboard | Enable Stamp, check text including angle brackets, disable it and confirm the card disappears. | Plain text, admin only. |
+| Update a deployment file | Enable server writes, read an existing binding, edit it and reject stale edits. | Explicit administrator action; independent of revisions. |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |

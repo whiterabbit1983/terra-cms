@@ -92,7 +92,7 @@ async function comparePage(local) {
     menu: "В меню",
     lang: "Язык",
     domain: "Домен",
-    format:"Формат страницы",
+    format: "Формат страницы",
     start: "Начало показа",
     end: "Конец показа",
     resource: "Тип и источник",
@@ -270,6 +270,51 @@ function fileBinding(el, code, reference) {
   };
   refresh();
   code.closest("label").before(label);
+  if (
+    __ELEMENT_WRITE__ &&
+    role === "admin" &&
+    baseline.element_files?.[reference]
+  ) {
+    const panel = document.createElement("div");
+    label.after(panel);
+    button(panel, "Открыть файл", async () => {
+      if (dirty) throw Error("Сначала сохраните изменения сайта.");
+      const state = JSON.parse(
+        await api("element", { action: "read", reference }),
+      );
+      if (state.version !== site.version) throw Error("Обновите страницу.");
+      panel.replaceChildren();
+      const text = document.createElement("textarea");
+      text.id = "fileSource";
+      text.className = "code";
+      text.spellcheck = false;
+      text.value = state.source;
+      panel.append(
+        "Файл на сервере. Запись сразу изменит сайт, без создания версии.",
+        text,
+      );
+      button(panel, "Записать файл", async () => {
+        if (dirty) throw Error("Сначала сохраните изменения сайта.");
+        if (
+          !confirm(
+            "Записать файл на сервере? Изменения затронут все его привязки.",
+          )
+        )
+          return;
+        const result = JSON.parse(
+          await api("element", {
+            action: "write",
+            reference,
+            hash: state.hash,
+            version: state.version,
+            source: text.value,
+          }),
+        );
+        state.hash = result.hash;
+        statusText("Файл записан.");
+      }).id = "writeElement";
+    }).id = "openElement";
+  }
 }
 
 function categoryField(el) {

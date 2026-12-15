@@ -110,6 +110,14 @@ async fn admin(s: Session) -> Response {
                     "false"
                 },
             )
+            .replace(
+                "__ELEMENT_WRITE__",
+                if site::elements::editor::enabled() {
+                    "true"
+                } else {
+                    "false"
+                },
+            )
             .replace("__ROLE__", &u.role)
     } else {
         include_str!("../login.html").replace(
@@ -538,6 +546,7 @@ fn web(r: &mut Router) {
     downloads::routes(r);
     r.post("/admin/packages", packages::manage);
     r.post("/admin/files", files::manage);
+    r.post("/admin/element", site::elements::editor::manage);
     r.get("/files/{*path}", files::serve);
     r.get("/", page);
     r.get("/{*path}", page);
