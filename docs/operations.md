@@ -620,6 +620,10 @@ Choose Блоки в макете in the top-level blocks field. The sandboxed f
 
 Blocks support @section and @container with children encoded as a JSON list string. They render as section and div. Groups and columns share a maximum of two layout levels and 100 total rows per field. Existing custom section names remain valid.
 
+## Section appearance
+
+Groups accept optional padding small/medium/large, width article/wide, align left/center/right and a six-digit hexadecimal background. Omitted values leave theme defaults in effect. The renderer emits only server-approved properties.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

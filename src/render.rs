@@ -141,7 +141,14 @@ impl Renderer<'_> {
                     };
                     let children: Vec<Params> =
                         serde_json::from_str(&row["children"]).map_err(|_| "Проверьте секцию")?;
-                    self.push(&format!("<{tag} class=\"terra-group\">"))?;
+                    let css =
+                        crate::site::rows::group_style(row).ok_or("Недопустимый стиль секции")?;
+                    let style = if css.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" style=\"{css}\"")
+                    };
+                    self.push(&format!("<{tag} class=\"terra-group\"{style}>"))?;
                     self.render_blocks(&children, depth + 1)?;
                     self.push(&format!("</{tag}>"))?;
                     continue;

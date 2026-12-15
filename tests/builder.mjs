@@ -70,6 +70,22 @@ try {
       );
     }),
   );
+  await p.select('[data-style="align"]', "center");
+  assert(
+    await p.evaluate(async () => {
+      const result = await api("preview", { site, id: key });
+      const invalid = structuredClone(site),
+        rows = JSON.parse(invalid.pages[0].fields.story);
+      rows[2].background = "#fff;display:none";
+      invalid.pages[0].fields.story = JSON.stringify(rows);
+      try {
+        await api("preview", { site: invalid, id: key });
+        return false;
+      } catch (e) {
+        return e.status === 422 && result.includes("text-align:center;");
+      }
+    }),
+  );
   await p.evaluate(() => document.querySelector(".previewBlocks").click());
   await p.waitForFunction(() =>
     document

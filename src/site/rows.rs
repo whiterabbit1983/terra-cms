@@ -1,5 +1,32 @@
 use super::{BTreeMap, Fields, Variable};
 
+pub(crate) fn group_style(row: &super::Fields) -> Option<String> {
+    let mut out = String::new();
+    for (key, value) in row {
+        let css = match (key.as_str(), value.as_str()) {
+            ("children" | "type" | "idx", _) => continue,
+            ("padding", "small") => "padding:0.5rem;",
+            ("padding", "medium") => "padding:1.5rem;",
+            ("padding", "large") => "padding:3rem;",
+            ("width", "article") => "max-width:48rem;margin-inline:auto;",
+            ("width", "wide") => "max-width:76rem;margin-inline:auto;",
+            ("align", "left") => "text-align:left;",
+            ("align", "center") => "text-align:center;",
+            ("align", "right") => "text-align:right;",
+            ("background", color)
+                if color.len() == 7
+                    && color.starts_with('#')
+                    && color[1..].bytes().all(|c| c.is_ascii_hexdigit()) =>
+            {
+                out.push_str(&format!("background-color:{color};"));
+                continue;
+            }
+            _ => return None,
+        };
+        out.push_str(css)
+    }
+    Some(out)
+}
 impl Variable {
     pub(super) fn sections(&self) -> Option<BTreeMap<&str, BTreeMap<&str, Variable>>> {
         let mut sections = BTreeMap::new();
@@ -103,7 +130,11 @@ impl Variable {
             let sections = self.sections()?;
             for row in &rows {
                 match row.get("type")?.as_str() {
-                    "@section" | "@container" if depth < 2 && row.len() == 2 => {
+                    "@section" | "@container" if depth < 2 => {
+                        if row.contains_key("idx") {
+                            return None;
+                        }
+                        group_style(row)?;
                         self.rows_at(row.get("children")?, depth + 1, remaining)?;
                     }
                     "columns" if depth < 2 && (3..=4).contains(&row.len()) => {

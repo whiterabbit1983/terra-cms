@@ -7,7 +7,7 @@ pub mod elements;
 pub mod management;
 pub mod resources;
 pub(crate) mod routes;
-mod rows;
+pub(crate) mod rows;
 pub mod team;
 pub mod transfer;
 use crate::render;

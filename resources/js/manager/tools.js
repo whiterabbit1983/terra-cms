@@ -55,6 +55,10 @@ function repeatControl(tv, value, set, depth = 0) {
           "right",
           "third",
           "children",
+          "padding",
+          "width",
+          "align",
+          "background",
         ]
       : gallery
         ? ["photo:image", "alt", "caption"]
@@ -191,6 +195,49 @@ function repeatControl(tv, value, set, depth = 0) {
       let preview;
       const group = blocks && ["@section", "@container"].includes(fields.type);
       const layout = group || (blocks && fields.type === "columns");
+      if (group) {
+        const settings = document.createElement("div");
+        settings.className = "row";
+        card.append(settings);
+        function option(key, value) {
+          if (value) fields[key] = value;
+          else delete fields[key];
+          set(JSON.stringify(rows));
+        }
+        for (const [key, label, values] of [
+          [
+            "padding",
+            "Отступы",
+            { small: "Малые", medium: "Средние", large: "Большие" },
+          ],
+          ["width", "Ширина", { article: "Статья", wide: "Широкая" }],
+          [
+            "align",
+            "Выравнивание",
+            { left: "Слева", center: "По центру", right: "Справа" },
+          ],
+        ]) {
+          const select = document.createElement("select");
+          select.setAttribute("aria-label", label);
+          select.dataset.style = key;
+          select.add(new Option(label + " · авто", ""));
+          for (const [v, name] of Object.entries(values))
+            select.add(new Option(name, v));
+          select.value = fields[key] || "";
+          select.onchange = () => option(key, select.value);
+          settings.append(select);
+        }
+        const color = document.createElement("input");
+        color.type = "color";
+        color.value = fields.background || "#ffffff";
+        color.setAttribute("aria-label", "Фон");
+        color.oninput = () => option("background", color.value);
+        settings.append("Фон", color);
+        button(settings, "Без фона", () => {
+          color.value = "#ffffff";
+          option("background", "");
+        });
+      }
       if (layout) {
         title.textContent =
           (group
