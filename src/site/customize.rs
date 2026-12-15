@@ -40,6 +40,10 @@ impl Site {
             return Err("Проверьте группы посетителей: буквы, цифры, дефис или подчёркивание.");
         }
         for (key, f) in &self.forms {
+            let key = key
+                .strip_prefix("create/")
+                .or_else(|| key.strip_prefix("update/"))
+                .unwrap_or(key);
             let (role, template) = key.split_once(':').unwrap_or((key, ""));
             if !(role == "editor" || self.has_role(role))
                 || (!template.is_empty() && !self.templates.contains_key(template))
@@ -89,9 +93,12 @@ impl Site {
         Ok(())
     }
 
-    fn form(&self, role: &str, p: &Page) -> Option<&Form> {
+    fn form(&self, role: &str, p: &Page, creating: bool) -> Option<&Form> {
+        let action = if creating { "create" } else { "update" };
         self.forms
-            .get(&format!("{role}:{}", p.template))
+            .get(&format!("{action}/{role}:{}", p.template))
+            .or_else(|| self.forms.get(&format!("{action}/{role}")))
+            .or_else(|| self.forms.get(&format!("{role}:{}", p.template)))
             .or_else(|| self.forms.get(role))
     }
 
@@ -102,9 +109,12 @@ impl Site {
                 continue;
             }
             // Changing templates must not bypass the source form's locks.
-            for form in [prev.and_then(|p| self.form(role, p)), self.form(role, q)]
-                .into_iter()
-                .flatten()
+            for form in [
+                prev.and_then(|p| self.form(role, p, false)),
+                self.form(role, q, prev.is_none()),
+            ]
+            .into_iter()
+            .flatten()
             {
                 for name in &form.hidden {
                     let changed = match name.as_str() {
@@ -142,7 +152,7 @@ impl Site {
             }
             if q.published
                 && !q.deleted
-                && let Some(f) = self.form(role, q)
+                && let Some(f) = self.form(role, q, prev.is_none())
             {
                 for k in &f.required {
                     let tv = &self.variables[k];
@@ -254,6 +264,38 @@ mod tests {
         let mut moved = site.clone();
         moved.pages[3].parent = 1;
         assert!(!site.permits(&moved, "editor"));
+    }
+    #[test]
+    fn profiles_follow_committed_identity() {
+        let mut site = demo();
+        site.forms.insert("editor:Base".into(), Form::default());
+        site.forms.insert(
+            "create/editor".into(),
+            Form {
+                hidden: vec!["published".into()],
+                ..Default::default()
+            },
+        );
+        site.forms.insert(
+            "update/editor:Base".into(),
+            Form {
+                hidden: vec!["menu".into()],
+                ..Default::default()
+            },
+        );
+        let mut next = site.clone();
+        let mut page = site.pages[1].clone();
+        page.id = 100;
+        page.slug = "draft".into();
+        page.published = true;
+        next.pages.push(page);
+        assert!(site.check_forms(&next, "editor").is_err());
+        next.pages.last_mut().unwrap().published = false;
+        assert!(site.check_forms(&next, "editor").is_ok());
+        let mut edit = next.clone();
+        let p = edit.pages.last_mut().unwrap();
+        p.menu = !p.menu;
+        assert!(next.check_forms(&edit, "editor").is_err());
     }
     #[test]
     fn changing_template_does_not_unlock_fields() {

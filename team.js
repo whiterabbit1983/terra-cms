@@ -293,7 +293,16 @@ const formControls = {
   custom: "Произвольные поля",
 };
 function formFor(page) {
-  return site.forms?.[role + ":" + page.template] || site.forms?.[role];
+  const action = baseline.pages.some((p) => p.id === page.id)
+    ? "update/"
+    : "create/";
+  const template = role + ":" + page.template;
+  return (
+    site.forms?.[action + template] ||
+    site.forms?.[action + role] ||
+    site.forms?.[template] ||
+    site.forms?.[role]
+  );
 }
 function newPageDefaults(page, copy = false) {
   const form = formFor(page);
@@ -617,8 +626,9 @@ function contextTools(page) {
 
 function formTools() {
   site.forms ??= {};
-  list.innerHTML = `<p>Для какой команды настроить редактор? Форма конкретного шаблона заменяет общую. Скрытые поля нельзя изменить при сохранении.</p>
+  list.innerHTML = `<p>Для какой команды настроить редактор? Сначала ищется форма действия для шаблона, затем для всей роли. Если их нет, используется общая форма шаблона или роли. Правила не складываются. Скрытые поля нельзя изменить при сохранении.</p>
  <div class="row"><label>Роль<select id="profileRole"></select></label>
+ <label>Действие<select id="profileAction"><option value="">Оба действия</option><option value="create/">Создание</option><option value="update/">Редактирование</option></select></label>
  <label>Шаблон<select id="profileTemplate"><option value="">Все шаблоны</option></select></label></div>
  <div class="row"><label>Подпись заголовка<input id="titleLabel" placeholder="Заголовок" maxlength="80"></label><label>Подпись текста<input id="contentLabel" placeholder="Содержимое" maxlength="80"></label></div>
  <label>Начальный текст новых страниц<textarea id="initialContent"></textarea></label>
@@ -633,7 +643,9 @@ function formTools() {
   for (const template of Object.keys(site.templates))
     templates.add(new Option(template, template));
   const ref = () =>
-    roles.value + (templates.value ? ":" + templates.value : "");
+    $("#profileAction").value +
+    roles.value +
+    (templates.value ? ":" + templates.value : "");
   const locks = {};
   for (const [key, text] of Object.entries(formControls)) {
     const label = document.createElement("label"),
@@ -647,6 +659,9 @@ function formTools() {
   let tvRules = [];
   function loadForm() {
     const form = site.forms[ref()] || {};
+    const editing = $("#profileAction").value === "update/";
+    $("#initialContent").closest("label").hidden = editing;
+    $("#initialMenu").closest("label").hidden = editing;
     $("#titleLabel").value = form.labels?.title || "";
     $("#contentLabel").value = form.labels?.content || "";
     $("#initialContent").value = form.content || "";
@@ -694,7 +709,7 @@ function formTools() {
       ? "Открыта существующая форма"
       : "Отдельная форма не задана";
   }
-  roles.onchange = templates.onchange = loadForm;
+  $("#profileAction").onchange = roles.onchange = templates.onchange = loadForm;
   loadForm();
   button($("#profileActions"), "Применить", () => {
     const form = {

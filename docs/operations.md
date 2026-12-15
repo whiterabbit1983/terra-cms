@@ -142,6 +142,10 @@ Text and textarea TVs accept `title`, `slug` or `setting:KEY` as binding. Settin
 
 Optional `output` is applied to template data before tag modifiers, never to the saved value or validation. Dates: `dmy` or `mdy`; image: `thumbnail`; resource: `title` (visible targets only); checkbox: `yesno` (Russian labels); multiselect: `commas`; text, textarea, select and radio: `upper` or `lower`. Empty inputs remain empty. No raw HTML output.
 
+## Action profiles
+
+Keys may have a `create/` or `update/` prefix. Resolution: action + role + template, action + role, role + template, role. The first match replaces, rather than augments, other profiles. Include every lock you need. The committed page ID determines the action even for API writes. Existing records keep their content when changing templates. Creation defaults never refill saved fields.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

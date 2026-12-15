@@ -36,6 +36,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Inherit a field | Change a parent banner, override or clear it on a child and resume inheritance. | Within one domain and publication view. |
 | Bind text defaults | Change a parent setting and see the new value without editing the child. | Text and textarea only; mirrors use the source. |
 | Format TV output | Store an ISO date and render it as day.month.year without changing editor data. | Fixed type-specific scalar formats. |
+| Separate form actions | Reject immediate publication on creation, then protect menu state on update through the API. | Action profiles replace, not merge with, shared profiles. |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |

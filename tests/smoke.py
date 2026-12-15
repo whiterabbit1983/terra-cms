@@ -739,6 +739,18 @@ def management(root):
     assert detail["page"]["title"]=="Temporary API title"
     detail["page"]["title"]=original
     assert client.post(url,json=dict(detail,action="save")).ok
+    original_site=root.get(BASE+"/admin/site").json()
+    forms=original_site["forms"] | {"create/editor":{"hidden":["published"]},"update/editor":{"hidden":["menu"]}}
+    version=root.post(BASE+"/admin/site",json=original_site | {"forms":forms}).json()
+    new=dict(detail["page"],id=123456,parent=1,slug="action-profile",published=True,menu=False)
+    req=dict(action="save",version=version,page=new)
+    assert client.post(url,json=req).status_code==422
+    new["published"]=False
+    req["version"]=client.post(url,json=req).json()
+    new["menu"]=True
+    assert client.post(url,json=req).status_code==422
+    original_site["version"]=req["version"]
+    assert root.post(BASE+"/admin/site",json=original_site).ok
     assert client.post(base+"/logout",json={}).ok
     assert client.get(url).status_code == 401
     action(root,"revoke",name="integration")
