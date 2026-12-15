@@ -29,6 +29,7 @@ The reference is the workflow in MODX Revolution, not its storage layout. A feat
 | Schedule maintenance | Submit an immediate check, restart with a pending periodic job, verify completion and cancel the periodic job. | Fixed set of maintenance jobs; no arbitrary scripts. |
 | Recover from a backup | Verify a bundle, reject corruption and existing destinations, start a restored copy and inspect persisted tasks and rendered content. | Offline operator tool; remote buckets require separate mirrors. |
 | Integrate a resource client | Sign in without parsing HTML, list scoped pages, update one, reject a stale write and sign out. | Session-based v1 API for resources. |
+| Verify remote extensions | Pin the publisher, select an update, reject changed bytes, expired catalogs and wrong keys. | One signed feed, manually installed dependencies. |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |
@@ -51,5 +52,5 @@ Reproduce the public behavior checks with [the HTTP suite](operations.md#verific
 - **Manager customization:** allow repositioning core controls and adding custom dashboard widgets.
 - **Access:** add MFA and configurable account security policies.
 - **Media:** server-side object moves, additional image sizes and focal point cropping.
-- **Extensions:** signed external repositories and automatic dependency installation.
+- **Extensions:** automatic dependency installation, multiple repositories and signing-key rotation.
 - **Operations:** audit export and configurable retention; scheduled backups and recovery checks.

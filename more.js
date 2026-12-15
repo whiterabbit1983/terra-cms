@@ -197,12 +197,13 @@ async function packageTools(reload) {
     list.replaceChildren();
     button(list, "← Установленные", reload);
     if (!entries.length)
-      row("Каталог пуст. Настройте TERRA_PACKAGE_CATALOG на сервере.");
+      row("Каталог пуст. Настройте TERRA_PACKAGE_CATALOG или TERRA_REPOSITORY_URL на сервере.");
     for (const pkg of entries) {
       const r = row(
         pkg.name +
           " " +
           pkg.version +
+          (pkg.signed ? " · подпись проверена" : " · локальный файл") +
           " · " +
           pkg.events.join(", ") +
           (pkg.current ? " · установлена " + pkg.current : "") +

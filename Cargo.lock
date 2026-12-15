@@ -1514,6 +1514,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tower-service",
+ "webpki-roots 1.0.12",
 ]
 
 [[package]]
@@ -3472,6 +3473,7 @@ dependencies = [
  "wasm-bindgen-futures",
  "wasm-streams 0.4.2",
  "web-sys",
+ "webpki-roots 1.0.12",
 ]
 
 [[package]]
@@ -4354,7 +4356,9 @@ dependencies = [
  "object_store",
  "pulldown-cmark",
  "rand 0.9.5",
+ "reqwest 0.12.28",
  "rhai",
+ "ring",
  "semver",
  "serde",
  "serde_json",

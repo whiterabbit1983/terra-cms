@@ -3,7 +3,12 @@ use super::{Package, Result, Value, decode, installed, json};
 use semver::Version;
 use std::io::Read;
 
+mod remote;
+
 async fn scan() -> Result<Vec<(String, Package)>> {
+    if std::env::var_os("TERRA_REPOSITORY_URL").is_some() {
+        return remote::fetch().await;
+    }
     tokio::task::spawn_blocking(|| {
         let Some(dir) = std::env::var_os("TERRA_PACKAGE_CATALOG") else {
             return Ok(Vec::new());
@@ -61,7 +66,7 @@ pub(super) async fn list() -> Result<Value> {
                     .cmp_precedence(&v)
                     .is_gt()
             });
-        entries.push(json!({"name":p.name,"version":p.version,"events":p.events,"requires":p.requires,"digest":digest,"current":current,"newer":newer}));
+        entries.push(json!({"signed":std::env::var_os("TERRA_REPOSITORY_URL").is_some(),"name":p.name,"version":p.version,"events":p.events,"requires":p.requires,"digest":digest,"current":current,"newer":newer}));
     }
     Ok(json!(entries))
 }

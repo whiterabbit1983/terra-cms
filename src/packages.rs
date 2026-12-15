@@ -301,7 +301,6 @@ async fn replace(conn: &mut AnyConnection, p: Package) -> Result<()> {
 }
 
 async fn update(cmd: Command, actor: &str) -> Result<Value> {
-    let _guard = UPDATE.lock().await;
     let cmd = match cmd {
         Command::List => return installed().await,
         Command::Catalog => return catalog::list().await,
@@ -310,6 +309,7 @@ async fn update(cmd: Command, actor: &str) -> Result<Value> {
         },
         cmd => cmd,
     };
+    let _guard = UPDATE.lock().await;
     let mut tx = db().0.begin().await.map_err(|_| "Storage error")?;
     let (action, target) = match cmd {
         Command::Install { package } => {

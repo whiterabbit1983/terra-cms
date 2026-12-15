@@ -11,7 +11,7 @@ Upload `target/packages/stamp.json` in **Расширения**, enable Stamp an
 
 ## Contract
 
-A package is a JSON object with name (1–48 ASCII letters, digits or underscores), version (1–48 characters), optional signed integer priority, events (array of exported names) and wasm (standard Base64). A matching name replaces the previous package and disables it. Terra keeps one previous manifest and module in the database, swaps them on rollback and removes both versions on uninstall. Only install reviewed packages. There is no signature verification.
+A package is a JSON object with name (1–48 ASCII letters, digits or underscores), version (1–48 characters), optional signed integer priority, events (array of exported names) and wasm (standard Base64). A matching name replaces the previous package and disables it. Terra keeps one previous manifest and module in the database, swaps them on rollback and removes both versions on uninstall. Only install reviewed packages. Manual uploads and local files are not signed. For an authenticated channel use a [signed repository](operations.md#signed-repository).
 
 ### Catalog and dependencies
 

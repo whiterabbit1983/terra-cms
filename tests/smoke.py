@@ -1,5 +1,8 @@
 """Run against a disposable Terra instance: python3 tests/smoke.py (requires requests)."""
 import base64
+import http.server
+import threading
+import functools
 import os
 import json
 import re
@@ -231,6 +234,7 @@ def extras(root, editor):
         res = root.post(BASE + "/admin/preview", json=dict(site=site, id=1))
         assert res.text == "HELLO FROM STAMPHOOK<!-- Stamp -->", res.text[-100:]
         available = package("catalog")
+        assert available[0]["signed"] == bool(os.getenv("TERRA_TEST_REMOTE"))
         assert len(available)==1 and available[0]["newer"] and "wasm" not in available[0]
         assert root.post(packages,json=dict(action="select",digest="stale")).status_code == 422
         package("select", digest=available[0]["digest"])
@@ -798,6 +802,21 @@ def backup_check(folder, env):
         proc.wait(timeout=10)
 
 
+def repository(folder,env):
+    directory = folder/"repository"
+    directory.mkdir()
+    key = folder/"signing.pem"
+    subprocess.run(["openssl","genpkey","-algorithm","ED25519","-out",key],check=True)
+    env["TERRA_REPOSITORY_KEY"] = subprocess.check_output([
+        "python3",ROOT/"scripts/sign_catalog.py",key,directory/"index.json",
+        folder/"catalog/update.json"],text=True).strip()
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler,directory=directory)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1",0),handler)
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    env["TERRA_REPOSITORY_URL"] = f"http://127.0.0.1:{server.server_port}/index.json"
+    return server
+
+
 def main():
     subprocess.run(["cargo", "build", "--locked"], cwd=ROOT, check=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -815,6 +834,8 @@ def main():
         if os.getenv("TERRA_TEST_WASM"):
             pkg = json.loads((ROOT / "target/packages/stamp.json").read_text())
             (catalog / "update.json").write_text(json.dumps(pkg | {"version":"1.1.0"}))
+        env.pop("TERRA_REPOSITORY_URL",None)
+        remote = repository(folder,env) if os.getenv("TERRA_TEST_REMOTE") else None
         env["TERRA_PACKAGE_CATALOG"] = str(catalog)
         env["TERRA_ELEMENT_ROOT"] = str(folder / "storage/elements")
         env["TERRA_MEDIA_MOUNT"] = str(mount)
@@ -852,6 +873,12 @@ def main():
                     run(root)
                     recovery(root,sink)
                     management(root)
+                    if remote:
+                        entry = folder/"repository/index.json"
+                        entry.write_text(entry.read_text().replace("1.1.0","1.1.1"))
+                        assert root.post(BASE+"/admin/packages",json={"action":"catalog"}).status_code==422
+                        remote.shutdown()
+                        remote.server_close()
                     jobs = BASE + "/admin/jobs"
                     later = root.post(jobs,json=dict(action="schedule",kind="clear",due=int(time.time())+600,period=3600)).json()["id"]
                 else:

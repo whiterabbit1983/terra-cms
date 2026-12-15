@@ -114,6 +114,18 @@ Use HTTPS, a dedicated least-privilege manager, a cookie jar and JSON. Do not us
 - For an atomic batch use {"version":42,"action":"batch","ids":[3,4],"command":"unpublish"}. Other commands: publish, move (add parent), trash, restore. To reorder use {"version":42,"action":"place","id":4,"target":3,"position":"before"} (also after or inside).
 - A successful write returns the new version as a JSON number. 401: sign in, 403: insufficient permission, 409: refetch and reconcile, 422: correct validation or event errors. There is no automatic rebase. Errors need not be JSON. The API does not provide permanent access tokens or administrative configuration endpoints.
 
+## Signed repository
+
+On a separate signing host with OpenSSL 3, keep the private key offline:
+
+```sh
+umask 077
+openssl genpkey -algorithm ED25519 -out publisher.pem
+python3 scripts/sign_catalog.py publisher.pem index.json reviewed/*.json
+```
+
+Pin the printed raw Base64 public key via TERRA_REPOSITORY_KEY over an independent channel. Publish only index.json and set TERRA_REPOSITORY_URL to its absolute HTTPS URL. The remote catalog replaces the local one; no fallback or redirects. Plain HTTP is permitted only on 127.0.0.1 for testing. Listing and selecting both fetch and verify the full signed payload (10 seconds, 8 MB, 64 packages). Each embedded package is covered by the signature and selected by SHA-256. A changed package requires fresh selection. The builder creates a new file valid for 24 hours; republish before expiry. Servers reject future issues and lifetimes over seven days. Maintain accurate clocks. Replay of a still-valid catalog is possible. Revocation and key rotation are manual. Direct administrator uploads and local catalogs remain trusted unsigned channels, not a signature-enforcement policy.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
