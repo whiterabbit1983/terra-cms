@@ -19,6 +19,9 @@ ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/terra-cms")
 parser.add_argument("--count", type=int, default=10000)
+parser.add_argument(
+    "--race", action="store_true", help="Race two edits of one revision"
+)
 args = parser.parse_args()
 assert 1000 <= args.count <= 100000
 report = {"resources": args.count}
@@ -152,6 +155,34 @@ def run(folder):
         measure("search_repeat", lambda i: page(0, "?q=walk"), 4)
         measure("element_write", update)
         measure("after_save", lambda i: page(0, marker="New"))
+        if args.race:
+            endpoint = api + "/elements"
+            record = admin.post(
+                endpoint, json={"action": "read", "key": "chunks:Label"}, timeout=10
+            ).json()
+
+            def save(label):
+                response = requests.post(
+                    endpoint,
+                    cookies=admin.cookies.copy(),
+                    headers={"X-CSRF-TOKEN": admin.headers["X-CSRF-TOKEN"]},
+                    json={
+                        "action": "save",
+                        "key": record["key"],
+                        "version": record["version"],
+                        "source": label,
+                    },
+                    timeout=120,
+                )
+                return response.status_code, label
+
+            start_race = clock()
+            with concurrent.futures.ThreadPoolExecutor(2) as pool:
+                results = sorted(pool.map(save, ("First", "Second")))
+            report["race_ms"] = round((clock() - start_race) * 1000, 2)
+            report["statuses"] = [code for code, _ in results]
+            assert report["statuses"] == [200, 409], results
+            page(0, marker=results[0][1])
         status = Path(f"/proc/{proc.pid}/status")
         if status.exists():
             report["peak_rss_kib"] = int(

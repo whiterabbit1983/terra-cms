@@ -3,12 +3,12 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
 import sqlite3
 import subprocess
 import tempfile
 from contextlib import closing, contextmanager
+from pathlib import Path
 
 
 def require(ok, message):

@@ -364,6 +364,10 @@ Adapt `deploy/terra-backup.{service,timer}` for a single Linux installation with
 
 For trusted SQLite bundles run `python3 scripts/backup.py rehearse /private/site-01 --scratch /private/test` using a private scratch directory outside the backup. Allow room for the complete restore plus temporary database files. It checks transient tables, metadata, ordered IDs and latest non-tombstone page identities for every retained snapshot before and after REINDEX, ANALYZE and VACUUM. Sizes and commit count are printed. Only the scratch database changes; the rehearsal is removed. This is not a full application validation. For PostgreSQL use the isolated restore procedure and test the restored site.
 
+## Large-site operational review
+
+See [operational review](review-90.md) for reproduction, raw data, single-instance deployment gates and limits of the synthetic workload.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

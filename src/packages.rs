@@ -417,7 +417,7 @@ pub enum Command {
         digest: String,
     },
     Install {
-        package: Package,
+        package: Box<Package>,
     },
     Rollback {
         name: String,
@@ -477,7 +477,7 @@ async fn update(cmd: Command, actor: &str) -> Result<Value> {
             return resolve::run(actor, digest, approval).await;
         }
         Command::Select { digest } => Command::Install {
-            package: catalog::find(digest).await?,
+            package: Box::new(catalog::find(digest).await?),
         },
         cmd => cmd,
     };
@@ -486,7 +486,7 @@ async fn update(cmd: Command, actor: &str) -> Result<Value> {
     let (action, target) = match cmd {
         Command::Install { package } => {
             let target = format!("{} {}", package.name, package.version);
-            replace(&mut tx, package).await?;
+            replace(&mut tx, *package).await?;
             ("package.install", target)
         }
         Command::Rollback { name } => {
