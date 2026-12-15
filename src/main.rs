@@ -347,8 +347,8 @@ async fn preview(s: Session, Json(mut input): Json<Preview>) -> Response {
                 format!("<pre>{}</pre>", render::escape(&body)).into_response()
             }
         }
-        Ok(site::Output::Redirect(dest)) => format!(
-            "<p>Перенаправление → <code>{}</code></p>",
+        Ok(site::Output::Redirect(code, dest)) => format!(
+            "<p>Перенаправление {code} → <code>{}</code></p>",
             render::escape(&dest)
         )
         .into_response(),
@@ -500,8 +500,8 @@ async fn deliver(
     started: u64,
 ) -> Response {
     match current.output(p, false).await {
-        Ok(site::Output::Redirect(dest)) => (
-            StatusCode::FOUND,
+        Ok(site::Output::Redirect(code, dest)) => (
+            StatusCode::from_u16(code).unwrap(),
             [
                 ("location", dest),
                 ("cache-control", "no-store".to_string()),

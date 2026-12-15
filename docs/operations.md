@@ -192,6 +192,10 @@ Use `/admin?tree` to browse and `/admin?workspace` for the full editor. The ligh
 
 A symlink with `mirror_local: true` uses its own ID, title, template, translations and TVs. The body still comes from the resolved document or file. The default remains source presentation. Both modes check the full reference chain and use the destination context. Resource locks and publishing grants apply.
 
+## Web link status
+
+`redirect_status` defaults to 302. A non-default status is valid only on a web link. Choose permanent codes carefully. The managed target must remain visible; the redirect code never overrides access or publication checks.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

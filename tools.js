@@ -645,6 +645,7 @@ function pageTools(p) {
   type.onchange = () => {
     if (type.value === "weblink" && role === "admin") p.format = "default";
     p.mirror_local = false;
+    p.redirect_status = 302;
     p.resource =
       type.value === "document"
         ? { type: "document" }
@@ -673,6 +674,16 @@ function pageTools(p) {
       const list =
         kind === "symlink" ? dest : document.createElement("datalist");
       if (kind === "weblink") {
+        const status = document.createElement("label");
+        status.innerHTML =
+          '<span>Статус HTTP</span><select id="redirectStatus"><option value="302">302 · временно</option><option value="301">301 · навсегда</option><option value="307">307 · временно, сохранить метод</option><option value="308">308 · навсегда, сохранить метод</option></select>';
+        resourceRow.append(status);
+        const codes = $("#redirectStatus");
+        codes.value = String(p.redirect_status || 302);
+        codes.onchange = () => {
+          p.redirect_status = Number(codes.value);
+          changed();
+        };
         dest.placeholder = "https://example.org или ID";
         list.id = "resourceOptions";
         dest.setAttribute("list", list.id);

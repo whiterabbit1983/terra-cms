@@ -125,7 +125,9 @@ impl Site {
                             (q.start, q.end) != prev.map(|p| (p.start, p.end)).unwrap_or_default()
                         }
                         "resource" => prev.map_or(q.resource != Resource::Document, |p| {
-                            q.resource != p.resource || q.mirror_local != p.mirror_local
+                            q.resource != p.resource
+                                || q.mirror_local != p.mirror_local
+                                || p.redirect_status != q.redirect_status
                         }),
                         "slug" => prev.is_some_and(|p| p.slug != q.slug),
                         "parent" => prev.is_some_and(|p| p.parent != q.parent),

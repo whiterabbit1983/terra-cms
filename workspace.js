@@ -97,6 +97,7 @@ async function comparePage(local) {
     end: "Конец показа",
     resource: "Тип и источник",
     mirror_local: "Оформление зеркала",
+    redirect_status: "Статус перенаправления",
     audience: "Доступ посетителей",
     fields: "Дополнительные поля",
   };

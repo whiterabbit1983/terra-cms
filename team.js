@@ -319,6 +319,7 @@ function newPageDefaults(page, copy = false) {
     if (locks.includes("resource")) {
       page.resource = { type: "document" };
       page.mirror_local = false;
+      page.redirect_status = 302;
     }
     for (const k of Object.keys(page.fields)) {
       if (locks.includes("custom") && !Object.hasOwn(site.variables, k))

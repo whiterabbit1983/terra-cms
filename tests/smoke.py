@@ -212,6 +212,14 @@ def import_check(root, folder):
     for path, target in [("/link", "/other"), ("/outside", "https://example.org/docs")]:
         result = requests.get(BASE + path, allow_redirects=False)
         assert result.status_code == 302 and result.headers["Location"] == target
+    link=next(p for p in migrated["pages"] if p["slug"]=="link")
+    link["redirect_status"]=303
+    assert root.post(url,json=migrated).status_code==422
+    for status in (301,307,308,302):
+        link["redirect_status"]=status
+        save()
+        res=requests.get(BASE+"/link",allow_redirects=False)
+        assert res.status_code==status and res.headers["Location"]=="/other"
     assert requests.get(BASE + "/file").status_code == 404
     assert requests.get(BASE + "/file?private=not-for-log").status_code == 404
     diag = BASE + "/admin/diagnostics"

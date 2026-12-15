@@ -157,8 +157,12 @@ enum Resource {
 }
 
 pub enum Output {
-    Redirect(String),
+    Redirect(u16, String),
     Html { body: String, cacheable: bool },
+}
+
+fn temporary() -> u16 {
+    302
 }
 
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
@@ -169,6 +173,8 @@ pub struct Page {
     resource: Resource,
     #[serde(default)]
     mirror_local: bool,
+    #[serde(default = "temporary")]
+    redirect_status: u16,
     pub id: u32,
     parent: u32,
     slug: String,
@@ -306,6 +312,7 @@ impl Site {
             if !self.readable(role, p) {
                 view["pages"][i]["content"] = json!("");
                 view["pages"][i]["resource"] = json!(Resource::Document);
+                view["pages"][i]["redirect_status"] = json!(302);
                 view["pages"][i]["mirror_local"] = json!(false);
                 view["pages"][i]["fields"] = json!({});
                 view["pages"][i]["restricted"] = json!(true);
@@ -323,11 +330,13 @@ impl Site {
                     || !q.fields.is_empty()
                     || q.resource != Resource::Document
                     || q.mirror_local
+                    || q.redirect_status != 302
                 {
                     return false;
                 }
                 q.resource.clone_from(&p.resource);
                 q.mirror_local = p.mirror_local;
+                q.redirect_status = p.redirect_status;
                 q.content.clone_from(&p.content);
                 q.fields.clone_from(&p.fields);
             }
@@ -401,6 +410,7 @@ impl Site {
             }
             if (p.resource != q.resource
                 || p.mirror_local != q.mirror_local
+                || p.redirect_status != q.redirect_status
                 || p.published != q.published
                 || p.start != q.start
                 || p.end != q.end
@@ -542,7 +552,7 @@ impl Site {
     pub async fn output(&self, p: &Page, preview: bool) -> Result<Output, &'static str> {
         let source = self.target(p, preview)?;
         if let Resource::Weblink(dest) = &source.resource {
-            return Ok(Output::Redirect(dest.clone()));
+            return Ok(Output::Redirect(p.redirect_status, dest.clone()));
         }
         if let Resource::Weblink(id) = &p.resource {
             let target = self
@@ -551,6 +561,7 @@ impl Site {
                 .find(|q| Some(q.id) == id.parse().ok())
                 .ok_or("Нет адреса")?;
             return Ok(Output::Redirect(
+                p.redirect_status,
                 self.path(target, preview).ok_or("Нет адреса")?,
             ));
         }
@@ -869,6 +880,12 @@ impl Site {
                 {
                     return Err("Значение поля не соответствует типу TV.");
                 }
+            }
+            if p.redirect_status != 302
+                && (!matches!(p.resource, Resource::Weblink(_))
+                    || !matches!(p.redirect_status, 301 | 307 | 308))
+            {
+                return Err("Недопустимый статус перенаправления.");
             }
             if p.mirror_local && !matches!(p.resource, Resource::Symlink(_)) {
                 return Err("Собственное оформление доступно только зеркалам.");
