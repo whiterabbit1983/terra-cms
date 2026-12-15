@@ -16,6 +16,11 @@ pub extern "C" fn editor(_ptr: *const u8, _len: u32) -> u64 {
     output(br#"[{"label":"Example summary","field":"description","value":"Example from Stamp"}]"#)
 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn after_commit(_ptr: *const u8, _len: u32) -> u64 {
+    output(b"")
+}
+
 // Opt-in examples for packages that freeze edits, addresses or schedules.
 // None of these vetoes are subscribed by the default Stamp manifest.
 #[unsafe(no_mangle)]

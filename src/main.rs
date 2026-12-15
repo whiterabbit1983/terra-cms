@@ -1,6 +1,7 @@
 mod audit;
 mod comments;
 mod dashboard;
+mod delivery;
 mod diagnostics;
 mod downloads;
 mod drafts;
@@ -680,6 +681,7 @@ fn main() -> ExitCode {
         && !std::env::args().any(|arg| matches!(arg.as_str(), "--help" | "-h"))
     {
         runtime.spawn(jobs::worker());
+        runtime.spawn(delivery::worker());
     }
     Application::configure()
         .with_routing(|routing, _| {

@@ -42,6 +42,7 @@ Compile as a WebAssembly library without imports. Export linear memory as `memor
 | update | IDs of existing resources whose persisted fields change | Empty string to allow; nonempty to reject |
 | move_resource | Existing IDs changing parent, slug, domain or format | Same veto contract |
 | schedule | Existing IDs changing start or end timestamps | Same veto contract |
+| after_commit | JSON with delivery id, committed version, Unix ts and changes (counts by audit action) | Empty acknowledgment; nonempty output or trap fails delivery without undoing a commit |
 | save | Proposed site snapshot as JSON | Empty string to allow; nonempty to reject |
 | upload | Library name or file path | Same validation rule |
 | create, trash, restore, purge, publish, unpublish | JSON array of changed resource IDs | Same validation rule |

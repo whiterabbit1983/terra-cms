@@ -207,7 +207,9 @@ impl Store {
         if before.crop_presets != site.crop_presets {
             query("INSERT INTO crop_queue(id,revision,attempts) SELECT id,$1,0 FROM image_crops WHERE 1=1 ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,attempts=0").bind(site.version as i64).execute(&mut *tx).await?;
         }
-        for (action, target) in before.audit_changes(site) {
+        let changes = before.audit_changes(site);
+        crate::delivery::enqueue(&mut tx, site.version, &changes).await?;
+        for (action, target) in changes {
             crate::audit::record(&mut tx, author, action, &target, site.version).await?;
         }
         tx.commit().await

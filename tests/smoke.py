@@ -553,6 +553,19 @@ def extras(root, editor):
         assert not action(root,"dashboard")["extensions"]
         package("enable", name="Stamp", enabled=True)
         assert requests.get(BASE + "/about").text.endswith("<!-- Stamp -->")
+        package("install",package=pkg|dict(name="Observer",events=["after_commit"],form={}))
+        package("enable",name="Observer",enabled=True)
+        change=root.get(url).json()
+        change["settings"]["notification"]="yes"
+        committed=root.post(url,json=change).json()
+        assert root.post(url,json=change).status_code==409
+        for _ in range(50):
+            deliveries=root.post(BASE+"/admin/audit",json=dict(category="delivery",text="Observer")).json()["events"]
+            if deliveries:
+                break
+            time.sleep(.1)
+        assert [(d["action"],d["version"]) for d in deliveries]==[("delivery.done",committed)]
+        package("remove",name="Observer")
         model_site=root.get(url).json()
         model_site["models"]["Stamped"]=dict(label="Stamp",template="Base",required=[],handler="Stamp")
         home=next(p for p in model_site["pages"] if p["id"]==1)

@@ -54,6 +54,7 @@ impl Store {
         crate::comments::init(&pool).await?;
         crate::webforms::init(&pool).await?;
         crate::jobs::init(&pool).await?;
+        crate::delivery::init(&pool).await?;
         crate::drafts::init(&pool).await?;
         crate::sessions::init(&pool).await?;
         crate::registration::init(&pool).await?;

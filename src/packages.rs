@@ -24,7 +24,8 @@ static ENGINE: LazyLock<Engine> = LazyLock::new(|| {
 static ACTIVE: RwLock<Vec<Arc<Guest>>> = RwLock::new(Vec::new());
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 static UPDATE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-const EVENTS: [&str; 19] = [
+const EVENTS: [&str; 20] = [
+    "after_commit",
     "editor",
     "update",
     "move_resource",
@@ -105,6 +106,7 @@ impl Control {
     }
 }
 struct Guest {
+    pin: String,
     manifest: Package,
     module: Module,
 }
@@ -157,12 +159,17 @@ impl Guest {
         if bytes.len() > 1_000_000 {
             return Err("Module exceeds 1 MB");
         }
+        let pin = crate::store::digest(&serde_json::to_string(&manifest).unwrap());
         manifest.wasm.clear();
         let module = Module::new(&ENGINE, bytes).map_err(|_| "Invalid module")?;
         if module.imports().next().is_some() {
             return Err("Imports are not supported");
         }
-        let guest = Self { module, manifest };
+        let guest = Self {
+            module,
+            manifest,
+            pin,
+        };
         let (store, instance) = guest.start()?;
         instance
             .get_memory(&store, "memory")
@@ -402,6 +409,28 @@ pub fn validate_lazy(event: &str, build: impl FnOnce() -> String) -> Result<()> 
         }
     }
     Ok(())
+}
+
+fn pin(g: &Guest) -> String {
+    g.pin.clone()
+}
+pub(crate) fn listeners() -> Vec<(String, String)> {
+    ACTIVE
+        .read()
+        .unwrap()
+        .iter()
+        .filter(|g| g.manifest.events.iter().any(|e| e == "after_commit"))
+        .map(|g| (g.manifest.name.clone(), pin(g)))
+        .collect()
+}
+pub(crate) fn notify(name: &str, expected: &str, body: &str) -> bool {
+    let guest = ACTIVE
+        .read()
+        .unwrap()
+        .iter()
+        .find(|g| g.manifest.name == name && pin(g) == expected)
+        .cloned();
+    guest.is_some_and(|g| g.call("after_commit", body).is_ok_and(|s| s.is_empty()))
 }
 
 mod catalog;

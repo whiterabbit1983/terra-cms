@@ -440,6 +440,10 @@ Open **История** in `/admin?elements`. Choose a revision to see the first
 
 With administrator file editing enabled, **История файла** lists 25 pre-write copies at a time for the committed reference and path. Before replacement, Terra saves the prior source and pending audit row together. Failed attempts can also have copies. Restoring to the buffer does not write until confirmation and the usual version, syntax and digest checks. Archives survive audit expiry. Protect database access and backups accordingly.
 
+## Post-commit extension events
+
+Declare `after_commit` in an enabled package. Terra persists a delivery per subscribed manifest in the same SQL transaction as the site revision. A single background worker on the writer invokes the pinned guest only after publication of the snapshot. No page text or credentials in the event. Delivery outcomes appear in audit. Deduplicate using the delivery ID; a crash between execution and acknowledgment can cause replay.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
