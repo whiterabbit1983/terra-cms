@@ -26,6 +26,20 @@ try {
     await p.$eval("#name", (el) => el.value),
     await p.evaluate(() => site.pages[0].title),
   );
+  await p.click("#language");
+  await p.waitForSelector("html[lang=ru] #name");
+  await p.click("#language");
+  await p.waitForSelector("html[lang=en] #name");
+  assert.equal(
+    await p.evaluate(async () => {
+      try {
+        await prefer("language", "bad");
+      } catch (e) {
+        return e.status;
+      }
+    }),
+    422,
+  );
   console.log("Workspace OK");
 } finally {
   await b.close();

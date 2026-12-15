@@ -43,6 +43,10 @@ const STEPS: &[(&str, &str)] = &[
         "manager-tabs",
         "CREATE TABLE IF NOT EXISTS manager_tabs(owner TEXT NOT NULL,position BIGINT NOT NULL,page BIGINT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(owner,position))",
     ),
+    (
+        "manager-preferences",
+        "CREATE TABLE IF NOT EXISTS manager_preferences(owner TEXT NOT NULL,attribute TEXT NOT NULL,choice TEXT NOT NULL,PRIMARY KEY(owner,attribute))",
+    ),
 ];
 
 pub async fn migrate(pool: &AnyPool, sqlite: bool, mode: &str) -> Result<Vec<&'static str>> {

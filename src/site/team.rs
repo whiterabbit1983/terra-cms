@@ -40,8 +40,24 @@ impl Target {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum Desk {
+    Prefer { attribute: String, choice: String },
     Read,
     Save { tabs: Vec<Target> },
+}
+fn valid_choice(key: &str, value: &str) -> bool {
+    matches!((key, value), ("language", "ru" | "en"))
+}
+pub async fn preferences(name: &str) -> HashMap<String, String> {
+    sqlx::query_as::<_, (String, String)>(
+        "SELECT attribute,choice FROM manager_preferences WHERE owner=$1",
+    )
+    .bind(name)
+    .fetch_all(&crate::db().0)
+    .await
+    .unwrap_or_default()
+    .into_iter()
+    .filter(|(k, v)| valid_choice(k, v))
+    .collect()
 }
 async fn personal(s: Session, cmd: Desk) -> sqlx::Result<Response> {
     let _guard = crate::SAVE.lock().await;
@@ -52,6 +68,13 @@ async fn personal(s: Session, cmd: Desk) -> sqlx::Result<Response> {
     let site = crate::site();
     let mut tx = crate::db().0.begin().await?;
     let data = match cmd {
+        Desk::Prefer { attribute, choice } => {
+            if !valid_choice(&attribute, &choice) {
+                return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+            }
+            sqlx::query("INSERT INTO manager_preferences(owner,attribute,choice) VALUES($1,$2,$3) ON CONFLICT(owner,attribute) DO UPDATE SET choice=excluded.choice").bind(&u.name).bind(attribute).bind(choice).execute(&mut *tx).await?;
+            serde_json::json!(true)
+        }
         Desk::Read => {
             let rows = sqlx::query_scalar::<_, String>(
                 "SELECT data FROM manager_tabs WHERE owner=$1 ORDER BY position",

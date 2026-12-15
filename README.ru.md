@@ -2,6 +2,8 @@
 
 [Read in English](README.md) · [Установка](docs/operations.md) · [Расширения](docs/extensions.md) · [Перенос сайта](docs/migration.md) · [Сценарии и ограничения](docs/product-parity.md) · [Сравнение с работающей MODX](docs/modx-live.md)
 
+Кнопка EN / RU запоминает язык панели для вашей учётной записи.
+
 Откройте `/admin?workspace&lang=en` для английской навигации и основных команд редактора.
 
 Подготовка интерфейса и выдача публичных страниц разделены.

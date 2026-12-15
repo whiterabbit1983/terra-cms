@@ -1,5 +1,7 @@
 # Operations
 
+POST /admin/desk prefer stores one allowlisted preference for the signed-in manager. The language switch reloads a clean workspace. Explicit lang=en or lang=ru overrides the stored setting. Revoking the account removes preferences.
+
 Append &lang=en to workspace, elements or tree mode. English covers sign-in, navigation and core editing labels. Advanced panels, validation errors and prompts can still be Russian. The dictionary is applied to embedded assets, not stored pages.
 
 src/interface.rs assembles manager views; src/public.rs handles public responses, caching and error pages. Route registration and the writer commit path remain in main.

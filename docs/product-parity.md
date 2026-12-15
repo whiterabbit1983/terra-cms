@@ -1,5 +1,7 @@
 # Product parity: acceptance scenarios
 
+Use EN / RU to save your manager language.
+
 Open `/admin?workspace&lang=en` for English navigation and core editing controls.
 
 Manager view assembly and public delivery now use separate modules.

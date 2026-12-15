@@ -23,10 +23,17 @@ fn english(source: &str) -> String {
 
 pub(super) async fn admin(s: Session, uri: Uri) -> Response {
     let mode = uri.query().unwrap_or("").split('&').next().unwrap_or("");
-    let en = uri
+    let mut en = uri
         .query()
         .is_some_and(|q| q.split('&').any(|p| p == "lang=en"));
     let source = if let Some(u) = user(&s).await {
+        let prefs = site::team::preferences(&u.name).await;
+        if !uri
+            .query()
+            .is_some_and(|q| q.split('&').any(|p| matches!(p, "lang=en" | "lang=ru")))
+        {
+            en = prefs.get("language").is_some_and(|l| l == "en");
+        }
         if mode == "sections" {
             if !u.admin() {
                 return StatusCode::FORBIDDEN.into_response();
@@ -50,6 +57,8 @@ pub(super) async fn admin(s: Session, uri: Uri) -> Response {
                 .replace("__STYLE__", include_str!("../resources/css/tree.css"))
         } else {
             include_str!("../resources/views/admin.html").replace("__STYLE__",include_str!("../resources/css/admin.css"))
+            .replace("__PERSONAL__",include_str!("../resources/js/manager/personal.js"))
+            .replace("__CHOICES__",&serde_json::to_string(&prefs).unwrap())
             .replace("__TABS__",include_str!("../resources/js/manager/tabs.js"))
             .replace("__CANVAS__",include_str!("../resources/js/manager/canvas.js"))
             .replace("__AUDIT__", include_str!("../resources/js/manager/audit.js"))
