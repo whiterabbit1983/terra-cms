@@ -51,6 +51,10 @@ assert.deepEqual(
   [...extra.graph.get("templates:Base")],
   ["settings:hello", "pages:2", "packages:Stamp", "snippets:Hello"],
 );
+const mediaGraph=ctx.inventory({templates:{Base:"[[$Cover]]"},chunks:{Cover:"/media/12/thumb"},pages:[{id:7,template:"Base",fields:{photos:"[]"}}],variables:{photos:{kind:"blocks"}},block_library:{Set:{field:"photos",data:"/media/9"}}},[]).graph;
+assert.equal(ctx.impact(mediaGraph,"media:12",true).depth.get("pages:7"),3);
+assert.equal(ctx.impact(mediaGraph,"media:9",true).depth.get("pages:7"),3);
+assert.equal(ctx.impact(mediaGraph,"media:1",true).depth.size,0);
 console.log("Impact paths OK");
 const links = {
   version: 2,

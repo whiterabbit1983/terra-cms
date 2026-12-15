@@ -246,6 +246,50 @@ async function copyEditor(file, reload) {
   };
   draw();
 }
+function imageUsage(file, reload) {
+  const { graph } = inventory(site, []);
+  const { depth } = impact(graph, "media:" + file.id, true);
+  list.replaceChildren();
+  button(list, "Назад", reload);
+  row(
+    file.name +
+      " · найдено: " +
+      depth.size +
+      ". Рабочая область: прямые ссылки и возможные зависимости. Не учитываются внешние сайты и динамические ссылки.",
+  );
+  const pages = new Map(site.pages.map((p) => ["pages:" + p.id, p]));
+  const filter = document.createElement("input"),
+    results = document.createElement("div");
+  filter.placeholder = "Поиск · первые 200";
+  list.append(filter, results);
+  filter.oninput = () => {
+    results.replaceChildren();
+    for (const [ref, d] of depth) {
+      const page = pages.get(ref),
+        label =
+          (d === 1 ? "Прямая ссылка" : "Зависимость " + d) +
+          " · " +
+          ref +
+          " " +
+          (page?.title || "");
+      if (!label.toLowerCase().includes(filter.value.toLowerCase())) continue;
+      if (page && !page.deleted)
+        button(results, label, () => {
+          panel.close();
+          tab = "pages";
+          key = page.id;
+          draw();
+        });
+      else {
+        const line = document.createElement("p");
+        line.textContent = label;
+        results.append(line);
+      }
+      if (results.childElementCount === 200) break;
+    }
+  };
+  filter.oninput();
+}
 async function mediaPanel(reload) {
   const folders = await library("folders");
   const locationBar = row("Папки медиатеки"),
@@ -537,6 +581,10 @@ async function mediaPanel(reload) {
       button(r, "Обрезать копию", () =>
         copyEditor(file, reload),
       ).dataset.copyImage = file.id;
+    if (role === "admin")
+      button(r, "Где используется", () =>
+        imageUsage(file, reload),
+      ).dataset.usage = file.id;
     button(r, "Адрес", () => prompt("Путь к файлу", url));
     button(r, "Оптимизированный адрес", () =>
       prompt("WebP, если меньше, иначе оригинал", url + "/optimized"),

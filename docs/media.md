@@ -50,4 +50,8 @@ Opt in on a chosen image block to store up to three ascending widths from its li
 
 Administrators can group original files by SHA-256. New uploads store digests immediately. The first report fills missing legacy digests 16 images per request. Similar-looking or re-encoded images need not match. The report never deletes or merges files.
 
+## 208 · Trace image usage through pages, chunks, settings and shared blocks
+
+The administrator usage report follows the reverse dependency graph in the current workspace, including unsaved edits. A shared set may affect any page using its field. These are conservative candidates, not proof of actual rendering or absence of links. Filter to see the first 200 matches.
+
 <!-- next -->
