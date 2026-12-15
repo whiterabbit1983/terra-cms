@@ -1,6 +1,7 @@
 mod audit;
 mod categories;
 pub mod customize;
+pub mod elements;
 pub mod resources;
 mod rows;
 use crate::render;
@@ -106,6 +107,8 @@ pub struct Site {
     #[serde(default)]
     settings: Fields,
     #[serde(default)]
+    element_files: Fields,
+    #[serde(default)]
     dictionaries: BTreeMap<String, Fields>,
     #[serde(default)]
     context_settings: BTreeMap<String, Fields>,
@@ -192,6 +195,7 @@ impl Site {
             && self.snippets == other.snippets
             && self.plugins == other.plugins
             && self.settings == other.settings
+            && self.element_files == other.element_files
             && self.dictionaries == other.dictionaries
             && self.context_settings == other.context_settings
             && self.variables == other.variables
@@ -484,11 +488,16 @@ impl Site {
         } else {
             None
         };
-        let (body, cacheable) =
-            self.render(source, p, file.as_deref().unwrap_or(&source.content))?;
+        let external = self.bindings(Some(&source.template)).await?;
+        let (body, cacheable) = self.render(
+            source,
+            p,
+            file.as_deref().unwrap_or(&source.content),
+            external,
+        )?;
         Ok(Output::Html {
             body,
-            cacheable: file.is_none() && cacheable,
+            cacheable: file.is_none() && self.element_files.is_empty() && cacheable,
         })
     }
 
@@ -584,6 +593,7 @@ impl Site {
         }) {
             return Err("Проверьте код языка, ключи и длину перевода.");
         }
+        self.validate_bindings()?;
         self.validate_category_access()?;
         for category in self.category_parents.keys() {
             if category.trim().is_empty()
@@ -819,6 +829,7 @@ impl Site {
         p: &Page,
         location: &Page,
         content: &str,
+        external: Fields,
     ) -> Result<(String, bool), &'static str> {
         let mut fields = p.fields.clone();
         let mut groups = BTreeMap::new();
@@ -891,10 +902,18 @@ impl Site {
             .iter()
             .filter_map(|x| self.visible_url(x).map(|path| (x.id.to_string(), path)))
             .collect();
-        render::with_rows(
-            &groups,
-            &json!({"template":self.templates[&p.template],"chunks":self.chunks,"menu":menu,"languages":languages,"html":body,"fields":fields,"links":links,"settings":self.effective_settings(location),"dictionary":self.dictionary(lang),"snippets":self.snippets,"plugins":self.plugins}),
-        )
+        let mut data = json!({"template":self.templates[&p.template],"chunks":self.chunks,"menu":menu,"languages":languages,"html":body,"fields":fields,"links":links,"settings":self.effective_settings(location),"dictionary":self.dictionary(lang),"snippets":self.snippets,"plugins":self.plugins});
+        for (reference, value) in external {
+            let (kind, key) = reference
+                .split_once(':')
+                .ok_or("Invalid element reference")?;
+            if kind == "templates" {
+                data["template"] = json!(value)
+            } else {
+                data[kind][key] = json!(value)
+            }
+        }
+        render::with_rows(&groups, &data)
     }
 }
 
@@ -1016,7 +1035,10 @@ mod tests {
         }
         site.pages[1].lang = "en".into();
         let home = &site.pages[0];
-        let html = site.render(home, home, &home.content).unwrap().0;
+        let html = site
+            .render(home, home, &home.content, Fields::new())
+            .unwrap()
+            .0;
         assert!(html.starts_with("10 ") && html.contains("href=\"/about\">en"));
         site.pages[0].fields.insert("price".into(), "bad".into());
         assert!(site.validate().is_err());

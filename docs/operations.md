@@ -69,6 +69,10 @@ A leading `!` on an evaluated template tag suppresses insertion into the shared 
 
 Store locale names in lowercase, e.g. `en-gb`. Values are plain text up to 16 KiB, not executable markup. Missing keys resolve to an empty string. This is public site localization, not a manager language switch.
 
+## File-backed elements
+
+`TERRA_ELEMENT_ROOT` defaults to `storage/elements`. Keep it outside public roots. Only trusted deployment users should have filesystem write access. Use `.html` for templates/chunks and `.rhai` for inline scripts. Up to 64 bindings, 1 MB per markup file, 16 KiB per script, 4 MB combined. Bindings, not file contents, are versioned. Back up files separately. All bindings are checked on save. When bound, the shared page cache is bypassed and a missing dependency may cause a rendering error. Deploy changes atomically.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

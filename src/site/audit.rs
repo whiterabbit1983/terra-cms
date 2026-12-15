@@ -142,6 +142,12 @@ impl Site {
             &self.dictionaries,
             &next.dictionaries,
         );
+        changed(
+            &mut events,
+            "element.file",
+            &self.element_files,
+            &next.element_files,
+        );
         events
     }
 }

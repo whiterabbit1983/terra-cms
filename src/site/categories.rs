@@ -31,8 +31,9 @@ impl Site {
                 return match mode.as_str() {
                     "deny" => "deny",
                     "edit"
-                        if reference.starts_with("chunks:")
-                            || reference.starts_with("templates:") =>
+                        if !self.element_files.contains_key(reference)
+                            && (reference.starts_with("chunks:")
+                                || reference.starts_with("templates:")) =>
                     {
                         "edit"
                     }

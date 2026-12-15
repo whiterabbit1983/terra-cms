@@ -240,6 +240,37 @@ function treeDrag(node, id) {
   };
 }
 
+function fileBinding(el, code, reference) {
+  const label = document.createElement("label"),
+    input = document.createElement("input"),
+    note = document.createElement("small");
+  label.append(
+    "Файл элемента · относительно закрытой папки элементов",
+    input,
+    note,
+  );
+  input.id = "elementPath";
+  input.placeholder = ["plugins", "snippets"].includes(tab)
+    ? "scripts/example.rhai"
+    : "layout/example.html";
+  input.value = site.element_files?.[reference] || "";
+  function refresh() {
+    code.readOnly = !!input.value.trim();
+    note.textContent = code.readOnly
+      ? "Активен файл. Ниже — сохранённый код из базы, который вернётся после отвязки."
+      : "Оставьте пустым для редактирования в базе.";
+  }
+  input.oninput = () => {
+    site.element_files ??= {};
+    if (input.value.trim()) site.element_files[reference] = input.value.trim();
+    else delete site.element_files[reference];
+    refresh();
+    changed();
+  };
+  refresh();
+  code.closest("label").before(label);
+}
+
 function categoryField(el) {
   site.categories ??= {};
   const reference = tab + ":" + key;
@@ -309,7 +340,8 @@ function sourceTools() {
     const [kind, name] = select.value.split(":");
     code.value = site[kind][name];
     code.readOnly =
-      role !== "admin" && site.element_access[select.value] !== "edit";
+      !!site.element_files?.[select.value] ||
+      (role !== "admin" && site.element_access[select.value] !== "edit");
     code.oninput = () => {
       site[kind][name] = code.value;
       changed();

@@ -233,6 +233,9 @@ async fn commit(u: &User, old: &Site, mut next: Site, return_site: bool) -> Resp
         )
             .into_response();
     }
+    if let Err(msg) = next.bindings(None).await {
+        return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response();
+    }
     next.version += 1;
     let payload = serde_json::to_string(&next).unwrap();
     if let Err(msg) = old

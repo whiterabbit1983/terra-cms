@@ -94,7 +94,7 @@ pub fn init() {
         );
     }
     let mut sources = BTreeMap::new();
-    let mut paths: Vec<std::path::PathBuf> = vec![];
+    let mut paths: Vec<std::path::PathBuf> = vec![crate::site::elements::init()];
     let mut buckets = std::collections::BTreeSet::new();
     for (name, config) in configs {
         assert!(

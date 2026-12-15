@@ -71,6 +71,23 @@ def import_check(root, folder):
 
     save()
     assert requests.get(BASE + "/alias").text == "Other  /other"
+    elements = folder / "storage/elements"
+    (elements / "layout.html").write_text("From file: [[$Header]] [[Code]]")
+    (elements / "header.html").write_text("One")
+    (elements / "code.rhai").write_text('"script"')
+    migrated["snippets"] = {"Code":'"inactive"'}
+    migrated["element_files"] = {"templates:Original":"../layout.html"}
+    assert root.post(url,json=migrated).status_code == 422
+    migrated["element_files"] = {"templates:Original":"missing.html"}
+    assert root.post(url,json=migrated).status_code == 422
+    migrated["element_files"] = {"templates:Original":"layout.html","chunks:Header":"header.html","snippets:Code":"code.rhai"}
+    save()
+    assert requests.get(BASE + "/alias").text == "From file: One script"
+    (elements / "header.html").write_text("Two")
+    assert requests.get(BASE + "/alias").text == "From file: Two script"
+    assert requests.get(BASE + "/files/local/header.html").status_code == 404
+    migrated["element_files"] = {}
+    save()
     for path, target in [("/link", "/other"), ("/outside", "https://example.org/docs")]:
         result = requests.get(BASE + path, allow_redirects=False)
         assert result.status_code == 302 and result.headers["Location"] == target
@@ -624,6 +641,7 @@ def main():
             pkg = json.loads((ROOT / "target/packages/stamp.json").read_text())
             (catalog / "update.json").write_text(json.dumps(pkg | {"version":"1.1.0"}))
         env["TERRA_PACKAGE_CATALOG"] = str(catalog)
+        env["TERRA_ELEMENT_ROOT"] = str(folder / "storage/elements")
         env["TERRA_MEDIA_MOUNT"] = str(mount)
         (folder / "press").mkdir()
         (folder / "archive").mkdir()

@@ -604,6 +604,7 @@
           categoryField(el);
           const code = el.querySelector("textarea");
           code.value = site[tab][key];
+          if (tab !== "settings") fileBinding(el, code, tab + ":" + key);
           code.oninput = () => {
             site[tab][key] = code.value;
             changed();
@@ -617,6 +618,7 @@
             if (confirm("Удалить " + key + "?")) {
               delete site[tab][key];
               delete site.categories[tab + ":" + key];
+              delete site.element_files?.[tab + ":" + key];
               key = Object.keys(site[tab])[0];
               changed();
               draw();
