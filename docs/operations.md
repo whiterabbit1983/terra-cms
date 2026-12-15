@@ -556,6 +556,10 @@ The working copy editor accepts fields and seo as complete JSON objects. Omittin
 
 Set TERRA_REQUIRED_REVIEW=editor,contributor on the writer and restart. Listed non-admin roles cannot directly change published resources, their relative order, publication flags or site elements through site commits. Use shared working copies for published document edits. Initial publication, structural changes and other unsupported updates require another authorized role. Unpublished edits remain subject to ordinary permissions. Admin cannot be listed. Default is optional review.
 
+## Sequential approvals
+
+Set TERRA_REVIEW_ROUTE=editor,admin on the writer. Up to six role names, repeated roles require separate manager names. Each approver must have edit, publish and approve rights and cannot be the last author. Return resets all steps. A route change blocks existing approvals including scheduled ones until returned and submitted again. With no route, a single eligible reviewer suffices.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

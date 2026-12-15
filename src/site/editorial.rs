@@ -64,6 +64,10 @@ struct Draft {
     #[serde(default)]
     reviewer: String,
     #[serde(default)]
+    route: Vec<String>,
+    #[serde(default)]
+    approvers: Vec<String>,
+    #[serde(default)]
     origin: Option<i64>,
     #[serde(default)]
     assignee: String,
@@ -105,7 +109,38 @@ pub fn direct_allowed(old: &super::Site, next: &super::Site, role: &str) -> bool
                 .eq(next.pages.iter().filter(|p| p.published)))
 }
 
+static ROUTE: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+fn route() -> &'static [String] {
+    ROUTE.get().map_or(&[], Vec::as_slice)
+}
+impl Draft {
+    fn route_current(&self) -> bool {
+        self.route == route()
+    }
+    fn eligible(&self, user: &crate::User) -> bool {
+        self.route_current()
+            && self.author != user.name
+            && !self.approvers.contains(&user.name)
+            && (self.route.is_empty() || self.route.get(self.approvers.len()) == Some(&user.role))
+    }
+}
 pub fn configure() {
+    if let Some(raw) = std::env::var_os("TERRA_REVIEW_ROUTE") {
+        let roles: Vec<_> = raw
+            .to_str()
+            .expect("Invalid review route")
+            .split(',')
+            .map(|s| s.trim().to_owned())
+            .collect();
+        assert!(
+            roles.len() <= 6
+                && roles.iter().all(|r| !r.is_empty()
+                    && r.bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))),
+            "Invalid TERRA_REVIEW_ROUTE"
+        );
+        ROUTE.set(roles).unwrap();
+    }
     if let Some(value) = std::env::var_os("TERRA_REQUIRED_REVIEW") {
         let roles: Vec<_> = value
             .to_str()
@@ -226,7 +261,7 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
             .fetch_optional(&db().0)
             .await?;
     if req.action == "read" {
-        return Ok(([("cache-control","no-store")],Json(json!({"mandatory":needs_review(&u.role),"date":date,"allowed":ACTIONS.into_iter().filter(|a|allowed(a,&u.role)).collect::<Vec<_>>(),"publisher":publisher,"actor":u.name,"draft":draft,"live":{"base":base,"title":p.title,"content":p.content,"fields":p.fields,"seo":p.seo},"stale":stale}))).into_response());
+        return Ok(([("cache-control","no-store")],Json(json!({"eligible":draft.as_ref().is_some_and(|d|d.eligible(&u)),"changed_route":draft.as_ref().is_some_and(|d|d.state!=Stage::Draft&&!d.route_current()),"mandatory":needs_review(&u.role),"date":date,"allowed":ACTIONS.into_iter().filter(|a|allowed(a,&u.role)).collect::<Vec<_>>(),"publisher":publisher,"actor":u.name,"draft":draft,"live":{"base":base,"title":p.title,"content":p.content,"fields":p.fields,"seo":p.seo},"stale":stale}))).into_response());
     }
     if !allowed(&req.action, &u.role) {
         return Ok(Code::FORBIDDEN.into_response());
@@ -250,6 +285,7 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
                     return Ok(Code::FORBIDDEN.into_response());
                 }
                 if stale
+                    || !work.route_current()
                     || work.state != Stage::Approved
                     || req.due <= now()
                     || req.due > now() + 366 * 86400
@@ -303,19 +339,30 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
                 return Ok(Code::CONFLICT.into_response());
             };
             match (work.state, req.action.as_str()) {
-                (Stage::Draft, "submit") => work.state = Stage::Review,
+                (Stage::Draft, "submit") => {
+                    work.state = Stage::Review;
+                    work.route = route().to_vec()
+                }
                 (Stage::Approved | Stage::Review, "return") => {
                     work.state = Stage::Draft;
+                    work.approvers.clear();
+                    work.route.clear();
                     work.reviewer.clear()
                 }
                 (Stage::Review, "approve") => {
-                    if !publisher || work.author == u.name {
+                    if !publisher || !work.eligible(&u) {
                         return Ok(Code::FORBIDDEN.into_response());
                     }
-                    work.state = Stage::Approved;
+                    work.approvers.push(u.name.clone());
+                    if work.approvers.len() >= work.route.len() {
+                        work.state = Stage::Approved;
+                    }
                     work.reviewer.clone_from(&u.name);
                 }
                 (Stage::Approved, "publish") => {
+                    if !work.route_current() {
+                        return Ok(Code::CONFLICT.into_response());
+                    }
                     if !publisher {
                         return Ok(Code::FORBIDDEN.into_response());
                     }
@@ -359,6 +406,8 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
                 base,
                 title: old.title,
                 content: old.content,
+                route: vec![],
+                approvers: vec![],
                 origin: Some(req.revision),
                 fields: None,
                 seo: None,
@@ -408,6 +457,8 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
                 notes: draft.map(|d| d.notes).unwrap_or_default(),
                 state: Stage::Draft,
                 reviewer: String::new(),
+                route: vec![],
+                approvers: vec![],
                 origin: None,
                 author: u.name.clone(),
                 ts: now(),
@@ -480,6 +531,7 @@ pub async fn tick() -> sqlx::Result<()> {
     let site = crate::site();
     let page = id as u32;
     if let Some(work) = load(page).await?
+        && work.route_current()
         && work.state == Stage::Approved
         && allowed("publish", "admin")
         && site

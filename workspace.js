@@ -668,8 +668,18 @@ async function editorialCalendar(date = new Date()) {
 async function editorial(id) {
   const call = async (action, options = {}) =>
     JSON.parse(await api("editorial", { action, page: id, ...options }));
-  const { draft, live, stale, publisher, actor, allowed, date, mandatory } =
-    await call("read");
+  const {
+    draft,
+    live,
+    stale,
+    publisher,
+    actor,
+    allowed,
+    date,
+    mandatory,
+    eligible,
+    changed_route,
+  } = await call("read");
   const token = draft?.token || "";
   workspacePanel("Рабочая версия · #" + id);
   if (mandatory) row("Для вашей роли согласование обязательно.");
@@ -722,6 +732,17 @@ async function editorial(id) {
         ] +
         (draft.reviewer ? " · " + draft.reviewer : ""),
     );
+    if (changed_route)
+      row(
+        "Маршрут изменён. Верните документ на доработку и отправьте повторно.",
+      );
+    if (draft.route.length)
+      row(
+        "Маршрут: " +
+          draft.route.join(" → ") +
+          " · согласовали: " +
+          (draft.approvers.join(", ") || "пока никто"),
+      );
     if (draft.origin)
       row(
         "Откат к тексту версии №" +
@@ -815,7 +836,7 @@ async function editorial(id) {
       }
       if (draft.state === "draft") transition("На проверку", "submit");
       else transition("На доработку", "return");
-      if (publisher && draft.state === "review" && actor !== draft.author)
+      if (publisher && draft.state === "review" && eligible)
         transition("Согласовать", "approve");
       if (publisher && draft.state === "approved")
         transition("Опубликовать", "publish");

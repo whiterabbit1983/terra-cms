@@ -257,4 +257,28 @@ with tempfile.TemporaryDirectory() as work:
         restored = owner.get(pages + "/2", timeout=10).json()["page"]
         assert restored["content"] == state["live"]["content"]
         assert restored["start"] == now + 1000 and restored["end"] == now + 2000
+    extra["TERRA_REVIEW_ROUTE"] = "editor,admin"
+    with serve(folder, extra=extra) as base:
+        owner = login(password)
+        editor = login(editor_key)
+        reviewer = login(create("reviewer", "editor"))
+        prepare_data = {
+            "base": call("read")["live"]["base"],
+            "title": "Route",
+            "content": "Stages",
+        }
+        call("save", client=editor, **prepare_data)
+        call("submit", client=editor, token=token())
+        call("approve", 403, token=token())
+        call("approve", client=reviewer, token=token())
+        call("publish", 409, token=token())
+        call("approve", 403, reviewer, token=token())
+        call("approve", token=token())
+        assert call("read")["draft"]["approvers"] == ["reviewer", "root"]
+    extra.pop("TERRA_REVIEW_ROUTE")
+    with serve(folder, extra=extra) as base:
+        owner = login(password)
+        call("publish", 409, token=token())
+        call("return", token=token())
+        assert not call("read")["draft"]["approvers"]
     print("Editorial workflow OK")
