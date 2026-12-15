@@ -151,6 +151,7 @@ function repeatControl(tv, value, set, depth = 0) {
       }
     });
     button(box, "Импорт JSON", () => file.click());
+    const selected = new Set();
     let dragged = null;
     rows.forEach((fields, i) => {
       const card = document.createElement("fieldset");
@@ -355,9 +356,18 @@ function repeatControl(tv, value, set, depth = 0) {
           update();
         }
       });
-      if (field && role === "admin")
+      if (field && role === "admin") {
+        const pick = document.createElement("input"),
+          wrap = document.createElement("label");
+        pick.type = "checkbox";
+        pick.className = "selectBlock";
+        pick.onchange = () =>
+          pick.checked ? selected.add(i) : selected.delete(i);
+        wrap.append(pick, "В набор");
+        actions.append(wrap);
         button(actions, "В библиотеку", () => saveSet([fields])).className =
           "saveBlock";
+      }
       card.append(actions);
       box.append(card);
     });
@@ -418,8 +428,13 @@ function repeatControl(tv, value, set, depth = 0) {
         box.append(preview);
       }
       if (field) {
-        if (role === "admin" && rows.length)
+        if (role === "admin" && rows.length) {
           button(box, "Сохранить набор", () => saveSet(rows));
+          button(box, "Сохранить отмеченные", () => {
+            if (!selected.size) throw Error("Отметьте блоки для библиотеки");
+            saveSet(rows.filter((_, i) => selected.has(i)));
+          }).className = "saveSelected";
+        }
         button(box, "Библиотека секций", () => {
           workspacePanel("Секции · " + field);
           const sets = Object.entries(site.block_library || {}).filter(

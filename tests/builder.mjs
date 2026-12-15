@@ -26,7 +26,7 @@ try {
       console.error(d.message());
       process.exitCode = 1;
     }
-    await d.accept();
+    await d.accept(d.type() === "prompt" ? "Feature set" : undefined);
   });
   await p.evaluate(() => {
     site.variables.story = {
@@ -96,6 +96,26 @@ try {
       );
     }),
   );
+  await p.evaluate(() => {
+    const picks = document
+      .querySelector(".repeat")
+      .querySelectorAll(":scope > fieldset > .row > label > .selectBlock");
+    picks[0].click();
+    picks[2].click();
+    document
+      .querySelector(".repeat")
+      .querySelector(":scope > .saveSelected")
+      .click();
+  });
+  await p.waitForFunction(() => site.block_library?.["Feature set"]);
+  const selection = await p.evaluate(() =>
+    JSON.parse(site.block_library["Feature set"].data),
+  );
+  assert.deepEqual(
+    selection.map((r) => r.type),
+    ["heading", "@section"],
+  );
+  assert.equal(selection[1].phone, "hide");
   await p.evaluate(() => document.querySelector(".previewBlocks").click());
   await p.waitForFunction(() =>
     document

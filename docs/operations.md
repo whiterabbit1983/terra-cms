@@ -628,6 +628,10 @@ Groups accept optional padding small/medium/large, width article/wide, align lef
 
 The three checkboxes use viewport widths below 600px, from 600px to below 1000px, and 1000px or greater. Defaults show all. The optional value hide on phone, tablet or desktop generates a class with a media query. Themes need a suitable viewport meta tag and CSS support.
 
+## Curated section sets
+
+An administrator can check В набор within one list and choose Сохранить отмеченные. Save all to commit the library change. The selection follows list order, not click order, and resets when a structural edit redraws the list. Insert a copy to edit it independently.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
