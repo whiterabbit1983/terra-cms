@@ -57,6 +57,7 @@ pub(super) async fn admin(s: Session, uri: Uri) -> Response {
                 .replace("__STYLE__", include_str!("../resources/css/tree.css"))
         } else {
             include_str!("../resources/views/admin.html").replace("__STYLE__",include_str!("../resources/css/admin.css"))
+            .replace("__STAFF__",include_str!("../resources/js/manager/staff.js"))
             .replace("__PERSONAL__",include_str!("../resources/js/manager/personal.js"))
             .replace("__CHOICES__",&serde_json::to_string(&prefs).unwrap())
             .replace("__FAVORITES__",include_str!("../resources/js/manager/favorites.js"))

@@ -1,0 +1,69 @@
+"""Staff administration on a separate temporary site."""
+
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import requests
+from replica import ROOT, serve
+
+
+def login(password):
+    client = requests.Session()
+    api = base + "/admin/v1"
+
+    def csrf():
+        client.headers["X-CSRF-TOKEN"] = client.get(
+            api + "/session", timeout=10
+        ).json()["csrf"]
+
+    csrf()
+    client.post(
+        api + "/login", json={"password": password}, timeout=10
+    ).raise_for_status()
+    csrf()
+    return client
+
+
+with tempfile.TemporaryDirectory() as work:
+    folder = Path(work)
+    for name in ("setup.sh", "demo.json"):
+        shutil.copy(ROOT / name, folder)
+    subprocess.run(["sh", "setup.sh"], cwd=work, check=True)
+    password = (folder / "storage/admin.key").read_text().strip()
+    extra = {}
+    if url := os.environ.get("TERRA_TEST_DATABASE_URL"):
+        extra["TERRA_DATABASE_URL"] = url
+    with serve(folder, extra=extra) as base:
+        owner = login(password)
+
+        def post(action, status=200, client=None, route="staff", **args):
+            r = (client or owner).post(
+                base + "/admin/" + route, json={"action": action, **args}, timeout=10
+            )
+            assert r.status_code == status, (action, r.status_code, r.text[:160])
+            if status == 200:
+                return r.json()
+
+        def create(name, role="editor"):
+            return post("create", route="action", name=name, role=role)["key"]
+
+        key = create("writer")
+        writer = login(key)
+        viewer = login(create("reader", "viewer"))
+        profile = {"display": "A", "department": "Editorial", "bio": "<test>"}
+        post("read", 403, client=viewer, owner="writer")
+        post("save", client=writer, token="", profile=profile)
+        post("save", 409, client=writer, token="", profile=profile)
+        state = post("read", owner="writer")
+        assert state["profile"]["display"] == "A"
+        post(
+            "save",
+            422,
+            client=writer,
+            token=state["token"],
+            profile={"display": "x" * 129},
+        )
+print("Staff OK")

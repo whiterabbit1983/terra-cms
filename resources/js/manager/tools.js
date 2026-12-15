@@ -393,6 +393,7 @@ async function openTool(tool, title) {
     });
     for (const u of await action("users")) {
       const r = row(u.name + " · " + u.role);
+      button(r,"Профиль",()=>staffProfile(u.name));
       resetButton(r, "manager", u.name);
       button(r, "Отозвать доступ", async () => {
         if (confirm("Удалить пользователя?")) {

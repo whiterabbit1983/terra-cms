@@ -20,6 +20,7 @@ mod replica;
 mod schema;
 mod sessions;
 mod site;
+mod staff;
 mod store;
 mod tags;
 mod thumbnails;
@@ -431,6 +432,7 @@ fn web(r: &mut Router) {
     mfa::routes(r);
     downloads::routes(r);
     r.post("/admin/packages", packages::manage);
+    r.post("/admin/staff", staff::manage);
     r.post("/admin/media", media::manage);
     r.post("/admin/components", site::components::manage);
     r.post("/admin/packages/provision", packages::provision::apply);
