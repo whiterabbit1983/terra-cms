@@ -1,6 +1,6 @@
 # Terra CMS
 
-[Читать на русском](README.ru.md) · [Installation](docs/operations.md) · [Extensions](docs/extensions.md) · [Migration](docs/migration.md)
+[Читать на русском](README.ru.md) · [Installation](docs/operations.md) · [Extensions](docs/extensions.md) · [Migration](docs/migration.md) · [Product coverage](docs/product-parity.md)
 
 Terra is a content management system for sites organized as a tree of pages. Reuse a layout across a section, give editors access to specific branches, and preview changes before publishing. The manager interface currently uses Russian.
 
@@ -25,6 +25,10 @@ Open the [demo site](http://127.0.0.1:8000/) or the [manager](http://127.0.0.1:8
 5. Click **Сохранить всё** (Save all). This saves the whole site, not just the current page. If another tab saved first, copy your edits before reloading.
 
 The tree also supports filtering, copying, moving, sibling ordering and trash. **История** (History) retains 50 site snapshots. Loading one replaces the editor state; save again to apply it. Accounts, installed extensions and files change separately and are not restored by page history.
+
+### Resource types
+
+Choose a type in **Тип ресурса**. A document has its own body. A link redirects to a page ID or an external web address. A mirror shows another page at a second address without copying the content. A file-backed page reads a public text file on each request. Internal references follow page moves and stop serving a source that is no longer published.
 
 ## Reusable layouts
 

@@ -21,7 +21,7 @@ python3 scripts/import_modx.py --database example --user modx_reader \
 
 ## Review and apply
 
-Read the warnings. Check the home page, aliases, internal links, publication dates, templates, chunks and TV values. The home ID maps to 1 and previous ID 1 swaps with it. Other top-level documents are attached to the home page. Unsupported aliases are normalized. Special resources become regular pages. Complex TV types become text; multi-template bindings broaden to all templates.
+Read the warnings. Check the home page, aliases, internal links, publication dates, templates, chunks and TV values. The home ID maps to 1 and previous ID 1 swaps with it. Other top-level documents are attached to the home page. Unsupported aliases are normalized. Web links accept HTTP(S), numeric IDs and simple `[[~id]]` references. Mirrors use managed IDs. File-backed resources map supported relative paths to `local/`; copy the corresponding text files to `storage/public`. Unsupported classes and unrecognized targets become **unpublished drafts** with a warning. Fix broken references or cycles before saving. Complex TV types become text; multi-template bindings broaden to all templates.
 
 Open **Импорт**, export a backup of the current site, select the converted file and confirm replacement of the editor state. Preview multiple pages before using **Сохранить всё**. An import replaces the snapshot rather than merging it. Test on a separate site first.
 

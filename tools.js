@@ -199,7 +199,11 @@ async function openTool(tool, title) {
       img.loading = "lazy";
       r.prepend(img);
       button(r, "Адрес", () => prompt("Путь к файлу", url));
-      if (tab === "pages" && role !== "viewer")
+      if (
+        tab === "pages" &&
+        role !== "viewer" &&
+        (!$("#resourceKind") || $("#resourceKind").value === "document")
+      )
         button(r, "Вставить", () => {
           const p = site.pages.find((x) => x.id === key);
           p.content += '\n\n<img src="' + url + '" alt="">\n';
@@ -222,6 +226,67 @@ async function openTool(tool, title) {
 function pageTools(p) {
   const source = $("#content"),
     label = source.parentElement;
+  const kind = p.resource?.type || "document";
+  const resourceRow = document.createElement("div");
+  resourceRow.className = "row";
+  resourceRow.innerHTML =
+    '<label>Тип ресурса<select id="resourceKind"><option value="document">Документ</option><option value="weblink">Ссылка</option><option value="symlink">Зеркало</option><option value="static">Из файла</option></select></label>';
+  label.before(resourceRow);
+  const type = $("#resourceKind");
+  type.value = kind;
+  type.onchange = () => {
+    p.resource =
+      type.value === "document"
+        ? { type: "document" }
+        : { type: type.value, target: "" };
+    changed();
+    draw();
+  };
+  if (kind !== "document") {
+    const targetLabel = document.createElement("label");
+    targetLabel.textContent = {
+      weblink: "Адрес или ID страницы",
+      symlink: "Исходная страница",
+      static: "Путь к файлу",
+    }[kind];
+    const dest = document.createElement(
+      kind === "symlink" ? "select" : "input",
+    );
+    dest.id = "resourceTarget";
+    targetLabel.append(dest);
+    resourceRow.append(targetLabel);
+    if (kind === "static") {
+      dest.placeholder = "local/pages/article.md";
+      if (role === "admin")
+        button(resourceRow, "Выбрать файл", () => openTool("files", "Файлы"));
+    } else {
+      const list =
+        kind === "symlink" ? dest : document.createElement("datalist");
+      if (kind === "weblink") {
+        dest.placeholder = "https://example.org или ID";
+        list.id = "resourceOptions";
+        dest.setAttribute("list", list.id);
+        resourceRow.append(list);
+      } else list.add(new Option("Выбрать страницу", ""));
+      for (const q of site.pages) {
+        if (
+          q.id === p.id ||
+          q.deleted ||
+          q.restricted ||
+          (kind === "symlink" && q.resource?.type === "weblink")
+        )
+          continue;
+        list.append(new Option("#" + q.id + " · " + q.title, String(q.id)));
+      }
+    }
+    dest.value = p.resource.target || "";
+    dest.oninput = () => {
+      p.resource.target = dest.value.trim();
+      changed();
+    };
+    label.hidden = true;
+    $("#template").parentElement.hidden = kind !== "static";
+  }
   const meta = document.createElement("div");
   meta.className = "row";
   meta.innerHTML =
@@ -311,7 +376,8 @@ function pageTools(p) {
       document.execCommand(cmd, false, cmd === "formatBlock" ? "h2" : null);
     }).onmousedown = (e) => e.preventDefault();
   }
-  button(tools, "Медиа", () => openTool("media", "Медиатека"));
+  const media = button(tools, "Медиа", () => openTool("media", "Медиатека"));
+  media.hidden = toggle.hidden = kind !== "document";
   button(tools, "Копировать", () => {
     const id = Math.max(...site.pages.map((x) => x.id)) + 1;
     site.pages.push({

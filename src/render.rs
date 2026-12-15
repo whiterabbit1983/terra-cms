@@ -4,7 +4,7 @@ use crate::{
 };
 use serde_json::Value;
 
-fn escape(s: &str) -> String {
+pub fn escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")

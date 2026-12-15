@@ -42,6 +42,10 @@ def import_check(root, folder):
         "site_content": [
             dict(id=5, pagetitle="Start", template=8, published=1),
             dict(id=1, parent=5, alias="other", pagetitle="Other", template=8, published=1),
+            dict(id=2, alias="alias", pagetitle="Alias", published=1, class_key="modSymLink", content="1"),
+            dict(id=3, alias="link", pagetitle="Link", published=1, class_key="modWebLink", content="[[~1]]"),
+            dict(id=4, alias="file", pagetitle="File", published=1, class_key="modStaticResource", content="article.md"),
+            dict(id=6, alias="outside", pagetitle="Outside", published=1, class_key="modWebLink", content="https://example.org/docs"),
         ],
         "site_templates": [dict(id=8, templatename="Original", content="[[$Header]] [[*price]] [[~1]]")],
         "site_htmlsnippets": [dict(id=7, name="Header", snippet="[[*pagetitle]]")],
@@ -55,6 +59,38 @@ def import_check(root, folder):
                     "--home", "5", "--out", dest], check=True)
     preview = root.post(BASE + "/admin/preview", json=dict(id=1, site=json.loads(dest.read_text())))
     assert preview.text == "Start 19 /other", preview.text[:100]
+    url = BASE + "/admin/site"
+    original = root.get(url).json()
+    migrated = json.loads(dest.read_text())
+    migrated["version"] = original["version"]
+
+    def save():
+        result = root.post(url, json=migrated)
+        assert result.ok, result.text
+        migrated["version"] = result.json()
+
+    save()
+    assert requests.get(BASE + "/alias").text == "Other  /other"
+    for path, target in [("/link", "/other"), ("/outside", "https://example.org/docs")]:
+        result = requests.get(BASE + path, allow_redirects=False)
+        assert result.status_code == 302 and result.headers["Location"] == target
+    assert requests.get(BASE + "/file").status_code == 404
+    file = folder / "storage/public/article.md"
+    file.write_text("**First**")
+    assert "<strong>First</strong>" in requests.get(BASE + "/file").text
+    file.write_text("Second")
+    assert "Second" in requests.get(BASE + "/file").text
+    source_page = next(p for p in migrated["pages"] if p["slug"] == "other")
+    source_page.update(title="Updated", slug="changed")
+    save()
+    assert requests.get(BASE + "/alias").text == "Updated  /changed"
+    assert requests.get(BASE + "/link", allow_redirects=False).headers["Location"] == "/changed"
+    source_page["published"] = False
+    save()
+    for path in ["/alias", "/link"]:
+        assert requests.get(BASE + path, allow_redirects=False).status_code == 404
+    original["version"] = migrated["version"]
+    assert root.post(url, json=original).ok
 
 
 def extras(root, editor):

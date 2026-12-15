@@ -197,8 +197,13 @@ async fn preview(s: Session, Json(input): Json<Preview>) -> Response {
     let Some(p) = input.site.pages.iter().find(|p| p.id == input.id) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    match input.site.render(p) {
-        Ok(html) => html.into_response(),
+    match input.site.output(p, true).await {
+        Ok(site::Output::Html { body, .. }) => body.into_response(),
+        Ok(site::Output::Redirect(dest)) => format!(
+            "<p>Перенаправление → <code>{}</code></p>",
+            render::escape(&dest)
+        )
+        .into_response(),
         Err(msg) => (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response(),
     }
 }
@@ -232,8 +237,22 @@ async fn page(uri: Uri, headers: axum::http::HeaderMap) -> Response {
     let Some(p) = current.find_host(path, &host) else {
         return (StatusCode::NOT_FOUND, "Страница не найдена").into_response();
     };
-    match current.render(p) {
-        Ok(html) => {
+    match current.output(p, false).await {
+        Ok(site::Output::Redirect(dest)) => (
+            StatusCode::FOUND,
+            [
+                ("location", dest),
+                ("cache-control", "no-store".to_string()),
+            ],
+        )
+            .into_response(),
+        Ok(site::Output::Html {
+            body: html,
+            cacheable,
+        }) => {
+            if !cacheable {
+                return ([("cache-control", "no-store")], Html(html)).into_response();
+            }
             let mut cache = CACHE.lock().unwrap();
             if cache.version == current.version
                 && cache.expires > site::now()
@@ -244,6 +263,7 @@ async fn page(uri: Uri, headers: axum::http::HeaderMap) -> Response {
             }
             Html(html).into_response()
         }
+        Err(files::UNAVAILABLE) => (StatusCode::NOT_FOUND, "Страница не найдена").into_response(),
         Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, "Ошибка шаблона").into_response(),
     }
 }

@@ -18,6 +18,7 @@ use std::{
 static LOCAL: OnceLock<Dir> = OnceLock::new();
 static MOUNT: OnceLock<Dir> = OnceLock::new();
 const LIMIT: usize = 1_000_000;
+pub const UNAVAILABLE: &str = "Исходный файл недоступен или больше 1 МБ.";
 
 pub fn init() {
     std::fs::create_dir_all("storage/public").expect("Storage unavailable");
@@ -58,7 +59,7 @@ fn mime(path: &str) -> Option<&'static str> {
             "webp" => "image/webp",
             "gif" => "image/gif",
             "pdf" => "application/pdf",
-            "txt" => "text/plain",
+            "txt" | "html" | "htm" | "md" => "text/plain",
             "csv" => "text/csv",
             "mp3" => "audio/mpeg",
             "mp4" => "video/mp4",
@@ -154,7 +155,27 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
     }
 }
 
-fn read(key: &str) -> Option<Response> {
+pub fn valid_source(key: &str) -> bool {
+    key.split_once('/').is_some_and(|(source, path)| {
+        matches!(source, "local" | "external") && valid(path) && mime(path) == Some("text/plain")
+    })
+}
+
+pub async fn source(key: &str) -> Option<String> {
+    if !valid_source(key) {
+        return None;
+    }
+    let key = key.to_owned();
+    tokio::task::spawn_blocking(move || {
+        let (_, bytes) = read_bytes(&key, LIMIT)?;
+        String::from_utf8(bytes).ok()
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+fn read_bytes(key: &str, limit: usize) -> Option<(&'static str, Vec<u8>)> {
     let (source, path) = key.split_once('/')?;
     if !valid(path) {
         return None;
@@ -162,18 +183,20 @@ fn read(key: &str) -> Option<Response> {
     let mime = mime(path)?;
     let dir = root(source)?;
     let meta = dir.symlink_metadata(path).ok()?;
-    if !meta.is_file() || meta.len() > 16_000_000 {
+    if !meta.is_file() || meta.len() > limit as u64 {
         return None;
     }
     let mut bytes = Vec::new();
     dir.open(path)
         .ok()?
-        .take(16_000_001)
+        .take(limit as u64 + 1)
         .read_to_end(&mut bytes)
         .ok()?;
-    if bytes.len() > 16_000_000 {
-        return None;
-    }
+    (bytes.len() <= limit).then_some((mime, bytes))
+}
+
+fn read(key: &str) -> Option<Response> {
+    let (mime, bytes) = read_bytes(key, 16_000_000)?;
     let disp = if mime.starts_with("image/") {
         "inline"
     } else {

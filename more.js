@@ -250,6 +250,18 @@ async function browse(source, path) {
       button(r, "Адрес", () =>
         prompt("Путь к файлу", "/files/" + source + "/" + full),
       );
+    if (
+      !item.folder &&
+      $("#resourceKind")?.value === "static" &&
+      /\.(md|txt|html?)$/i.test(full)
+    ) {
+      button(r, "Выбрать", () => {
+        const target = $("#resourceTarget");
+        target.value = source + "/" + full;
+        target.dispatchEvent(new Event("input"));
+        panel.close();
+      });
+    }
     if (source === "local") {
       button(r, "Переместить", async () => {
         const dest = prompt("Новый путь от корня", full);

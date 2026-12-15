@@ -41,6 +41,29 @@ def identifier(value, fallback):
     return re.sub("[^a-zA-Z0-9_-]+", "-", str(value or "")).strip("-") or fallback
 
 
+def resource_target(row, ids, remap, warnings):
+    kind = (row.get("class_key") or "modDocument").split("\\")[-1].lower()
+    value = str(row.get("content") or "").strip()
+    if kind in {"modweblink", "modsymlink"}:
+        match = re.fullmatch(r"(?:([0-9]+)|\[\[~([0-9]+)\]\])", value)
+        if match:
+            source = int(match[1] or match[2])
+            if source in ids:
+                return dict(type=kind[3:], target=str(remap(source)))
+        if kind == "modweblink" and re.fullmatch(r"https?://[^\s]+", value):
+            return dict(type="weblink", target=value)
+    if kind == "modstaticresource":
+        path = value.lstrip("/")
+        if (re.fullmatch(r"[\w./-]+\.(?:txt|md|html?)", path, re.I)
+                and all(part and not part.startswith(".") for part in path.split("/"))):
+            warnings.append(f"#{row['id']}: copy {path} into storage/public before publishing")
+            return dict(type="static", target="local/" + path)
+    if kind != "moddocument":
+        warnings.append(f"#{row['id']}: unsupported target or resource class; review unpublished draft")
+        return None
+    return dict(type="document")
+
+
 def convert(data, context="web", home=1):
     warnings = []
     rows = sorted((r for r in data["site_content"] if r.get("context_key", "web") == context),
@@ -131,14 +154,15 @@ def convert(data, context="web", home=1):
         if template not in names:
             names[template] = unique("Imported", f"Imported{template}", names.values())
             snapshot["templates"][names[template]] = "[[*content]]"
-        if r.get("class_key", "modDocument") != "modDocument":
-            warnings.append(f"#{i}: special resource converted to a regular page")
-        if "[[" in (r.get("content") or ""):
+        resource = resource_target(r, ids, remap, warnings)
+        content = str(r.get("content") or "") if not resource or resource["type"] == "document" else ""
+        if "[[" in content:
             warnings.append(f"#{i}: move tags in body content to templates or chunks")
         snapshot["pages"].append(dict(
             id=remap(i), parent=remap(parent), title=r.get("pagetitle") or f"#{i}",
-            slug=slug, template=names[template], fields=fields, content=str(r.get("content") or ""),
-            published=bool(int(r.get("published") or 0)), menu=not int(r.get("hidemenu") or 0),
+            slug=slug, template=names[template], fields=fields, content=content,
+            resource=resource or dict(type="document"),
+            published=resource is not None and bool(int(r.get("published") or 0)), menu=not int(r.get("hidemenu") or 0),
             deleted=i != home and bool(int(r.get("deleted") or 0)),
             start=int(r.get("pub_date") or 0), end=int(r.get("unpub_date") or 0)))
     parents = {p["id"]: p["parent"] for p in snapshot["pages"]}

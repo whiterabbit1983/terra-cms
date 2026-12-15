@@ -55,8 +55,25 @@ pub struct Site {
     policies: BTreeMap<String, Policy>,
 }
 
+#[derive(Deserialize, Serialize, Default, PartialEq, Clone)]
+#[serde(tag = "type", content = "target", rename_all = "lowercase")]
+enum Resource {
+    #[default]
+    Document,
+    Weblink(String),
+    Symlink(String),
+    Static(String),
+}
+
+pub enum Output {
+    Redirect(String),
+    Html { body: String, cacheable: bool },
+}
+
 #[derive(Deserialize, Serialize, PartialEq)]
 pub struct Page {
+    #[serde(default)]
+    resource: Resource,
     pub id: u32,
     parent: u32,
     slug: String,
@@ -145,6 +162,7 @@ impl Site {
         for (i, p) in self.pages.iter().enumerate() {
             if !self.readable(role, p) {
                 view["pages"][i]["content"] = json!("");
+                view["pages"][i]["resource"] = json!(Resource::Document);
                 view["pages"][i]["fields"] = json!({});
                 view["pages"][i]["restricted"] = json!(true);
             }
@@ -157,9 +175,11 @@ impl Site {
             if let Some(p) = self.pages.iter().find(|p| p.id == q.id)
                 && !self.readable(role, p)
             {
-                if !q.content.is_empty() || !q.fields.is_empty() {
+                if !q.content.is_empty() || !q.fields.is_empty() || q.resource != Resource::Document
+                {
                     return false;
                 }
+                q.resource.clone_from(&p.resource);
                 q.content.clone_from(&p.content);
                 q.fields.clone_from(&p.fields);
             }
@@ -230,7 +250,8 @@ impl Site {
             if !scope(self, p) || !scope(next, q) || p.domain != q.domain {
                 return false;
             }
-            if (p.published != q.published
+            if (p.resource != q.resource
+                || p.published != q.published
                 || p.start != q.start
                 || p.end != q.end
                 || p.parent != q.parent
@@ -288,6 +309,90 @@ impl Site {
         p
     }
 
+    // Resolve only managed references. External links are never fetched by the server.
+    fn target<'a>(&'a self, mut p: &'a Page, preview: bool) -> Result<&'a Page, &'static str> {
+        let mut seen = HashSet::new();
+        loop {
+            if !seen.insert(p.id) || seen.len() > 32 {
+                return Err("Цикл ссылок или цепочка длиннее 32 ресурсов.");
+            }
+            if !preview && self.path(p, false).is_none() {
+                return Err("Источник не опубликован.");
+            }
+            let id = match &p.resource {
+                Resource::Document => return Ok(p),
+                Resource::Static(key) => {
+                    if !crate::files::valid_source(key) {
+                        return Err("Укажите текстовый файл из local/ или external/.");
+                    }
+                    return Ok(p);
+                }
+                Resource::Weblink(s) if s.starts_with("https://") || s.starts_with("http://") => {
+                    let url = s
+                        .parse::<axum::http::Uri>()
+                        .map_err(|_| "Некорректный адрес ссылки.")?;
+                    if url.host().is_none() || s.contains('\\') || s.chars().any(|c| c.is_control())
+                    {
+                        return Err("Некорректный адрес ссылки.");
+                    }
+                    return Ok(p);
+                }
+                Resource::Weblink(s) | Resource::Symlink(s) => s
+                    .parse::<u32>()
+                    .map_err(|_| "Укажите ID ресурса или полный адрес ссылки.")?,
+            };
+            let next = self
+                .pages
+                .iter()
+                .find(|q| q.id == id)
+                .ok_or("Ресурс с таким ID не найден.")?;
+            if matches!(p.resource, Resource::Symlink(_))
+                && matches!(next.resource, Resource::Weblink(_))
+            {
+                return Err("Зеркало не может ссылаться на перенаправление.");
+            }
+            p = next;
+        }
+    }
+
+    fn visible_url(&self, p: &Page) -> Option<String> {
+        if matches!(p.resource, Resource::Symlink(_) | Resource::Weblink(_)) {
+            self.target(p, false).ok()?;
+        }
+        self.path(p, false)
+    }
+
+    pub async fn output(&self, p: &Page, preview: bool) -> Result<Output, &'static str> {
+        let source = self.target(p, preview)?;
+        if let Resource::Weblink(dest) = &source.resource {
+            return Ok(Output::Redirect(dest.clone()));
+        }
+        if let Resource::Weblink(id) = &p.resource {
+            let target = self
+                .pages
+                .iter()
+                .find(|q| Some(q.id) == id.parse().ok())
+                .ok_or("Нет адреса")?;
+            return Ok(Output::Redirect(
+                self.path(target, preview).ok_or("Нет адреса")?,
+            ));
+        }
+        let file = if let Resource::Static(key) = &source.resource {
+            Some(
+                crate::files::source(key)
+                    .await
+                    .ok_or(crate::files::UNAVAILABLE)?,
+            )
+        } else {
+            None
+        };
+        let body = self.render(source, p, file.as_deref().unwrap_or(&source.content))?;
+        Ok(Output::Html {
+            body,
+            cacheable: file.is_none(),
+        })
+    }
+
     fn path<'a>(&'a self, mut p: &'a Page, preview: bool) -> Option<String> {
         let mut parts = vec![];
         let mut domain = None;
@@ -333,7 +438,7 @@ impl Site {
     pub fn find(&self, path: &str) -> Option<&Page> {
         self.pages
             .iter()
-            .find(|p| self.path(p, false).as_deref() == Some(path))
+            .find(|p| self.path(p, false).as_deref() == Some(path) && self.target(p, false).is_ok())
     }
 
     pub fn validate(&self) -> Result<(), &'static str> {
@@ -457,6 +562,7 @@ impl Site {
                     return Err("Значение поля не соответствует типу TV.");
                 }
             }
+            self.target(p, true)?;
             if !paths.insert(
                 self.path(p, true)
                     .ok_or("Недопустимый родитель, цикл или глубина более 32.")?,
@@ -474,7 +580,7 @@ impl Site {
         Ok(())
     }
 
-    pub fn render(&self, p: &Page) -> Result<String, &'static str> {
+    fn render(&self, p: &Page, location: &Page, content: &str) -> Result<String, &'static str> {
         let mut fields = p.fields.clone();
         for (name, tv) in &self.variables {
             if tv.template.is_empty() || tv.template == p.template {
@@ -490,8 +596,8 @@ impl Site {
             .or_insert_with(|| p.title.clone());
         fields.insert("pagetitle".into(), p.title.clone());
         fields.insert("title".into(), p.title.clone());
-        fields.insert("url".into(), self.path(p, true).ok_or("Нет адреса")?);
-        let context = self.context(p);
+        fields.insert("url".into(), self.path(location, true).ok_or("Нет адреса")?);
+        let context = self.context(location);
         let lang = if context.lang.is_empty() {
             "ru"
         } else {
@@ -504,7 +610,7 @@ impl Site {
             .iter()
             .filter(|x| x.menu && self.context(x).id == context.id)
             .filter_map(|x| {
-                self.path(x, false)
+                self.visible_url(x)
                     .map(|url| json!({"title":x.title,"url":url}))
             })
             .collect();
@@ -515,17 +621,17 @@ impl Site {
                 .iter()
                 .filter(|x| x.fields.get("translation") == Some(group))
             {
-                if let Some(url) = self.path(x, false) {
+                if let Some(url) = self.visible_url(x) {
                     let lang = &self.context(x).lang;
                     languages.push(json!({"url":url,"title":if lang.is_empty(){"ru"}else{lang}}));
                 }
             }
         }
-        let body = crate::packages::emit("content", markdown(&p.content))?;
+        let body = crate::packages::emit("content", markdown(content))?;
         let links: BTreeMap<_, _> = self
             .pages
             .iter()
-            .filter_map(|x| self.path(x, false).map(|path| (x.id.to_string(), path)))
+            .filter_map(|x| self.visible_url(x).map(|path| (x.id.to_string(), path)))
             .collect();
         render::run(
             &json!({"template":self.templates[&p.template],"chunks":self.chunks,"menu":menu,"languages":languages,"html":body,"fields":fields,"links":links,"settings":self.settings,"snippets":self.snippets,"plugins":self.plugins}),
@@ -579,7 +685,8 @@ mod tests {
             p.fields.insert("translation".into(), "home".into());
         }
         site.pages[1].lang = "en".into();
-        let html = site.render(&site.pages[0]).unwrap();
+        let home = &site.pages[0];
+        let html = site.render(home, home, &home.content).unwrap();
         assert!(html.starts_with("10 ") && html.contains("href=\"/about\">en"));
         site.pages[0].fields.insert("price".into(), "bad".into());
         assert!(site.validate().is_err());
@@ -610,6 +717,22 @@ mod tests {
         assert!(!a.permits(&b, "writer"));
     }
 
+    #[test]
+    fn resource_targets() {
+        let mut site = demo();
+        site.pages[1].resource = Resource::Symlink("4".into());
+        site.validate().unwrap();
+        assert!(site.find("/about").is_some());
+        site.pages[2].published = false;
+        assert!(site.find("/about").is_none());
+        site.pages[3].resource = Resource::Symlink("2".into());
+        assert!(site.validate().is_err());
+        site.pages[1].resource = Resource::Static("local/../admin.key".into());
+        assert!(site.validate().is_err());
+        site.pages[1].resource = Resource::Weblink("javascript:alert(1)".into());
+        site.pages[3].resource = Resource::Document;
+        assert!(site.validate().is_err());
+    }
     #[test]
     fn invalid_tree() {
         let mut site = demo();
