@@ -511,6 +511,91 @@ function branchPanel() {
     });
   });
 }
+function replacementPlan(site, term, sub) {
+  if (!term || term.length > 512 || sub.length > 4096)
+    throw Error("Укажите строку поиска до 512 и замену до 4096 символов");
+  const result = [];
+  let total = 0;
+  for (const type of ["templates", "chunks", "snippets", "plugins"]) {
+    for (const [name, before] of Object.entries(site[type] || {})) {
+      if (
+        Object.hasOwn(site.element_files || {}, type + ":" + name) ||
+        !before.includes(term)
+      )
+        continue;
+      let count = 0,
+        pos = 0;
+      while ((pos = before.indexOf(term, pos)) !== -1) {
+        count++;
+        pos += term.length;
+      }
+      total += before.length + count * (sub.length - term.length);
+      if (result.length >= 64 || total > 2000000)
+        throw Error("Уточните запрос: до 64 элементов и 2 млн символов");
+      result.push({
+        type,
+        name,
+        before,
+        count,
+        after: before.replaceAll(term, () => sub),
+      });
+    }
+  }
+  return result;
+}
+function replacePanel() {
+  if (dirty) {
+    row("Сохраните изменения перед поиском с заменой");
+    return;
+  }
+  const find = document.createElement("textarea"),
+    sub = document.createElement("textarea");
+  find.placeholder = "Искать · с учётом регистра";
+  sub.placeholder = "Заменить на";
+  list.append(find, sub);
+  const results = document.createElement("section");
+  button(list, "Показать совпадения", () => {
+    results.replaceChildren();
+    const matches = replacementPlan(site, find.value, sub.value);
+    for (const item of matches) {
+      const details = document.createElement("details"),
+        title = document.createElement("summary"),
+        toggle = document.createElement("input"),
+        diff = document.createElement("div");
+      toggle.type = "checkbox";
+      item.toggle = toggle;
+      title.textContent = item.type + ":" + item.name + " · " + item.count;
+      title.prepend(toggle);
+      details.ontoggle = () => {
+        if (details.open) showChanges(diff, item.before, item.after);
+        else diff.replaceChildren();
+      };
+      details.append(title, diff);
+      results.append(details);
+    }
+    if (!matches.length) {
+      results.textContent = "Нет совпадений";
+      return;
+    }
+    button(results, "Перенести выбранное в редактор", async () => {
+      const chosen = matches.filter((m) => m.toggle.checked);
+      if (!chosen.length || dirty)
+        throw Error("Выберите совпадения в сохранённой рабочей области");
+      const proposal = structuredClone(site);
+      for (const m of chosen) proposal[m.type][m.name] = m.after;
+      await api("preflight", proposal);
+      if (!results.isConnected || dirty || !matches[0].toggle.isConnected)
+        return;
+      site = proposal;
+      panel.close();
+      changed();
+      draw();
+      statusText("Проверьте изменения и сохраните всё");
+    });
+  });
+  find.oninput = sub.oninput = () => results.replaceChildren();
+  list.append(results);
+}
 function csvPanel() {
   if (dirty) {
     row("Сохраните изменения перед обменом.");

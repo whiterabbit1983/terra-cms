@@ -1,7 +1,10 @@
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const ctx = vm.createContext({ TextEncoder });
-vm.runInContext(require("node:fs").readFileSync("resources/js/manager/content.js", "utf8"), ctx);
+vm.runInContext(
+  require("node:fs").readFileSync("resources/js/manager/content.js", "utf8"),
+  ctx,
+);
 const pages = [
     { id: 1, title: "=1+2", content: 'Тест, "text"\r\nследующая строка' },
     { id: 2, title: "Second", content: "" },
@@ -77,7 +80,10 @@ assert.deepEqual(
   ["/bad", "/private", "//example.org/about", "#3"],
 );
 console.log("Internal links OK");
-vm.runInContext(require("node:fs").readFileSync("resources/js/manager/lines.js", "utf8"), ctx);
+vm.runInContext(
+  require("node:fs").readFileSync("resources/js/manager/lines.js", "utf8"),
+  ctx,
+);
 assert.equal(
   JSON.stringify(ctx.lineChanges("A\nB\nC", "A\nD\nC")),
   JSON.stringify([
@@ -99,4 +105,21 @@ for (const invalid of [
   createCSV.replace("2,1", "1,0"),
 ])
   assert.throws(() => ctx.csvNew(invalid, fixture, 1));
-console.log("CSV and line comparison OK");
+const search = {
+  templates: { Base: "one one" },
+  chunks: { card: "one", other: "One" },
+  element_files: { "chunks:card": "test.html" },
+};
+const changes = ctx.replacementPlan(search, "one", "$&");
+assert.equal(changes.length, 1);
+assert.equal(changes[0].after, "$& $&");
+assert.equal(search.templates.Base, "one one");
+assert.throws(() => ctx.replacementPlan(search, "", "x"));
+assert.throws(() =>
+  ctx.replacementPlan(
+    { templates: { Base: "x".repeat(2000) } },
+    "x",
+    "z".repeat(2000),
+  ),
+);
+console.log("CSV, source replacement and line comparison OK");

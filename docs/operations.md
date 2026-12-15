@@ -652,6 +652,10 @@ Open /admin?elements. The source remains a native textarea. The separate text-on
 
 In /admin?elements type a prefix such as [[$Fo and press Ctrl+Space. The server returns up to 32 matching names. Stored source permissions filter chunk, setting and snippet suggestions. The button completes the token at the original cursor position without saving.
 
+## Source search and replacement
+
+Administrator tool Поиск и замена works on a clean full workspace. Searches templates, chunks, snippets and plugins with case-sensitive literal matching. Bound files are excluded. Review each difference, check the desired elements and transfer the changes to the editor. Preflight runs before staging; Save all commits them. Up to 64 matching elements, two million result characters.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
