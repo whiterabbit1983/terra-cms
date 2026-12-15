@@ -41,6 +41,8 @@ impl Store {
         })
         .execute(&pool)
         .await?;
+        let binary = if sqlite { "BLOB" } else { "BYTEA" };
+        query(&format!("CREATE TABLE IF NOT EXISTS image_crops(id BIGINT PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,x BIGINT NOT NULL,y BIGINT NOT NULL,square {binary} NOT NULL,wide {binary} NOT NULL)")).execute(&pool).await?;
         crate::diagnostics::init(&pool).await?;
         crate::recovery::init(&pool).await?;
         crate::mfa::init(&pool).await?;
@@ -117,13 +119,13 @@ impl Store {
     }
 
     pub async fn media(&self) -> Result<Vec<Value>> {
-        Ok(query_as::<_, (i64, String, i64)>(
-            "SELECT id,name,CAST(length(bytes) AS BIGINT) FROM media ORDER BY id DESC",
+        Ok(query_as::<_, (i64, String, i64,i64,i64)>(
+            "SELECT m.id,m.name,CAST(length(m.bytes) AS BIGINT),COALESCE(c.x,-1),COALESCE(c.y,-1) FROM media m LEFT JOIN image_crops c ON c.id=m.id ORDER BY m.id DESC",
         )
         .fetch_all(&self.0)
         .await?
         .into_iter()
-        .map(|(id, name, size)| json!({"id":id,"name":name,"size":size}))
+        .map(|(id, name, size,x,y)| json!({"id":id,"name":name,"size":size,"x":x,"y":y}))
         .collect())
     }
 
@@ -167,6 +169,10 @@ impl Store {
             .fetch_optional(&mut *tx)
             .await?;
         if let Some(ref name) = name {
+            query("DELETE FROM image_crops WHERE id=$1")
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
             query("DELETE FROM thumbnails WHERE id=$1")
                 .bind(id)
                 .execute(&mut *tx)

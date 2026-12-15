@@ -553,6 +553,48 @@ async function openTool(tool, title) {
       img.loading = "lazy";
       r.prepend(img);
       button(r, "Адрес", () => prompt("Путь к файлу", url));
+      if (file.x >= 0)
+        for (const [kind, title] of [
+          ["wide", "Широкий"],
+          ["square", "Квадрат"],
+        ]) {
+          const preview = new Image();
+          preview.src = url + "/crop/" + kind;
+          preview.loading = "lazy";
+          r.append(preview);
+          button(r, title, () => prompt(title, preview.getAttribute("src")));
+        }
+      if (role === "admin")
+        button(r, "Кадрировать", () => {
+          list.replaceChildren();
+          const header = row(
+            "Щёлкните на главном объекте. Квадрат до 256×256 и широкий кадр до 960×540 заменят прежние варианты. Оригинал сохранится.",
+          );
+          const photo = new Image();
+          photo.src = url;
+          photo.id = "focusImage";
+          photo.style =
+            "max-width:100%;max-height:45vh;cursor:crosshair;display:block";
+          const point = document.createElement("p");
+          list.append(photo, point);
+          let x = file.x < 0 ? 50 : file.x,
+            y = file.y < 0 ? 50 : file.y;
+          function show() {
+            point.textContent = "Фокус: " + x + "% слева, " + y + "% сверху";
+          }
+          show();
+          photo.onclick = (e) => {
+            const box = photo.getBoundingClientRect();
+            x = Math.round(((e.clientX - box.left) * 100) / box.width);
+            y = Math.round(((e.clientY - box.top) * 100) / box.height);
+            show();
+          };
+          button(header, "Сохранить варианты", async () => {
+            await action("crop", { id: file.id, x, y });
+            await reload();
+          }).id = "saveCrop";
+          button(header, "Отмена", reload);
+        });
       if (
         tab === "pages" &&
         role !== "viewer" &&

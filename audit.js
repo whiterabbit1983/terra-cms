@@ -33,6 +33,7 @@ async function auditPanel() {
     "visitor.create": "Создание посетителя",
     "visitor.groups": "Группы посетителя",
     "visitor.revoke": "Удаление посетителя",
+    "media.crop": "Кадрирование",
     "media.upload": "Загрузка изображения",
     "media.delete": "Удаление изображения",
     "download.upload": "Загрузка закрытого файла",

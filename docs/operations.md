@@ -176,6 +176,10 @@ Generate a dedicated 32-byte key once (`openssl rand -base64 32`). Supply as `TE
 
 Enrollment is optional for managers including the owner, and visitors. Use the current password and manually enter the displayed secret into a TOTP app (SHA-1, six digits, 30 seconds). Confirm within five minutes. Enrollment ends all prior logins. The confirmation step cannot be reused for sign-in. Login JSON accepts `code`; at most one adjacent step of clock skew, five failed codes per minute per account. Password reset alone does not remove the factor. The emergency code displayed once can replace a TOTP code alongside a valid password, removes the factor and revokes existing sessions. Re-enroll immediately. Protect backups from replay of old credentials and emergency codes.
 
+## Focal crops
+
+Administrators can generate square (up to 256×256) and wide (up to 960×540) PNGs for a library image. Select the focal position with a click. Stored percentages are clamped to available crop bounds. Originals and standard thumbnails remain unchanged. The two public URLs `/media/ID/crop/square` and `/media/ID/crop/wide` exist after generation and disappear on deletion. Regenerating replaces both outputs. No on-demand resizing by public clients.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

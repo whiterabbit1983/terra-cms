@@ -16,7 +16,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Manage branches | Move nested selections, publish or hide selected pages, trash a branch and restore it. A denied change or invalid destination must prevent the entire write. | Bulk actions require a clean workspace. Home is excluded. Restoration includes previously trashed descendants. |
 | Delegate markup | Grant editing on a parent category, override a child to read-only and verify denied source is absent from manager data. | Existing templates and chunks only. Other categorized elements support read or hide. |
 | Find and group elements | Assign a category to a template. Search by category, source, resource ID or unsaved body text and open the result without losing other drafts. | Nested categories, grouped within each element type. Search covers active pages and, for administrators, templates, chunks, snippets, plugins and settings. |
-| Build a gallery | Drop several images in the library, select them in a gallery TV, reorder and render thumbnail links through a chunk. | One fixed thumbnail size; no crop or focal point control. |
+| Build a gallery | Drop several images in the library, select them in a gallery TV, reorder and render thumbnail links through a chunk. | Standard thumbnail plus manually generated square and wide focal crops. |
 | Maintain extensions | Discover a release in the catalog, update it, roll back and verify a required package cannot be removed while in use. | Operator-managed local directory or one signed remote feed, manual activation, one rollback slot. |
 | Build dynamic templates | Pass a nested field to a chunk, select a branch for each option, and use an uncached tag. | Scalar nesting only. A dynamic tag disables whole-page caching. |
 | Edit repeated data | Add two cards, duplicate and move a row, save and render each through a chunk. | One level of typed columns, not a MIGX configuration importer. |
@@ -44,6 +44,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Limit manager contexts | Combine read-all with one domain, check inaccessible API records, denied moves and nested languages. | Custom manager policies, not tenant isolation. |
 | Operate multiple sites | Add a domain draft, isolate settings, disable the domain and check other hosts. | Shared manager and element library. |
 | Require a second factor | Enroll a manager and visitor, reject reused codes and confirm password reset preserves MFA. | Optional TOTP; one emergency code, no SMS. |
+| Crop a library image | Select opposite focal points, compare results, confirm the original stays intact and deletion removes derivatives. | Two fixed public variants. |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |
@@ -65,6 +66,6 @@ Reproduce the public behavior checks with [the HTTP suite](operations.md#verific
 
 - **Manager customization:** allow repositioning core controls and adding custom dashboard widgets.
 - **Access:** enforce role-wide MFA and configurable account security policies.
-- **Media:** server-side object moves, additional image sizes and focal point cropping.
+- **Media:** server-side object moves and configurable crop presets.
 - **Extensions:** automatic dependency installation, multiple repositories and signing-key rotation.
 - **Operations:** audit export and configurable retention; scheduled backups and recovery checks.

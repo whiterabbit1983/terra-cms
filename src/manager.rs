@@ -22,6 +22,7 @@ enum Action {
     PageHistory { id: u32, before: Option<i64> },
     PageRevision { id: u32, version: i64 },
     Media,
+    Crop { id: i64, x: u32, y: u32 },
     Upload { name: String, data: String },
     Delete { id: i64 },
     Format { content: String },
@@ -83,6 +84,22 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
         Action::Revision { version } => db().revision(version).await.map(|s| json!(s)),
         Action::PageHistory { id, before } => db().page_history(id, before).await.map(Value::Array),
         Action::PageRevision { id, version } => db().page_revision(id, version).await,
+        Action::Crop { id, x, y } => {
+            let Ok((_, raw)) = db().image(id).await else {
+                return StatusCode::NOT_FOUND.into_response();
+            };
+            let Some((square, wide)) = crate::thumbnails::variants(raw, x, y).await else {
+                return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+            };
+            async{
+                let mut tx=db().0.begin().await?;
+                sqlx::query("INSERT INTO image_crops(id,x,y,square,wide) VALUES($1,$2,$3,$4,$5) ON CONFLICT(id) DO UPDATE SET x=excluded.x,y=excluded.y,square=excluded.square,wide=excluded.wide")
+                  .bind(id).bind(i64::from(x)).bind(i64::from(y)).bind(square).bind(wide).execute(&mut *tx).await?;
+                crate::audit::record(&mut tx,&u.name,"media.crop",&format!("#{id}"),0).await?;
+                tx.commit().await?;
+                Ok(json!(true))
+            }.await
+        }
         Action::Media => db().media().await.map(|list| json!(list)),
         Action::Delete { id } => db().delete_image(&u.name, id).await.map(|n| json!(n)),
         Action::Upload { name, data } => {
@@ -161,7 +178,32 @@ async fn thumbnail(Path(id): Path<i64>) -> Response {
     }
 }
 
+async fn variant(Path((id, kind)): Path<(i64, String)>) -> Response {
+    let sql = match kind.as_str() {
+        "wide" => "SELECT wide FROM image_crops WHERE id=$1",
+        "square" => "SELECT square FROM image_crops WHERE id=$1",
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    match sqlx::query_scalar::<_, Vec<u8>>(sql)
+        .bind(id)
+        .fetch_optional(&db().0)
+        .await
+    {
+        Ok(Some(bytes)) => (
+            [
+                ("content-type", "image/png"),
+                ("cache-control", "no-cache"),
+                ("x-content-type-options", "nosniff"),
+            ],
+            bytes,
+        )
+            .into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
 pub fn routes(r: &mut Router) {
+    r.get("/media/{id}/crop/{kind}", variant);
     r.get("/media/{id}/thumb", thumbnail);
     r.post("/admin/action", action);
     r.get("/media/{id}", image);

@@ -701,7 +701,16 @@ def run(root):
     assert requests.get(media_url).content == base64.b64decode(image)
     assert requests.get(media_url + "/thumb").content.startswith(b"\x89PNG")
     assert editor.post(BASE + "/admin/action", json=dict(action="upload",name="bad.gif",data="R0lGODlh")).status_code == 422
+    crop=dict(action="crop",id=image_id,x=75,y=20)
+    assert editor.post(BASE+"/admin/action",json=crop).status_code==403
+    assert root.post(BASE+"/admin/action",json=crop | {"x":101}).status_code==422
+    assert root.post(BASE+"/admin/action",json=crop).ok
+    assert action(root,"media")[0]["x"]==75
+    for kind in ("wide","square"):
+        assert requests.get(media_url+"/crop/"+kind).content.startswith(b"\x89PNG")
+    assert requests.get(media_url).content==base64.b64decode(image)
     action(root, "delete", id=image_id)
+    assert requests.get(media_url+"/crop/wide").status_code==404
     assert requests.get(media_url).status_code == 404
     assert requests.get(media_url + "/thumb").status_code == 404
     extras(root, editor)
