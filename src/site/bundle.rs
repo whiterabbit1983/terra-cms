@@ -1,7 +1,7 @@
 use super::*;
 use std::collections::BTreeMap;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Bundle {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -70,6 +70,36 @@ fn add_examples(next: &mut Site, examples: Vec<Example>) -> bool {
     true
 }
 impl Bundle {
+    pub(super) fn select(site: &Site, keys: &[String]) -> Option<Self> {
+        if !(1..=64).contains(&keys.len()) {
+            return None;
+        }
+        let mut output = Self {
+            format: Some(2),
+            ..Default::default()
+        };
+        for key in keys {
+            if site.element_files.contains_key(key) {
+                return None;
+            }
+            let (kind, id) = key.split_once(':')?;
+            macro_rules! copy {
+ ($($field:ident),*)=>{match kind{
+ $(stringify!($field)=>{output.$field.insert(id.to_owned(),site.$field.get(id)?.clone());},)*
+ _=>return None,
+ }};
+ }
+            copy!(
+                templates,
+                chunks,
+                settings,
+                variables,
+                models,
+                setting_specs
+            );
+        }
+        (output.inventory(false).len() == keys.len() && output.valid()).then_some(output)
+    }
     pub(crate) fn inventory(&self, update: bool) -> Vec<String> {
         let mut rows = Vec::new();
         macro_rules! list {

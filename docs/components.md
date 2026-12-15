@@ -34,4 +34,8 @@ Update mode compares each incoming definition with the previous installed manife
 
 Removal checks all installed manifests, model handlers and custom TV validators under the writer and package locks. Resolve a cycle by replacing a disabled manifest first. Package state and rollback manifest are removed, not previously applied website components. Literal calls in templates require manual review.
 
+## 189 · Export and import selected site components without executable guests
+
+In Extensions choose component exchange. POST /admin/components export takes version and 1–64 unique keys such as chunks:Card. Select dependencies explicitly. Export skips no selected key silently. Import format 2 as administrator, inspect contents and confirm. These are unsigned trusted files, not installable guest binaries. No file bindings, scripts, accounts or automatic page export.
+
 <!-- next -->

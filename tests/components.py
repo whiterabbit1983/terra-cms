@@ -150,4 +150,21 @@ with tempfile.TemporaryDirectory() as work:
         for name in ["Client", "Dependent", "Stamp"]:
             post("packages", {"action": "remove", "name": name})
         assert snapshot()["chunks"]["LabelKit"] == "Local"
+        exchange = "components"
+
+        def components(action, **args):
+            return {"action": action, "version": snapshot()["version"], **args}
+
+        out = post(
+            exchange, components("export", keys=["chunks:LabelKit", "variables:fee"])
+        )
+        assert out["format"] == 2 and out["chunks"]["LabelKit"] == "Local"
+        post(exchange, components("export", keys=["plugins:Foo"]), 422)
+        out["chunks"] = {"KitCopy": out["chunks"]["LabelKit"]}
+        out.pop("variables")
+        incoming = components("import", bundle=out)
+        approval = post(exchange, incoming)["approval"]
+        post(exchange, {**incoming, "approval": "invalid"}, 409)
+        post(exchange, {**incoming, "approval": approval})
+        assert snapshot()["chunks"]["KitCopy"] == "Local"
 print("Components OK")

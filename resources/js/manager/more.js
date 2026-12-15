@@ -237,6 +237,7 @@ function accessTools(reload) {
 }
 
 async function packageTools(reload) {
+  button(list,"Обмен компонентами",()=>componentPanel(reload));
   const request = async (action, args = {}) =>
     JSON.parse(await api("packages", { action, ...args }));
   row(

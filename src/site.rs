@@ -17,6 +17,7 @@ use serde_json::json;
 use std::collections::{BTreeMap, HashSet};
 
 pub(crate) mod bundle;
+pub mod components;
 pub(crate) mod lists;
 mod lookup;
 pub(crate) mod search;
