@@ -78,7 +78,7 @@ impl Variable {
                     .parse::<u32>()
                     .is_ok_and(|id| id > 0 && id.to_string() == value),
                 "date" => valid_date(value),
-                "repeater" | "gallery" => self.rows(value).is_some(),
+                "repeater" | "gallery" | "blocks" => self.rows(value).is_some(),
                 "time" => {
                     value.len() == 5
                         && value.split_once(':').is_some_and(|(h, m)| {
@@ -811,9 +811,10 @@ impl Site {
                         | "resource"
                         | "repeater"
                         | "gallery"
+                        | "blocks"
                 )
                 || (tv.kind == "repeater" && tv.columns().is_none())
-                || (tv.kind == "gallery" && !tv.options.is_empty())
+                || (matches!(tv.kind.as_str(), "gallery" | "blocks") && !tv.options.is_empty())
                 || (matches!(tv.kind.as_str(), "select" | "radio" | "multiselect")
                     && tv.options.is_empty())
                 || (matches!(tv.kind.as_str(), "radio" | "multiselect")
@@ -1006,7 +1007,7 @@ impl Site {
                 let value = fields
                     .entry(name.clone())
                     .or_insert_with(|| self.tv_value(p, name, tv).to_owned());
-                if matches!(tv.kind.as_str(), "repeater" | "gallery") {
+                if matches!(tv.kind.as_str(), "repeater" | "gallery" | "blocks") {
                     let mut rows = tv.rows(value).ok_or("Проверьте строки TV.")?;
                     for (i, row) in rows.iter_mut().enumerate() {
                         row.insert("idx".into(), (i + 1).to_string());

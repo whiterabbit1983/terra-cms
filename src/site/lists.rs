@@ -33,6 +33,12 @@ fn number(args: &Params, key: &str, default: usize, max: usize) -> Result<usize>
 }
 
 impl<'a> Listing<'a> {
+    pub(crate) fn blocks(self, key: &str) -> bool {
+        self.site
+            .variables
+            .get(key)
+            .is_some_and(|tv| tv.kind == "blocks")
+    }
     fn row(self, p: &Page, url: &str, index: usize) -> Params {
         Params::from([
             ("id".into(), p.id.to_string()),

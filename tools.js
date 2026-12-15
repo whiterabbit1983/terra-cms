@@ -7,9 +7,20 @@ function repeatControl(tv, value, set) {
   const box = document.createElement("div");
   box.className = "repeat";
   let rows;
-  const gallery = tv.kind === "gallery";
+  const gallery = tv.kind === "gallery",
+    blocks = tv.kind === "blocks";
+  const types = {
+    heading: "Заголовок",
+    paragraph: "Абзац",
+    quote: "Цитата",
+    image: "Иллюстрация",
+  };
   const columns = (
-    gallery ? ["photo:image", "alt", "caption"] : tv.options
+    blocks
+      ? ["type", "text:textarea", "photo:image", "alt"]
+      : gallery
+        ? ["photo:image", "alt", "caption"]
+        : tv.options
   ).map((option) => option.split(":"));
   try {
     rows = JSON.parse(value || "[]");
@@ -95,20 +106,40 @@ function repeatControl(tv, value, set) {
     rows.forEach((fields, i) => {
       const card = document.createElement("fieldset");
       const title = document.createElement("legend");
-      title.textContent = "Строка " + (i + 1);
+      title.textContent =
+        (blocks ? types[fields.type] : "Строка") + " " + (i + 1);
       card.append(title);
-      if (gallery && /^\/media\/\d+$/.test(fields.photo)) {
+      if ((gallery || blocks) && /^\/media\/\d+$/.test(fields.photo)) {
         const img = new Image();
         img.width = 120;
         img.loading = "lazy";
         img.src = fields.photo + "/thumb";
         card.append(img);
       }
+      let preview;
+      if (blocks && fields.type !== "image") {
+        preview = document.createElement(
+          fields.type === "heading"
+            ? "h2"
+            : fields.type === "quote"
+              ? "blockquote"
+              : "p",
+        );
+        preview.style.whiteSpace = "pre-wrap";
+        preview.textContent = fields.text || "";
+        card.append(preview);
+      }
       for (const [key, kind = "text"] of columns) {
+        if (
+          blocks &&
+          !(fields.type === "image" ? ["photo", "alt"] : ["text"]).includes(key)
+        )
+          continue;
         const label = document.createElement("label");
         label.append(
-          gallery
+          gallery || blocks
             ? {
+                text: "Текст",
                 photo: "Изображение",
                 alt: "Альтернативный текст",
                 caption: "Подпись",
@@ -116,6 +147,8 @@ function repeatControl(tv, value, set) {
             : key,
           tvControl({ fields }, key, { kind, options: [] }, () => {
             set(JSON.stringify(rows));
+            if (preview) preview.textContent = fields.text || "";
+            if (blocks && key === "photo") paint();
             if (
               gallery &&
               key === "photo" &&
@@ -184,6 +217,23 @@ function repeatControl(tv, value, set) {
       }).disabled = rows.length >= 100;
       return;
     }
+    if (blocks) {
+      for (const [type, label] of Object.entries(types)) {
+        button(box, "+ " + label, () => {
+          rows.push(
+            type === "image"
+              ? { type, photo: "", alt: "" }
+              : { type, text: "" },
+          );
+          update();
+        }).dataset.block = type;
+      }
+      if (rows.length >= 100)
+        box
+          .querySelectorAll("[data-block]")
+          .forEach((b) => (b.disabled = true));
+      return;
+    }
     button(box, "Добавить строку", () => {
       rows.push({});
       update();
@@ -239,7 +289,7 @@ function tvControl(page, name, tv, notify = changed) {
     notify();
   }
   let control;
-  if (kind === "repeater" || kind === "gallery")
+  if (kind === "repeater" || kind === "gallery" || kind === "blocks")
     control = repeatControl(tv, value, set);
   else if (kind === "radio") {
     control = document.createElement("div");
@@ -405,7 +455,7 @@ async function openTool(tool, title) {
   if (tool === "variables") {
     site.variables ??= {};
     list.innerHTML =
-      '<div class="row"><input id="tvName" placeholder="Имя TV"><select id="tvKind"><option value="text">Строка</option><option value="number">Число</option><option value="textarea">Текст</option><option value="select">Список</option><option value="image">Изображение</option><option value="resource">Страница</option><option value="checkbox">Флажок</option><option value="radio">Переключатели</option><option value="multiselect">Несколько вариантов</option><option value="color">Цвет</option><option value="date">Дата</option><option value="time">Время</option><option value="repeater">Группа строк</option><option value="gallery">Галерея</option></select><select id="tvTemplate"><option value="">Все шаблоны</option></select><select id="tvBinding" aria-label="Источник TV"><option value="">По умолчанию</option><option value="inherit">Наследовать от родителя</option><option value="title">Заголовок страницы</option><option value="slug">Псевдоним страницы</option><option value="setting">Настройка контекста</option></select><select id="tvOutput" aria-label="Формат вывода"></select><input hidden id="tvSetting" placeholder="Ключ настройки"><input id="tvDefault" placeholder="По умолчанию"><input id="tvOptions" placeholder="Варианты через |"></div>';
+      '<div class="row"><input id="tvName" placeholder="Имя TV"><select id="tvKind"><option value="text">Строка</option><option value="number">Число</option><option value="textarea">Текст</option><option value="select">Список</option><option value="image">Изображение</option><option value="resource">Страница</option><option value="checkbox">Флажок</option><option value="radio">Переключатели</option><option value="multiselect">Несколько вариантов</option><option value="color">Цвет</option><option value="date">Дата</option><option value="time">Время</option><option value="repeater">Группа строк</option><option value="gallery">Галерея</option><option value="blocks">Блоки страницы</option></select><select id="tvTemplate"><option value="">Все шаблоны</option></select><select id="tvBinding" aria-label="Источник TV"><option value="">По умолчанию</option><option value="inherit">Наследовать от родителя</option><option value="title">Заголовок страницы</option><option value="slug">Псевдоним страницы</option><option value="setting">Настройка контекста</option></select><select id="tvOutput" aria-label="Формат вывода"></select><input hidden id="tvSetting" placeholder="Ключ настройки"><input id="tvDefault" placeholder="По умолчанию"><input id="tvOptions" placeholder="Варианты через |"></div>';
     row(
       "Варианты и множественные значения разделяйте |. Флажок: 1 или 0. Страница: ID. Дата: ГГГГ-ММ-ДД. Время: ЧЧ:ММ. Цвет: #RRGGBB.",
     );
@@ -458,13 +508,12 @@ async function openTool(tool, title) {
         ...(binding ? { binding } : {}),
         ...($("#tvOutput").value ? { output: $("#tvOutput").value } : {}),
         fallback: $("#tvDefault").value,
-        options:
-          $("#tvKind").value === "gallery"
-            ? []
-            : $("#tvOptions")
-                .value.split("|")
-                .map((x) => x.trim())
-                .filter(Boolean),
+        options: ["gallery", "blocks"].includes($("#tvKind").value)
+          ? []
+          : $("#tvOptions")
+              .value.split("|")
+              .map((x) => x.trim())
+              .filter(Boolean),
       };
       changed();
       draw();

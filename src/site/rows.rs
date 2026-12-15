@@ -51,6 +51,28 @@ impl Variable {
         if value.len() > 256_000 {
             return None;
         }
+        if self.kind == "blocks" {
+            let rows: Vec<Fields> = serde_json::from_str(value).ok()?;
+            if rows.len() > 100 {
+                return None;
+            }
+            for row in &rows {
+                match row.get("type")?.as_str() {
+                    "heading" | "paragraph" | "quote"
+                        if row.len() == 2 && !row.get("text")?.trim().is_empty() => {}
+                    "image"
+                        if row.len() == 3
+                            && row.contains_key("alt")
+                            && row
+                                .get("photo")?
+                                .strip_prefix("/media/")?
+                                .parse::<u64>()
+                                .is_ok() => {}
+                    _ => return None,
+                }
+            }
+            return Some(rows);
+        }
         if self.kind == "gallery" {
             let gallery = Self {
                 binding: String::new(),

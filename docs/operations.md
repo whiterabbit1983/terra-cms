@@ -240,6 +240,10 @@ See [template examples](tags.md) for collection views. Up to 100 rows per field,
 
 Choose **Дочерние страницы** in a parent editor. The table shows accessible direct children in groups of 25. Search by title, ID, slug or template and filter by the publication flag, not the live schedule. Selection survives filtering. Review the selected count before confirming an immediate batch operation, particularly a move or recursive trash. Save local edits first.
 
+## Page blocks
+
+See [template examples](tags.md) for page blocks. Four fixed block types; no nested layouts or arbitrary HTML.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

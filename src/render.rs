@@ -260,6 +260,30 @@ impl Renderer<'_> {
                         self.push("</nav>")?
                     }
                 }
+                "Blocks" if args.contains_key("field") => {
+                    let key = &args["field"];
+                    if let Some(rows) = self.groups.get(key)
+                        && self.listing.is_some_and(|l| l.blocks(key))
+                    {
+                        for row in rows {
+                            self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;
+                            let tag = match row["type"].as_str() {
+                                "heading" => "h2",
+                                "paragraph" => "p",
+                                "quote" => "blockquote",
+                                "image" => {
+                                    self.push(&format!(r#"<figure><img loading="lazy" src="{}" alt="{}"></figure>"#,escape(&row["photo"]),escape(&row["alt"])))?;
+                                    continue;
+                                }
+                                _ => return Err("Проверьте тип блока."),
+                            };
+                            self.push(&format!(
+                                "<{tag}>{}</{tag}>",
+                                escape(&row["text"]).replace('\n', "<br>")
+                            ))?
+                        }
+                    }
+                }
                 "Rows" if args.contains_key("field") && args.contains_key("tpl") => {
                     if let (Some(rows), Some(chunk)) = (
                         self.groups.get(&args["field"]),

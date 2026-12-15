@@ -67,6 +67,14 @@ A small inline script submits the same form using fetch. If scripts are blocked,
 
 Exact matches are filtered before stable sorting and slicing. Numeric mode treats unparseable values as zero. `idx` stays the original one-based position. In the editor, search affects visibility only. Export includes all rows; import appends an array of objects with string values and known keys, subject to normal validation on save.
 
+## Page blocks
+
+```
+[[Blocks? &field=`story`]]
+```
+
+Create a blocks TV called story. Use the block palette in the page editor. The inline text preview uses manager styles; use full preview for site styling. Each heading, paragraph or quote stores `type` and `text`. An image stores `type`, `photo` and `alt`. The renderer escapes text and supports line breaks without evaluating tags. The same row exchange, size and count limits apply as for repeaters.
+
 ## Translation keys
 
 Use `[[%nav.home]]` for a dictionary entry. With `welcome` set to `Hello {name}`, use:

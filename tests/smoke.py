@@ -169,6 +169,14 @@ def import_check(root, folder):
     assert len(inbox("list",offset=0,unread=True).json()["entries"])==1
     assert inbox("delete",id=entry).ok and inbox("read",id=entry).status_code==404
     formats["webforms"]={}
+    formats["variables"]["story"]=dict(kind="blocks",options=[],template="",fallback="")
+    formats["templates"]["Base"]="[[Blocks? &field=`story`]]"
+    def blocks(*rows):
+        formats["pages"][0]["fields"]["story"]=json.dumps(rows)
+        return preview_list()
+    assert blocks(dict(type="raw",text="bad")).status_code==422
+    assert blocks(dict(type="image",alt="",photo="/other")).status_code==422
+    assert blocks(dict(type="heading",text="<title>"),dict(type="quote",text="[[Menu]]")).text=="<h2>&lt;title&gt;</h2><blockquote>[[Menu]]</blockquote>"
     formats["contexts"]={"3":{"name":"News","isolated":True}}
     assert root.post(url,json=formats).status_code==422
     formats["pages"][2]["domain"]="section.test"
