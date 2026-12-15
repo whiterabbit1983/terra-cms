@@ -2,35 +2,15 @@
 
 [Read in Russian](README.ru.md) · [Installation](docs/operations.md) · [Extensions](docs/extensions.md) · [Migration](docs/migration.md) · [Product coverage](docs/product-parity.md) · [Live MODX comparison](docs/modx-live.md)
 
-On narrow screens the editor opens first; tap the sidebar button to navigate.
+Terra is a content management system for sites organized as a tree of pages. Reuse a layout across a section, give editors access to specific branches, and preview changes before publishing. Russian is the default manager language. Use **EN / RU** to save your choice, or try English navigation and core editing controls at `/admin?workspace&lang=en`. Some advanced dialogs and errors remain in Russian.
 
-Enable Recent to remember up to 16 recently opened pages and elements.
+## Personal workspace
 
-Star saved pages, elements and tools in a personal favorites list.
+- Choose a light or dark theme, place navigation on either side or hide it. On narrow screens the editor opens first.
+- Press **Ctrl+K** to search, or type `>` in the search box to list commands. **Alt+1**, **Alt+2** and **Alt+3** focus the tree filter, active tab and editor.
+- Pin up to 16 pages, elements and tools in **Favorites**. Turn on **Recent** to remember the last 16 pages and elements. Recording starts off and can be stopped or cleared separately.
 
-Press Ctrl+K and type `>` to find manager commands.
-
-Use Alt+1, Alt+2 and Alt+3 for the tree filter, active tab and editor.
-
-Hide navigation to focus on writing and restore it from the header.
-
-Choose a normal or wide sidebar on either side of the editor.
-
-Switch between light and dark themes in the full editor.
-
-Use EN / RU to save your manager language.
-
-Open `/admin?workspace&lang=en` for English navigation and core editing controls.
-
-Manager view assembly and public delivery now use separate modules.
-
-The full editor separates block, field, page and workflow controls.
-
-Interface stylesheets live in `resources/css/`.
-
-Application views are grouped in `resources/views/`.
-
-Terra is a content management system for sites organized as a tree of pages. Reuse a layout across a section, give editors access to specific branches, and preview changes before publishing. The manager interface currently uses Russian.
+[Workspace checks and interface files](docs/review-180.md)
 
 ## Try it locally
 

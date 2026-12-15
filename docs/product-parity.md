@@ -1,34 +1,8 @@
 # Product parity: acceptance scenarios
 
-On narrow screens the editor opens first; tap the sidebar button to navigate.
-
-Enable Recent to remember up to 16 recently opened pages and elements.
-
-Star saved pages, elements and tools in a personal favorites list.
-
-Press Ctrl+K and type `>` to find manager commands.
-
-Use Alt+1, Alt+2 and Alt+3 for the tree filter, active tab and editor.
-
-Hide navigation to focus on writing and restore it from the header.
-
-Choose a normal or wide sidebar on either side of the editor.
-
-Switch between light and dark themes in the full editor.
-
-Use EN / RU to save your manager language.
-
-Open `/admin?workspace&lang=en` for English navigation and core editing controls.
-
-Manager view assembly and public delivery now use separate modules.
-
-The full editor separates block, field, page and workflow controls.
-
-Interface stylesheets live in `resources/css/`.
-
-Application views are grouped in `resources/views/`.
-
 The reference is the workflow in MODX Revolution, not its storage layout. A feature counts when a person can complete the task in the manager and see the expected result on the site. Matching table names, package formats and implementation details are not acceptance criteria. This is a working checklist, not a certification of full parity.
+
+[Manager workspace checks](review-180.md) cover personal preferences, navigation, favorites, opt-in recent targets and narrow-screen editing. English currently covers core controls, not every panel or server diagnostic.
 
 See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, evidence and gaps. See also the [live MODX 3.2.4-pl comparison](modx-live.md) for a limited two-installation migration and public HTTP test.
 

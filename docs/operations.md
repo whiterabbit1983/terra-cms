@@ -1,5 +1,11 @@
 # Operations
 
+[English](../README.md) · [Русский](../README.ru.md)
+
+## Manager workspace
+
+See [workspace checks and source layout](review-180.md). Use one compatible binary across the deployment and apply the additive manager-preferences schema step before starting replicas.
+
 At 850 CSS pixels and below, temporary navigation closes on selection without overwriting the desktop layout. Large controls, stacked fields and scrollable tabs target smaller viewports.
 
 Recording is off by default. Clean full-editor navigation updates an account-specific reference list. Stop and clear are separate. Concurrent browser windows can replace each other's lists. This is not an audit log.
@@ -27,8 +33,6 @@ Manager scripts use separate files for blocks, fields, page controls, sources, e
 Each view embeds its matching stylesheet at build time. No static server or external stylesheet URL is needed.
 
 The eight embedded HTML views live under resources/views. Rebuild after edits; stored site templates are independent.
-
-[English](../README.md) · [Русский](../README.ru.md)
 
 ## Local setup
 

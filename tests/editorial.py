@@ -62,6 +62,53 @@ with tempfile.TemporaryDirectory() as work:
         editor_key = create("author", "editor")
         editor = login(editor_key)
         viewer = login(create("reader", "viewer"))
+
+        def desk(client, action, status=200, **payload):
+            result = client.post(
+                base + "/admin/desk", json={"action": action, **payload}, timeout=10
+            )
+            assert result.status_code == status, (result.status_code, result.text)
+            if status == 200:
+                return result.json()
+
+        sample = login(create("prefcheck", "editor"))
+        target = [{"tab": "pages", "key": 2}]
+        desk(sample, "prefer", attribute="language", choice="en")
+        desk(sample, "prefer", 422, attribute="layout", choice="bad")
+        desk(sample, "save", tabs=target, group="favorites")
+        desk(
+            sample,
+            "save",
+            422,
+            tabs=[{"tab": "templates", "key": "Base"}],
+            group="favorites",
+        )
+        desk(sample, "save", 422, tabs=target * 17)
+        desk(sample, "save", 403, tabs=target, group="recent")
+        desk(sample, "prefer", attribute="recent", choice="on")
+        desk(sample, "save", tabs=target, group="recent")
+        assert desk(sample, "read") == []
+        for group in ("favorites", "recent"):
+            assert desk(sample, "read", group=group) == target
+            assert desk(viewer, "read", group=group) == []
+
+        def language(client, mode="workspace"):
+            html = client.get(base + "/admin?" + mode, timeout=10).text
+            return html.split('<html lang="')[1].split('"')[0]
+
+        for mode in ("workspace", "elements", "tree"):
+            assert language(sample, mode) == "en"
+            assert language(viewer, mode) == "ru"
+        owner.post(
+            base + "/admin/action",
+            json={"action": "revoke", "name": "prefcheck"},
+            timeout=10,
+        ).raise_for_status()
+        replacement = login(create("prefcheck", "editor"))
+        assert language(replacement) == "ru"
+        assert desk(replacement, "read", group="favorites") == []
+        assert desk(replacement, "read", group="recent") == []
+        print("Manager preference isolation OK")
         call("read", 403, viewer)
         assert (
             editor.post(
