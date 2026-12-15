@@ -98,6 +98,13 @@ async function mediaPanel(reload) {
         throw Error("Отметьте от 1 до 50 изображений");
       return [...selection];
     };
+    button(bar, "Переместить в выбранную папку", async () => {
+      await library("move", {
+        folder: folder.value,
+        ids: batch().map((f) => f.id),
+      });
+      await reload();
+    }).id = "moveMedia";
     button(bar, "Описание alt", async () => {
       const files = batch(),
         alt = prompt(
@@ -141,7 +148,8 @@ async function mediaPanel(reload) {
   }
   for (const file of await action("media")) {
     const r = row(
-      file.name +
+      (file.folder ? file.folder + "/" : "") +
+        file.name +
         " · " +
         Math.ceil(file.size / 1024) +
         " КБ" +

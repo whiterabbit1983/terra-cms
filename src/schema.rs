@@ -51,6 +51,10 @@ const STEPS: &[(&str, &str)] = &[
         "media-folders",
         "CREATE TABLE IF NOT EXISTS media_folders(path TEXT PRIMARY KEY)",
     ),
+    (
+        "media-meta",
+        "CREATE TABLE IF NOT EXISTS media_meta(id BIGINT PRIMARY KEY,folder TEXT NOT NULL DEFAULT '',tags TEXT NOT NULL DEFAULT '[]',caption TEXT NOT NULL DEFAULT '',credit TEXT NOT NULL DEFAULT '')",
+    ),
 ];
 
 pub async fn migrate(pool: &AnyPool, sqlite: bool, mode: &str) -> Result<Vec<&'static str>> {

@@ -1,5 +1,8 @@
 """Media workflows on a separate temporary site."""
 
+import base64
+import io
+from PIL import Image
 import os
 import shutil
 import subprocess
@@ -63,4 +66,19 @@ with tempfile.TemporaryDirectory() as work:
         command("create", path="Studio/Кружки")
         command("remove", 409, path="Studio")
         assert command("folders") == ["Studio", "Studio/Кружки"]
+
+        def png(color):
+            out = io.BytesIO()
+            Image.new("RGB", (120, 80), color).save(out, "PNG")
+            return base64.b64encode(out.getvalue()).decode()
+
+        data = png("red")
+        ids = [action("upload", name=f"test{i}.png", data=data) for i in range(2)]
+        url = base + "/media/" + str(ids[0])
+        command("move", 409, ids=[ids[0], 9999], folder="Studio")
+        assert not any(m["folder"] for m in action("media"))
+        command("move", ids=ids, folder="Studio/Кружки")
+        command("remove", 409, path="Studio/Кружки")
+        assert all(m["folder"] == "Studio/Кружки" for m in action("media"))
+        assert requests.get(url, timeout=5).content == base64.b64decode(data)
 print("Media OK")

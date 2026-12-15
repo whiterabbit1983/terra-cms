@@ -192,7 +192,10 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
             }.await
         }
         Action::Media => db().media().await.map(|list| json!(list)),
-        Action::Delete { id } => db().delete_image(&u.name, id).await.map(|n| json!(n)),
+        Action::Delete { id } => {
+            let _guard = crate::SAVE.lock().await;
+            db().delete_image(&u.name, id).await.map(|n| json!(n))
+        }
         Action::Upload { name, data } => {
             if let Err(e) = crate::packages::validate("upload", name.clone()) {
                 return (StatusCode::UNPROCESSABLE_ENTITY, e).into_response();

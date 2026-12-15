@@ -14,8 +14,18 @@ use sqlx::{query, query_scalar};
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
     Folders,
+    Move { ids: Vec<i64>, folder: String },
     Create { path: String },
     Remove { path: String },
+}
+fn valid_ids(ids: &[i64]) -> bool {
+    (1..=50).contains(&ids.len())
+        && ids
+            .iter()
+            .copied()
+            .collect::<std::collections::HashSet<_>>()
+            .len()
+            == ids.len()
 }
 fn valid_path(path: &str) -> bool {
     path.len() <= 512
@@ -58,7 +68,25 @@ async fn execute(actor: &str, cmd: Command) -> sqlx::Result<Response> {
                 .await?;
             ("media.folder_create", path)
         }
+        Command::Move { ids, folder } => {
+            if !valid_ids(&ids) || (!folder.is_empty() && !folders.contains(&folder)) {
+                return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+            }
+            let value = folder;
+            for id in &ids {
+                if query("INSERT INTO media_meta(id,folder) SELECT id,$1 FROM media WHERE id=$2 ON CONFLICT(id) DO UPDATE SET folder=excluded.folder").bind(&value).bind(id).execute(&mut *tx).await?.rows_affected()!=1{return Ok(Code::CONFLICT.into_response())}
+            }
+            ("media.folder", format!("{ids:?}"))
+        }
         Command::Remove { path } => {
+            if query_scalar::<_, i64>("SELECT COUNT(*) FROM media_meta WHERE folder=$1")
+                .bind(&path)
+                .fetch_one(&mut *tx)
+                .await?
+                > 0
+            {
+                return Ok(Code::CONFLICT.into_response());
+            }
             if !folders.contains(&path)
                 || folders.iter().any(|f| f.starts_with(&format!("{path}/")))
             {
