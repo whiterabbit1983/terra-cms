@@ -248,6 +248,10 @@ See [template examples](tags.md) for page blocks. Four fixed block types; no nes
 
 The alternative [Walks seed](walks.md) is intended for a fresh, disposable installation. Do not copy it over working data or use real contact details.
 
+## Visual editing
+
+In the visual editor select text for links, or set a caret before opening the image picker. Use HTTP(S), root-relative or fragment links. Visual edits store HTML rather than the original Markdown. Formatting, undo and redo use browser editing commands; check the sanitized public preview before publishing.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

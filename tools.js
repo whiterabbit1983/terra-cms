@@ -936,16 +936,82 @@ function pageTools(p) {
   const toolbar = document.createElement("span");
   toolbar.hidden = true;
   tools.append(toolbar);
-  for (const [text, cmd] of [
+  toolbar.setAttribute("role", "toolbar");
+  toolbar.setAttribute("aria-label", "Форматирование");
+  function selection() {
+    const s = window.getSelection();
+    if (
+      !s.rangeCount ||
+      !rich.contains(s.getRangeAt(0).commonAncestorContainer)
+    )
+      throw Error("Установите курсор внутри текста");
+    return s.getRangeAt(0).cloneRange();
+  }
+  function apply(range, cmd, value = null) {
+    if (
+      !rich.isConnected ||
+      rich.hidden ||
+      !rich.contains(range.commonAncestorContainer)
+    )
+      return;
+    rich.focus();
+    const s = window.getSelection();
+    s.removeAllRanges();
+    s.addRange(range);
+    document.execCommand(cmd, false, value);
+    rich.oninput();
+  }
+  for (const [text, cmd, arg] of [
     ["Ж", "bold"],
     ["К", "italic"],
     ["• Список", "insertUnorderedList"],
-    ["Заголовок", "formatBlock"],
+    ["1. Список", "insertOrderedList"],
+    ["Абзац", "formatBlock", "p"],
+    ["Заголовок", "formatBlock", "h2"],
+    ["Подзаголовок", "formatBlock", "h3"],
+    ["Цитата", "formatBlock", "blockquote"],
+    ["Код", "formatBlock", "pre"],
+    ["Ссылка", "createLink"],
+    ["Убрать ссылку", "unlink"],
+    ["Очистить стиль", "removeFormat"],
+    ["Отменить", "undo"],
+    ["Повторить", "redo"],
+    ["Изображение", "image"],
   ]) {
-    button(toolbar, text, () => {
-      rich.focus();
-      document.execCommand(cmd, false, cmd === "formatBlock" ? "h2" : null);
-    }).onmousedown = (e) => e.preventDefault();
+    const control = button(toolbar, text, async () => {
+      const range = selection();
+      if (cmd === "createLink") {
+        if (range.collapsed) throw Error("Выделите текст ссылки");
+        const url = prompt("Адрес: https://… или /путь")?.trim();
+        if (!url) return;
+        if (!/^(https?:\/\/|\/(?!\/)|#)/i.test(url) || /[\s\\]/.test(url))
+          throw Error("Проверьте адрес");
+        return apply(range, cmd, url);
+      }
+      if (cmd !== "image") return apply(range, cmd, arg);
+      const files = await action("media");
+      workspacePanel("Вставка изображения");
+      if (!files.length) row("Сначала загрузите изображение в медиатеку.");
+      for (const file of files) {
+        const line = row(file.name),
+          image = new Image(),
+          alt = document.createElement("input");
+        image.src = "/media/" + file.id + "/thumb";
+        image.loading = "lazy";
+        line.prepend(image);
+        alt.placeholder = "Альтернативный текст";
+        line.append(alt);
+        button(line, "Вставить", () => {
+          const img = new Image();
+          img.setAttribute("src", "/media/" + file.id);
+          img.alt = alt.value;
+          panel.close();
+          apply(range, "insertHTML", img.outerHTML);
+        }).className = "insertRichImage";
+      }
+    });
+    control.dataset.rich = cmd;
+    control.onmousedown = (e) => e.preventDefault();
   }
   const media = button(tools, "Медиа", () => openTool("media", "Медиатека"));
   media.hidden = toggle.hidden = kind !== "document";

@@ -834,6 +834,8 @@ def run(root):
     assert requests.get(BASE + "/about").text.endswith("О проекте!HOOK")
     image = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC"
     image_id = action(editor, "upload", name="dot.png", data=image)
+    formatted=action(editor,"format",content='<h3>Title</h3><blockquote>Quote</blockquote><img src="/media/1" alt="Photo" onerror="bad"><ol><li>Item</li></ol>')
+    assert all(t in formatted for t in ['<h3>', '<blockquote>', 'alt="Photo"', '<ol>']) and 'onerror' not in formatted
     media_url = BASE + f"/media/{image_id}"
     assert requests.get(media_url).content == base64.b64decode(image)
     assert requests.get(media_url + "/thumb").content.startswith(b"\x89PNG")
