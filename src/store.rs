@@ -1,3 +1,4 @@
+mod revisions;
 use crate::site::Site;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -33,41 +34,8 @@ impl Store {
             query(stmt).execute(&pool).await?;
         }
         let store = Self(pool);
-        let raw: Option<String> =
-            query_scalar("SELECT data FROM revisions ORDER BY version DESC LIMIT 1")
-                .fetch_optional(&store.0)
-                .await?;
-        let site = if let Some(raw) = raw {
-            serde_json::from_str(&raw).expect("Повреждён снимок сайта")
-        } else {
-            let site = seed();
-            site.validate().expect("Некорректный сайт");
-            store.save(&site, "import").await?;
-            site
-        };
+        let site = store.bootstrap(seed).await?;
         Ok((store, site))
-    }
-
-    pub async fn save(&self, site: &Site, author: &str) -> Result<()> {
-        let mut tx = self.0.begin().await?;
-        query("INSERT INTO revisions(version,created,author,data) VALUES($1,CAST(CURRENT_TIMESTAMP AS TEXT),$2,$3)")
-            .bind(site.version as i64).bind(author).bind(serde_json::to_string(site).unwrap()).execute(&mut *tx).await?;
-        query("DELETE FROM revisions WHERE version <= (SELECT max(version)-50 FROM revisions)")
-            .execute(&mut *tx)
-            .await?;
-        tx.commit().await
-    }
-
-    pub async fn history(&self) -> Result<Vec<Value>> {
-        Ok(query_as::<_,(i64,String,String)>("SELECT version,created,author FROM revisions ORDER BY version DESC")
-            .fetch_all(&self.0).await?.into_iter().map(|(version,created,author)|json!({"version":version,"created":created,"author":author})).collect())
-    }
-
-    pub async fn revision(&self, id: u64) -> Result<String> {
-        query_scalar("SELECT data FROM revisions WHERE version=$1")
-            .bind(id as i64)
-            .fetch_one(&self.0)
-            .await
     }
 
     pub async fn account(&self, token: &str) -> Result<Option<(String, String)>> {
@@ -151,6 +119,55 @@ impl Store {
 mod tests {
     use super::*;
     #[tokio::test]
+    async fn migrate_and_reconstruct_retained_history() {
+        sqlx::any::install_default_drivers();
+        let db = Store(
+            AnyPoolOptions::new()
+                .max_connections(1)
+                .connect("sqlite::memory:")
+                .await
+                .unwrap(),
+        );
+        query("CREATE TABLE revisions(version BIGINT PRIMARY KEY, created TEXT,author TEXT,data TEXT)").execute(&db.0).await.unwrap();
+        let mut old: Site = serde_json::from_str(include_str!("../demo.json")).unwrap();
+        for v in [10_i64, 11] {
+            old.version = v as u64;
+            query("INSERT INTO revisions VALUES($1,'2026-01-01','owner',$2)")
+                .bind(v)
+                .bind(json!(old).to_string())
+                .execute(&db.0)
+                .await
+                .unwrap();
+            old.pages.swap(1, 2);
+        }
+        let mut state = db.bootstrap(|| panic!("seed not needed")).await.unwrap();
+        assert_eq!(state.pages[1].id, 3);
+        assert_eq!(db.revision(10).await.unwrap().pages[1].id, 2);
+        for _ in 0..52 {
+            let prev = state.clone();
+            state.version += 1;
+            db.save(&prev, &mut state, "test").await.unwrap();
+        }
+        assert_eq!(db.history().await.unwrap().len(), 50);
+        assert!(db.revision(10).await.is_err());
+        assert_eq!(db.page_history(2, None).await.unwrap().len(), 1);
+        assert_eq!(db.page_revision(2, 10).await.unwrap()["id"], 2);
+        let restart = db.bootstrap(|| panic!("must not reimport")).await.unwrap();
+        assert_eq!(json!(restart), json!(state));
+        let n: i64 = query_scalar("SELECT COUNT(*) FROM resource_versions")
+            .fetch_one(&db.0)
+            .await
+            .unwrap();
+        assert_eq!(n as usize, state.pages.len());
+        let prev = state.clone();
+        let removed = state.pages.pop().unwrap();
+        state.version += 1;
+        db.save(&prev, &mut state, "test").await.unwrap();
+        assert!(db.page_revision(removed.id, 10).await.is_err());
+        assert!(db.revision(prev.version).await.unwrap().pages.last() == Some(&removed));
+    }
+
+    #[tokio::test]
     async fn revisions_and_revocation() {
         let (db, mut site) = Store::init("sqlite::memory:", || {
             serde_json::from_str(include_str!("../demo.json")).unwrap()
@@ -164,9 +181,10 @@ mod tests {
         );
         db.revoke("test").await.unwrap();
         assert!(db.account(&digest(&key)).await.unwrap().is_none());
+        let before = site.clone();
         site.version += 1;
-        db.save(&site, "test").await.unwrap();
-        assert!(db.save(&site, "test").await.is_err());
+        db.save(&before, &mut site, "test").await.unwrap();
+        assert!(db.save(&before, &mut site, "test").await.is_err());
         assert_eq!(db.history().await.unwrap().len(), 2);
         assert!(db.revision(1).await.is_ok());
     }

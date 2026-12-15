@@ -18,6 +18,8 @@ enum Action {
     Revoke { name: String },
     History,
     Revision { version: u64 },
+    PageHistory { id: u32, before: Option<i64> },
+    PageRevision { id: u32, version: i64 },
     Media,
     Upload { name: String, data: String },
     Delete { id: i64 },
@@ -70,10 +72,9 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
         }
         Action::Revoke { name } => db().revoke(&name).await.map(|n| json!(n)),
         Action::History => db().history().await.map(|list| json!(list)),
-        Action::Revision { version } => db()
-            .revision(version)
-            .await
-            .map(|s| serde_json::from_str(&s).unwrap()),
+        Action::Revision { version } => db().revision(version).await.map(|s| json!(s)),
+        Action::PageHistory { id, before } => db().page_history(id, before).await.map(Value::Array),
+        Action::PageRevision { id, version } => db().page_revision(id, version).await,
         Action::Media => db().media().await.map(|list| json!(list)),
         Action::Delete { id } => db().delete_image(id).await.map(|n| json!(n)),
         Action::Upload { name, data } => {

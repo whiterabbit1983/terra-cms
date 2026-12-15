@@ -452,13 +452,12 @@ impl Site {
     }
 
     pub fn validate(&self) -> Result<(), &'static str> {
-        if self.pages.len() > 500
-            || !self
-                .pages
-                .iter()
-                .any(|p| p.id == 1 && p.parent == 0 && p.slug.is_empty())
+        if !self
+            .pages
+            .iter()
+            .any(|p| p.id == 1 && p.parent == 0 && p.slug.is_empty())
         {
-            return Err("Нужна главная страница. Лимит: 500 страниц.");
+            return Err("Нужна главная страница.");
         }
         self.validate_customization()?;
         let name_ok = |s: &String| {

@@ -174,7 +174,14 @@ def resource_writes(root, editor, viewer):
     both = change(root, base, action="save", page=second, allow_rebase=True)
     assert both["pages"][1]["title"] == "Editorial A"
     assert both["pages"][2]["title"] == "Editorial B"
-    change(editor, base, 409, action="save", page=first, allow_rebase=True)
+    assert editor.post(BASE + "/admin/action", json=dict(action="page_history", id=2)).status_code == 403
+    versions = action(root, "page_history", id=2)
+    assert versions[0]["version"] == a["version"] and versions[0]["author"] == "writer"
+    prior = action(root, "page_revision", id=2, version=versions[1]["version"])
+    assert prior["title"] == original["pages"][1]["title"]
+    both = change(root, both["version"], action="save", page=prior)
+    assert both["pages"][2]["title"] == "Editorial B"
+    change(editor, base, 409, action="save", page=second, allow_rebase=True)
     v = both["version"]
     change(editor, v, 422, action="batch", command="move", ids=[2, 3], parent=4)
     change(viewer, v, 403, action="batch", command="trash", ids=[2, 3])
@@ -193,6 +200,15 @@ def resource_writes(root, editor, viewer):
     created = change(editor, shown["version"], action="save", page=extra)
     assert created["pages"][-1] == extra
     original["version"] = created["version"]
+    assert root.post(snapshot, json=original).ok
+    # Exercise both former snapshot limits, then return to the original site.
+    large = root.get(snapshot).json()
+    large["pages"].extend(dict(first, id=i, slug=f"article-{i}", content="x"*4100)
+                          for i in range(10, 515))
+    saved = root.post(snapshot, json=large, timeout=30)
+    assert saved.ok, saved.text[:200]
+    assert len(root.get(snapshot).json()["pages"]) > 500
+    original["version"] = saved.json()
     assert root.post(snapshot, json=original).ok
 
 

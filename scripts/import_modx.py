@@ -69,8 +69,8 @@ def convert(data, context="web", home=1):
     rows = sorted((r for r in data["site_content"] if r.get("context_key", "web") == context),
                   key=lambda r: (int(r.get("menuindex") or 0), int(r["id"])))
     ids = {int(r["id"]) for r in rows}
-    if not 0 < len(ids) == len(rows) <= 500 or home not in ids:
-        raise ValueError("Expected 1–500 unique resources including the home page")
+    if not 0 < len(ids) == len(rows) or home not in ids:
+        raise ValueError("Expected unique resources including the home page")
     def remap(i):
         return 1 if i == home else home if i == 1 else i
 
@@ -195,7 +195,7 @@ if __name__ == "__main__":
     for line in report:
         print(line, file=sys.stderr)
     raw = json.dumps(result, ensure_ascii=False)
-    if len(raw.encode()) > 1_500_000:
+    if len(raw.encode()) > 16 * 1024 * 1024:
         raise ValueError("Snapshot exceeds the manager size limit")
     with args.out.open("x", encoding="utf-8") as file:
         file.write(raw)

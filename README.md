@@ -24,7 +24,7 @@ Open the [demo site](http://127.0.0.1:8000/) or the [manager](http://127.0.0.1:8
 4. Choose **Опубликовано** (Published) or leave the page as a draft. Optional start and end times use your browser's local time. Hiding a parent hides its descendants.
 5. Click **Сохранить страницу** (Save page, Ctrl/Cmd+S) to commit just this page. Other drafts stay in the current tab. **Сохранить всё** (Save all) commits the whole workspace, including templates, categories and sibling order. Save new parent pages and templates before pages that depend on them.
 
-The tree also supports filtering, copying, moving, sibling ordering and trash. **История** (History) retains 50 site snapshots. Loading one replaces the editor state; save again to apply it. Accounts, installed extensions and files change separately and are not restored by page history.
+The tree also supports filtering, copying, moving, sibling ordering and trash. Administrators can use **Версии страницы** (Page versions) to compare an earlier version with the editor, restore selected fields, preview the result and save just that page. Address, parent, access rules and publication state stay unchanged. **История** (History) retains 50 whole-site revisions. Loading one replaces the editor state; save again to apply it. Accounts, installed extensions and files change separately and are not restored by page history.
 
 ### Working across sections
 

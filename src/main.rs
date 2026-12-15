@@ -79,6 +79,7 @@ async fn user(s: &Session) -> Option<User> {
 async fn admin(s: Session) -> Response {
     let source = if let Some(u) = user(&s).await {
         include_str!("../admin.html")
+            .replace("__REVISIONS__", include_str!("../revisions.js"))
             .replace("__TEAM__", include_str!("../team.js"))
             .replace("__WORKSPACE__", include_str!("../workspace.js"))
             .replace("__MORE__", include_str!("../more.js"))
@@ -157,8 +158,7 @@ async fn save_resources(s: Session, Json(req): Json<site::resources::Request>) -
             page,
             allow_rebase: true,
         } = &req.operation
-            && let Ok(raw) = db().revision(req.version).await
-            && let Ok(base) = serde_json::from_str::<Site>(&raw)
+            && let Ok(base) = db().revision(req.version).await
         {
             safe = old.can_rebase(&base, page.id);
         }
@@ -177,13 +177,6 @@ async fn save_resources(s: Session, Json(req): Json<site::resources::Request>) -
 async fn commit(u: &User, old: &Site, mut next: Site, return_site: bool) -> Response {
     if let Err(msg) = next.validate() {
         return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response();
-    }
-    if serde_json::to_vec(&next).unwrap().len() > 1_500_000 {
-        return (
-            StatusCode::PAYLOAD_TOO_LARGE,
-            "Лимит данных сайта — 1,5 МБ.",
-        )
-            .into_response();
     }
     if !u.admin() && !old.permits(&next, &u.role) {
         return (
@@ -212,7 +205,7 @@ async fn commit(u: &User, old: &Site, mut next: Site, return_site: bool) -> Resp
     {
         return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response();
     }
-    if db().save(&next, &u.name).await.is_err() {
+    if db().save(old, &mut next, &u.name).await.is_err() {
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
             "Не удалось записать сайт",
@@ -348,9 +341,13 @@ fn web(r: &mut Router) {
     r.post("/admin/login", login);
     r.post("/admin/logout", logout);
     r.get("/admin/site", data);
-    r.post("/admin/site", save);
-    r.post("/admin/resources", save_resources);
-    r.post("/admin/preview", preview);
+    use laravel::http::middleware::LimitBody;
+    r.post("/admin/site", save)
+        .middleware(LimitBody::megabytes(16));
+    r.post("/admin/resources", save_resources)
+        .middleware(LimitBody::megabytes(16));
+    r.post("/admin/preview", preview)
+        .middleware(LimitBody::megabytes(16));
     manager::routes(r);
     visitors::routes(r);
     r.post("/admin/packages", packages::manage);

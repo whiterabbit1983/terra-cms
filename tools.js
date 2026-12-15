@@ -382,6 +382,9 @@ function pageTools(p) {
   }
   const media = button(tools, "Медиа", () => openTool("media", "Медиатека"));
   media.hidden = toggle.hidden = kind !== "document";
+  if (role === "admin" && baseline.pages.some((x) => x.id === p.id)) {
+    button(tools, "Версии страницы", () => pageVersions(p)).id = "pageVersions";
+  }
   button(tools, "Копировать", () => {
     const id = Math.max(...site.pages.map((x) => x.id)) + 1;
     site.pages.push({

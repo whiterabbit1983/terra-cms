@@ -1,0 +1,184 @@
+//! Site revisions contain the editor configuration and an ordered list of page
+//! IDs. A resource gets a new immutable row only when its data actually changes.
+use super::Store;
+use crate::site::{Page, Site};
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+use sqlx::{Any, Error, Result, Transaction, query, query_as, query_scalar};
+use std::collections::HashMap;
+
+fn decode<T: DeserializeOwned>(raw: &str) -> Result<T> {
+    serde_json::from_str(raw).map_err(|e| Error::Decode(Box::new(e)))
+}
+
+// Serialize all current and future Site fields except the separately stored pages.
+fn metadata(site: &mut Site) -> Result<String> {
+    let pages = std::mem::take(&mut site.pages);
+    let data = serde_json::to_string(site);
+    site.pages = pages;
+    data.map_err(|e| Error::Encode(Box::new(e)))
+}
+
+impl Store {
+    pub(super) async fn bootstrap(&self, seed: impl FnOnce() -> Site) -> Result<Site> {
+        let mut tx = self.0.begin().await?;
+        for ddl in [
+            "CREATE TABLE IF NOT EXISTS site_commits(version BIGINT PRIMARY KEY, created TEXT NOT NULL, author TEXT NOT NULL, metadata TEXT NOT NULL, page_order TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS resource_versions(resource_id BIGINT NOT NULL,version BIGINT NOT NULL,created TEXT NOT NULL,author TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(resource_id,version))",
+        ] {
+            query(ddl).execute(&mut *tx).await?;
+        }
+        let latest: Option<i64> =
+            query_scalar("SELECT version FROM site_commits ORDER BY version DESC LIMIT 1")
+                .fetch_optional(&mut *tx)
+                .await?;
+        if let Some(v) = latest {
+            let site = Self::assemble(&mut tx, v).await?;
+            tx.commit().await?;
+            return Ok(site);
+        }
+
+        // Import all available legacy revisions atomically, retaining their IDs,
+        // authors and timestamps. Leave the old table untouched for recovery.
+        let versions: Vec<i64> = query_scalar("SELECT version FROM revisions ORDER BY version")
+            .fetch_all(&mut *tx)
+            .await?;
+        let mut previous = None;
+        for version in versions {
+            let (created, author, raw): (String, String, String) =
+                query_as("SELECT created,author,data FROM revisions WHERE version=$1")
+                    .bind(version)
+                    .fetch_one(&mut *tx)
+                    .await?;
+            let mut site: Site = decode(&raw)?;
+            if site.version as i64 != version {
+                return Err(Error::Protocol("Legacy revision mismatch".into()));
+            }
+            Self::write(&mut tx, previous.as_ref(), &mut site, &author, &created).await?;
+            previous = Some(site);
+        }
+        let site = if let Some(latest) = previous {
+            latest
+        } else {
+            let mut initial = seed();
+            let now = Self::timestamp(&mut tx).await?;
+            Self::write(&mut tx, None, &mut initial, "import", &now).await?;
+            initial
+        };
+        site.validate().map_err(|msg| Error::Protocol(msg.into()))?;
+        tx.commit().await?;
+        Ok(site)
+    }
+
+    async fn timestamp(tx: &mut Transaction<'_, Any>) -> Result<String> {
+        query_scalar("SELECT CAST(CURRENT_TIMESTAMP AS TEXT)")
+            .fetch_one(&mut **tx)
+            .await
+    }
+
+    async fn write(
+        tx: &mut Transaction<'_, Any>,
+        before: Option<&Site>,
+        site: &mut Site,
+        author: &str,
+        created: &str,
+    ) -> Result<()> {
+        let version =
+            i64::try_from(site.version).map_err(|_| Error::Protocol("Invalid version".into()))?;
+        let order: Vec<u32> = site.pages.iter().map(|p| p.id).collect();
+        query("INSERT INTO site_commits(version,created,author,metadata,page_order) VALUES($1,$2,$3,$4,$5)")
+            .bind(version).bind(created).bind(author).bind(metadata(site)?).bind(json!(order).to_string()).execute(&mut **tx).await?;
+        let mut previous: HashMap<_, _> = before
+            .into_iter()
+            .flat_map(|s| &s.pages)
+            .map(|p| (p.id, p))
+            .collect();
+        for p in &site.pages {
+            if previous.remove(&p.id) == Some(p) {
+                continue;
+            }
+            let raw = serde_json::to_string(p).map_err(|e| Error::Encode(Box::new(e)))?;
+            query("INSERT INTO resource_versions(resource_id,version,created,author,data) VALUES($1,$2,$3,$4,$5)")
+                .bind(i64::from(p.id)).bind(version).bind(created).bind(author).bind(raw).execute(&mut **tx).await?;
+        }
+        // A tombstone separates a future reuse of an ID from its previous lifetime.
+        for id in previous.keys() {
+            query("INSERT INTO resource_versions(resource_id,version,created,author,data) VALUES($1,$2,$3,'system','')")
+                .bind(i64::from(*id)).bind(version).bind(created).execute(&mut **tx).await?;
+        }
+        query("DELETE FROM site_commits WHERE version <= $1")
+            .bind(version - 50)
+            .execute(&mut **tx)
+            .await?;
+        Ok(())
+    }
+
+    async fn assemble(tx: &mut Transaction<'_, Any>, v: i64) -> Result<Site> {
+        let (raw, order): (String, String) =
+            query_as("SELECT metadata,page_order FROM site_commits WHERE version=$1")
+                .bind(v)
+                .fetch_one(&mut **tx)
+                .await?;
+        let mut site: Site = decode(&raw)?;
+        let ids: Vec<u32> = decode(&order)?;
+        let rows:Vec<(i64,String)>=query_as(
+            "SELECT r.resource_id,r.data FROM resource_versions r
+             JOIN (SELECT resource_id,MAX(version) AS last_version FROM resource_versions WHERE version<=$1 GROUP BY resource_id) latest
+             ON latest.resource_id=r.resource_id AND latest.last_version=r.version WHERE r.data<>''")
+             .bind(v).fetch_all(&mut **tx).await?;
+        let mut by_id: HashMap<_, _> = rows.into_iter().collect();
+        for id in ids {
+            let raw = by_id.remove(&i64::from(id)).ok_or_else(|| {
+                Error::Protocol(format!("Missing resource #{id} at revision {v}"))
+            })?;
+            let page: Page = decode(&raw)?;
+            if page.id != id {
+                return Err(Error::Protocol("Resource identity mismatch".into()));
+            }
+            site.pages.push(page)
+        }
+        Ok(site)
+    }
+
+    pub async fn save(&self, before: &Site, site: &mut Site, author: &str) -> Result<()> {
+        let mut tx = self.0.begin().await?;
+        let now = Self::timestamp(&mut tx).await?;
+        Self::write(&mut tx, Some(before), site, author, &now).await?;
+        tx.commit().await
+    }
+
+    pub async fn history(&self) -> Result<Vec<Value>> {
+        let rows: Vec<(i64, String, String)> =
+            query_as("SELECT version,created,author FROM site_commits ORDER BY version DESC")
+                .fetch_all(&self.0)
+                .await?;
+        Ok(summaries(rows))
+    }
+
+    pub async fn revision(&self, id: u64) -> Result<Site> {
+        let mut tx = self.0.begin().await?;
+        let site = Self::assemble(&mut tx, id as i64).await?;
+        tx.commit().await?;
+        Ok(site)
+    }
+
+    pub async fn page_history(&self, id: u32, before: Option<i64>) -> Result<Vec<Value>> {
+        let rows=query_as("SELECT version,created,author FROM resource_versions WHERE resource_id=$1 AND version<$2 AND version>COALESCE((SELECT MAX(version) FROM resource_versions WHERE resource_id=$1 AND data=''),-1) ORDER BY version DESC LIMIT 25")
+            .bind(i64::from(id)).bind(before.unwrap_or(i64::MAX)).fetch_all(&self.0).await?;
+        Ok(summaries(rows))
+    }
+
+    pub async fn page_revision(&self, id: u32, version: i64) -> Result<Value> {
+        let raw: String =
+            query_scalar("SELECT data FROM resource_versions WHERE resource_id=$1 AND version=$2 AND version>COALESCE((SELECT MAX(version) FROM resource_versions WHERE resource_id=$1 AND data=''),-1)")
+                .bind(i64::from(id))
+                .bind(version)
+                .fetch_one(&self.0)
+                .await?;
+        decode(&raw)
+    }
+}
+
+fn summaries(rows: Vec<(i64, String, String)>) -> Vec<Value> {
+    rows.into_iter().map(|(version,created,author)|json!({"version":version,"created":created,"author":author})).collect()
+}
