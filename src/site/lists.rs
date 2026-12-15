@@ -8,6 +8,8 @@ use std::collections::HashMap;
 pub(crate) struct PublicQuery {
     page: String,
     pub q: String,
+    #[serde(skip)]
+    pub csrf: String,
 }
 
 #[derive(Clone, Copy)]

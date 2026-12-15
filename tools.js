@@ -342,6 +342,7 @@ async function openTool(tool, title) {
   if (tool === "routes") return routeTools(reload);
   if (tool === "dictionary") return dictionaryTools();
   if (tool === "categories") return categoryTools(reload);
+  if (tool === "webforms") return webformTools(reload);
   if (tool === "forms") return formTools();
   if (tool === "visitors") return visitorTools(reload);
   if (["access", "packages", "files", "import"].includes(tool))

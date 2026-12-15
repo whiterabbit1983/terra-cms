@@ -93,6 +93,12 @@ impl Site {
         );
         changed(
             &mut events,
+            "element.webform",
+            &self.webforms,
+            &next.webforms,
+        );
+        changed(
+            &mut events,
             "element.crawler",
             &self.crawlers,
             &next.crawlers,

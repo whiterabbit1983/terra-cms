@@ -18,6 +18,7 @@ mod store;
 mod tags;
 mod thumbnails;
 mod visitors;
+mod webforms;
 
 use axum::{
     Json,
@@ -101,6 +102,7 @@ async fn admin(s: Session, uri: Uri) -> Response {
             .replace("__DASHBOARD__", include_str!("../dashboard.js"))
             .replace("__DRAFTS__", include_str!("../drafts.js"))
             .replace("__TEAM__", include_str!("../team.js"))
+            .replace("__WEBFORMS__",include_str!("../webforms.js"))
             .replace("__WORKSPACE__", include_str!("../workspace.js"))
             .replace("__MORE__", include_str!("../more.js"))
             .replace("__TOOLS__", include_str!("../tools.js"))
@@ -452,7 +454,11 @@ async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Re
                     .into_response()
             });
     };
-    let mut response = deliver(&current, p, cache_key, shared, generation, started, &uri).await;
+    let mut query = axum::extract::Query::<site::lists::PublicQuery>::try_from_uri(&uri)
+        .map(|q| q.0)
+        .unwrap_or_default();
+    query.csrf = s.token();
+    let mut response = deliver(&current, p, cache_key, shared, generation, started, &query).await;
     if matches!(
         response.status(),
         StatusCode::NOT_FOUND | StatusCode::INTERNAL_SERVER_ERROR
@@ -496,12 +502,9 @@ async fn deliver(
     shared: bool,
     generation: u64,
     started: u64,
-    uri: &Uri,
+    query: &site::lists::PublicQuery,
 ) -> Response {
-    let query = axum::extract::Query::<site::lists::PublicQuery>::try_from_uri(uri)
-        .map(|q| q.0)
-        .unwrap_or_default();
-    match current.output_query(p, false, &query).await {
+    match current.output_query(p, false, query).await {
         Ok(site::Output::Redirect(code, dest)) => (
             StatusCode::from_u16(code).unwrap(),
             [
@@ -564,6 +567,7 @@ fn web(r: &mut Router) {
         .middleware(LimitBody::megabytes(16));
     manager::routes(r);
     visitors::routes(r);
+    webforms::routes(r);
     passwords::routes(r);
     registration::routes(r);
     recovery::routes(r);

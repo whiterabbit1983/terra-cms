@@ -141,6 +141,21 @@ def import_check(root, folder):
     formats["version"]=root.post(url,json=formats).json()
     assert "/about" not in search("уникальная")
     sample["audience"]=[]
+    formats["webforms"]={"contact":dict(title="Contact",message="Received",enabled=True,fields=[
+        dict(key="email",label="Email",kind="email",required=True)])}
+    formats["templates"]["Base"]="[[Form? &name=`contact`]]"
+    formats["version"]=root.post(url,json=formats).json()
+    guest=requests.Session()
+    html=guest.get(BASE+"/").text
+    fields=dict(re.findall(r'name="(_[a-z]+)" value="([^"]+)"',html))
+    assert len(fields)==3 and fields["_token"] not in requests.get(BASE+"/").text
+    endpoint=BASE+"/account/forms/contact"
+    assert guest.post(endpoint,data=fields|{"email":"bad"}).status_code==422
+    fields["email"]="demo@example.test"
+    assert guest.post(endpoint,data=fields|{"unknown":"test"}).status_code==422
+    assert guest.post(endpoint,data=fields).status_code==201
+    assert guest.post(endpoint,data=fields).status_code==409
+    formats["webforms"]={}
     formats["contexts"]={"3":{"name":"News","isolated":True}}
     assert root.post(url,json=formats).status_code==422
     formats["pages"][2]["domain"]="section.test"

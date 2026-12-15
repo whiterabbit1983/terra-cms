@@ -133,6 +133,8 @@ pub struct Site {
     #[serde(default)]
     crawlers: BTreeMap<String, seo::Crawler>,
     #[serde(default)]
+    pub(crate) webforms: BTreeMap<String, crate::webforms::Definition>,
+    #[serde(default)]
     variables: BTreeMap<String, Variable>,
     #[serde(default)]
     groups: BTreeMap<String, Vec<u32>>,
@@ -236,6 +238,7 @@ impl Site {
             && self.context_settings == other.context_settings
             && self.contexts == other.contexts
             && self.crawlers == other.crawlers
+            && self.webforms == other.webforms
             && self.variables == other.variables
             && self.groups == other.groups
             && self.policies == other.policies
@@ -729,6 +732,11 @@ impl Site {
         }
         self.validate_routes()?;
         self.validate_crawlers()?;
+        if self.webforms.len() > 64 || self.webforms.iter().any(|(name, form)| !form.valid(name)) {
+            return Err(
+                "Проверьте публичные формы: заголовок, сообщение, уникальные ключи и от 1 до 16 полей.",
+            );
+        }
         self.validate_bindings()?;
         self.validate_category_access()?;
         for category in self.category_parents.keys() {

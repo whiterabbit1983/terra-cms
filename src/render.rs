@@ -194,6 +194,14 @@ impl Renderer<'_> {
                         self.push(&pager)?;
                     }
                 }
+                "Form" if args.contains_key("name") => {
+                    if let Some(listing) = self.listing
+                        && let Some(form) = listing.site.webforms.get(&args["name"])
+                    {
+                        self.cacheable = false;
+                        self.push(&form.html(&args["name"], &listing.query.csrf))?;
+                    }
+                }
                 "Search" => {
                     self.calls = self.calls.checked_sub(1).ok_or("Query limit")?;
                     let listing = self.listing.ok_or("Нет контекста поиска.")?;
