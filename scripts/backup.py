@@ -172,6 +172,49 @@ def restore(args):
             (stage / "database.dump").unlink()
 
 
+def inspect_revisions(conn):
+    count = 0
+    for version, raw, order in conn.execute(
+            "SELECT version,metadata,page_order FROM site_commits ORDER BY version"):
+        ids = json.loads(order)
+        require(isinstance(json.loads(raw), dict) and isinstance(ids, list)
+                and len(set(ids)) == len(ids) and 1 in ids, "Invalid commit metadata or order")
+        remaining = set(ids)
+        for key, data in conn.execute("""
+                SELECT r.resource_id,r.data FROM resource_versions r
+                JOIN (SELECT resource_id,MAX(version) v FROM resource_versions
+                      WHERE version<=? GROUP BY resource_id) last
+                ON last.resource_id=r.resource_id AND last.v=r.version WHERE r.data<>''""", (version,)):
+            require(key in remaining and json.loads(data)["id"] == key,
+                    f"Resource identity mismatch at version {version}")
+            remaining.remove(key)
+        require(not remaining, f"Missing resource at version {version}")
+        count += 1
+    require(count, "No retained commits")
+    return count
+
+
+def rehearse(args):
+    require(not verify(args.bundle)["postgres"], "Use a separate PostgreSQL restore database")
+    with tempfile.TemporaryDirectory(dir=args.scratch) as tmp:
+        args.destination = Path(tmp) / "trial"
+        restore(args)
+        db = args.destination / "storage/terra.sqlite"
+        before = db.stat().st_size
+        with closing(sqlite3.connect(db)) as conn:
+            for table in ("mail_codes", "active_logins"):
+                require(not conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone(),
+                        "Transient authentication data present")
+            commits = inspect_revisions(conn)
+            conn.execute("REINDEX")
+            conn.execute("ANALYZE")
+            conn.execute("VACUUM")
+            check_db(conn)
+            require(inspect_revisions(conn) == commits, "Commit count changed")
+        print(json.dumps({"commits": commits, "original_bytes": before,
+                          "maintained_bytes": db.stat().st_size}))
+
+
 def main():
     os.umask(0o077)
     cli = argparse.ArgumentParser(description=__doc__)
@@ -198,6 +241,10 @@ def main():
     load.add_argument("bundle", type=Path)
     load.add_argument("destination", type=Path)
     load.set_defaults(run=restore)
+    trial = commands.add_parser("rehearse")
+    trial.add_argument("bundle", type=Path)
+    trial.add_argument("--scratch", type=Path, required=True)
+    trial.set_defaults(run=rehearse)
     args = cli.parse_args()
     args.run(args)
     print("Terra backup operation OK")

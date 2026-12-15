@@ -90,6 +90,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Resource permission matrix | Narrow role grants by resource subtree with inherited action denials. | Resource branches only; not a universal object ACL |
 | Role-required MFA | Require TOTP enrollment and verification for selected manager roles. | Operator-defined policy; no automatic role provisioning |
 | Scheduled backups | Schedule verified backups with a Linux timer and a shared file-write lock. | External timer; no remote snapshot orchestration or pruning |
+| Restore rehearsal | Reconstruct retained SQLite revisions and test maintenance on a disposable restore. | Maintenance on disposable SQLite restores only |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |
@@ -110,7 +111,7 @@ Reproduce the public behavior checks with [the HTTP suite](operations.md#verific
 ## Remaining product gaps to verify or implement
 
 - **Manager customization:** allow repositioning core controls and adding custom dashboard widgets.
-- **Access:** enforce role-wide MFA and configurable account security policies.
+- **Access:** configurable account security policies beyond required TOTP.
 - **Media:** server-side object moves and configurable crop presets.
 - **Extensions:** automate signing-key rotation and coordinated rollback; upgrade selection remains manual.
-- **Operations:** audit export and configurable retention; scheduled backups and recovery checks.
+- **Operations:** audit export and configurable retention; automated off-host replication and full application recovery checks.

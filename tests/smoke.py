@@ -1276,6 +1276,27 @@ def backup_check(folder, env):
     run("verify",daily[0])
     run("create", "bundle", *(["--postgres"] if pg else []))
     run("verify", "bundle")
+    if not pg:
+        scratch=folder/"scratch"
+        scratch.mkdir()
+        run("rehearse","bundle","--scratch",scratch)
+        assert not list(scratch.iterdir())
+        run("verify","bundle")
+        import sqlite3
+        import hashlib
+        broken=folder/"bad-order"
+        shutil.copytree(folder/"bundle",broken)
+        db=broken/"data/storage/terra.sqlite"
+        with sqlite3.connect(db) as conn:
+            conn.execute("UPDATE site_commits SET page_order='[1,1]'")
+        conn.close()
+        manifest=broken/"manifest.json"
+        data=json.loads(manifest.read_text())
+        data["files"]["storage/terra.sqlite"]=hashlib.sha256(db.read_bytes()).hexdigest()
+        manifest.write_text(json.dumps(data))
+        run("verify",broken)
+        run("rehearse",broken,"--scratch",scratch,fail=True)
+        assert not list(scratch.iterdir())
     run("restore","bundle","storage",fail=True)
     if pg:
         run("restore","bundle","existing",fail=True)

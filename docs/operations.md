@@ -360,6 +360,10 @@ Configure a backed-up `TERRA_MFA_KEY` first. Set `TERRA_MFA_ROLES=editor,secure`
 
 Adapt `deploy/terra-backup.{service,timer}` for a single Linux installation with local flock support. Create a private 0700 destination outside all sources, owned by the service user. Populate the protected EnvironmentFile with the same storage settings as Terra; add `--postgres` and libpq variables where applicable. Install both units, reload systemd, enable and start the timer. `python3 scripts/backup.py scheduled /var/backups/terra --hours 24` creates one verified bundle per UTC epoch interval. Hourly retries verify an existing interval instead of overwriting it. Monitor failures, free space and off-host retention; no automatic deletion. An exclusive `storage/.backup.lock` blocks manager file and bound source writes (503); active file writes defer backup. DB writes continue using native snapshots. Do not mix with older binaries or external writers. S3 mirrors must be separately refreshed and frozen; no atomic remote snapshot.
 
+## Restore rehearsal
+
+For trusted SQLite bundles run `python3 scripts/backup.py rehearse /private/site-01 --scratch /private/test` using a private scratch directory outside the backup. Allow room for the complete restore plus temporary database files. It checks transient tables, metadata, ordered IDs and latest non-tombstone page identities for every retained snapshot before and after REINDEX, ANALYZE and VACUUM. Sizes and commit count are printed. Only the scratch database changes; the rehearsal is removed. This is not a full application validation. For PostgreSQL use the isolated restore procedure and test the restored site.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
