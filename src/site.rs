@@ -107,6 +107,14 @@ struct Policy {
 }
 
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
+struct SettingSpec {
+    group: String,
+    label: String,
+    kind: String,
+    required: bool,
+}
+
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
 struct BlockSet {
     field: String,
     data: String,
@@ -124,6 +132,8 @@ pub struct Site {
     plugins: Fields,
     #[serde(default)]
     settings: Fields,
+    #[serde(default)]
+    setting_specs: BTreeMap<String, SettingSpec>,
     #[serde(default)]
     redirects: BTreeMap<String, routes::Redirect>,
     #[serde(default)]
@@ -241,6 +251,7 @@ impl Site {
             && self.snippets == other.snippets
             && self.plugins == other.plugins
             && self.settings == other.settings
+            && self.setting_specs == other.setting_specs
             && self.redirects == other.redirects
             && self.error_pages == other.error_pages
             && self.element_files == other.element_files
@@ -744,6 +755,39 @@ impl Site {
         }
         self.validate_routes()?;
         self.validate_crawlers()?;
+        if self.setting_specs.len() > 256 {
+            return Err("До 256 типизированных настроек.");
+        }
+        for (key, spec) in &self.setting_specs {
+            let field = Variable {
+                kind: spec.kind.clone(),
+                template: String::new(),
+                fallback: String::new(),
+                binding: String::new(),
+                output: String::new(),
+                options: vec![],
+            };
+            if !matches!(
+                spec.kind.as_str(),
+                "text" | "textarea" | "color" | "number" | "checkbox" | "date" | "image"
+            ) || [&spec.label, &spec.group]
+                .iter()
+                .any(|v| v.trim().is_empty() || v.len() > 160)
+                || !self.settings.contains_key(key)
+                || self
+                    .settings
+                    .get(key)
+                    .into_iter()
+                    .chain(self.context_settings.values().filter_map(|s| s.get(key)))
+                    .any(|v| {
+                        v.len() > 16000
+                            || (spec.required && v.trim().is_empty())
+                            || !field.accepts(v)
+                    })
+            {
+                return Err("Проверьте типы и обязательные значения настроек сайта и веток.");
+            }
+        }
         if self.crop_presets.len() > 8
             || self.crop_presets.iter().any(|(name, [w, h])| {
                 name.is_empty()

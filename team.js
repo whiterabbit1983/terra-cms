@@ -692,6 +692,84 @@ function siteContexts(reload) {
     });
   }
 }
+function preferenceTools(reload) {
+  const specs = (site.setting_specs ??= {});
+  const header = row(
+    "Публичные значения [[++ключ]]. Не храните здесь пароли или ключи доступа.",
+  );
+  header.insertAdjacentHTML(
+    "beforeend",
+    '<input id="prefKey" placeholder="Ключ"><input id="prefGroup" placeholder="Группа"><input id="prefLabel" placeholder="Подпись"><select id="prefKind"><option value="text">Строка</option><option value="textarea">Текст</option><option value="number">Число</option><option value="checkbox">Флажок</option><option value="date">Дата</option><option value="color">Цвет</option><option value="image">Изображение</option></select><label><input id="prefRequired" type="checkbox"> Обязательно</label>',
+  );
+  button(header, "Настроить", () => {
+    const k = $("#prefKey").value.trim();
+    if (!/^[a-zA-Z0-9_-]+$/.test(k) || k in Object.prototype)
+      throw Error("Проверьте ключ");
+    specs[k] = {
+      group: $("#prefGroup").value.trim() || "Общие",
+      label: $("#prefLabel").value.trim() || k,
+      kind: $("#prefKind").value,
+      required: $("#prefRequired").checked,
+    };
+    site.settings[k] ??= specs[k].kind === "checkbox" ? "0" : "";
+    changed();
+    reload();
+  }).id = "applyPref";
+  let last = "";
+  for (const [key, s] of Object.entries(specs).sort((a, b) =>
+    a[1].group.localeCompare(b[1].group, "ru"),
+  )) {
+    if (last !== s.group) {
+      last = s.group;
+      const h = document.createElement("h3");
+      h.textContent = last;
+      list.append(h);
+    }
+    const line = row(
+      s.label + (s.required ? " *" : "") + " · [[++" + key + "]]",
+    );
+    if (s.kind === "image") {
+      const input = document.createElement("input");
+      input.value = site.settings[key] || "";
+      input.placeholder = "/media/1";
+      input.oninput = () => {
+        site.settings[key] = input.value;
+        changed();
+      };
+      line.append(input);
+      button(line, "Выбрать", async () => {
+        const files = await action("media");
+        list.replaceChildren();
+        button(row("Изображения"), "Назад", reload);
+        for (const f of files)
+          button(row(f.name), "Выбрать", () => {
+            site.settings[key] = "/media/" + f.id;
+            changed();
+            reload();
+          });
+      });
+    } else
+      line.append(
+        tvControl({ fields: site.settings }, key, {
+          kind: s.kind,
+          options: [],
+        }),
+      );
+    button(line, "Свойства", () => {
+      $("#prefKey").value = key;
+      $("#prefGroup").value = s.group;
+      $("#prefLabel").value = s.label;
+      $("#prefRequired").checked = s.required;
+      $("#prefKind").value = s.kind;
+      $("#prefKey").focus();
+    });
+    button(line, "Снять тип", () => {
+      delete specs[key];
+      changed();
+      reload();
+    });
+  }
+}
 function contextTools(page) {
   if (!panel.open) workspacePanel("Настройки ветки · #" + page.id);
   list.replaceChildren();

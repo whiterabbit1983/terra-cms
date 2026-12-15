@@ -564,6 +564,7 @@ async function openTool(tool, title) {
   if (tool === "dictionary") return dictionaryTools();
   if (tool === "categories") return categoryTools(reload);
   if (tool === "inbox") return inboxTools();
+  if (tool === "preferences") return preferenceTools(reload);
   if (tool === "webforms") return webformTools(reload);
   if (tool === "forms") return formTools();
   if (tool === "visitors") return visitorTools(reload);

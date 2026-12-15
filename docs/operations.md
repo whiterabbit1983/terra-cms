@@ -272,6 +272,10 @@ Administrators can add up to eight presets under Media, using lowercase ASCII ke
 
 Choose **Адаптивный HTML** in Media. Paste the generated picture element into a template or chunk, fill alt and adjust sizes for your layout. New JPEG and PNG uploads create lossless WebP candidates at up to 480, 960 and 1440 pixels wide, capped at 1920 high and never enlarged. Descriptors use actual widths. Original files remain available for fallback. No automatic backfill, conversion of GIF/WebP or public resizing. Lossless variants can be larger than originals.
 
+## Site preferences
+
+Under **Параметры сайта**, administrators can describe up to 256 existing or new settings with text, multiline, checkbox, date, number, color or library image controls. Save the full site. The same key remains available through `[[++key]]`. Required means a nonblank value at global level and for every explicit override, not a guarantee of inheritance in isolated contexts. Remove a type to retain a plain setting. Never store secrets here.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

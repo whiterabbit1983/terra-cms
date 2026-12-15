@@ -93,6 +93,12 @@ impl Site {
         );
         changed(
             &mut events,
+            "element.setting_spec",
+            &self.setting_specs,
+            &next.setting_specs,
+        );
+        changed(
+            &mut events,
             "element.crop",
             &self.crop_presets,
             &next.crop_presets,

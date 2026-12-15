@@ -169,6 +169,13 @@ def import_check(root, folder):
     assert len(inbox("list",offset=0,unread=True).json()["entries"])==1
     assert inbox("delete",id=entry).ok and inbox("read",id=entry).status_code==404
     formats["webforms"]={}
+    formats["setting_specs"]={"accent":dict(group="Brand",label="Color",kind="color",required=True)}
+    formats["settings"]["accent"]="#dc5612"
+    formats["templates"]["Base"]="[[++accent]]"
+    assert preview_list().text=="#dc5612"
+    formats["context_settings"].setdefault("1",{})["accent"]="invalid"
+    assert preview_list().status_code==422
+    del formats["context_settings"]["1"]["accent"]
     formats["variables"]["story"]=dict(kind="blocks",options=[],template="",fallback="")
     formats["templates"]["Base"]="[[Blocks? &field=`story`]]"
     def blocks(*rows):
