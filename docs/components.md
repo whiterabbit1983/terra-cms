@@ -10,4 +10,8 @@ Omitting format preserves legacy serialization. Format 2 adds an optional descri
 
 Format 2 accepts variables keyed by TV name. The same site validation as manual editing applies. Existing keys abort the entire operation.
 
+## 183 · Install document models and typed setting definitions atomically
+
+Models reference existing or bundled templates and TVs. Typed preferences use settings and setting_specs. Named extension handlers require separately enabled guests.
+
 <!-- next -->

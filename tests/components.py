@@ -75,6 +75,18 @@ with tempfile.TemporaryDirectory() as work:
             "fee": {"template": "Kit", "kind": "number", "fallback": "", "options": []}
         }
         install({**bundle, "format": 1, "description": ""}, 422)
+        bundle["models"] = {
+            "Lesson": {"template": "Kit", "label": "Session", "required": ["fee"]}
+        }
+        bundle["settings"] = {"kitLabel": "Session"}
+        bundle["setting_specs"] = {
+            "kitLabel": {
+                "group": "Kit",
+                "label": "Name",
+                "kind": "text",
+                "required": True,
+            }
+        }
         install(bundle)
         review = post(route, plan())
         assert review["bundle"]["description"] == "Studio components"
@@ -82,4 +94,6 @@ with tempfile.TemporaryDirectory() as work:
         post(route, plan(approval=review["approval"]))
         assert snapshot()["chunks"]["LabelKit"] == "Hello"
         assert snapshot()["variables"]["fee"]["kind"] == "number"
+        assert snapshot()["models"]["Lesson"]["required"] == ["fee"]
+        assert snapshot()["setting_specs"]["kitLabel"]["required"]
 print("Components OK")
