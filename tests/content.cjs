@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const ctx = vm.createContext({ TextEncoder });
-vm.runInContext(require("node:fs").readFileSync("content.js", "utf8"), ctx);
+vm.runInContext(require("node:fs").readFileSync("resources/js/manager/content.js", "utf8"), ctx);
 const pages = [
     { id: 1, title: "=1+2", content: 'Тест, "text"\r\nследующая строка' },
     { id: 2, title: "Second", content: "" },
@@ -77,7 +77,7 @@ assert.deepEqual(
   ["/bad", "/private", "//example.org/about", "#3"],
 );
 console.log("Internal links OK");
-vm.runInContext(require("node:fs").readFileSync("lines.js", "utf8"), ctx);
+vm.runInContext(require("node:fs").readFileSync("resources/js/manager/lines.js", "utf8"), ctx);
 assert.equal(
   JSON.stringify(ctx.lineChanges("A\nB\nC", "A\nD\nC")),
   JSON.stringify([

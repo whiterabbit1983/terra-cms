@@ -110,23 +110,29 @@ async fn admin(s: Session, uri: Uri) -> Response {
             if !u.admin() {
                 return StatusCode::FORBIDDEN.into_response();
             }
-            include_str!("../sections.html").replace("__SECTION__", include_str!("../section.js"))
+            include_str!("../sections.html").replace(
+                "__SECTION__",
+                include_str!("../resources/js/manager/section.js"),
+            )
         } else if uri.query() == Some("elements") {
-            include_str!("../elements.html").replace("__LINES__", include_str!("../lines.js"))
+            include_str!("../elements.html").replace(
+                "__LINES__",
+                include_str!("../resources/js/manager/lines.js"),
+            )
         } else if uri.query() == Some("tree") || (uri.query().is_none() && site().pages.len() > 250)
         {
             include_str!("../tree.html").to_string()
         } else {
             include_str!("../admin.html")
-            .replace("__AUDIT__", include_str!("../audit.js"))
-            .replace("__REVISIONS__", concat!(include_str!("../lines.js"),"\n",include_str!("../revisions.js")))
-            .replace("__DASHBOARD__", include_str!("../dashboard.js"))
-            .replace("__DRAFTS__", include_str!("../drafts.js"))
-            .replace("__TEAM__", include_str!("../team.js"))
-            .replace("__WEBFORMS__",include_str!("../webforms.js"))
-            .replace("__WORKSPACE__", concat!(include_str!("../content.js"),"\n",include_str!("../workspace.js")))
-            .replace("__MORE__", include_str!("../more.js"))
-            .replace("__TOOLS__", concat!(include_str!("../section.js"),"\n",include_str!("../tools.js")))
+            .replace("__AUDIT__", include_str!("../resources/js/manager/audit.js"))
+            .replace("__REVISIONS__", concat!(include_str!("../resources/js/manager/lines.js"),"\n",include_str!("../resources/js/manager/revisions.js")))
+            .replace("__DASHBOARD__", include_str!("../resources/js/manager/dashboard.js"))
+            .replace("__DRAFTS__", include_str!("../resources/js/manager/drafts.js"))
+            .replace("__TEAM__", include_str!("../resources/js/manager/team.js"))
+            .replace("__WEBFORMS__",include_str!("../resources/js/manager/webforms.js"))
+            .replace("__WORKSPACE__", concat!(include_str!("../resources/js/manager/content.js"),"\n",include_str!("../resources/js/manager/workspace.js")))
+            .replace("__MORE__", include_str!("../resources/js/manager/more.js"))
+            .replace("__TOOLS__", concat!(include_str!("../resources/js/manager/section.js"),"\n",include_str!("../resources/js/manager/tools.js")))
             .replace("__MFA__",if mfa::enabled(){r#"<button onclick="window.open('/account/mfa?manager','_blank','noopener')">Двойная проверка</button>"#}else{""})
             .replace("__OWNER__", if u.name == "root" { "true" } else { "false" })
             .replace("__FILE_SOURCES__", &files::visible(&u.role).to_string())

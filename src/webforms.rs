@@ -118,7 +118,7 @@ impl Definition {
         if asynchronous {
             html.push_str(concat!(
                 "<script>",
-                include_str!("../submit.js"),
+                include_str!("../resources/js/public/submit.js"),
                 "</script>"
             ));
         }
