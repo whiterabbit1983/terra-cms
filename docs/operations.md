@@ -300,6 +300,10 @@ Open **Разделы расширений** and select an enabled package with 
 
 Open `/admin?elements`. POST `/admin/v1/elements` with a manager session and CSRF header. `list` takes `offset` and `query` and returns up to 50 keys, `read` takes `key` such as `chunks:Footer`, `save` takes `key`, `source` and the read `version`. Writes use normal whole-site validation, event hooks, revision and conflict handling. Hidden and file-bound entries are omitted. Use the full editor for creation, removal, categories and file bindings.
 
+## Large snapshot lookups
+
+Committed snapshots index page IDs and paths. Clones discard derived route data; publication, target and audience rules still apply. The shared link table is lazy and disabled if any page has visitor restrictions or publication dates. The first request after a revision may cost more. The manager tree, full saves and some lists still traverse all resources. This is not a distributed cache or a change to the single-process deployment model.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

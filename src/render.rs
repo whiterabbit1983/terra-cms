@@ -56,6 +56,7 @@ struct Renderer<'a> {
     listing: Option<crate::site::lists::Listing<'a>>,
     groups: &'a Groups,
     data: &'a Value,
+    links: &'a Value,
     out: String,
     budget: usize,
     cacheable: bool,
@@ -107,7 +108,7 @@ impl Renderer<'_> {
                 } else if let Some(param) = name.strip_prefix('+') {
                     params.get(param).map(String::as_str)
                 } else if let Some(id) = name.strip_prefix('~') {
-                    self.data["links"][id].as_str()
+                    self.links[id].as_str()
                 } else {
                     return Err("Expected scalar argument");
                 };
@@ -242,7 +243,7 @@ impl Renderer<'_> {
                             None
                         };
                         let (rows, pager) =
-                            listing.resources(&args, &d["links"], filter.as_ref())?;
+                            listing.resources(&args, self.links, filter.as_ref())?;
                         if let Some(f) = filter {
                             self.push(&f.form)?;
                             if rows.is_empty() {
@@ -274,7 +275,7 @@ impl Renderer<'_> {
                     let q = listing.query.q.trim();
                     self.push(&format!(r#"<form method="get" role="search"><input type="search" name="q" maxlength="128" value="{}" aria-label="Поиск"><button>Искать</button></form>"#,escape(q)))?;
                     if !q.is_empty() {
-                        let rows = listing.search(&args, &d["links"])?;
+                        let rows = listing.search(&args, self.links)?;
                         if rows.is_empty() {
                             self.push("<p>Ничего не найдено</p>")?
                         }
@@ -299,7 +300,7 @@ impl Renderer<'_> {
                 "Breadcrumbs" => {
                     if let Some(listing) = self.listing {
                         self.push(r#"<nav aria-label="Путь">"#)?;
-                        for (i, row) in listing.trail(&d["links"]).into_iter().enumerate() {
+                        for (i, row) in listing.trail(self.links).into_iter().enumerate() {
                             if i > 0 {
                                 self.push(" / ")?
                             }
@@ -384,7 +385,7 @@ impl Renderer<'_> {
                     self.calls = self.calls.checked_sub(1).ok_or("Query limit")?;
                     let listing = self.listing.ok_or("Нет контекста меню.")?;
                     let mut previous = 0;
-                    for (level, row) in listing.navigation(&args, &d["links"])? {
+                    for (level, row) in listing.navigation(&args, self.links)? {
                         self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;
                         if level > previous {
                             self.push("<ul>")?
@@ -470,7 +471,7 @@ impl Renderer<'_> {
                     &filters,
                 )?,
                 t if t.starts_with('~') => {
-                    self.filtered(d["links"][&t[1..]].as_str().unwrap_or(""), &filters)?
+                    self.filtered(self.links[&t[1..]].as_str().unwrap_or(""), &filters)?
                 }
                 t if t.starts_with('@') => {
                     self.calls = self.calls.checked_sub(1).ok_or("Extension limit")?;
@@ -501,17 +502,19 @@ fn run(data: &Value) -> Result<String, &'static str> {
 
 #[cfg(test)]
 fn with_rows(groups: &Groups, data: &Value) -> Result<(String, bool), &'static str> {
-    with_context(groups, data, None)
+    with_context(groups, data, &data["links"], None)
 }
 pub(crate) fn with_context(
     groups: &Groups,
     data: &Value,
+    links: &Value,
     listing: Option<crate::site::lists::Listing<'_>>,
 ) -> Result<(String, bool), &'static str> {
     let mut r = Renderer {
         listing,
         groups,
         data,
+        links,
         out: String::new(),
         budget: 4096,
         cacheable: true,

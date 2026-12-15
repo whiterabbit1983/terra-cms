@@ -43,7 +43,7 @@ impl Site {
             *value = value
                 .parse::<u32>()
                 .ok()
-                .and_then(|id| self.pages.iter().find(|p| p.id == id))
+                .and_then(|id| self.by_id(id))
                 .and_then(|p| {
                     self.visible_url(p).map(|url| {
                         if tv.output == "title" {
@@ -104,7 +104,7 @@ impl Site {
                 if page.id == 1 {
                     break;
                 }
-                let Some(parent) = self.pages.iter().find(|q| q.id == page.parent) else {
+                let Some(parent) = self.by_id(page.parent) else {
                     break;
                 };
                 page = parent;
@@ -116,7 +116,7 @@ impl Site {
                 if page.id == 1 || !page.domain.is_empty() {
                     break;
                 }
-                let Some(parent) = self.pages.iter().find(|q| q.id == page.parent) else {
+                let Some(parent) = self.by_id(page.parent) else {
                     break;
                 };
                 if self.visible_url(parent).is_none() {

@@ -13,6 +13,7 @@ use serde_json::json;
 use std::collections::{BTreeMap, HashSet};
 
 pub(crate) mod lists;
+mod lookup;
 mod search;
 mod seo;
 mod variables;
@@ -123,6 +124,8 @@ struct BlockSet {
 
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Site {
+    #[serde(skip)]
+    lookup: lookup::Lookup,
     #[serde(skip)]
     search_index: std::sync::Arc<std::sync::OnceLock<Option<search::Index>>>,
     pub version: u64,
@@ -295,7 +298,7 @@ impl Site {
             if page.id == 1 || !page.domain.is_empty() {
                 return policy.contexts.contains(&page.id);
             }
-            let Some(parent) = self.pages.iter().find(|p| p.id == page.parent) else {
+            let Some(parent) = self.by_id(page.parent) else {
                 return false;
             };
             page = parent;
@@ -317,7 +320,7 @@ impl Site {
             }) {
                 return true;
             }
-            let Some(parent) = self.pages.iter().find(|p| p.id == page.parent) else {
+            let Some(parent) = self.by_id(page.parent) else {
                 return false;
             };
             page = parent;
@@ -363,7 +366,7 @@ impl Site {
 
     pub fn restore_masked(&self, next: &mut Self, role: &str) -> bool {
         for q in &mut next.pages {
-            if let Some(p) = self.pages.iter().find(|p| p.id == q.id)
+            if let Some(p) = self.by_id(q.id)
                 && !self.readable(role, p)
             {
                 if !q.content.is_empty()
@@ -389,7 +392,7 @@ impl Site {
     pub fn events(&self, next: &Self) -> Result<(), &'static str> {
         let mut events: BTreeMap<&str, Vec<u32>> = BTreeMap::new();
         for p in &next.pages {
-            let previous = self.pages.iter().find(|q| q.id == p.id);
+            let previous = self.by_id(p.id);
             if previous.is_none() {
                 events.entry("create").or_default().push(p.id)
             }
@@ -406,8 +409,9 @@ impl Site {
                     .push(p.id)
             }
         }
+        let remaining: HashSet<_> = next.pages.iter().map(|p| p.id).collect();
         for p in &self.pages {
-            if !next.pages.iter().any(|q| q.id == p.id) {
+            if !remaining.contains(&p.id) {
                 events.entry("purge").or_default().push(p.id)
             }
         }
@@ -435,7 +439,7 @@ impl Site {
         let mut previous = Vec::new();
         let mut following = Vec::new();
         for p in &self.pages {
-            let Some(q) = next.pages.iter().find(|q| q.id == p.id) else {
+            let Some(q) = next.by_id(p.id) else {
                 return false;
             };
             if !scope(self, p) {
@@ -477,7 +481,7 @@ impl Site {
             return false;
         }
         for q in &next.pages {
-            if !self.pages.iter().any(|p| p.id == q.id)
+            if self.by_id(q.id).is_none()
                 && (!grant("create")
                     || !scope(next, q)
                     || !q.domain.is_empty()
@@ -527,11 +531,7 @@ impl Site {
 
     fn context<'a>(&'a self, mut p: &'a Page) -> &'a Page {
         while p.id != 1 && p.lang.is_empty() && p.domain.is_empty() {
-            p = self
-                .pages
-                .iter()
-                .find(|x| x.id == p.parent)
-                .expect("validated parent");
+            p = self.by_id(p.parent).expect("validated parent");
         }
         p
     }
@@ -570,11 +570,7 @@ impl Site {
                     .parse::<u32>()
                     .map_err(|_| "Укажите ID ресурса или полный адрес ссылки.")?,
             };
-            let next = self
-                .pages
-                .iter()
-                .find(|q| q.id == id)
-                .ok_or("Ресурс с таким ID не найден.")?;
+            let next = self.by_id(id).ok_or("Ресурс с таким ID не найден.")?;
             if matches!(p.resource, Resource::Symlink(_))
                 && matches!(next.resource, Resource::Weblink(_))
             {
@@ -674,7 +670,7 @@ impl Site {
                 return None;
             }
             parts.push(p.slug.as_str());
-            p = self.pages.iter().find(|x| x.id == p.parent)?;
+            p = self.by_id(p.parent)?;
         }
         parts.reverse();
         let prefix = domain.map(|d| format!("//{d}")).unwrap_or_default();
@@ -693,7 +689,7 @@ impl Site {
                 .contains_key(&format!("templates:{}", p.template))
     }
     pub(crate) fn comment_target(&self, id: u32, host: &str) -> bool {
-        let Some(p) = self.pages.iter().find(|p| p.id == id) else {
+        let Some(p) = self.by_id(id) else {
             return false;
         };
         if !self.comments_enabled(p) {
@@ -723,6 +719,10 @@ impl Site {
     }
 
     pub fn find(&self, path: &str) -> Option<&Page> {
+        if let Some(routes) = &self.lookup.routes {
+            let p = self.by_id(*routes.get(path)?)?;
+            return self.target(p, false).ok().map(|_| p);
+        }
         self.pages
             .iter()
             .find(|p| self.path(p, false).as_deref() == Some(path) && self.target(p, false).is_ok())
@@ -1015,9 +1015,10 @@ impl Site {
             }
             if p.id != 1
                 && (!name_ok(&p.slug)
-                    || (self.pages.iter().any(|parent| {
-                        parent.id == p.parent && (parent.id == 1 || !parent.domain.is_empty())
-                    }) && matches!(p.slug.as_str(), "admin" | "media" | "files" | "account")))
+                    || (self
+                        .by_id(p.parent)
+                        .is_some_and(|parent| parent.id == 1 || !parent.domain.is_empty())
+                        && matches!(p.slug.as_str(), "admin" | "media" | "files" | "account")))
             {
                 return Err(
                     "Некорректный адрес. Используйте латиницу, цифры, дефис и подчёркивание. /admin, /media, /files и /account зарезервированы.",
@@ -1111,7 +1112,7 @@ impl Site {
             if p.id == 1 {
                 break;
             }
-            current = self.pages.iter().find(|q| q.id == p.parent)
+            current = self.by_id(p.parent)
         }
         for (k, v) in &self.settings {
             settings.entry(k.clone()).or_insert_with(|| v.clone());
@@ -1206,12 +1207,8 @@ impl Site {
             _ => markdown(content),
         };
         let body = crate::packages::emit("content", body)?;
-        let links: BTreeMap<_, _> = self
-            .pages
-            .iter()
-            .filter_map(|x| self.visible_url(x).map(|path| (x.id.to_string(), path)))
-            .collect();
-        let mut data = json!({"alternates":alternates,"seo":location.metadata(),"template":self.templates[&p.template],"chunks":self.chunks,"menu":menu,"languages":languages,"html":body,"fields":fields,"links":links,"settings":self.effective_settings(location),"dictionary":self.dictionary(lang),"snippets":self.snippets,"plugins":self.plugins});
+        let links = self.link_table();
+        let mut data = json!({"alternates":alternates,"seo":location.metadata(),"template":self.templates[&p.template],"chunks":self.chunks,"menu":menu,"languages":languages,"html":body,"fields":fields,"settings":self.effective_settings(location),"dictionary":self.dictionary(lang),"snippets":self.snippets,"plugins":self.plugins});
         for (reference, value) in external {
             let (kind, key) = reference
                 .split_once(':')
@@ -1225,6 +1222,7 @@ impl Site {
         render::with_context(
             &groups,
             &data,
+            &links,
             Some(lists::Listing {
                 site: self,
                 current: location,

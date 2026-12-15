@@ -105,7 +105,7 @@ impl Site {
 
     pub fn check_forms(&self, next: &Site, role: &str) -> Result<(), &'static str> {
         for q in &next.pages {
-            let prev = self.pages.iter().find(|p| p.id == q.id);
+            let prev = self.by_id(q.id);
             if prev == Some(q) {
                 continue;
             }
@@ -204,12 +204,10 @@ impl Site {
         }
         let before = self.boundaries();
         let after = next.boundaries();
-        next.pages
-            .iter()
-            .all(|q| match self.pages.iter().find(|p| p.id == q.id) {
-                Some(p) => p.audience == q.audience && before[&p.id] == after[&q.id],
-                None => q.audience.is_empty(),
-            })
+        next.pages.iter().all(|q| match self.by_id(q.id) {
+            Some(p) => p.audience == q.audience && before[&p.id] == after[&q.id],
+            None => q.audience.is_empty(),
+        })
     }
 
     /// Build a request-local publication view. The normal publication checks then

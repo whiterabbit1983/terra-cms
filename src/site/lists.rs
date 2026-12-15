@@ -91,7 +91,7 @@ impl<'a> Listing<'a> {
         let mut bytes = 0;
         while let Some((id, level)) = stack.pop() {
             if level > 0 {
-                let Some(p) = self.site.pages.iter().find(|p| p.id == id) else {
+                let Some(p) = self.site.by_id(id) else {
                     continue;
                 };
                 let mut row =
@@ -199,7 +199,7 @@ impl<'a> Listing<'a> {
             if p.id == root || chain.len() > 32 {
                 break;
             }
-            let Some(parent) = self.site.pages.iter().find(|q| q.id == p.parent) else {
+            let Some(parent) = self.site.by_id(p.parent) else {
                 break;
             };
             p = parent;

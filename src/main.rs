@@ -311,6 +311,7 @@ async fn commit(u: &User, old: &Site, mut next: Site, return_site: bool) -> Resp
         )
             .into_response();
     }
+    next.prepare_routes();
     let next = Arc::new(next);
     *SITE.get().unwrap().write().unwrap() = next.clone();
     if return_site {
@@ -605,13 +606,14 @@ fn main() -> ExitCode {
         .enable_all()
         .build()
         .unwrap();
-    let (store, initial) = runtime
+    let (store, mut initial) = runtime
         .block_on(Store::init(&url, || {
             serde_json::from_slice(&fs::read("storage/site.json").expect("Нет данных сайта"))
                 .expect("Ошибка JSON")
         }))
         .expect("Не удалось открыть хранилище");
     initial.validate().expect("Ошибка в структуре сайта");
+    initial.prepare_routes();
     DB.set(store).ok().unwrap();
     runtime
         .block_on(packages::load())
