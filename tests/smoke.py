@@ -1226,6 +1226,14 @@ def management(root):
     assert "templates:Base" not in client.post(elements,json=dict(action="list",query="Base",offset=0)).json()["keys"]
     assert root.post(elements,json=change).ok and "<!--element edit-->" in requests.get(BASE+"/").text
     assert root.post(elements,json=change).status_code==409
+    history=dict(action="history",key="templates:Base")
+    versions=root.post(elements,json=history).json()
+    assert versions[0]["version"]==change["version"]+1
+    assert client.post(elements,json=history).status_code==404
+    assert root.post(elements,json=history|dict(before=versions[0]["version"])).json()[0]==versions[1]
+    revision=dict(action="revision",key=history["key"],version=versions[1]["version"])
+    assert root.post(elements,json=revision).json()["source"]==item["source"]
+    assert client.post(elements,json=revision).status_code==404
     assert root.post(elements,json=change|dict(version=change["version"]+1,source=item["source"])).ok
     first = client.get(url, params={"limit":1}).json()
     assert first["next"]==1 and "content" not in first["pages"][0]

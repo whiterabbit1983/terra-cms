@@ -217,6 +217,14 @@ async fn write(s: Session, Json(req): Json<Request>) -> Response {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum Element {
+    History {
+        key: String,
+        before: Option<i64>,
+    },
+    Revision {
+        key: String,
+        version: i64,
+    },
     List {
         offset: usize,
         query: String,
@@ -268,7 +276,10 @@ async fn element(s: Session, Json(cmd): Json<Element>) -> Response {
         return reply(json!({"version":old.version,"keys":keys,"more":more}));
     }
     let key = match &cmd {
-        Element::Read { key } | Element::Save { key, .. } => key,
+        Element::History { key, .. }
+        | Element::Revision { key, .. }
+        | Element::Read { key }
+        | Element::Save { key, .. } => key,
         _ => unreachable!(),
     };
     let Some((kind, name)) = key.split_once(':') else {
@@ -282,6 +293,25 @@ async fn element(s: Session, Json(cmd): Json<Element>) -> Response {
     else {
         return StatusCode::NOT_FOUND.into_response();
     };
+    if matches!(cmd, Element::History { .. } | Element::Revision { .. }) {
+        if !u.admin() || kind == "settings" {
+            return StatusCode::NOT_FOUND.into_response();
+        }
+        let pool = &crate::db().0;
+        if let Element::Revision { version, .. } = cmd {
+            return match sqlx::query_scalar::<_,String>("SELECT source FROM element_versions WHERE reference=$1 AND version=$2 AND removed=0 AND version>COALESCE((SELECT MAX(version) FROM element_versions WHERE reference=$1 AND removed=1),-1)").bind(key).bind(version).fetch_optional(pool).await{
+                Ok(Some(source))=>reply(json!({"source":source,"version":version})),
+                Ok(None)=>StatusCode::NOT_FOUND.into_response(),
+                Err(_)=>StatusCode::SERVICE_UNAVAILABLE.into_response()
+            };
+        }
+        if let Element::History { before, .. } = cmd {
+            return match sqlx::query_as::<_,(i64,String,String)>("SELECT version,created,author FROM element_versions WHERE reference=$1 AND version<$2 AND version>COALESCE((SELECT MAX(version) FROM element_versions WHERE reference=$1 AND removed=1),-1) ORDER BY version DESC LIMIT 25").bind(key).bind(before.unwrap_or(i64::MAX)).fetch_all(pool).await{
+                Ok(rows)=>reply(json!(rows.into_iter().map(|(version,created,author)|json!({"version":version,"created":created,"author":author})).collect::<Vec<_>>())),
+                Err(_)=>StatusCode::SERVICE_UNAVAILABLE.into_response()
+            };
+        }
+    }
     let editable = u.admin() || u.editor() && old.mode(key, &u.role) == "edit";
     if let Element::Save {
         version,
@@ -306,7 +336,9 @@ async fn element(s: Session, Json(cmd): Json<Element>) -> Response {
         target.insert(name.into(), value.clone());
         return crate::commit(&u, &old, next, false).await;
     }
-    reply(json!({"key":key,"source":source,"editable":editable,"version":old.version}))
+    reply(
+        json!({"key":key,"source":source,"history":u.admin()&&kind!="settings","editable":editable,"version":old.version}),
+    )
 }
 
 #[derive(Deserialize)]

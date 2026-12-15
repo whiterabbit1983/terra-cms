@@ -428,6 +428,10 @@ Use `tests/scale.py --seconds 120 --race` with an explicit optimized binary and 
 
 Run `python3 tests/replay.py` to compare repeated imports against an initial import followed by resource-level edits. The [workflow audit](review-105.md) distinguishes new Terra tests, pinned MODX documentation and recorded live observations.
 
+## Independent element history
+
+Administrators can POST `history` with `key` and optional exclusive `before` to `/admin/v1/elements` for 25 rows, then `revision` with `key` and `version`. Writes and source versions commit together. Upgraded installations start with a baseline of current stored sources. Deleting a key or switching to a file ends its visible history. No automatic pruning; protect database backups as source archives.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

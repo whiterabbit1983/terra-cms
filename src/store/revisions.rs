@@ -24,6 +24,7 @@ impl Store {
     pub(super) async fn bootstrap(&self, seed: impl FnOnce() -> Site) -> Result<Site> {
         let mut tx = self.0.begin().await?;
         for ddl in [
+            "CREATE TABLE IF NOT EXISTS element_versions(reference TEXT NOT NULL,version BIGINT NOT NULL,created TEXT NOT NULL,author TEXT NOT NULL,source TEXT NOT NULL,removed BIGINT NOT NULL,PRIMARY KEY(reference,version))",
             "CREATE TABLE IF NOT EXISTS site_commits(version BIGINT PRIMARY KEY, created TEXT NOT NULL, author TEXT NOT NULL, metadata TEXT NOT NULL, page_order TEXT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS resource_versions(resource_id BIGINT NOT NULL,version BIGINT NOT NULL,created TEXT NOT NULL,author TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(resource_id,version))",
         ] {
@@ -35,6 +36,14 @@ impl Store {
                 .await?;
         if let Some(v) = latest {
             let site = Self::assemble(&mut tx, v).await?;
+            if query_scalar::<_, i64>("SELECT 1 FROM element_versions LIMIT 1")
+                .fetch_optional(&mut *tx)
+                .await?
+                .is_none()
+            {
+                let now = Self::timestamp(&mut tx).await?;
+                Self::elements(&mut tx, None, &site, "baseline", &now).await?;
+            }
             tx.commit().await?;
             return Ok(site);
         }
@@ -77,6 +86,28 @@ impl Store {
             .await
     }
 
+    async fn elements(
+        tx: &mut Transaction<'_, Any>,
+        before: Option<&Site>,
+        site: &Site,
+        author: &str,
+        created: &str,
+    ) -> Result<()> {
+        let mut old = before.map(Site::sources).unwrap_or_default();
+        let mut changed = Vec::new();
+        for (key, value) in site.sources() {
+            if old.remove(&key) != Some(value) {
+                changed.push((key, value, 0i64))
+            }
+        }
+        changed.extend(old.into_keys().map(|key| (key, "", 1)));
+        for (key, value, removed) in changed {
+            query("INSERT INTO element_versions(reference,version,created,author,source,removed) VALUES($1,$2,$3,$4,$5,$6)")
+                .bind(key).bind(site.version as i64).bind(created).bind(author).bind(value).bind(removed).execute(&mut **tx).await?;
+        }
+        Ok(())
+    }
+
     async fn write(
         tx: &mut Transaction<'_, Any>,
         before: Option<&Site>,
@@ -86,6 +117,7 @@ impl Store {
     ) -> Result<()> {
         let version =
             i64::try_from(site.version).map_err(|_| Error::Protocol("Invalid version".into()))?;
+        Self::elements(tx, before, site, author, created).await?;
         let order: Vec<u32> = site.pages.iter().map(|p| p.id).collect();
         query("INSERT INTO site_commits(version,created,author,metadata,page_order) VALUES($1,$2,$3,$4,$5)")
             .bind(version).bind(created).bind(author).bind(metadata(site)?).bind(json!(order).to_string()).execute(&mut **tx).await?;

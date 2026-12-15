@@ -280,6 +280,22 @@ impl Site {
         self.settings.extend(settings);
         true
     }
+    pub(crate) fn sources(&self) -> std::collections::BTreeMap<String, &str> {
+        [
+            ("templates", &self.templates),
+            ("chunks", &self.chunks),
+            ("snippets", &self.snippets),
+            ("plugins", &self.plugins),
+        ]
+        .into_iter()
+        .flat_map(|(kind, map)| {
+            map.iter()
+                .map(move |(key, value)| (format!("{kind}:{key}"), value.as_str()))
+        })
+        .filter(|(key, _)| !self.element_files.contains_key(key))
+        .collect()
+    }
+
     pub fn same_elements(&self, other: &Self) -> bool {
         self.templates == other.templates
             && self.chunks == other.chunks
