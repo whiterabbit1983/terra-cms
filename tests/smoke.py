@@ -120,6 +120,14 @@ def import_check(root, folder):
     formats["version"]=root.post(url,json=formats).json()
     assert requests.get(BASE+"/pines",headers=branch).status_code==404
     assert requests.get(BASE+"/").text=="Brand:Main"
+    formats["templates"]["Base"]="[[Seo]]"
+    seo=dict(title='Title <test>',description='A" [[*id]]',canonical="javascript:bad",noindex=True)
+    formats["pages"][0]["seo"]=seo
+    assert root.post(url,json=formats).status_code==422
+    seo["canonical"]="https://example.test/"
+    meta=root.post(BASE+"/admin/preview",json=dict(site=formats,id=1)).text
+    assert "<title>Title &lt;test&gt;</title>" in meta and 'A&quot; [[*id]]' in meta
+    assert 'content="noindex,follow"' in meta and 'rel="canonical"' in meta
     formats["pages"][0]["format"]="txt"
     assert root.post(url,json=formats).status_code==422
     formats["pages"][0]["format"]="default"

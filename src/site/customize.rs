@@ -71,6 +71,7 @@ impl Site {
                         | "template"
                         | "lang"
                         | "resource"
+                        | "seo"
                         | "schedule"
                         | "custom"
                 ) && !k
@@ -118,6 +119,7 @@ impl Site {
             {
                 for name in &form.hidden {
                     let changed = match name.as_str() {
+                        "seo" => prev.map_or(q.seo != Default::default(), |p| q.seo != p.seo),
                         "menu" => q.menu != prev.map(|p| p.menu).unwrap_or(form.menu),
                         "published" => q.published != prev.is_some_and(|p| p.published),
                         "lang" => q.lang != prev.map(|p| p.lang.as_str()).unwrap_or(""),

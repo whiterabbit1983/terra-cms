@@ -196,6 +196,10 @@ A symlink with `mirror_local: true` uses its own ID, title, template, translatio
 
 `redirect_status` defaults to 302. A non-default status is valid only on a web link. Choose permanent codes carefully. The managed target must remain visible; the redirect code never overrides access or publication checks.
 
+## Search metadata
+
+`[[Seo]]` emits title, description, robots directives and Open Graph title, description, URL and image when configured. Title defaults to the current page title. Canonical and image URLs require absolute HTTP(S). Fields are escaped, never evaluated as tags. Mirror metadata belongs to the URL being viewed. Existing templates must opt in. Hiding SEO in form rules also locks writes.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

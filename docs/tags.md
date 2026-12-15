@@ -15,6 +15,10 @@ Tags are expanded in templates and chunks. Values are not reinterpreted as templ
 | `[[$Header]]` | Reusable chunk, up to 12 nesting levels |
 | `[[@Stamp]]` | Installed extension snippet |
 
+## SEO
+
+Use `[[Seo]]` once in the HTML head instead of a separate title. It emits escaped search and social metadata configured on the requested page.
+
 ## Translation keys
 
 Use `[[%nav.home]]` for a dictionary entry. With `welcome` set to `Hello {name}`, use:

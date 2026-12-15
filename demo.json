@@ -68,7 +68,7 @@
     }
   ],
   "templates": {
-    "Base": "<!doctype html>\n<html lang=\"[[*lang]]\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>[[*pagetitle]] · Тропа</title>\n[[$Style]]\n<header><strong>◒ Тропа</strong><nav>[[Menu]] [[Languages]] [[Account]]</nav></header>\n<main><small>ПОЛЕВОЙ ЖУРНАЛ　 /　 ВЫПУСК 01</small>\n<h1>[[*heading]]</h1>\n[[*content]]\n</main>\n[[$Footer]]\n</html>"
+    "Base": "<!doctype html>\n<html lang=\"[[*lang]]\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n[[Seo]]\n[[$Style]]\n<header><strong>◒ Тропа</strong><nav>[[Menu]] [[Languages]] [[Account]]</nav></header>\n<main><small>ПОЛЕВОЙ ЖУРНАЛ　 /　 ВЫПУСК 01</small>\n<h1>[[*heading]]</h1>\n[[*content]]\n</main>\n[[$Footer]]\n</html>"
   },
   "chunks": {
     "Footer": "<footer>Тропа　 /　 Независимый журнал о природе</footer>",

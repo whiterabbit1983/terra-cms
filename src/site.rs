@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::{BTreeMap, HashSet};
 
+mod seo;
 mod variables;
 
 type Fields = BTreeMap<String, String>;
@@ -173,6 +174,8 @@ pub struct Page {
     resource: Resource,
     #[serde(default)]
     mirror_local: bool,
+    #[serde(default)]
+    seo: seo::Seo,
     #[serde(default = "temporary")]
     redirect_status: u16,
     pub id: u32,
@@ -310,6 +313,7 @@ impl Site {
         self.mask_sources(role, &mut view);
         for (i, p) in self.pages.iter().enumerate() {
             if !self.readable(role, p) {
+                view["pages"][i]["seo"] = json!(seo::Seo::default());
                 view["pages"][i]["content"] = json!("");
                 view["pages"][i]["resource"] = json!(Resource::Document);
                 view["pages"][i]["redirect_status"] = json!(302);
@@ -330,12 +334,14 @@ impl Site {
                     || !q.fields.is_empty()
                     || q.resource != Resource::Document
                     || q.mirror_local
+                    || q.seo != seo::Seo::default()
                     || q.redirect_status != 302
                 {
                     return false;
                 }
                 q.resource.clone_from(&p.resource);
                 q.mirror_local = p.mirror_local;
+                q.seo.clone_from(&p.seo);
                 q.redirect_status = p.redirect_status;
                 q.content.clone_from(&p.content);
                 q.fields.clone_from(&p.fields);
@@ -887,6 +893,7 @@ impl Site {
             {
                 return Err("Недопустимый статус перенаправления.");
             }
+            p.validate_seo()?;
             if p.mirror_local && !matches!(p.resource, Resource::Symlink(_)) {
                 return Err("Собственное оформление доступно только зеркалам.");
             }
@@ -1036,7 +1043,7 @@ impl Site {
             .iter()
             .filter_map(|x| self.visible_url(x).map(|path| (x.id.to_string(), path)))
             .collect();
-        let mut data = json!({"template":self.templates[&p.template],"chunks":self.chunks,"menu":menu,"languages":languages,"html":body,"fields":fields,"links":links,"settings":self.effective_settings(location),"dictionary":self.dictionary(lang),"snippets":self.snippets,"plugins":self.plugins});
+        let mut data = json!({"seo":location.metadata(),"template":self.templates[&p.template],"chunks":self.chunks,"menu":menu,"languages":languages,"html":body,"fields":fields,"links":links,"settings":self.effective_settings(location),"dictionary":self.dictionary(lang),"snippets":self.snippets,"plugins":self.plugins});
         for (reference, value) in external {
             let (kind, key) = reference
                 .split_once(':')

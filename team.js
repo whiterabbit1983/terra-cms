@@ -289,6 +289,7 @@ const formControls = {
   template: "Шаблон",
   lang: "Язык",
   resource: "Тип и источник",
+  seo: "Поисковое оформление",
   schedule: "Расписание",
   custom: "Произвольные поля",
 };
@@ -316,6 +317,7 @@ function newPageDefaults(page, copy = false) {
     if (locks.includes("menu")) page.menu = !!form.menu;
     if (locks.includes("schedule")) page.start = page.end = 0;
     if (locks.includes("lang")) page.lang = "";
+    if (locks.includes("seo")) delete page.seo;
     if (locks.includes("resource")) {
       page.resource = { type: "document" };
       page.mirror_local = false;
@@ -418,7 +420,8 @@ function applyForm(p) {
     ...new Set([...(form.hidden || []), ...(oldForm?.hidden || [])]),
   ];
   for (const k of hidden) {
-    if (k === "resource") $("#resourceKind").closest(".row").hidden = true;
+    if (k === "seo") $("#seoFields").hidden = true;
+    else if (k === "resource") $("#resourceKind").closest(".row").hidden = true;
     else if (k === "schedule") {
       for (const el of document.querySelectorAll(
         '#editor input[type="datetime-local"]',

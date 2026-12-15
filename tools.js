@@ -742,6 +742,34 @@ function pageTools(p) {
   }
   lang.id = "lang";
   pageAudience(p, meta);
+  const seo = document.createElement("details");
+  seo.id = "seoFields";
+  seo.innerHTML =
+    "<summary>Поиск и соцсети · SEO</summary><small>Для вывода замените title в шаблоне на [[Seo]].</small>";
+  for (const [k, title, type, limit] of [
+    ["title", "Заголовок", "text", 180],
+    ["description", "Описание", "text", 500],
+    ["canonical", "Основной адрес", "url", 2048],
+    ["image", "Адрес изображения", "url", 2048],
+    ["noindex", "Не индексировать", "checkbox"],
+    ["nofollow", "Не переходить по ссылкам", "checkbox"],
+  ]) {
+    const label = document.createElement("label"),
+      input = document.createElement("input");
+    input.type = type;
+    input.id = "seo-" + k;
+    if (limit) input.maxLength = limit;
+    const attr = type === "checkbox" ? "checked" : "value";
+    input[attr] = p.seo?.[k] || (type === "checkbox" ? false : "");
+    input.oninput = () => {
+      p.seo ??= {};
+      p.seo[k] = input[attr];
+      changed();
+    };
+    label.append(title, input);
+    seo.append(label);
+  }
+  meta.after(seo);
   lang.value = p.lang || "";
   lang.oninput = () => {
     p.lang = lang.value.trim();
