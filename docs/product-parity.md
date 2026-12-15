@@ -57,6 +57,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Public search | Search document titles and body text with a ranked, access-aware result list. | Substring search without stemming or external indexing. |
 | Public form builder | Build public forms with server-side validation and a custom confirmation message. | Global public intake, not a private portal. No uploads or CAPTCHA. |
 | Asynchronous intake | Submit public forms in place with a live status and a native fallback. | No background retries or offline storage. |
+| Submission inbox | Administrator reads, unread filter, deletion and SMTP alerts | No assignment, automatic retention or delivery guarantee |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |

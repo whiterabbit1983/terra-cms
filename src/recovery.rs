@@ -94,19 +94,55 @@ pub async fn invalidate(
     Ok(())
 }
 
+pub fn notify_form(name: &str, id: &str) {
+    if !configured() {
+        return;
+    }
+    let Ok(recipient) = env::var("TERRA_FORM_NOTIFY") else {
+        return;
+    };
+    let Ok(to) = recipient.parse::<Address>() else {
+        return;
+    };
+    send(
+        to,
+        "Terra: new submission",
+        format!("Form: {name}\nReceipt: {id}\nOpen the Terra inbox to review this submission."),
+    );
+}
+
 fn enqueue(to: Address, code: String, verify: bool) {
+    let subject = if verify {
+        "Terra: confirm email"
+    } else {
+        "Terra: reset password"
+    };
+    send(
+        to,
+        subject,
+        format!(
+            "Terra CMS\n{subject}\nCode: {code}\nValid for 15 minutes. Do not share it. Ignore this message if you did not request it."
+        ),
+    );
+}
+
+fn send(to: Address, subject: &'static str, body: String) {
     tokio::spawn(async move {
         let Ok(permit) = SEND.acquire().await else {
             return;
         };
-        let result=tokio::task::spawn_blocking(move||{
-            let _permit=permit;
-            let mail=MAIL.get()?;
-            let subject=if verify{"Terra: confirm email"}else{"Terra: reset password"};
-            let msg=Message::builder().from(mail.from.clone().into()).to(to.into()).subject(subject)
-                .body(format!("Terra CMS\n{subject}\nCode: {code}\nValid for 15 minutes. Do not share it. Ignore this message if you did not request it.")).ok()?;
+        let result = tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            let mail = MAIL.get()?;
+            let msg = Message::builder()
+                .from(mail.from.clone().into())
+                .to(to.into())
+                .subject(subject)
+                .body(body)
+                .ok()?;
             mail.transport.send(&msg).ok()
-        }).await;
+        })
+        .await;
         if !matches!(result, Ok(Some(_))) {
             diagnostics::report("mail", 0, site().version, "Не удалось отправить письмо").await;
         }

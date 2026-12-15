@@ -158,6 +158,16 @@ def import_check(root, folder):
     fields["_receipt"]="f"*32
     result=guest.post(endpoint,data=fields,headers={"Accept":"application/json"})
     assert result.status_code==201 and result.json()==dict(message="Received")
+    inbox_url=BASE+"/admin/inbox"
+    def inbox(action,**kw):
+        return root.post(inbox_url,json=dict(action=action,**kw))
+    assert guest.post(inbox_url,json=dict(action="list",offset=0)).status_code==403
+    entries=inbox("list",offset=0,unread=True,form="contact").json()["entries"]
+    assert len(entries)==2 and "values" not in entries[0]
+    entry=entries[0]["id"]
+    assert inbox("read",id=entry).json()["values"]==dict(email="demo@example.test")
+    assert len(inbox("list",offset=0,unread=True).json()["entries"])==1
+    assert inbox("delete",id=entry).ok and inbox("read",id=entry).status_code==404
     formats["webforms"]={}
     formats["contexts"]={"3":{"name":"News","isolated":True}}
     assert root.post(url,json=formats).status_code==422
@@ -1120,6 +1130,7 @@ def main():
         (mount / "test.txt").write_text("mount")
         env = os.environ.copy()
         sink = mailbox_fixture.start(env)
+        env["TERRA_FORM_NOTIFY"]="notify@example.test"
         env["TERRA_MFA_KEY"]=base64.b64encode(os.urandom(32)).decode()
         catalog = folder / "catalog"
         catalog.mkdir()
@@ -1170,6 +1181,9 @@ def main():
                 if first:
                     root = login((folder / "storage/admin.key").read_text().strip())
                     import_check(root, folder)
+                    for _ in range(2):
+                        addr,body=sink.messages.get(timeout=5)
+                        assert addr=="notify@example.test" and "Form: contact" in body and "demo@example" not in body
                     run(root)
                     recovery(root,sink)
                     management(root)

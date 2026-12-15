@@ -1,3 +1,53 @@
+async function inboxTools(offset = 0, form = "", unread = false) {
+  const result = await api("inbox", { action: "list", offset, form, unread });
+  list.replaceChildren();
+  const search = row("Заявки · " + (offset + 1));
+  search.insertAdjacentHTML(
+    "beforeend",
+    '<input placeholder="Ключ формы"><label><input type="checkbox"> Новые</label>',
+  );
+  const [name, fresh] = search.querySelectorAll("input");
+  name.value = form;
+  fresh.checked = unread;
+  button(search, "Найти", () =>
+    inboxTools(0, name.value.trim(), fresh.checked),
+  );
+  if (offset)
+    button(search, "Назад", () => inboxTools(offset - 25, form, unread));
+  if (result.more)
+    button(search, "Далее", () => inboxTools(offset + 25, form, unread));
+  if (!result.entries.length) row("Нет заявок");
+  for (const e of result.entries) {
+    const line = row(
+      (e.state === "new" ? "● " : "") +
+        e.form +
+        " · " +
+        new Date(e.created * 1000).toLocaleString() +
+        " · " +
+        e.id,
+    );
+    button(line, "Прочитать", async () => {
+      const data = await api("inbox", { action: "read", id: e.id });
+      const text = document.createElement("pre");
+      text.style.whiteSpace = "pre-wrap";
+      text.style.overflowWrap = "anywhere";
+      text.textContent = Object.entries(data.values)
+        .map(([k, v]) => k + ": " + v)
+        .join("\n");
+      line.querySelector("span").textContent = line
+        .querySelector("span")
+        .textContent.replace(/^● /, "");
+      line.querySelector("pre")?.remove();
+      line.append(text);
+    });
+    button(line, "Удалить", async () => {
+      if (confirm("Удалить заявку без возможности восстановления?")) {
+        await api("inbox", { action: "delete", id: e.id });
+        await inboxTools(offset, form, unread);
+      }
+    });
+  }
+}
 function webformTools(reload) {
   const forms = (site.webforms ??= {});
   const header = row(

@@ -196,7 +196,11 @@ async fn submit(
         )
             .into_response();
     }
-    match store(&name, &receipt, &digest(&s.token()), &values).await {
+    let result = store(&name, &receipt, &digest(&s.token()), &values).await;
+    if matches!(result, Ok(StatusCode::CREATED)) {
+        crate::recovery::notify_form(&name, &receipt);
+    }
+    match result {
         Ok(StatusCode::CREATED)
             if headers
                 .get("accept")
@@ -222,6 +226,79 @@ async fn submit(
         Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+enum Command {
+    List {
+        offset: u32,
+        #[serde(default)]
+        form: String,
+        #[serde(default)]
+        unread: bool,
+    },
+    Read {
+        id: String,
+    },
+    Delete {
+        id: String,
+    },
+}
+
+async fn inbox(command: Command, actor: &str) -> sqlx::Result<serde_json::Value> {
+    use serde_json::json;
+    use sqlx::Row;
+    let pool = &db().0;
+    if let Command::List {
+        offset,
+        form,
+        unread,
+    } = command
+    {
+        let rows=query("SELECT id,form_name,created,state FROM form_entries WHERE ($1='' OR form_name=$1) AND ($2='' OR state=$2) ORDER BY created DESC,id DESC LIMIT 26 OFFSET $3")
+        .bind(form).bind(if unread{"new"}else{""}).bind(offset as i64).fetch_all(pool).await?;
+        let entries:Vec<_>=rows.iter().take(25).map(|row|json!({
+            "id":row.get::<String,_>(0),"form":row.get::<String,_>(1),"created":row.get::<i64,_>(2),"state":row.get::<String,_>(3)
+        })).collect();
+        return Ok(json!({"entries":entries,"more":rows.len()>25}));
+    }
+    let mut tx = pool.begin().await?;
+    let (id, action, result) = match command {
+        Command::Read { id } => {
+            let payload: String =
+                query_scalar("UPDATE form_entries SET state='read' WHERE id=$1 RETURNING payload")
+                    .bind(&id)
+                    .fetch_one(&mut *tx)
+                    .await?;
+            (
+                id,
+                "inbox.read",
+                json!({"values":serde_json::from_str::<Values>(&payload).map_err(|_|sqlx::Error::RowNotFound)?}),
+            )
+        }
+        Command::Delete { id } => {
+            query("DELETE FROM form_entries WHERE id=$1 RETURNING id")
+                .bind(&id)
+                .fetch_one(&mut *tx)
+                .await?;
+            (id, "inbox.delete", json!({"deleted":true}))
+        }
+        _ => unreachable!(),
+    };
+    crate::audit::record(&mut tx, actor, action, &id, 0).await?;
+    tx.commit().await?;
+    Ok(result)
+}
+async fn manage(s: Session, axum::Json(command): axum::Json<Command>) -> Response {
+    let Some(u) = crate::user(&s).await.filter(|v| v.admin()) else {
+        return StatusCode::FORBIDDEN.into_response();
+    };
+    match inbox(command, &u.name).await {
+        Ok(value) => ([("cache-control", "private, no-store")], axum::Json(value)).into_response(),
+        Err(sqlx::Error::RowNotFound) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
 pub fn routes(r: &mut Router) {
+    r.post("/admin/inbox", manage);
     r.post("/account/forms/{name}", submit);
 }
