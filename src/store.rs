@@ -121,6 +121,10 @@ impl Store {
             .await?
             .rows_affected();
         if n > 0 {
+            query("DELETE FROM manager_notices WHERE recipient=$1")
+                .bind(name)
+                .execute(&mut *tx)
+                .await?;
             crate::mfa::remove(&mut tx, crate::sessions::MANAGER, name).await?;
             crate::recovery::invalidate(&mut tx, crate::sessions::MANAGER, name, true).await?;
             crate::sessions::clear(&mut tx, crate::sessions::MANAGER, name).await?;

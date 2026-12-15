@@ -31,6 +31,14 @@ const STEPS: &[(&str, &str)] = &[
         "media-descriptions",
         "CREATE TABLE IF NOT EXISTS media_descriptions(id BIGINT PRIMARY KEY,alt TEXT NOT NULL)",
     ),
+    (
+        "manager-notices",
+        "CREATE TABLE IF NOT EXISTS manager_notices(id TEXT PRIMARY KEY,recipient TEXT NOT NULL,actor TEXT NOT NULL,ts BIGINT NOT NULL,message TEXT NOT NULL,page BIGINT NOT NULL,seen BIGINT NOT NULL)",
+    ),
+    (
+        "notice-index",
+        "CREATE INDEX IF NOT EXISTS notice_owner ON manager_notices(recipient,ts,id)",
+    ),
 ];
 
 pub async fn migrate(pool: &AnyPool, sqlite: bool, mode: &str) -> Result<Vec<&'static str>> {

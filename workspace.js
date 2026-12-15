@@ -609,6 +609,37 @@ function workspacePanel(title) {
   $("#panel h2").textContent = title;
   panel.showModal();
 }
+async function noticePanel() {
+  const items = JSON.parse(await api("notices", { action: "list" }));
+  list.replaceChildren();
+  const top = row("Непрочитанных: " + items.filter((n) => !n.seen).length);
+  button(top, "Обновить", noticePanel);
+  if (role === "admin")
+    button(top, "Отправить", async () => {
+      const recipient = prompt("Имя сотрудника");
+      if (!recipient) return;
+      const message = prompt("Сообщение до 2000 байт");
+      if (!message) return;
+      await api("notices", { action: "send", recipient, message });
+      await noticePanel();
+    });
+  for (const n of items) {
+    const item = row(
+      (n.seen ? "" : "● ") +
+        n.actor +
+        " · " +
+        new Date(n.ts * 1000).toLocaleString() +
+        " · " +
+        n.message,
+    );
+    if (n.page) button(item, "#" + n.page, () => editorial(n.page));
+    if (!n.seen)
+      button(item, "Прочитано", async () => {
+        await api("notices", { action: "read", id: n.id });
+        await noticePanel();
+      });
+  }
+}
 async function editorialCalendar(date = new Date()) {
   const y = date.getFullYear(),
     m = date.getMonth();

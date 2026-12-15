@@ -491,16 +491,18 @@ function permissions() {
     b.hidden = !admin && b.dataset.tab !== "pages";
   for (const b of document.querySelectorAll("[data-tool]")) {
     b.hidden =
-      b.dataset.tool === "dashboard"
-        ? !admin && !Object.hasOwn(site.dashboards || {}, role)
-        : b.dataset.tool === "files"
-          ? !Object.keys(fileSources).length
-          : b.dataset.tool === "password"
-            ? __OWNER__
-            : ["drafts", "calendar"].includes(b.dataset.tool)
-              ? viewer
-              : !admin &&
-                !["media", "trash", "sources"].includes(b.dataset.tool);
+      b.dataset.tool === "notices"
+        ? false
+        : b.dataset.tool === "dashboard"
+          ? !admin && !Object.hasOwn(site.dashboards || {}, role)
+          : b.dataset.tool === "files"
+            ? !Object.keys(fileSources).length
+            : b.dataset.tool === "password"
+              ? __OWNER__
+              : ["drafts", "calendar"].includes(b.dataset.tool)
+                ? viewer
+                : !admin &&
+                  !["media", "trash", "sources"].includes(b.dataset.tool);
     b.onclick = guarded(() => openTool(b.dataset.tool, b.textContent));
   }
   const quick = $("#quickTools");
@@ -572,6 +574,7 @@ async function openTool(tool, title) {
   if (tool === "diagnostics") return diagnosticsTools(reload);
   if (tool === "jobs") return jobTools(reload);
   if (tool === "dashboard") return dashboard(reload);
+  if (tool === "notices") return noticePanel();
   if (tool === "preflight") return preflightPanel();
   if (tool === "links") return linksPanel();
   if (tool === "impact") return impactPanel();

@@ -281,4 +281,21 @@ with tempfile.TemporaryDirectory() as work:
         call("publish", 409, token=token())
         call("return", token=token())
         assert not call("read")["draft"]["approvers"]
+        editor = login(editor_key)
+
+        def notice(client, action, status=200, **args):
+            r = client.post(
+                base + "/admin/notices", json={"action": action, **args}, timeout=10
+            )
+            assert r.status_code == status, r.text
+            if status == 200:
+                return r.json()
+
+        notice(editor, "send", 403, recipient="root", message="test")
+        notice(owner, "send", recipient="author", message="<em>message</em>")
+        item = notice(editor, "list")[0]
+        assert item["message"] == "<em>message</em>" and not item["seen"]
+        assert not notice(owner, "read", id=item["id"])
+        assert notice(editor, "read", id=item["id"])
+        assert notice(editor, "list")[0]["seen"]
     print("Editorial workflow OK")

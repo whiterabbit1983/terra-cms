@@ -560,6 +560,10 @@ Set TERRA_REQUIRED_REVIEW=editor,contributor on the writer and restart. Listed n
 
 Set TERRA_REVIEW_ROUTE=editor,admin on the writer. Up to six role names, repeated roles require separate manager names. Each approver must have edit, publish and approve rights and cannot be the last author. Return resets all steps. A route change blocks existing approvals including scheduled ones until returned and submitted again. With no route, a single eligible reviewer suffices.
 
+## Manager notification center
+
+Open Уведомления. POST /admin/notices supports list and read with id; administrators may send to a manager name with recipient and message (up to 2000 bytes). At most 100 messages per recipient, ordered by second and ID. Revoking the account clears its inbox. Treat messages as administrative records, not a place for secrets.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

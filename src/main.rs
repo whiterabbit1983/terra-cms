@@ -9,6 +9,7 @@ mod files;
 mod jobs;
 mod manager;
 mod mfa;
+mod notices;
 mod packages;
 mod passwords;
 mod recovery;
@@ -664,6 +665,8 @@ fn web(r: &mut Router) {
     r.post("/admin/v1/transfer", site::transfer::manage)
         .middleware(LimitBody::megabytes(16));
     use laravel::http::middleware::LimitBody;
+    r.post("/admin/notices", notices::manage)
+        .middleware(LimitBody::megabytes(1));
     r.post("/admin/editorial", site::editorial::manage)
         .middleware(LimitBody::megabytes(2));
     r.post("/admin/drafts", drafts::manage)
