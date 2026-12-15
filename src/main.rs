@@ -112,14 +112,14 @@ async fn admin(s: Session, uri: Uri) -> Response {
             }
             include_str!("../sections.html").replace("__SECTION__", include_str!("../section.js"))
         } else if uri.query() == Some("elements") {
-            include_str!("../elements.html").to_string()
+            include_str!("../elements.html").replace("__LINES__", include_str!("../lines.js"))
         } else if uri.query() == Some("tree") || (uri.query().is_none() && site().pages.len() > 250)
         {
             include_str!("../tree.html").to_string()
         } else {
             include_str!("../admin.html")
             .replace("__AUDIT__", include_str!("../audit.js"))
-            .replace("__REVISIONS__", include_str!("../revisions.js"))
+            .replace("__REVISIONS__", concat!(include_str!("../lines.js"),"\n",include_str!("../revisions.js")))
             .replace("__DASHBOARD__", include_str!("../dashboard.js"))
             .replace("__DRAFTS__", include_str!("../drafts.js"))
             .replace("__TEAM__", include_str!("../team.js"))

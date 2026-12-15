@@ -99,6 +99,7 @@
       <div id="versions"></div>
       <section id="comparison" hidden>
         <h3 id="compareLabel"></h3>
+        <button id="diffRefresh">Сравнить строки</button><div id="diffLines"></div>
         <textarea id="prior" readonly aria-label="Старая версия"></textarea>
         <button id="restorePart">Вставить выделенное в текущий текст</button>
         <button id="restoreAll">Восстановить весь текст</button>
@@ -106,6 +107,7 @@
     </article>
   </main>
   <script>
+    __LINES__;
     const $ = (s) => document.querySelector(s),
       source = $("textarea"),
       statusBox = $("#status"),
@@ -200,6 +202,7 @@
               { action: "revision", key: active.key, version: row.version },
               (data) => {
                 prior.value = data.source;
+                showChanges($("#diffLines"),prior.value,source.value);
                 $("#comparison").hidden = false;
                 const a = source.value,
                   b = prior.value;
@@ -246,7 +249,9 @@
       source.oninput();
       source.focus();
     };
+    $("#diffRefresh").onclick=()=>showChanges($("#diffLines"),prior.value,source.value);
     source.oninput = () => {
+      $("#diffLines").replaceChildren();
       if (!$("#comparison").hidden)
         $("#compareLabel").textContent =
           "Сравнение с предыдущим состоянием редактора";

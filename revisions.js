@@ -9,6 +9,11 @@ function compareStored(page, left, right, a, b) {
     if (JSON.stringify(left[key]) === JSON.stringify(right[key])) continue;
     count++;
     row(key);
+    if (key === "content") {
+      const lines = document.createElement("section");
+      list.append(lines);
+      showChanges(lines, left.content, right.content);
+    }
     for (const [n, version] of [
       [a, left],
       [b, right],

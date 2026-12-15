@@ -77,4 +77,14 @@ assert.deepEqual(
   ["/bad", "/private", "//example.org/about", "#3"],
 );
 console.log("Internal links OK");
-console.log("CSV review OK");
+vm.runInContext(require("node:fs").readFileSync("lines.js", "utf8"), ctx);
+assert.equal(
+  JSON.stringify(ctx.lineChanges("A\nB\nC", "A\nD\nC")),
+  JSON.stringify([
+    ["-", 2, "B"],
+    ["+", 2, "D"],
+  ]),
+);
+assert.equal(ctx.lineChanges("x\n".repeat(1500), "y\n".repeat(1500)), null);
+assert.equal(ctx.lineChanges("X", "X").length, 0);
+console.log("CSV and line comparison OK");
