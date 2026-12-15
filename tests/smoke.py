@@ -610,6 +610,10 @@ def extras(root, editor):
         assert root.post(BASE+"/admin/action",json=dict(action="section",name="Stamp",query="A"*257)).status_code==422
         report=action(root,"section",name="Stamp",query="",values={"hook":"snippet"})
         assert report["rows"]==[["snippet","Hello from Stamp"]] and report["form"]["hook"]["required"]
+        persist=dict(action="section",name="Stamp",query="",values={"hook":"snippet"},commit=report["token"])
+        assert root.post(BASE+"/admin/action",json=persist).ok
+        assert root.post(BASE+"/admin/action",json=persist).status_code==422
+        assert action(root,"section",name="Stamp",query="")["rows"]==[["snippet"]]
         for values in [{},{"other":"bad"},{"hook":"unknown"}]:
             assert root.post(BASE+"/admin/action",json=dict(action="section",name="Stamp",query="",values=values)).status_code==422
         cards=action(root,"dashboard")["extensions"]

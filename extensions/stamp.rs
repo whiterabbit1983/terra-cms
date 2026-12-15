@@ -58,9 +58,27 @@ pub extern "C" fn snippet(_ptr: *const u8, _len: u32) -> u64 {
 /// # Safety
 /// The host passes a readable input buffer returned by alloc.
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn storage(ptr: *const u8, len: u32) -> u64 {
+    let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
+    if std::str::from_utf8(bytes)
+        .unwrap_or_default()
+        .contains(r#""hook":"snippet""#)
+    {
+        output(br#"{"last":"snippet"}"#)
+    } else {
+        output(br#"{"last":"render"}"#)
+    }
+}
+
+/// # Safety
+/// The host passes a readable input buffer returned by alloc.
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn section(ptr: *const u8, len: u32) -> u64 {
     let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
     let input = std::str::from_utf8(bytes).unwrap_or_default();
+    if input.contains(r#""last":"snippet""#) && input.contains(r#""values":null"#) {
+        return output(br#"{"title":"Stamp report","columns":["Saved"],"rows":[["snippet"]]}"#);
+    }
     if input.contains(r#""hook":"snippet""#) {
         return output(br#"{"title":"Stamp report","columns":["Hook","Result"],"rows":[["snippet","Hello from Stamp"]]}"#);
     }

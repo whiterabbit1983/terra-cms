@@ -24,7 +24,8 @@ static ENGINE: LazyLock<Engine> = LazyLock::new(|| {
 static ACTIVE: RwLock<Vec<Arc<Guest>>> = RwLock::new(Vec::new());
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 static UPDATE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-const EVENTS: [&str; 20] = [
+const EVENTS: [&str; 21] = [
+    "storage",
     "after_commit",
     "editor",
     "update",
@@ -314,7 +315,9 @@ pub fn sections() -> Value {
     )
 }
 
-pub fn section(
+pub async fn section(
+    actor: &str,
+    commit: Option<String>,
     name: &str,
     query: &str,
     values: Option<std::collections::BTreeMap<String, String>>,
@@ -322,6 +325,7 @@ pub fn section(
     if query.len() > 256 {
         return Err("Слишком длинный запрос.");
     }
+    let _guard = UPDATE.lock().await;
     let guest = ACTIVE
         .read()
         .unwrap()
@@ -339,8 +343,43 @@ pub fn section(
     {
         return Err("Проверьте поля формы расширения.");
     }
-    let input =
+    let mut input =
         json!({"query":query,"resources":site.pages.len(),"version":site.version,"values":values});
+    let storage = guest.manifest.events.iter().any(|v| v == "storage");
+    let mut pending = None;
+    let mut token = guest.pin.clone();
+    if storage {
+        if let Some((saved, data)) = query_as::<_, (String, String)>(
+            "SELECT token,data FROM package_state WHERE name=$1 AND pin=$2",
+        )
+        .bind(name)
+        .bind(&guest.pin)
+        .fetch_optional(&db().0)
+        .await
+        .map_err(|_| "Storage error")?
+        {
+            token = saved;
+            input["state"] = serde_json::from_str(&data).map_err(|_| "Invalid stored state")?;
+        } else {
+            input["state"] = json!({});
+        }
+    }
+    if let Some(expected) = commit {
+        if !storage || token != expected || values.is_none() {
+            return Err("Данные изменились. Откройте раздел заново.");
+        }
+        let text = guest.call("storage", &input.to_string())?;
+        if text.len() > 65536 {
+            return Err("Storage quota exceeded");
+        }
+        let data: std::collections::BTreeMap<String, String> =
+            serde_json::from_str(&text).map_err(|_| "Invalid storage result")?;
+        if data.len() > 128 || data.keys().any(|k| k.is_empty() || k.len() > 128) {
+            return Err("Invalid storage keys");
+        }
+        input["state"] = json!(data);
+        pending = Some(input["state"].to_string());
+    }
     let text = guest.call("section", &input.to_string())?;
     let invalid = "Некорректный ответ раздела.";
     if text.len() > 65536 {
@@ -355,6 +394,18 @@ pub fn section(
         return Err(invalid);
     }
     let mut result = json!(view);
+    if let Some(data) = pending {
+        token = format!("{:032x}", rand::random::<u128>());
+        let mut tx = db().0.begin().await.map_err(|_| "Storage error")?;
+        sqlx::query("INSERT INTO package_state(name,pin,token,data) VALUES($1,$2,$3,$4) ON CONFLICT(name,pin) DO UPDATE SET token=excluded.token,data=excluded.data").bind(name).bind(&guest.pin).bind(&token).bind(data).execute(&mut *tx).await.map_err(|_|"Storage error")?;
+        crate::audit::record(&mut tx, actor, "package.storage", name, 0)
+            .await
+            .map_err(|_| "Audit error")?;
+        tx.commit().await.map_err(|_| "Storage error")?;
+    }
+    if storage {
+        result["token"] = json!(token)
+    }
     result["form"] = json!(schema);
     Ok(result)
 }
@@ -624,6 +675,11 @@ async fn update(cmd: Command, actor: &str) -> Result<Value> {
                 return Err("Package not found");
             }
             query("DELETE FROM previous_packages WHERE name=$1")
+                .bind(&name)
+                .execute(&mut *tx)
+                .await
+                .map_err(|_| "Storage error")?;
+            query("DELETE FROM package_state WHERE name=$1")
                 .bind(&name)
                 .execute(&mut *tx)
                 .await

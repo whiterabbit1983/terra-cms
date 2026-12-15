@@ -20,6 +20,7 @@ enum Action {
     },
     Sections,
     Section {
+        commit: Option<String>,
         name: String,
         query: String,
         values: Option<std::collections::BTreeMap<String, String>>,
@@ -108,9 +109,10 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
         Action::Sections => Ok(crate::packages::sections()),
         Action::Section {
             name,
+            commit,
             query,
             values,
-        } => match crate::packages::section(&name, &query, values) {
+        } => match crate::packages::section(&u.name, commit, &name, &query, values).await {
             Ok(data) => Ok(data),
             Err(msg) => return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response(),
         },

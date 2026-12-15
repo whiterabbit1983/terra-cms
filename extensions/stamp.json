@@ -8,6 +8,7 @@
   "events": [
     "resource",
     "editor",
+    "storage",
     "render",
     "snippet",
     "dashboard",

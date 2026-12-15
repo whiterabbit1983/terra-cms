@@ -456,6 +456,10 @@ On the writer set `TERRA_WEBHOOK_URL` to a trusted HTTPS receiver (literal HTTP 
 
 Use `/admin?sections#Stamp` or **Отдельная страница** in the sections panel. The dedicated administrator page renders enabled section names, report tables and typed query forms using the same API as the workspace. It does not retrieve the site snapshot or run package-supplied browser code.
 
+## Extension state
+
+An enabled section guest with `storage` gets a private string map as `state`. **Сохранить данные** invokes storage with validated form values and an optimistic token. The host checks the new map, renders the report and commits with an audit row. Refresh rejects stale saves. State is shared by administrators but isolated by name and manifest digest. A new manifest starts empty, reverting to the same digest reuses its map. Uninstall deletes all maps for the name. Never store secrets.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

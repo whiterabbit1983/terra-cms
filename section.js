@@ -13,8 +13,9 @@ async function renderSection(name, reload) {
     e.preventDefault();
     await render();
   });
-  let ready = false;
-  async function render() {
+  let ready = false,
+    token;
+  async function render(write = false) {
     const values = ready
       ? Object.fromEntries(
           [...controls.querySelectorAll("input,select")]
@@ -29,8 +30,12 @@ async function renderSection(name, reload) {
       name,
       query: query.value,
       values,
+      commit: write === true ? token : undefined,
     });
+    token = data.token;
     if (!ready) {
+      if (token)
+        button(head, "Сохранить данные", () => render(true)).id = "saveSection";
       for (const [key, f] of Object.entries(data.form)) {
         const label = document.createElement("label"),
           control = document.createElement(
