@@ -1,5 +1,7 @@
 # Product parity: acceptance scenarios
 
+Star saved pages, elements and tools in a personal favorites list.
+
 Press Ctrl+K and type `>` to find manager commands.
 
 Use Alt+1, Alt+2 and Alt+3 for the tree filter, active tab and editor.

@@ -59,6 +59,7 @@ pub(super) async fn admin(s: Session, uri: Uri) -> Response {
             include_str!("../resources/views/admin.html").replace("__STYLE__",include_str!("../resources/css/admin.css"))
             .replace("__PERSONAL__",include_str!("../resources/js/manager/personal.js"))
             .replace("__CHOICES__",&serde_json::to_string(&prefs).unwrap())
+            .replace("__FAVORITES__",include_str!("../resources/js/manager/favorites.js"))
             .replace("__TABS__",include_str!("../resources/js/manager/tabs.js"))
             .replace("__CANVAS__",include_str!("../resources/js/manager/canvas.js"))
             .replace("__AUDIT__", include_str!("../resources/js/manager/audit.js"))

@@ -17,6 +17,7 @@ use std::{
 #[serde(tag = "tab", content = "key", rename_all = "snake_case")]
 pub enum Target {
     Pages(u32),
+    Tools(String),
     Templates(String),
     Chunks(String),
     Snippets(String),
@@ -26,6 +27,12 @@ pub enum Target {
 impl Target {
     fn accessible(&self, site: &Site, u: &crate::User) -> bool {
         match self {
+            Self::Tools(k) => {
+                k != "clear"
+                    && k.bytes().all(|b| b.is_ascii_alphabetic())
+                    && include_str!("../../resources/views/admin.html")
+                        .contains(&format!("data-tool=\"{k}\""))
+            }
             Self::Pages(id) => site
                 .by_id(*id)
                 .is_some_and(|p| !p.deleted && site.readable(&u.role, p)),
@@ -40,9 +47,34 @@ impl Target {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum Desk {
-    Prefer { attribute: String, choice: String },
-    Read,
-    Save { tabs: Vec<Target> },
+    Prefer {
+        attribute: String,
+        choice: String,
+    },
+    Read {
+        #[serde(default)]
+        group: Group,
+    },
+    Save {
+        tabs: Vec<Target>,
+        #[serde(default)]
+        group: Group,
+    },
+}
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Group {
+    #[default]
+    Open,
+    Favorites,
+}
+impl Group {
+    fn start(&self) -> i64 {
+        match self {
+            Self::Open => 0,
+            Self::Favorites => 16,
+        }
+    }
 }
 fn valid_choice(key: &str, value: &str) -> bool {
     matches!(
@@ -81,11 +113,12 @@ async fn personal(s: Session, cmd: Desk) -> sqlx::Result<Response> {
             sqlx::query("INSERT INTO manager_preferences(owner,attribute,choice) VALUES($1,$2,$3) ON CONFLICT(owner,attribute) DO UPDATE SET choice=excluded.choice").bind(&u.name).bind(attribute).bind(choice).execute(&mut *tx).await?;
             serde_json::json!(true)
         }
-        Desk::Read => {
+        Desk::Read { group } => {
+            let start = group.start();
             let rows = sqlx::query_scalar::<_, String>(
-                "SELECT data FROM manager_tabs WHERE owner=$1 ORDER BY position",
+                "SELECT data FROM manager_tabs WHERE owner=$1 AND position>=$2 AND position<$3 ORDER BY position",
             )
-            .bind(&u.name)
+            .bind(&u.name).bind(start).bind(start+16)
             .fetch_all(&mut *tx)
             .await?;
             serde_json::json!(
@@ -95,12 +128,18 @@ async fn personal(s: Session, cmd: Desk) -> sqlx::Result<Response> {
                     .collect::<Vec<_>>()
             )
         }
-        Desk::Save { tabs } => {
+        Desk::Save { tabs, group } => {
+            let start = group.start();
+            if start == 0 && tabs.iter().any(|t| matches!(t, Target::Tools(_))) {
+                return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+            }
             if tabs.len() > 16 || !tabs.iter().all(|t| t.accessible(&site, &u)) {
                 return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
             }
-            sqlx::query("DELETE FROM manager_tabs WHERE owner=$1")
+            sqlx::query("DELETE FROM manager_tabs WHERE owner=$1 AND position>=$2 AND position<$3")
                 .bind(&u.name)
+                .bind(start)
+                .bind(start + 16)
                 .execute(&mut *tx)
                 .await?;
             for (position, tab) in tabs.iter().enumerate() {
@@ -109,7 +148,7 @@ async fn personal(s: Session, cmd: Desk) -> sqlx::Result<Response> {
                     "INSERT INTO manager_tabs(owner,position,page,data) VALUES($1,$2,$3,$4)",
                 )
                 .bind(&u.name)
-                .bind(position as i64)
+                .bind(start + position as i64)
                 .bind(i64::from(page))
                 .bind(serde_json::to_string(tab).unwrap())
                 .execute(&mut *tx)

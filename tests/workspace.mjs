@@ -78,6 +78,13 @@ try {
   await p.keyboard.press("Enter");
   await p.waitForSelector("#editor textarea.code");
   assert.equal(await p.evaluate(() => tab), "chunks");
+  await p.click("#favorites");
+  await p.waitForSelector("#pinCurrent");
+  await p.click("#pinCurrent");
+  await p.waitForSelector("[data-favorite=chunks]");
+  await p.click("#pinTool");
+  await p.waitForSelector("[data-favorite=tools]");
+  await p.keyboard.press("Escape");
   console.log("Workspace OK");
 } finally {
   await b.close();
