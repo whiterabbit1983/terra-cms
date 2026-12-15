@@ -114,6 +114,17 @@ impl<'a> Listing<'a> {
             return Ok(vec![]);
         }
         let limit = number(args, "limit", 20, 50)?;
+        let indexed = if args.get("mode").is_some_and(|s| s == "stem") {
+            let index = self
+                .site
+                .search_index
+                .get_or_init(|| super::search::Index::build(self.site))
+                .as_ref()
+                .ok_or("Превышен размер поискового индекса.")?;
+            Some((index, index.matches(text)))
+        } else {
+            None
+        };
         let ctx = self.site.context(self.current).id;
         let mut results = vec![];
         for p in &self.site.pages {
@@ -124,14 +135,14 @@ impl<'a> Listing<'a> {
             {
                 continue;
             }
-            let title = p.title.to_lowercase();
-            let mut plain = String::new();
-            for event in pulldown_cmark::Parser::new(&p.content) {
-                if let pulldown_cmark::Event::Text(s) | pulldown_cmark::Event::Code(s) = event {
-                    plain.push_str(&s);
-                    plain.push(' ');
+            if let Some((index, scores)) = &indexed {
+                if let Some(score) = scores.get(&p.id) {
+                    results.push((std::cmp::Reverse(*score), p, index.excerpt(p.id)))
                 }
+                continue;
             }
+            let title = p.title.to_lowercase();
+            let plain = super::search::plain(&p.content);
             let body = plain.to_lowercase();
             if !terms.iter().all(|t| title.contains(t) || body.contains(t)) {
                 continue;

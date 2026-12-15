@@ -30,6 +30,7 @@ time = "0.3"
 image = { version = "0.25.10", default-features = false, features = ["png","jpeg","gif","webp"] }
 base64 = "0.22"
 rhai = { version = "1", features = ["no_module", "no_custom_syntax", "no_time", "no_float"] }
+rust-stemmers = "1.2.0"
 
 [profile.dev]
 debug = 0

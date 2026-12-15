@@ -280,6 +280,10 @@ Under **Параметры сайта**, administrators can describe up to 256 e
 
 See [template examples](tags.md) for translation workspace. Translations are manually maintained. No automatic language detection or machine translation.
 
+## Indexed word search
+
+See [template examples](tags.md) for indexed word search. One million indexed token occurrences, up to 128 bytes per token. Larger sites should use plain search or an external engine.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

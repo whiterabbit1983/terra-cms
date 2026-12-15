@@ -13,6 +13,7 @@ use serde_json::json;
 use std::collections::{BTreeMap, HashSet};
 
 pub(crate) mod lists;
+mod search;
 mod seo;
 mod variables;
 
@@ -122,6 +123,8 @@ struct BlockSet {
 
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Site {
+    #[serde(skip)]
+    search_index: std::sync::Arc<std::sync::OnceLock<Option<search::Index>>>,
     pub version: u64,
     pub pages: Vec<Page>,
     templates: Fields,
@@ -240,6 +243,9 @@ pub fn markdown(content: &str) -> String {
 }
 
 impl Site {
+    pub(crate) fn reset_index(&mut self) {
+        self.search_index = Default::default();
+    }
     pub fn same_elements(&self, other: &Self) -> bool {
         self.templates == other.templates
             && self.chunks == other.chunks

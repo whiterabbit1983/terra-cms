@@ -137,9 +137,15 @@ def import_check(root, folder):
     found=search("ФРАЗА проект")
     assert 'href="/about"' in found and "Уникальная" in found and "<nav>" not in found, found[:500]
     assert "&quot;&gt;&lt;" in search('"><')
+    formats["templates"]["Base"]="[[Search? &mode=`stem`]]"
+    formats["version"]=root.post(url,json=formats).json()
+    assert "/about" in search("уникальными фразами")
+    sample["content"]="Лесными тропами"
+    formats["version"]=root.post(url,json=formats).json()
+    assert "/about" not in search("уникальная") and "/about" in search("лесная тропа")
     sample["audience"]=["*"]
     formats["version"]=root.post(url,json=formats).json()
-    assert "/about" not in search("уникальная")
+    assert "/about" not in search("лесная тропа")
     sample["audience"]=[]
     formats["webforms"]={"contact":dict(title="Contact",message="Received",enabled=True,fields=[
         dict(key="email",label="Email",kind="email",required=True)])}

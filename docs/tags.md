@@ -87,6 +87,14 @@ Choose **+ 2 колонки** or **+ 3 колонки** in a blocks TV. Expand e
 
 Administrators open **Переводы** on a page. Link an unassigned resource, detach a member or create a draft document under a parent with a different effective language. Review copied fields, references and inherited access before publishing. Save the whole site. `[[Languages]]` lists visible siblings. Put `[[Alternates]]` in the head for the first visible indexable URL per language. Configure crawler origins for absolute URLs. Links from other domains to an unconfigured main origin are omitted rather than pointing to the wrong host.
 
+## Indexed word search
+
+```
+[[Search? &mode=`stem` &tpl=`Hit`]]
+```
+
+The first query builds a shared, immutable index of document titles and Markdown text for the current site revision. The index includes unpublished and restricted documents internally, but every result is checked against the current context, visible URL set and indexing policy before output. Committing a new revision resets the index. Russian and English Snowball stemming approximates inflections; it is not dictionary lemmatization. All tokens must match. Plain `[[Search]]` retains substring matching.
+
 ## Translation keys
 
 Use `[[%nav.home]]` for a dictionary entry. With `welcome` set to `Hello {name}`, use:
