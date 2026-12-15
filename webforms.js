@@ -1,5 +1,5 @@
 async function inboxTools(offset = 0, form = "", unread = false) {
-  const result = await api("inbox", { action: "list", offset, form, unread });
+  const result = JSON.parse(await api("inbox", { action: "list", offset, form, unread }));
   list.replaceChildren();
   const search = row("Заявки · " + (offset + 1));
   search.insertAdjacentHTML(
@@ -27,7 +27,7 @@ async function inboxTools(offset = 0, form = "", unread = false) {
         e.id,
     );
     button(line, "Прочитать", async () => {
-      const data = await api("inbox", { action: "read", id: e.id });
+      const data = JSON.parse(await api("inbox", { action: "read", id: e.id }));
       const text = document.createElement("pre");
       text.style.whiteSpace = "pre-wrap";
       text.style.overflowWrap = "anywhere";
