@@ -2,6 +2,8 @@
 
 [Read in Russian](README.ru.md) · [Installation](docs/operations.md) · [Extensions](docs/extensions.md) · [Migration](docs/migration.md) · [Product coverage](docs/product-parity.md) · [Live MODX comparison](docs/modx-live.md)
 
+Manager view assembly and public delivery now use separate modules.
+
 The full editor separates block, field, page and workflow controls.
 
 Interface stylesheets live in `resources/css/`.

@@ -1,5 +1,7 @@
 # Product parity: acceptance scenarios
 
+Manager view assembly and public delivery now use separate modules.
+
 The full editor separates block, field, page and workflow controls.
 
 Interface stylesheets live in `resources/css/`.

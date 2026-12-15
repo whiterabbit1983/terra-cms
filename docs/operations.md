@@ -1,5 +1,7 @@
 # Operations
 
+src/interface.rs assembles manager views; src/public.rs handles public responses, caching and error pages. Route registration and the writer commit path remain in main.
+
 Manager scripts use separate files for blocks, fields, page controls, sources, editorial, collections, profiles, contexts and customization. They share the original manager scope.
 
 Each view embeds its matching stylesheet at build time. No static server or external stylesheet URL is needed.
