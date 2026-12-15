@@ -1,0 +1,62 @@
+import { createRequire } from "node:module";
+const puppeteer = createRequire(import.meta.url)("puppeteer-core");
+const base = process.argv[2];
+if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
+  throw Error("Use tests/browser.py");
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const b = await puppeteer.launch({
+  browser: "firefox",
+  executablePath: "/usr/bin/firefox",
+  headless: true,
+});
+try {
+  const p = await b.newPage();
+  p.setDefaultTimeout(5000);
+  p.on("pageerror", (e) => {
+    console.log(e.message);
+    process.exitCode = 1;
+  });
+  await p.goto(base + "/admin");
+  await p.type("input", fs.readFileSync("storage/admin.key", "utf8").trim());
+  await p.click("button");
+  await p.waitForSelector("#name");
+  p.on("dialog", async (d) => {
+    if (d.type() === "alert") {
+      console.error(d.message());
+      process.exitCode = 1;
+    }
+    await d.accept();
+  });
+  await p.evaluate(() => {
+    site.variables.story = {
+      kind: "blocks",
+      options: [],
+      template: "",
+      fallback: "",
+    };
+    site.templates.Base += "[[Blocks? &field=\x60story\x60]]";
+    site.pages[0].fields.story = JSON.stringify([
+      { type: "paragraph", text: "First" },
+      { type: "heading", text: "Second" },
+    ]);
+    draw();
+  });
+  await p.waitForSelector(".repeat legend[draggable=true]");
+  assert(
+    await p.evaluate(() => {
+      const cards = document.querySelectorAll(".repeat > fieldset");
+      const dataTransfer = new DataTransfer();
+      cards[0]
+        .querySelector("legend")
+        .dispatchEvent(new DragEvent("dragstart", { dataTransfer }));
+      cards[1].dispatchEvent(
+        new DragEvent("drop", { dataTransfer, cancelable: true }),
+      );
+      return JSON.parse(site.pages[0].fields.story)[0].text === "Second";
+    }),
+  );
+  console.log("Builder workflow OK");
+} finally {
+  await b.close();
+}

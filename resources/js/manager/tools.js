@@ -143,12 +143,43 @@ function repeatControl(tv, value, set, depth = 0) {
       }
     });
     button(box, "Импорт JSON", () => file.click());
+    let dragged = null;
     rows.forEach((fields, i) => {
       const card = document.createElement("fieldset");
       const title = document.createElement("legend");
       title.textContent =
         (blocks ? types[fields.type] : "Строка") + " " + (i + 1);
       card.append(title);
+      if (blocks) {
+        title.draggable = true;
+        title.style.cursor = "grab";
+        title.title = "Перетащите блок за заголовок";
+        title.ondragstart = (e) => {
+          dragged = i;
+          e.dataTransfer.setData("text/plain", "block:" + i);
+          e.dataTransfer.effectAllowed = "move";
+          e.stopPropagation();
+        };
+        title.ondragend = () => {
+          dragged = null;
+        };
+        card.ondragover = (e) => {
+          if (dragged !== null) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        };
+        card.ondrop = (e) => {
+          if (dragged === null) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const source = dragged;
+          dragged = null;
+          if (source === i) return;
+          rows.splice(i, 0, rows.splice(source, 1)[0]);
+          update();
+        };
+      }
       if ((gallery || blocks) && /^\/media\/\d+$/.test(fields.photo)) {
         const img = new Image();
         img.width = 120;

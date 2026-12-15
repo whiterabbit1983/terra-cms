@@ -1,6 +1,7 @@
 """Run Firefox on isolated local content with a generated installation key."""
 
 import shutil
+import sys
 import subprocess
 import tempfile
 from pathlib import Path
@@ -14,7 +15,7 @@ with tempfile.TemporaryDirectory() as work:
     subprocess.run(["sh", "setup.sh"], cwd=work, check=True)
     with serve(folder) as base:
         subprocess.run(
-            ["node", ROOT / "tests/editorial.mjs", base],
+            ["node", ROOT / ("tests/builder.mjs" if "--builder" in sys.argv else "tests/editorial.mjs"), base],
             cwd=work,
             check=True,
             timeout=60,

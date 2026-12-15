@@ -608,6 +608,10 @@ Administrator POST /admin/v1/branches import accepts version, parent and bundle.
 
 See [the two-site rehearsal](review-150.md) for reproduction and the operator checklist. Run python3 tests/promotion.py after building the debug executable.
 
+## Drag-and-drop block ordering
+
+Drag a block legend within its current list, including a column. The drop moves the source to the target position in the unsaved TV value. Arrow buttons remain available. Save the document separately.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.
