@@ -27,6 +27,10 @@ pub struct Request {
     #[serde(default)]
     message: String,
     #[serde(default)]
+    from: u64,
+    #[serde(default)]
+    until: u64,
+    #[serde(default)]
     assignee: String,
 }
 
@@ -112,6 +116,25 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
         return Ok(Code::FORBIDDEN.into_response());
     };
     let site = crate::site();
+    if req.action == "calendar" {
+        if req.until <= req.from || req.until - req.from > 32 * 86400 {
+            return Ok(Code::BAD_REQUEST.into_response());
+        }
+        let mut events = Vec::new();
+        for page in &site.pages {
+            for (ts, event) in [(page.start, "start"), (page.end, "end")] {
+                if ts != 0
+                    && (req.from..req.until).contains(&ts)
+                    && page.published
+                    && site.can_draft(&u.role, page.id)
+                {
+                    events.push((ts, page.id, event));
+                }
+            }
+        }
+        events.sort_unstable();
+        return Ok(([("cache-control", "no-store")], Json(events)).into_response());
+    }
     let id = req.page;
     let Some(p) = site
         .by_id(id)

@@ -504,6 +504,10 @@ Set `TERRA_REVIEW_ROLES` to JSON such as `{"publish":["admin"],"discard":["admin
 
 Publishers can assign an existing manager with edit access by name or clear the assignment. Editors can append up to 100 plain-text notes of 2000 bytes each. The assign and note actions rotate the draft token without changing the last text author. These roles can be narrowed with TERRA_REVIEW_ROLES. Notes and assignments are removed with the working copy; they are not public comments.
 
+## Publication calendar
+
+Open **Календарь публикаций** in the full workspace. Calendar reads use saved publication flags and timestamp boundaries, in the browser’s local time zone. The calendar command accepts Unix seconds from (inclusive) and until (exclusive), up to 32 days. Results include editable resources only; actual visibility also depends on ancestors, domain and visitor rights.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

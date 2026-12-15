@@ -497,7 +497,7 @@ function permissions() {
           ? !Object.keys(fileSources).length
           : b.dataset.tool === "password"
             ? __OWNER__
-            : b.dataset.tool === "drafts"
+            : ["drafts", "calendar"].includes(b.dataset.tool)
               ? viewer
               : !admin &&
                 !["media", "trash", "sources"].includes(b.dataset.tool);
@@ -568,6 +568,7 @@ async function openTool(tool, title) {
   if (tool === "audit") return auditPanel();
   if (tool === "sources") return sourceTools();
   if (tool === "drafts") return draftTools(reload);
+  if (tool === "calendar") return editorialCalendar();
   if (tool === "diagnostics") return diagnosticsTools(reload);
   if (tool === "jobs") return jobTools(reload);
   if (tool === "dashboard") return dashboard(reload);

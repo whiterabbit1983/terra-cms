@@ -126,6 +126,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 | Editorial review | Submit a working copy, return it for edits or approve and publish it. | Not a mandatory site-wide approval gate |
 | Role-based review transitions | Restrict individual workflow actions by role. | Fixed state graph, no arbitrary processor code |
 | Editorial assignments | Assign an editor and discuss a working copy privately within its editorial team. | Advisory assignment, not a permission grant or exclusive lock |
+| Publication calendar | Browse publication starts and ends by month and jump to a document. | Not a guarantee of public visibility |
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |

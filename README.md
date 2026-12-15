@@ -138,6 +138,7 @@ The tree also supports filtering, copying, moving, sibling ordering and trash. A
 - **Editorial review.** Submit a working copy, return it for edits or approve and publish it.
 - **Role-based review transitions.** Restrict individual workflow actions by role.
 - **Editorial assignments.** Assign an editor and discuss a working copy privately within its editorial team.
+- **Publication calendar.** Browse publication starts and ends by month and jump to a document.
 - **Categories.** Use **Категории** to create, move and rename nested categories. Assign elements in their editor. Search matches parent names too. Save all to publish the tree.
 - **Search** (Ctrl/Cmd+K) finds pages by ID, title, alias, body and fields, including unsaved edits. Administrators can also search element names, categories and source. Type a category in the element editor or select an existing one.
 - **Групповые действия** (Bulk actions) works on a saved workspace. Select pages to publish or unpublish, or move, trash and restore branches. Moving a branch preserves its internal tree. Restoring a branch also restores previously deleted descendants. Confirmation applies the operation immediately, in one revision.

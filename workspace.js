@@ -609,6 +609,60 @@ function workspacePanel(title) {
   $("#panel h2").textContent = title;
   panel.showModal();
 }
+async function editorialCalendar(date = new Date()) {
+  const y = date.getFullYear(),
+    m = date.getMonth();
+  const first = new Date(y, m, 1),
+    next = new Date(y, m + 1, 1);
+  const target = document.createElement("div");
+  list.replaceChildren(target);
+  const entries = JSON.parse(
+    await api("editorial", {
+      action: "calendar",
+      page: 0,
+      from: first.getTime() / 1000,
+      until: next.getTime() / 1000,
+    }),
+  );
+  if (!target.isConnected) return;
+  const top = row(
+    first.toLocaleDateString("ru", { month: "long", year: "numeric" }),
+  );
+  if (y > 1970 || m > 0)
+    button(top, "←", () => editorialCalendar(new Date(y, m - 1, 1)));
+  button(top, "Сегодня", () => editorialCalendar());
+  button(top, "→", () => editorialCalendar(next));
+  row(
+    "Сохранённые даты по местному времени. Видимость также зависит от прав и родительских страниц.",
+  );
+  const pages = new Map(site.pages.map((p) => [p.id, p]));
+  let day = "";
+  for (const [ts, id, kind] of entries) {
+    const p = pages.get(id);
+    if (!p || p.restricted) continue;
+    const date = new Date(ts * 1000),
+      label = date.toLocaleDateString("ru", {
+        day: "numeric",
+        month: "long",
+        weekday: "long",
+      });
+    if (day !== label) {
+      day = label;
+      row(day);
+    }
+    const entry = row(
+      date.toLocaleTimeString() +
+        " · " +
+        { start: "Начало", end: "Окончание" }[kind] +
+        " · #" +
+        id +
+        " " +
+        p.title,
+    );
+    button(entry, "Открыть", () => openPage(id));
+  }
+  if (!day) row("На этот месяц публикации не запланированы");
+}
 async function editorial(id) {
   const call = async (action, options = {}) =>
     JSON.parse(await api("editorial", { action, page: id, ...options }));

@@ -105,4 +105,17 @@ with tempfile.TemporaryDirectory() as work:
         call("publish", token=token())
         assert not call("read")["draft"]
         assert "Private marker" in requests.get(base + "/about", timeout=10).text
+        import time
+
+        now = int(time.time())
+        pages = base + "/admin/v1/pages"
+        item = owner.get(pages + "/2", timeout=10).json()
+        item["page"].update(start=now + 1000, end=now + 2000)
+        owner.post(
+            pages, json=dict(action="save", **item), timeout=10
+        ).raise_for_status()
+        assert call(
+            "calendar", client=editor, **{"from": now, "until": now + 2000}
+        ) == [[now + 1000, 2, "start"]]
+        call("calendar", 400, **{"from": now, "until": now + 40 * 86400})
     print("Editorial workflow OK")
