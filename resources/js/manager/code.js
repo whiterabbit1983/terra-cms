@@ -1,3 +1,35 @@
+function completeSource() {
+  if (!active?.editable) return;
+  const choices = $("#choices"),
+    end = source.selectionEnd,
+    text = source.value,
+    original = active;
+  const part = text
+    .slice(0, source.selectionStart)
+    .match(/\[\[(!?)([\w*+$-]*)$/);
+  const start = source.selectionStart - (part?.[0].length || 0);
+  perform({ action: "suggest", prefix: part?.[2] || "" }, (tags) => {
+    choices.replaceChildren();
+    for (const tag of tags) {
+      const b = document.createElement("button");
+      b.textContent = "[[" + (part?.[1] || "") + tag + "]]";
+      b.onclick = () => {
+        if (active !== original || text !== source.value || source.readOnly)
+          return;
+        source.setRangeText(
+          b.textContent,
+          start,
+          end + (part && text.startsWith("]]", end) ? 2 : 0),
+          "end",
+        );
+        source.oninput();
+        source.focus();
+      };
+      choices.append(b);
+    }
+    if (!tags.length) choices.textContent = "Нет совпадений";
+  });
+}
 function highlightSource() {
   const lines = $("#numbers"),
     paint = $("#syntax"),

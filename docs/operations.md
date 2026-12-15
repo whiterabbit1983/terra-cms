@@ -648,6 +648,10 @@ The visual canvas replaces simple literal TV tags with native controls using a s
 
 Open /admin?elements. The source remains a native textarea. The separate text-only layer marks HTML names, Terra tags, quoted strings, comments and common script keywords. Switch it off for plain editing. Beyond 200000 characters or 10000 lines the editor falls back to plain text without numbering.
 
+## Tag completion
+
+In /admin?elements type a prefix such as [[$Fo and press Ctrl+Space. The server returns up to 32 matching names. Stored source permissions filter chunk, setting and snippet suggestions. The button completes the token at the original cursor position without saving.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

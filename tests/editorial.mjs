@@ -34,6 +34,22 @@ try {
         !document.querySelector("#syntax script"),
     ),
   );
+  await code.evaluate(() => {
+    const source = document.querySelector("#codeBox textarea");
+    source.value = "[[$Foo";
+    source.setSelectionRange(6, 6);
+    document.querySelector("#complete").click();
+  });
+  await code.waitForSelector("#choices button");
+  assert(
+    await code.evaluate(() => {
+      document.querySelector("#choices button").click();
+      const result = source.value;
+      source.value = active.source;
+      source.oninput();
+      return result === "[[$Footer]]";
+    }),
+  );
   await code.close();
   const key = await p.evaluate(
     async () =>

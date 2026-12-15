@@ -97,6 +97,7 @@
     <article>
       <h2>Выберите элемент</h2>
       <label><input id="highlight" type="checkbox" checked> Подсветка</label>
+      <button id="complete">Теги · Ctrl+Space</button><div id="choices"></div>
       <div id="codeBox"><pre id="numbers" aria-hidden="true"></pre><pre id="syntax" aria-hidden="true"></pre>
       <textarea wrap="off"
         readonly
@@ -168,6 +169,7 @@
             perform({ action: "read", key }, (item) => {
               active = item;
               closeHistory();
+              $("#choices").replaceChildren();
               source.value = item.source;
               highlightSource();
               source.readOnly = !item.editable;
@@ -261,9 +263,15 @@
       source.focus();
     };
     $("#diffRefresh").onclick=()=>showChanges($("#diffLines"),prior.value,source.value);
+    $("#complete").onclick=completeSource;
+    source.onkeydown=e=>{
+      if(e.ctrlKey&&e.code==="Space"){e.preventDefault();completeSource()}
+      if(e.key==="Escape")$("#choices").replaceChildren();
+    };
     source.onscroll=syncSource;
     $("#highlight").onchange=highlightSource;
     source.oninput = () => {
+      $("#choices").replaceChildren();
       highlightSource();
       $("#diffLines").replaceChildren();
       if (!$("#comparison").hidden)

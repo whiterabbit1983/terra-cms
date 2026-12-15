@@ -218,6 +218,9 @@ async fn write(s: Session, Json(req): Json<Request>) -> Response {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum Element {
+    Suggest {
+        prefix: String,
+    },
     History {
         key: String,
         before: Option<i64>,
@@ -260,6 +263,57 @@ async fn element(s: Session, Json(cmd): Json<Element>) -> Response {
         ("plugins", &old.plugins),
         ("settings", &old.settings),
     ];
+    if let Element::Suggest { prefix } = cmd {
+        if prefix.len() > 128 {
+            return StatusCode::BAD_REQUEST.into_response();
+        }
+        let term = prefix.to_ascii_lowercase();
+        let static_tags = [
+            "*pagetitle",
+            "*content",
+            "*url",
+            "*id",
+            "*lang",
+            "Menu",
+            "Blocks",
+            "Breadcrumbs",
+            "Seo",
+            "Resources",
+            "Search",
+            "Account",
+            "Languages",
+            "Rows",
+            "Catalog",
+            "Alternates",
+            "Comments",
+        ];
+        let tags: Vec<_> = static_tags
+            .into_iter()
+            .map(str::to_owned)
+            .chain(old.variables.keys().map(|name| format!("*{name}")))
+            .chain(
+                old.chunks
+                    .keys()
+                    .filter(|n| allowed(&format!("chunks:{n}")))
+                    .map(|name| format!("${name}")),
+            )
+            .chain(
+                old.settings
+                    .keys()
+                    .filter(|n| allowed(&format!("settings:{n}")))
+                    .map(|name| format!("++{name}")),
+            )
+            .chain(
+                old.snippets
+                    .keys()
+                    .filter(|n| allowed(&format!("snippets:{n}")))
+                    .cloned(),
+            )
+            .filter(|s| s.to_ascii_lowercase().starts_with(&term))
+            .take(32)
+            .collect();
+        return reply(json!(tags));
+    }
     if let Element::List { offset, query } = cmd {
         if query.len() > 256 {
             return StatusCode::BAD_REQUEST.into_response();
