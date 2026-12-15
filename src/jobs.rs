@@ -167,12 +167,81 @@ async fn tick() -> Result<bool> {
     Ok(true)
 }
 
+async fn rebuild_crop() -> Result<bool> {
+    let Some((id,revision,x,y,raw))=sqlx::query_as::<_,(i64,i64,i64,i64,Vec<u8>)>(
+        "SELECT q.id,q.revision,c.x,c.y,m.bytes FROM crop_queue q JOIN image_crops c ON c.id=q.id JOIN media m ON m.id=c.id WHERE q.attempts<3 ORDER BY q.attempts,q.id LIMIT 1"
+    ).fetch_optional(&db().0).await? else{return Ok(false)};
+    let presets = {
+        let _guard = crate::SAVE.lock().await;
+        site().crop_presets.clone()
+    };
+    let Some(crops) = crate::thumbnails::variants(raw, x as u32, y as u32, presets).await else {
+        let changed =
+            query("UPDATE crop_queue SET attempts=attempts+1 WHERE id=$1 AND revision=$2")
+                .bind(id)
+                .bind(revision)
+                .execute(&db().0)
+                .await?
+                .rows_affected();
+        if changed > 0 {
+            diagnostics::report(
+                "crop",
+                id as u32,
+                revision as u64,
+                "Ошибка фонового кадрирования",
+            )
+            .await
+        }
+        return Ok(false);
+    };
+    let mut tx = db().0.begin().await?;
+    // Manual cropping, removal or a later preset revision supersedes this work.
+    if query("DELETE FROM crop_queue WHERE id=$1 AND revision=$2")
+        .bind(id)
+        .bind(revision)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected()
+        == 0
+    {
+        tx.rollback().await?;
+        return Ok(true);
+    }
+    query("DELETE FROM named_crops WHERE id=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    for (name, bytes) in crops.custom {
+        query("INSERT INTO named_crops(id,name,bytes) VALUES($1,$2,$3)")
+            .bind(id)
+            .bind(name)
+            .bind(bytes)
+            .execute(&mut *tx)
+            .await?;
+    }
+    audit::record(
+        &mut tx,
+        "system",
+        "media.regenerate",
+        &format!("#{id}"),
+        revision as u64,
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(true)
+}
+
 pub async fn worker() {
     loop {
         match tick().await {
             Ok(true) => continue,
             Ok(false) => {}
             Err(_) => eprintln!("Maintenance queue unavailable"),
+        }
+        match rebuild_crop().await {
+            Ok(true) => continue,
+            Ok(false) => {}
+            Err(_) => eprintln!("Crop queue unavailable"),
         }
         tokio::time::sleep(Duration::from_secs(2)).await
     }

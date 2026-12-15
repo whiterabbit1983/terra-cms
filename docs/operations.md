@@ -266,7 +266,7 @@ Administrators can add, replace or remove sets in a blocks TV. Save the **entire
 
 ## Named crop presets
 
-Administrators can add up to eight presets under Media, using lowercase ASCII keys, digits and hyphens. Width and height must each be 16–1920 pixels, total area at most 4 MP. Save the full site, then open the crop editor for each affected image and save variants. `/media/ID/crop/banner` serves a previously generated PNG. Small inputs are not enlarged. Changed dimensions take effect on regeneration, not on request. Removing a preset hides the URL; stale bytes remain until regeneration or deletion.
+Administrators can add up to eight presets under Media, using lowercase ASCII keys, digits and hyphens. Width and height must each be 16–1920 pixels, total area at most 4 MP. Save the full site to queue previously cropped images. Select a focal point manually for uncropped images. `/media/ID/crop/banner` serves a previously generated PNG. Small inputs are not enlarged. Changed dimensions take effect on regeneration, not on request. Removing a preset hides the URL; stale bytes remain until regeneration or deletion.
 
 ## Responsive images
 
@@ -415,6 +415,10 @@ In the administrator journal use **Выгрузить JSON** to download up to 5
 ## Bucket object moves
 
 Use **Переместить** for a single supported object up to 1 MB, same MIME type. Requires conditional multipart copy completion and multipart permissions, including abort. The writer serializes bucket mutations and checks source ETag/version and copied size before deleting. Use one exclusive writer and no external modifications. Copy and delete are not atomic. After interruption inspect both paths, pending audit events and unfinished multipart uploads. Existing links are not rewritten. Tested with temporary MinIO, not live AWS.
+
+## Automatic named crop regeneration
+
+Preset changes queue previously cropped images in the same transaction. The primary worker processes one image at a time, retaining prior bytes until each replacement commits. A newer preset, manual crop or removal supersedes earlier queued work. Three generation failures leave the image pending for manual intervention; see diagnostics and save its focal point again. This does not rebuild thumbnails or WebP files.
 
 ## Typed field values
 

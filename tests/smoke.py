@@ -1017,6 +1017,17 @@ def run(root):
     for kind in ("wide","square","banner"):
         assert requests.get(media_url+"/crop/"+kind).content.startswith(b"\x89PNG")
     assert requests.get(media_url).content==base64.b64decode(image)
+    config=root.get(url).json()
+    config["crop_presets"]={"cover":[100,100]}
+    assert root.post(url,json=config).ok
+    assert requests.get(media_url+"/crop/banner").status_code==404
+    for _ in range(80):
+        if requests.get(media_url+"/crop/cover").content.startswith(b"\x89PNG"):
+            break
+        time.sleep(.1)
+    else:
+        raise AssertionError("Named crop was not rebuilt")
+    assert action(root,"media")[0]["x"]==75
     action(root, "delete", id=image_id)
     assert requests.get(media_url+"/crop/wide").status_code==404
     assert requests.get(media_url+"/crop/banner").status_code==404

@@ -918,7 +918,7 @@ async function openTool(tool, title) {
     if (role === "admin") {
       const presets = (site.crop_presets ??= {});
       const editor = row(
-        "Пресеты. Сохраните весь сайт, затем заново кадрируйте нужные изображения.",
+        "Сохраните сайт. Для изображений с заданным фокусом пресеты обновятся в фоне.",
       );
       editor.insertAdjacentHTML(
         "beforeend",

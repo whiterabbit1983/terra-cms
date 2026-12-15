@@ -172,6 +172,9 @@ impl Store {
         let mut tx = self.0.begin().await?;
         let now = Self::timestamp(&mut tx).await?;
         Self::write(&mut tx, Some(before), site, author, &now).await?;
+        if before.crop_presets != site.crop_presets {
+            query("INSERT INTO crop_queue(id,revision,attempts) SELECT id,$1,0 FROM image_crops WHERE 1=1 ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,attempts=0").bind(site.version as i64).execute(&mut *tx).await?;
+        }
         for (action, target) in before.audit_changes(site) {
             crate::audit::record(&mut tx, author, action, &target, site.version).await?;
         }

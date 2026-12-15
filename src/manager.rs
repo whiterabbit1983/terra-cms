@@ -134,6 +134,7 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
         Action::PageHistory { id, before } => db().page_history(id, before).await.map(Value::Array),
         Action::PageRevision { id, version } => db().page_revision(id, version).await,
         Action::Crop { id, x, y } => {
+            let _guard = crate::SAVE.lock().await;
             let Ok((_, raw)) = db().image(id).await else {
                 return StatusCode::NOT_FOUND.into_response();
             };
@@ -149,6 +150,7 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
                 let mut tx=db().0.begin().await?;
                 sqlx::query("INSERT INTO image_crops(id,x,y,square,wide) VALUES($1,$2,$3,$4,$5) ON CONFLICT(id) DO UPDATE SET x=excluded.x,y=excluded.y,square=excluded.square,wide=excluded.wide")
                   .bind(id).bind(i64::from(x)).bind(i64::from(y)).bind(square).bind(wide).execute(&mut *tx).await?;
+                sqlx::query("DELETE FROM crop_queue WHERE id=$1").bind(id).execute(&mut *tx).await?;
                 sqlx::query("DELETE FROM named_crops WHERE id=$1").bind(id).execute(&mut *tx).await?;
                 for(name,bytes)in custom{
                     sqlx::query("INSERT INTO named_crops(id,name,bytes) VALUES($1,$2,$3)").bind(id).bind(name).bind(bytes).execute(&mut *tx).await?;

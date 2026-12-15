@@ -26,6 +26,7 @@ impl Store {
         };
         for stmt in [
             ddl,
+            "CREATE TABLE IF NOT EXISTS crop_queue(id BIGINT PRIMARY KEY,revision BIGINT NOT NULL,attempts BIGINT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS cache_clock(id BIGINT PRIMARY KEY,epoch BIGINT NOT NULL)",
             "INSERT INTO cache_clock(id,epoch) VALUES(1,0) ON CONFLICT(id) DO NOTHING",
             "CREATE TABLE IF NOT EXISTS accounts(name TEXT PRIMARY KEY,role TEXT NOT NULL,token TEXT NOT NULL UNIQUE)",
@@ -190,6 +191,10 @@ impl Store {
             .fetch_optional(&mut *tx)
             .await?;
         if let Some(ref name) = name {
+            query("DELETE FROM crop_queue WHERE id=$1")
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
             query("DELETE FROM media_webp WHERE id=$1")
                 .bind(id)
                 .execute(&mut *tx)
