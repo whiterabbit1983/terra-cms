@@ -588,6 +588,10 @@ A visible full editor sends present to /admin/team approximately every 25 second
 
 Under Формы drag a row onto another within its own group. TV reordering renumbers all listed controls without changing tab assignments. Arrow buttons and numeric inputs remain alternatives. Apply the profile and save the workspace to persist it. Hidden, required and role rules still apply.
 
+## Create documents from CSV
+
+Administrator CSV creation uses key,parent,slug,template,title,content. Use unique positive numeric file-local keys, parent 0 for the selected destination, otherwise another file-local key. Four text columns follow the quoted apostrophe convention. Example: `1,0,"'news","'Base","'News","'Text"`. Up to 256 rows and 4 MB, including out-of-order children. Check the proposed site before staging in the editor and save all separately. No overwrite or automatic publication.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

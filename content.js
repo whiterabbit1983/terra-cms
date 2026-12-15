@@ -14,16 +14,7 @@ function csvExport(version, pages) {
     throw Error("Сузьте выборку до 4 МБ");
   return output;
 }
-function csvChanges(text, site) {
-  const error = () => {
-    throw Error("Проверьте формат CSV, версию сайта и уникальность ID");
-  };
-  const header = /^\uFEFF?version,id,title,content\r?\n/.exec(text);
-  if (!header) error();
-  const pages = new Map(site.pages.map((p) => [String(p.id), p])),
-    changes = [],
-    seen = new Set();
-  let i = header[0].length;
+function csvCell(text, i, error) {
   const read = () => {
     if (text[i++] !== '"' || text[i++] !== "'") error();
     const pieces = [];
@@ -36,6 +27,83 @@ function csvChanges(text, site) {
       pieces.push('"');
       i++;
     }
+  };
+
+  const value = read();
+  return { value, next: i };
+}
+function csvNew(text, site, destination) {
+  const header = /^\uFEFF?key,parent,slug,template,title,content\r?\n/.exec(
+    text,
+  );
+  if (
+    !header ||
+    !site.pages.some((p) => p.id === destination && !p.deleted && !p.restricted)
+  )
+    throw Error("Проверьте заголовок CSV и родителя");
+  const keys = new Map(),
+    rows = [];
+  let max = site.pages.reduce((v, p) => Math.max(v, p.id), 0),
+    i = header[0].length;
+  const error = () => {
+    throw Error("Недопустимая запись CSV №" + (rows.length + 1));
+  };
+  const prefix = /([1-9]\d{0,9}),(0|[1-9]\d{0,9}),/y;
+  while (i < text.length) {
+    prefix.lastIndex = i;
+    const match = prefix.exec(text);
+    if (!match || keys.has(match[1]) || rows.length >= 256 || max >= 4294967295)
+      error();
+    i = prefix.lastIndex;
+    const values = [];
+    for (let j = 0; j < 4; j++) {
+      if (j && text[i++] !== ",") error();
+      const { value, next } = csvCell(text, i, error);
+      values.push(value);
+      i = next;
+    }
+    if (i < text.length) {
+      if (text[i] === "\r") i++;
+      if (text[i++] !== "\n") error();
+    }
+    const [slug, template, title, content] = values;
+    if (!title.trim() || !slug || !Object.hasOwn(site.templates, template))
+      error();
+    keys.set(match[1], ++max);
+    rows.push({
+      id: max,
+      parent: match[2],
+      slug,
+      template,
+      title,
+      content,
+      fields: {},
+      published: false,
+      menu: false,
+      audience: [],
+    });
+  }
+  if (!rows.length) error();
+  for (const p of rows) {
+    p.parent = p.parent === "0" ? destination : keys.get(p.parent);
+    if (!p.parent) throw Error("Не найден родитель для " + p.slug);
+  }
+  return rows;
+}
+function csvChanges(text, site) {
+  const error = () => {
+    throw Error("Проверьте формат CSV, версию сайта и уникальность ID");
+  };
+  const header = /^\uFEFF?version,id,title,content\r?\n/.exec(text);
+  if (!header) error();
+  const pages = new Map(site.pages.map((p) => [String(p.id), p])),
+    changes = [],
+    seen = new Set();
+  let i = header[0].length;
+  const read = () => {
+    const result = csvCell(text, i, error);
+    i = result.next;
+    return result.value;
   };
   const prefix = /(\d+),(\d+),/y;
   while (i < text.length) {
@@ -365,6 +433,35 @@ function csvPanel() {
   file.type = "file";
   file.accept = ".csv";
   list.append(file);
+  const parent = document.createElement("input");
+  parent.type = "number";
+  parent.min = 1;
+  parent.placeholder = "ID родителя для новых документов";
+  list.append(parent);
+  row(
+    "Новые документы: key,parent,slug,template,title,content · родитель 0 означает выбранный раздел",
+  );
+  button(list, "Создать из CSV", async () => {
+    const source = file.files[0];
+    if (!source || source.size > 4_000_000) throw Error("Выберите CSV до 4 МБ");
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(
+      await source.arrayBuffer(),
+    );
+    if (!file.isConnected || dirty) return;
+    const original = site,
+      destination = Number(parent.value);
+    const pages = csvNew(text, site, destination);
+    await api("preflight", { ...site, pages: [...site.pages, ...pages] });
+    if (!file.isConnected || dirty || original !== site) return;
+    list.replaceChildren();
+    for (const p of pages)
+      row("#" + p.id + " · " + p.title + " → родитель #" + p.parent);
+    button(list, "В редактор · " + pages.length + " новых документов", () => {
+      if (dirty || original !== site) throw Error("Сайт изменился");
+      site.pages.push(...pages);
+      openPage(pages[0].id);
+    });
+  });
   button(list, "Проверить CSV", async () => {
     const source = file.files[0];
     if (!source || source.size > 4_000_000) throw Error("Выберите CSV до 4 МБ");

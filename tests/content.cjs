@@ -87,4 +87,16 @@ assert.equal(
 );
 assert.equal(ctx.lineChanges("x\n".repeat(1500), "y\n".repeat(1500)), null);
 assert.equal(ctx.lineChanges("X", "X").length, 0);
+const createCSV = `key,parent,slug,template,title,content
+2,1,"'child","'Base","'Child","'Text"
+1,0,"'parent","'Base","'Section","'Body"`;
+const created = ctx.csvNew(createCSV, fixture, 1);
+assert.equal(created[0].parent, created[1].id);
+assert.equal(created[1].parent, 1);
+assert(!created[0].published);
+for (const invalid of [
+  createCSV.replace("2,1", "2,9"),
+  createCSV.replace("2,1", "1,0"),
+])
+  assert.throws(() => ctx.csvNew(invalid, fixture, 1));
 console.log("CSV and line comparison OK");
