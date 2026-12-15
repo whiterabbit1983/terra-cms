@@ -304,6 +304,18 @@ def import_check(root, folder):
         assert data.headers["Content-Type"]=="application/json" and data.json()=={"id":2}
         assert data.headers["X-Content-Type-Options"]=="nosniff"
     assert requests.get(BASE+"/about").status_code==404
+    custom=formats["pages"][1]
+    custom.update(mime="text/html",suffix=".api")
+    assert root.post(url,json=formats).status_code==422
+    custom.update(mime="application/vnd.terra+json",suffix="../bad")
+    assert root.post(url,json=formats).status_code==422
+    custom["suffix"]=".api"
+    formats["version"]=root.post(url,json=formats).json()
+    for _ in range(2):
+        data=requests.get(BASE+"/about.api")
+        assert data.json()=={"id":2} and data.headers["Content-Type"]==custom["mime"]
+        assert "sandbox" in data.headers["Content-Security-Policy"]
+    del custom["mime"],custom["suffix"]
     formats["templates"]["Base"]="[[~2]]"
     formats["pages"][1]["format"]="xml"
     formats["version"]=root.post(url,json=formats).json()

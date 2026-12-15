@@ -400,7 +400,7 @@ function tvControl(page, name, tv, notify = changed) {
   const value = Object.hasOwn(page.fields, name)
     ? page.fields[name]
     : tvDefault(page, name, tv);
-  const kind = tv?.kind==="custom"?tv.options[0]:tv?.kind || "text";
+  const kind = tv?.kind === "custom" ? tv.options[0] : tv?.kind || "text";
   function set(value) {
     page.fields[name] = value;
     notify();
@@ -695,8 +695,10 @@ async function openTool(tool, title) {
     row(
       "Группа строк: в вариантах задайте столбцы, например title|price:number|photo:image. В шаблоне: [[Rows? &field=`cards` &tpl=`Card`]]. В чанке: [[+idx]] · [[+title]].",
     );
-    $("#tvKind").add(new Option("Расширение","custom"));
-    row("Для расширения укажите вид поля и пакет через |, например text|Stamp. Виды: text, textarea, number, date.");
+    $("#tvKind").add(new Option("Расширение", "custom"));
+    row(
+      "Для расширения укажите вид поля и пакет через |, например text|Stamp. Виды: text, textarea, number, date.",
+    );
     $("#tvKind").onchange = () => {
       const output = $("#tvOutput"),
         text = { upper: "Заглавные", lower: "Строчные" };
@@ -1098,13 +1100,39 @@ function pageTools(p) {
     resourceRow.append(label);
     const format = $("#pageFormat");
     format.value = p.format || "default";
+    const custom = document.createElement("div");
+    custom.className = "row";
+    custom.innerHTML =
+      '<input id="customSuffix" aria-label="Расширение" placeholder=".feed"><input id="customMime" aria-label="MIME" placeholder="application/rss+xml">';
+    resourceRow.append(custom);
+    const refresh = () => {
+      custom.hidden = !["txt", "xml", "json"].includes(p.format);
+      $("#customSuffix").value = p.suffix || "";
+      $("#customMime").value = p.mime || "";
+    };
+    refresh();
+    $("#customSuffix").oninput = (e) => {
+      p.suffix = e.target.value.trim();
+      changed();
+    };
+    $("#customMime").oninput = (e) => {
+      p.mime = e.target.value.trim();
+      changed();
+    };
     format.onchange = () => {
       p.format = format.value;
+      delete p.mime;
+      delete p.suffix;
+      refresh();
       changed();
     };
   }
   type.onchange = () => {
-    if (type.value === "weblink" && role === "admin") p.format = "default";
+    if (type.value === "weblink" && role === "admin") {
+      p.format = "default";
+      delete p.mime;
+      delete p.suffix;
+    }
     delete p.model;
     p.mirror_local = false;
     p.redirect_status = 302;

@@ -46,6 +46,54 @@ pub(super) struct Context {
     isolated: bool,
 }
 
+impl Page {
+    fn valid_response(&self) -> bool {
+        if self.mime.is_empty() && self.suffix.is_empty() {
+            return true;
+        }
+        if self.suffix.len() > 17
+            || !self.suffix.strip_prefix('.').is_some_and(|s| {
+                !s.is_empty()
+                    && s.bytes()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+            })
+        {
+            return false;
+        }
+        let vendor = |ending: &str| {
+            self.mime.len() <= 96
+                && self
+                    .mime
+                    .strip_prefix("application/vnd.")
+                    .and_then(|v| v.strip_suffix(ending))
+                    .is_some_and(|v| {
+                        !v.is_empty()
+                            && v.bytes().all(|c| {
+                                c.is_ascii_lowercase() || c.is_ascii_digit() || b".-".contains(&c)
+                            })
+                    })
+        };
+        match self.format {
+            Format::Txt => matches!(
+                self.mime.as_str(),
+                "text/plain"
+                    | "text/csv"
+                    | "text/calendar"
+                    | "text/markdown"
+                    | "text/tab-separated-values"
+            ),
+            Format::Json => self.mime == "application/json" || vendor("+json"),
+            Format::Xml => {
+                matches!(
+                    self.mime.as_str(),
+                    "application/xml" | "application/rss+xml" | "application/atom+xml"
+                ) || vendor("+xml")
+            }
+            _ => false,
+        }
+    }
+}
+
 impl Site {
     pub(super) fn isolated(&self, page: &Page) -> bool {
         !self.contexts.is_empty()
@@ -73,6 +121,9 @@ impl Site {
             }
         }
         for p in &self.pages {
+            if !p.valid_response() {
+                return Err("Проверьте расширение и MIME-тип документа.");
+            }
             if p.format != Format::Default
                 && (p.id == 1
                     || !p.domain.is_empty()

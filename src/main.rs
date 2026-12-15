@@ -51,7 +51,7 @@ struct Cache {
     version: u64,
     expires: u64,
     bytes: usize,
-    pages: HashMap<String, (site::routes::Format, axum::body::Bytes, u64)>,
+    pages: HashMap<String, (site::routes::Format, axum::body::Bytes, u64, String)>,
     generation: u64,
     started: u64,
 }
@@ -452,12 +452,12 @@ async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Re
                 ..Default::default()
             };
         }
-        if let Some((format, html, until)) = cache.pages.get(&cache_key) {
+        if let Some((format, html, until, mime)) = cache.pages.get(&cache_key) {
             if *until > started {
                 dashboard::hit();
-                return rendered(*format, html.clone());
+                return rendered(*format, html.clone(), mime);
             }
-            cache.bytes -= html.len() + cache_key.len() + 128;
+            cache.bytes -= html.len() + cache_key.len() + 128 + mime.len();
             cache.pages.remove(&cache_key);
         }
     }
@@ -523,10 +523,13 @@ async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Re
     response
 }
 
-fn rendered(format: site::routes::Format, body: axum::body::Bytes) -> Response {
+fn rendered(format: site::routes::Format, body: axum::body::Bytes, mime: &str) -> Response {
     let mut response = (
         [
-            ("content-type", format.mime()),
+            (
+                "content-type",
+                if mime.is_empty() { format.mime() } else { mime },
+            ),
             ("cache-control", "private, no-store"),
             ("x-content-type-options", "nosniff"),
         ],
@@ -568,11 +571,11 @@ async fn deliver(
             cacheable,
         }) => {
             if !shared || !cacheable || p.cache_seconds == Some(0) {
-                return rendered(p.format, html.into());
+                return rendered(p.format, html.into(), &p.mime);
             }
             let html = axum::body::Bytes::from(html);
             let mut cache = CACHE.lock().unwrap();
-            let size = html.len() + cache_key.len() + 128;
+            let size = html.len() + cache_key.len() + 128 + p.mime.len();
             if cache.version == current.version
                 && cache.generation == generation
                 && cache.started <= started
@@ -586,9 +589,9 @@ async fn deliver(
                     .map_or(u64::MAX, |seconds| started + u64::from(seconds));
                 cache
                     .pages
-                    .insert(cache_key, (p.format, html.clone(), until));
+                    .insert(cache_key, (p.format, html.clone(), until, p.mime.clone()));
             }
-            rendered(p.format, html)
+            rendered(p.format, html, &p.mime)
         }
         Err(msg) => {
             diagnostics::report("render", p.id, current.version, msg).await;

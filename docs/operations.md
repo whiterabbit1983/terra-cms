@@ -464,6 +464,10 @@ An enabled section guest with `storage` gets a private string map as `state`. **
 
 Create a `custom` TV with `options` such as `["text","Stamp"]`. Control choices: text, textarea, number, date. Stamp accepts empty values or SKU- prefixes. Values are capped at 16 KiB. New schemas validate the default and applicable explicit values; later saves check changed values and template switches. A missing validator blocks these edits, not startup. Up to 256 guest checks per commit. Preview is not proof of acceptance.
 
+## Custom data response types
+
+Administrators can set `suffix` (dot and 1–16 lowercase ASCII letters or digits) and `mime` together. Text permits text/plain, text/csv, text/calendar, text/markdown and text/tab-separated-values. Use application/json, application/xml, application/rss+xml, application/atom+xml or application/vnd.NAME+json or +xml with matching base formats. Template output must already encode the data. JSON validation, sandbox CSP and nosniff also apply on custom URLs. No content negotiation.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

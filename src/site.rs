@@ -223,6 +223,10 @@ fn temporary() -> u16 {
 pub struct Page {
     #[serde(default)]
     pub(crate) format: routes::Format,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) mime: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    suffix: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) cache_seconds: Option<u32>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -485,6 +489,7 @@ impl Site {
                 if old.parent != p.parent
                     || old.slug != p.slug
                     || old.domain != p.domain
+                    || old.suffix != p.suffix
                     || old.format != p.format
                 {
                     events.entry("move_resource").or_default().push(p.id);
@@ -564,6 +569,8 @@ impl Site {
                 || !scope(next, q)
                 || p.domain != q.domain
                 || p.format != q.format
+                || p.suffix != q.suffix
+                || p.mime != q.mime
                 || p.cache_seconds != q.cache_seconds
                 || p.model != q.model
             {
@@ -603,6 +610,8 @@ impl Site {
                     || !scope(next, q)
                     || !q.domain.is_empty()
                     || q.format != routes::Format::Default
+                    || !q.mime.is_empty()
+                    || !q.suffix.is_empty()
                     || q.cache_seconds.is_some()
                     || q.deleted
                     || (q.published && !grant("publish")))
@@ -760,7 +769,11 @@ impl Site {
     }
 
     fn path<'a>(&'a self, mut p: &'a Page, preview: bool) -> Option<String> {
-        let suffix = p.format.suffix();
+        let suffix = if p.suffix.is_empty() {
+            p.format.suffix()
+        } else {
+            &p.suffix
+        };
         let mut parts = vec![];
         let mut domain = None;
         loop {
