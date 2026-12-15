@@ -98,6 +98,8 @@ impl Variable {
 
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
 struct Policy {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    contexts: Vec<u32>,
     groups: Vec<String>,
     grants: Vec<String>,
 }
@@ -235,7 +237,26 @@ impl Site {
             .is_some_and(|p| p.grants.iter().any(|g| g == grant))
     }
 
+    fn context_allowed<'a>(&'a self, mut page: &'a Page, policy: &Policy) -> bool {
+        if policy.contexts.is_empty() {
+            return true;
+        }
+        for _ in 0..=32 {
+            if page.id == 1 || !page.domain.is_empty() {
+                return policy.contexts.contains(&page.id);
+            }
+            let Some(parent) = self.pages.iter().find(|p| p.id == page.parent) else {
+                return false;
+            };
+            page = parent;
+        }
+        false
+    }
+
     fn in_group<'a>(&'a self, mut page: &'a Page, policy: &Policy) -> bool {
+        if !self.context_allowed(page, policy) {
+            return false;
+        }
         loop {
             if policy.groups.iter().any(|g| {
                 g == "*"
@@ -267,11 +288,10 @@ impl Site {
 
     fn readable(&self, role: &str, p: &Page) -> bool {
         matches!(role, "admin" | "viewer" | "editor")
-            || self.policy(role, "read_all")
-            || self
-                .policies
-                .get(role)
-                .is_some_and(|policy| self.in_group(p, policy))
+            || self.policies.get(role).is_some_and(|policy| {
+                self.in_group(p, policy)
+                    || (self.policy(role, "read_all") && self.context_allowed(p, policy))
+            })
     }
 
     pub fn manager_view(&self, role: &str) -> serde_json::Value {
@@ -749,6 +769,14 @@ impl Site {
         for (role, policy) in &self.policies {
             if !name_ok(role)
                 || matches!(role.as_str(), "admin" | "viewer" | "editor" | "root")
+                || policy.contexts.len() > self.pages.len()
+                || policy.contexts.iter().collect::<HashSet<_>>().len() != policy.contexts.len()
+                || policy.contexts.iter().any(|id| {
+                    !self
+                        .pages
+                        .iter()
+                        .any(|p| p.id == *id && (p.id == 1 || !p.domain.is_empty()))
+                })
                 || policy
                     .groups
                     .iter()
@@ -1107,6 +1135,28 @@ mod tests {
     }
 
     #[test]
+    fn domain_scopes_bound_wildcards_and_read_all() {
+        let mut a = demo();
+        a.pages[2].domain = "news.test".into();
+        a.pages[3].lang = "fr".into();
+        a.policies.insert(
+            "team".into(),
+            Policy {
+                contexts: vec![3],
+                groups: vec!["*".into()],
+                grants: vec!["edit".into(), "read_all".into(), "publish".into()],
+            },
+        );
+        a.validate().unwrap();
+        assert!(!a.readable("team", &a.pages[0]));
+        assert!(a.can_draft("team", 4));
+        let mut b = a.clone();
+        b.pages[3].parent = 1;
+        assert!(!a.permits(&b, "team"));
+        b.pages[2].domain.clear();
+        assert!(b.validate().is_err());
+    }
+    #[test]
     fn domain_and_policy() {
         let mut a = demo();
         a.pages[2].domain = "news.test".into();
@@ -1114,6 +1164,7 @@ mod tests {
         a.policies.insert(
             "writer".into(),
             Policy {
+                contexts: vec![],
                 groups: vec!["news".into()],
                 grants: vec!["edit".into()],
             },

@@ -117,9 +117,23 @@ function accessTools(reload) {
   for (const name of Object.keys(site.groups))
     groups.add(new Option(name, name));
   policy.append(groups);
+  const scope = document.createElement("label"),
+    contexts = document.createElement("select");
+  contexts.multiple = true;
+  contexts.id = "policyContexts";
+  for (const p of site.pages)
+    if (p.id === 1 || p.domain)
+      contexts.add(
+        new Option(
+          "#" + p.id + " · " + (p.domain || "Основной сайт"),
+          String(p.id),
+        ),
+      );
+  scope.append("Контексты (пусто — все)", contexts);
+  policy.append(scope);
   const flags = {};
   for (const [grant, text] of Object.entries({
-    read_all: "Чтение всех страниц",
+    read_all: "Чтение всех страниц выбранных контекстов",
     edit: "Редактирование",
     create: "Создание",
     publish: "Публикация и адрес",
@@ -140,6 +154,7 @@ function accessTools(reload) {
       throw Error("Зарезервированная роль");
     site.policies[k] = {
       groups: Array.from(groups.selectedOptions, (x) => x.value),
+      contexts: Array.from(contexts.selectedOptions, (x) => Number(x.value)),
       grants: Object.keys(flags).filter((g) => flags[g].checked),
     };
     refresh();
@@ -150,10 +165,15 @@ function accessTools(reload) {
         " · " +
         rights.groups.join(", ") +
         " · " +
-        rights.grants.join(", "),
+        rights.grants.join(", ") +
+        (rights.contexts?.length
+          ? " · Контексты: " + rights.contexts.join(", ")
+          : ""),
     );
     button(r, "Изменить", () => {
       policyName.value = name;
+      for (const opt of contexts.options)
+        opt.selected = rights.contexts?.includes(Number(opt.value)) || false;
       for (const opt of groups.options)
         opt.selected = rights.groups.includes(opt.value);
       for (const k of Object.keys(flags))
@@ -197,7 +217,9 @@ async function packageTools(reload) {
     list.replaceChildren();
     button(list, "← Установленные", reload);
     if (!entries.length)
-      row("Каталог пуст. Настройте TERRA_PACKAGE_CATALOG или TERRA_REPOSITORY_URL на сервере.");
+      row(
+        "Каталог пуст. Настройте TERRA_PACKAGE_CATALOG или TERRA_REPOSITORY_URL на сервере.",
+      );
     for (const pkg of entries) {
       const r = row(
         pkg.name +

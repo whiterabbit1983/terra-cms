@@ -226,6 +226,8 @@ def extras(root, editor):
     snapshot["dashboards"]={"writer":["content"]}
     snapshot["settings"]["PrivateSource"] = "masked"
     snapshot["categories"]["settings:PrivateSource"] = "Design"
+    snapshot["policies"]["writer"].update(contexts=[3],grants=["edit","publish","read_all"])
+    assert root.post(url,json=snapshot).status_code==422
     snapshot["pages"][2]["domain"] = "news.test"
     snapshot["pages"][3]["slug"] = "pines"
     assert root.post(url, json=snapshot).ok
@@ -241,6 +243,8 @@ def extras(root, editor):
     assert writer.post(url,json=site | {"dashboards":{}}).status_code==403
     api = BASE+"/admin/v1/pages"
     assert writer.get(api+"/1").status_code == 404
+    assert writer.get(api+"/4").ok
+    assert writer.post(api,json=dict(action="batch",version=site["version"],ids=[4],parent=1,command="move")).status_code==403
     assert all(p["id"] != 1 for p in writer.get(api).json()["pages"])
     assert writer.post(api,json=dict(action="batch",version=site["version"],ids=[1],command="trash")).status_code == 403
     assert site["pages"][3]["content"]
