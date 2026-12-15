@@ -1,4 +1,126 @@
-use super::Page;
+use super::{Page, Resource, Site};
+
+#[derive(Serialize, Deserialize, PartialEq, Clone)]
+pub(super) struct Crawler {
+    origin: String,
+    robots: String,
+}
+
+impl Site {
+    pub(super) fn validate_crawlers(&self) -> Result<(), &'static str> {
+        let mut hosts = std::collections::HashSet::new();
+        for (id, config) in &self.crawlers {
+            let Some(root) = self
+                .pages
+                .iter()
+                .find(|p| p.id.to_string() == *id && (p.id == 1 || !p.domain.is_empty()))
+            else {
+                return Err("Выберите корень домена.");
+            };
+            let u = reqwest::Url::parse(&config.origin)
+                .map_err(|_| "Нужен адрес сайта с протоколом.")?;
+            let host = u.host_str().ok_or("Укажите домен.")?;
+            if !matches!(u.scheme(), "http" | "https")
+                || config.origin != u.origin().ascii_serialization()
+                || (!root.domain.is_empty() && host != root.domain)
+                || self
+                    .pages
+                    .iter()
+                    .any(|p| p.domain == host && p.id != root.id)
+                || !hosts.insert(host.to_owned())
+                || config.robots.len() > 16000
+                || config.robots.contains('\0')
+            {
+                return Err("Проверьте домен без пути и размер robots.txt (до 16 КБ).");
+            }
+            for path in ["/sitemap.xml", "/robots.txt"] {
+                let full = if root.domain.is_empty() {
+                    path.to_owned()
+                } else {
+                    format!("//{host}{path}")
+                };
+                if self.redirects.contains_key(path)
+                    || self
+                        .pages
+                        .iter()
+                        .any(|p| self.path(p, true).as_deref() == Some(&full))
+                {
+                    return Err("Адрес карты сайта или robots.txt уже занят.");
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn crawler(&self, host: &str, path: &str) -> Option<axum::response::Response> {
+        use axum::response::IntoResponse;
+        let (id, config) = self.crawlers.iter().find(|(_, c)| {
+            reqwest::Url::parse(&c.origin).is_ok_and(|u| u.host_str() == Some(host))
+        })?;
+        let root = self.pages.iter().find(|p| p.id.to_string() == *id)?;
+        let view = self.public_view(None);
+        if view.find_host("/", host).is_none() {
+            return Some(axum::http::StatusCode::NOT_FOUND.into_response());
+        }
+        let (mime, body) = if path == "/robots.txt" {
+            (
+                "text/plain; charset=utf-8",
+                format!(
+                    "{}\nSitemap: {}/sitemap.xml\n",
+                    config.robots.trim_end(),
+                    config.origin
+                ),
+            )
+        } else {
+            let mut xml = String::from(
+                r#"<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">"#,
+            );
+            let mut count = 0;
+            let prefix = if root.domain.is_empty() {
+                String::new()
+            } else {
+                format!("//{host}")
+            };
+            for p in &view.pages {
+                if p.seo.noindex || matches!(p.resource, Resource::Weblink(_)) {
+                    continue;
+                }
+                let Some(url) = view.visible_url(p) else {
+                    continue;
+                };
+                let Some(local) = url
+                    .strip_prefix(&prefix)
+                    .filter(|s| s.starts_with('/') && !s.starts_with("//"))
+                else {
+                    continue;
+                };
+                count += 1;
+                if count > 50000 || xml.len() + local.len() + config.origin.len() + 64 > 50_000_000
+                {
+                    return Some(axum::http::StatusCode::INSUFFICIENT_STORAGE.into_response());
+                }
+                xml.push_str(&format!(
+                    "<url><loc>{}{}</loc></url>",
+                    escape(&config.origin),
+                    escape(local)
+                ));
+            }
+            xml.push_str("</urlset>");
+            ("application/xml; charset=utf-8", xml)
+        };
+        Some(
+            (
+                [
+                    ("content-type", mime),
+                    ("cache-control", "no-store"),
+                    ("x-content-type-options", "nosniff"),
+                ],
+                body,
+            )
+                .into_response(),
+        )
+    }
+}
 use crate::render::escape;
 use serde::{Deserialize, Serialize};
 

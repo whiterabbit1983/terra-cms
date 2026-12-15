@@ -130,6 +130,8 @@ pub struct Site {
     #[serde(default)]
     contexts: BTreeMap<String, routes::Context>,
     #[serde(default)]
+    crawlers: BTreeMap<String, seo::Crawler>,
+    #[serde(default)]
     variables: BTreeMap<String, Variable>,
     #[serde(default)]
     groups: BTreeMap<String, Vec<u32>>,
@@ -232,6 +234,7 @@ impl Site {
             && self.dictionaries == other.dictionaries
             && self.context_settings == other.context_settings
             && self.contexts == other.contexts
+            && self.crawlers == other.crawlers
             && self.variables == other.variables
             && self.groups == other.groups
             && self.policies == other.policies
@@ -714,6 +717,7 @@ impl Site {
             return Err("Проверьте код языка, ключи и длину перевода.");
         }
         self.validate_routes()?;
+        self.validate_crawlers()?;
         self.validate_bindings()?;
         self.validate_category_access()?;
         for category in self.category_parents.keys() {

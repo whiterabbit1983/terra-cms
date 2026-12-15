@@ -107,15 +107,26 @@ def import_check(root, folder):
     formats["contexts"]={"3":{"name":"News","isolated":True}}
     assert root.post(url,json=formats).status_code==422
     formats["pages"][2]["domain"]="section.test"
+    formats["crawlers"]={"1":dict(origin="https://main.test",robots="User-agent: *"),"3":dict(origin="https://section.test",robots="User-agent: *")}
+    formats["pages"][1]["seo"]={"noindex":True}
     formats["settings"]["brand"]="Main"
     formats["templates"]["Base"]="Brand:[[++brand]]"
     formats["version"]=root.post(url,json=formats).json()
     branch={"Host":"section.test"}
     assert requests.get(BASE+"/",headers=branch).text=="Brand:"
+    sitemap=requests.get(BASE+"/sitemap.xml",headers=branch).text
+    assert "https://section.test/pines" in sitemap and "main.test" not in sitemap
+    main_map=requests.get(BASE+"/sitemap.xml",headers={"Host":"main.test"}).text
+    assert "https://main.test/" in main_map and "/about" not in main_map and "/pines" not in main_map
+    assert requests.get(BASE+"/robots.txt",headers=branch).text.endswith("Sitemap: https://section.test/sitemap.xml\n")
+    assert requests.get(BASE+"/sitemap.xml",headers={"Host":"spoof.test"}).status_code==404
     assert requests.get(BASE+"/").text=="Brand:Main"
     formats["context_settings"]={"3":{"brand":"Local"}}
     formats["version"]=root.post(url,json=formats).json()
     assert requests.get(BASE+"/pines",headers=branch).text=="Brand:Local"
+    formats["pages"][3]["audience"]=["*"]
+    formats["version"]=root.post(url,json=formats).json()
+    assert "/pines" not in root.get(BASE+"/sitemap.xml",headers=branch).text
     formats["contexts"]["3"]["disabled"]=True
     formats["version"]=root.post(url,json=formats).json()
     assert requests.get(BASE+"/pines",headers=branch).status_code==404

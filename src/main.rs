@@ -387,6 +387,11 @@ async fn public_page(s: Session, uri: Uri, headers: axum::http::HeaderMap) -> Re
         .unwrap_or_default()
         .to_ascii_lowercase();
     let path = uri.path();
+    if matches!(path, "/sitemap.xml" | "/robots.txt")
+        && let Some(response) = committed.crawler(&host, path)
+    {
+        return response;
+    }
     let generation = packages::generation();
     let cache_key = format!("{host}\0{path}");
     let started = site::now();

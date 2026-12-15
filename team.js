@@ -449,6 +449,33 @@ function applyForm(p) {
 }
 
 function routeTools(reload) {
+  const panel = row("Индексация · sitemap.xml и robots.txt");
+  panel.insertAdjacentHTML(
+    "beforeend",
+    '<select id="crawlRoot"></select><input id="crawlOrigin" placeholder="https://example.org"><textarea id="crawlRules" aria-label="robots.txt"></textarea>',
+  );
+  const root = $("#crawlRoot");
+  for (const p of site.pages)
+    if (p.id === 1 || p.domain)
+      root.add(new Option(p.domain || "Основной сайт", p.id));
+  root.onchange = () => {
+    const c = site.crawlers?.[root.value];
+    $("#crawlOrigin").value = c?.origin || "";
+    $("#crawlRules").value = c?.robots ?? "User-agent: *\nDisallow: /admin";
+  };
+  root.onchange();
+  button(panel, "Применить индексацию", () => {
+    site.crawlers ??= {};
+    const origin = $("#crawlOrigin").value.trim().replace(/\/$/, "");
+    if (origin)
+      site.crawlers[root.value] = { origin, robots: $("#crawlRules").value };
+    else delete site.crawlers[root.value];
+    changed();
+    reload();
+  });
+  row(
+    "Пустой адрес отключает генерацию. Строка Sitemap добавляется автоматически. После применения сохраните всё.",
+  );
   site.redirects ??= {};
   site.error_pages ??= {};
   row(

@@ -72,6 +72,7 @@ async function auditPanel() {
     "system.verify": "Подтверждение почты",
     "system.recover": "Восстановление пароля",
     "system.resolve": "Закрытие ошибки",
+    "element.crawler": "Карта сайта",
     "element.site": "Контекст",
     "element.context": "Настройки ветки",
     "element.folder": "Дерево категорий",
