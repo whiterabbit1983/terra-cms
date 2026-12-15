@@ -189,4 +189,19 @@ with tempfile.TemporaryDirectory() as work:
         assert work()["changed_route"]
         act("publish", status=409)
         act("return")
+        act("assign", assignee="writer")
+        end = int(time.time()) + 600
+        setting("cover", 422, substitute="reader", until=end)
+        setting("cover", substitute="reviewer", until=end)
+        assert work()["cover"] == "reviewer"
+        act("note", message="Cover")
+        assert any(
+            n["page"] == 1 for n in post("list", client=reviewer, route="notices")
+        )
+        directory("personal", owner="reviewer", deny=["editorial"])
+        assert work()["cover"] is None
+        assert not post("list", client=reviewer, route="notices")
+        directory("personal", owner="reviewer", deny=[])
+        setting("cover", substitute="", until=0)
+        assert work()["cover"] is None
 print("Staff OK")

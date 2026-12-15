@@ -232,6 +232,10 @@ async fn notify(
     if matches!(event, "blocked" | "submit") {
         names.insert("root");
     }
+    let cover = crate::staff::access::substitute(conn, &work.assignee, id).await?;
+    if let Some(other) = cover.as_deref() {
+        names.insert(other);
+    }
     names.extend(work.approvers.iter().map(String::as_str));
     for name in names {
         if !name.is_empty() && name != actor {
@@ -321,7 +325,13 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
             .fetch_optional(&db().0)
             .await?;
     if req.action == "read" {
-        return Ok(([("cache-control","no-store")],Json(json!({"eligible":draft.as_ref().is_some_and(|d|d.eligible(&u,&required)),"changed_route":draft.as_ref().is_some_and(|d|d.state!=Stage::Draft&&d.route!=required),"mandatory":needs_review(&u.role),"date":date,"allowed":ACTIONS.into_iter().filter(|a|allowed(a,&u.role)).collect::<Vec<_>>(),"publisher":publisher,"actor":u.name,"draft":draft,"live":{"base":base,"title":p.title,"content":p.content,"fields":p.fields,"seo":p.seo},"stale":stale}))).into_response());
+        let cover = if let Some(work) = &draft {
+            let mut conn = db().0.acquire().await?;
+            crate::staff::access::substitute(&mut conn, &work.assignee, id).await?
+        } else {
+            None
+        };
+        return Ok(([("cache-control","no-store")],Json(json!({"cover":cover,"eligible":draft.as_ref().is_some_and(|d|d.eligible(&u,&required)),"changed_route":draft.as_ref().is_some_and(|d|d.state!=Stage::Draft&&d.route!=required),"mandatory":needs_review(&u.role),"date":date,"allowed":ACTIONS.into_iter().filter(|a|allowed(a,&u.role)).collect::<Vec<_>>(),"publisher":publisher,"actor":u.name,"draft":draft,"live":{"base":base,"title":p.title,"content":p.content,"fields":p.fields,"seo":p.seo},"stale":stale}))).into_response());
     }
     if !matches!(req.action.as_str(), "note" | "cancel") && super::team::blocked(id, &u.name) {
         return Ok(Code::LOCKED.into_response());
@@ -382,14 +392,8 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
                     return Ok(Code::FORBIDDEN.into_response());
                 }
                 if !req.assignee.is_empty() && req.assignee != "root" {
-                    let role = query_scalar::<_, String>("SELECT role FROM accounts WHERE name=$1")
-                        .bind(&req.assignee)
-                        .fetch_optional(&db().0)
-                        .await?;
-                    if !role.is_some_and(|r| {
-                        site.can_draft(&r, id)
-                            && (matches!(r.as_str(), "admin" | "editor") || site.policy(&r, "edit"))
-                    }) {
+                    let mut conn = db().0.acquire().await?;
+                    if !crate::staff::access::eligible(&mut conn, &req.assignee, id).await? {
                         return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
                     }
                 }

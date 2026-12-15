@@ -147,7 +147,7 @@ async function editorial(id) {
     date,
     mandatory,
     eligible,
-    changed_route,
+    changed_route,cover,
   } = await call("read");
   const token = draft?.token || "";
   workspacePanel("Рабочая версия · #" + id);
@@ -218,6 +218,7 @@ async function editorial(id) {
           draft.origin +
           " · согласуйте и назначьте дату",
       );
+    if(cover)row("Замещает: "+cover);
     const team = row("Ответственный: " + (draft.assignee || "не назначен"));
     const annotate = async (action, options) => {
       if (modified()) throw Error("Сначала сохраните текст");

@@ -124,6 +124,10 @@ impl Store {
             .await?
             .rows_affected();
         if n > 0 {
+            query("DELETE FROM staff_cover WHERE owner=$1 OR substitute=$1")
+                .bind(name)
+                .execute(&mut *tx)
+                .await?;
             query("DELETE FROM staff_access WHERE owner=$1")
                 .bind(name)
                 .execute(&mut *tx)

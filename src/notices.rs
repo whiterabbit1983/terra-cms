@@ -46,7 +46,7 @@ async fn run(s: Session, cmd: Command) -> sqlx::Result<Response> {
         Command::List => {
             let current = crate::site();
             let rows=query_as::<_,(String,String,i64,String,i64,i64)>("SELECT id,actor,ts,message,page,seen FROM manager_notices WHERE recipient=$1 ORDER BY ts DESC,id DESC").bind(&u.name).fetch_all(&mut *tx).await?;
-            json!(rows.into_iter().filter(|r|r.4==0||u.editor()&&current.can_draft(&u.role,r.4 as u32)).map(|(id,actor,ts,message,page,seen)|json!({"id":id,"actor":actor,"ts":ts,"message":message,"page":page,"seen":seen!=0})).collect::<Vec<_>>())
+            json!(rows.into_iter().filter(|r|r.4==0||u.editor()&&u.allows("editorial")&&current.can_draft(&u.role,r.4 as u32)).map(|(id,actor,ts,message,page,seen)|json!({"id":id,"actor":actor,"ts":ts,"message":message,"page":page,"seen":seen!=0})).collect::<Vec<_>>())
         }
         Command::Read { id } => json!(
             query("UPDATE manager_notices SET seen=1 WHERE id=$1 AND recipient=$2")

@@ -139,6 +139,7 @@ fn matrix(role: &str, denied: &[String]) -> BTreeMap<&'static str, bool> {
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "field", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Patch {
+    Cover { substitute: String, until: u64 },
     Review { roles: Vec<String> },
     Limit { sessions: u8 },
     Block { blocked: bool },
@@ -168,6 +169,53 @@ async fn rules_for(name: &str) -> sqlx::Result<Rules> {
 pub(crate) async fn review(name: &str) -> sqlx::Result<Vec<String>> {
     Ok(rules_for(name).await?.review)
 }
+pub(crate) async fn eligible(
+    conn: &mut sqlx::AnyConnection,
+    name: &str,
+    id: u32,
+) -> sqlx::Result<bool> {
+    if name == "root" {
+        return Ok(true);
+    }
+    let Some((role,team,data))=sqlx::query_as::<_,(String,String,String)>("SELECT a.role,COALESCE(s.team,''),COALESCE(s.data,'{}') FROM accounts a LEFT JOIN staff_access s ON s.owner=a.name WHERE a.name=$1").bind(name).fetch_optional(&mut *conn).await? else{return Ok(false)};
+    let rules = parse::<Rules>(&data)?;
+    if rules.blocked || !crate::site().can_draft(&role, id) {
+        return Ok(false);
+    }
+    if role == "admin" {
+        return Ok(true);
+    }
+    let mut groups = Groups::new();
+    if !team.is_empty() {
+        for (path, data) in
+            sqlx::query_as::<_, (String, String)>("SELECT path,data FROM staff_groups")
+                .fetch_all(&mut *conn)
+                .await?
+        {
+            groups.insert(path, parse(&data)?);
+        }
+    }
+    Ok(matrix(&role, &effective(&groups, &team, &rules))["editorial"])
+}
+pub(crate) async fn substitute(
+    conn: &mut sqlx::AnyConnection,
+    name: &str,
+    id: u32,
+) -> sqlx::Result<Option<String>> {
+    if !name.is_empty()
+        && let Some(other) = query_scalar::<_, String>(
+            "SELECT substitute FROM staff_cover WHERE owner=$1 AND until_at>$2",
+        )
+        .bind(name)
+        .bind(crate::site::now() as i64)
+        .fetch_optional(&mut *conn)
+        .await?
+        && eligible(conn, &other, id).await?
+    {
+        return Ok(Some(other));
+    }
+    Ok(None)
+}
 type Groups = BTreeMap<String, Group>;
 fn valid_path(path: &str, groups: &Groups) -> bool {
     path.len() <= 256
@@ -196,7 +244,16 @@ pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
     for (owner,role,team,data) in sqlx::query_as::<_,(String,String,String,String)>("SELECT a.name,a.role,COALESCE(s.team,''),COALESCE(s.data,'{}') FROM accounts a LEFT JOIN staff_access s ON s.owner=a.name WHERE a.role<>'admin'").fetch_all(&mut *tx).await?{
  members.insert(owner,(role,team,parse::<Rules>(&data)?));
  }
-    let token = crate::store::digest(&serde_json::to_string(&(&groups, &members)).unwrap());
+    let mut cover = BTreeMap::new();
+    for (owner, substitute, until) in sqlx::query_as::<_, (String, String, i64)>(
+        "SELECT owner,substitute,until_at FROM staff_cover",
+    )
+    .fetch_all(&mut *tx)
+    .await?
+    {
+        cover.insert(owner, (substitute, until));
+    }
+    let token = crate::store::digest(&serde_json::to_string(&(&groups, &members, &cover)).unwrap());
     let expected = match cmd {
         Change::List => {
             let rights = members
@@ -214,7 +271,7 @@ pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
                 })
                 .collect::<BTreeMap<_, _>>();
             return Ok(reply(
-                json!({"token":token,"groups":groups,"members":members,"gates":GATES,"rights":rights}),
+                json!({"token":token,"groups":groups,"members":members,"gates":GATES,"rights":rights,"cover":cover}),
             ));
         }
         Change::Set { token, .. }
@@ -230,10 +287,40 @@ pub(super) async fn run(actor: &str, cmd: &Change) -> sqlx::Result<Response> {
     let (event, target) = match cmd {
         Change::List => unreachable!(),
         Change::Set { owner, patch, .. } => {
+            if let Patch::Cover { substitute, until } = patch {
+                let now = crate::site::now();
+                if !(substitute.is_empty() && *until == 0
+                    || substitute != owner
+                        && *until > now
+                        && *until <= now + 86400 * 90
+                        && members.get(substitute).is_some_and(|(role, team, r)| {
+                            !r.blocked && matrix(role, &effective(&groups, team, r))["editorial"]
+                        }))
+                {
+                    return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
+                }
+            }
             let Some((role, team, rules)) = members.get_mut(owner) else {
                 return Ok(Code::NOT_FOUND.into_response());
             };
             let event = match patch {
+                Patch::Cover { substitute, until } => {
+                    query("DELETE FROM staff_cover WHERE owner=$1")
+                        .bind(owner)
+                        .execute(&mut *tx)
+                        .await?;
+                    if *until != 0 {
+                        query(
+                            "INSERT INTO staff_cover(owner,substitute,until_at) VALUES($1,$2,$3)",
+                        )
+                        .bind(owner)
+                        .bind(substitute)
+                        .bind(*until as i64)
+                        .execute(&mut *tx)
+                        .await?;
+                    }
+                    "staff.cover"
+                }
                 Patch::Review { roles } => {
                     if roles.len() > 3
                         || roles.iter().any(|r| {

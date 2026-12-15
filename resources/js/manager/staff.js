@@ -24,9 +24,12 @@ async function staffHistory(before) {
     button(list, "Раньше", () => staffHistory(events.at(-1)[0]));
 }
 async function staffDirectory() {
-  const { groups, members, token, gates, rights } = await staff("directory", {
-    command: { op: "list" },
-  });
+  const { groups, members, token, gates, rights, cover } = await staff(
+    "directory",
+    {
+      command: { op: "list" },
+    },
+  );
   staffPanel("Группы сотрудников");
   button(list, "История прав", () => staffHistory()).id = "staffHistory";
   const check = row("Проверить роль на странице"),
@@ -183,6 +186,35 @@ async function staffDirectory() {
           });
       },
     );
+    const alternate = Object.hasOwn(cover, owner) ? cover[owner] : null;
+    const substitution = row(
+        "Замещение · " +
+          owner +
+          (alternate && alternate[1] > Date.now() / 1000
+            ? " → " +
+              alternate[0] +
+              " до " +
+              new Date(alternate[1] * 1000).toLocaleString()
+            : ""),
+      ),
+      other = document.createElement("select"),
+      endDate = document.createElement("input");
+    endDate.type = "datetime-local";
+    other.add(new Option("Нет", ""));
+    for (const name of Object.keys(members))
+      if (name !== owner) other.add(new Option(name, name));
+    substitution.append(other, endDate);
+    button(substitution, "Назначить до", () => {
+      if (other.value && endDate.value)
+        return set("cover", {
+          substitute: other.value,
+          until: Math.floor(new Date(endDate.value).getTime() / 1000),
+        });
+    });
+    if (alternate)
+      button(substitution, "Отменить замещение", () =>
+        set("cover", { substitute: "", until: 0 }),
+      );
     if (rules.deny.length) {
       const grants = row("Временное снятие личного запрета · " + owner),
         gate = document.createElement("select"),

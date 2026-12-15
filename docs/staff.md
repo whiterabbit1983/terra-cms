@@ -50,4 +50,8 @@ Staff history shows successful directory changes, newest first in batches of 50.
 
 Administrators may append up to three publishing roles per non-admin author. Submission uses the last text author, not the submitter or assignee. A changed route requires return and fresh review, including for scheduled publication. Configure enough distinct eligible people. This does not make review mandatory for direct commits.
 
+## 223 · Delegate assigned editorial tasks to a scoped substitute during absence
+
+Select a substitute for up to 90 days. Existing and new tasks keep their original assignee. An eligible substitute appears in the shared editor and receives future task notices. Eligibility is checked against the page and current gates. No chains, delegated votes, new privileges or retrospective notification replay. Cancel or wait for expiry.
+
 <!-- next -->
