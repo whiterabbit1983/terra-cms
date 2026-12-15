@@ -323,6 +323,27 @@ function repeatControl(tv, value, set, depth = 0) {
       return;
     }
     if (blocks) {
+      if (field && depth === 0) {
+        const preview = document.createElement("iframe");
+        preview.title = "Блоки в макете";
+        preview.setAttribute("sandbox", "");
+        preview.hidden = true;
+        preview.style.cssText = "height:380px;width:100%;background:white";
+        const refresh = button(box, "Блоки в макете", async () => {
+          refresh.disabled = true;
+          try {
+            const html = await api("preview", { site, id: key });
+            if (!box.contains(preview)) return;
+            preview.srcdoc = html;
+            preview.hidden = false;
+            refresh.textContent = "Обновить макет";
+          } finally {
+            refresh.disabled = false;
+          }
+        });
+        refresh.className = "previewBlocks";
+        box.append(preview);
+      }
       if (field) {
         if (role === "admin" && rows.length)
           button(box, "Сохранить набор", () => saveSet(rows));

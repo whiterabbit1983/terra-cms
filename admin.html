@@ -838,7 +838,7 @@
       };
       $("#preview").onclick = async () => {
         try {
-          $("iframe").srcdoc = await api("preview", { id: key, site });
+          $("dialog iframe[title='Предпросмотр']").srcdoc = await api("preview", { id: key, site });
           $("dialog").showModal();
         } catch (e) {
           statusText(e.message, true);

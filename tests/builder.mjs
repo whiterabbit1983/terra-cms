@@ -56,6 +56,18 @@ try {
       return JSON.parse(site.pages[0].fields.story)[0].text === "Second";
     }),
   );
+  await p.evaluate(() => document.querySelector(".previewBlocks").click());
+  await p.waitForFunction(() =>
+    document
+      .querySelector(".repeat iframe")
+      ?.srcdoc.includes("<h2>Second</h2><p>First</p>"),
+  );
+  assert(
+    await p.evaluate(
+      () =>
+        document.querySelector(".repeat iframe").getAttribute("sandbox") === "",
+    ),
+  );
   console.log("Builder workflow OK");
 } finally {
   await b.close();
