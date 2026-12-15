@@ -14,6 +14,10 @@ use serde_json::{Value, json};
 #[serde(tag = "action", rename_all = "snake_case")]
 enum Action {
     Dashboard,
+    Suggestions {
+        title: String,
+        content: String,
+    },
     Sections,
     Section {
         name: String,
@@ -95,6 +99,12 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
     }
     let result: sqlx::Result<Value> = match op {
         Action::Dashboard => crate::dashboard::summary().await,
+        Action::Suggestions { title, content } => {
+            match crate::packages::suggestions(&title, &content) {
+                Ok(data) => Ok(data),
+                Err(msg) => return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response(),
+            }
+        }
         Action::Sections => Ok(crate::packages::sections()),
         Action::Section {
             name,

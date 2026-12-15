@@ -24,7 +24,8 @@ static ENGINE: LazyLock<Engine> = LazyLock::new(|| {
 static ACTIVE: RwLock<Vec<Arc<Guest>>> = RwLock::new(Vec::new());
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 static UPDATE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-const EVENTS: [&str; 18] = [
+const EVENTS: [&str; 19] = [
+    "editor",
     "update",
     "move_resource",
     "schedule",
@@ -253,6 +254,47 @@ struct Section {
     columns: Vec<String>,
     rows: Vec<Vec<String>>,
 }
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Suggestion {
+    label: String,
+    field: String,
+    value: String,
+}
+
+pub fn suggestions(title: &str, content: &str) -> Result<Value> {
+    if title.len() > 4096 || content.len() > 256_000 {
+        return Err("Слишком большой документ.");
+    }
+    let input = json!({"title":title,"content":content}).to_string();
+    let mut result = vec![];
+    let guests = ACTIVE.read().unwrap().clone();
+    for g in guests
+        .iter()
+        .filter(|g| g.manifest.events.iter().any(|e| e == "editor"))
+    {
+        let raw = g.call("editor", &input)?;
+        if raw.len() > 8192 {
+            return Err("Editor response too large");
+        }
+        let items: Vec<Suggestion> =
+            serde_json::from_str(&raw).map_err(|_| "Invalid editor response")?;
+        if items.len() > 8
+            || items.iter().any(|s| {
+                s.label.trim().is_empty()
+                    || s.label.len() > 120
+                    || !matches!(s.field.as_str(), "title" | "description")
+                    || s.value.trim().is_empty()
+                    || s.value.len() > 512
+            })
+        {
+            return Err("Invalid editor suggestions");
+        }
+        result.push(json!({"name":g.manifest.name,"items":items}));
+    }
+    Ok(json!(result))
+}
+
 pub fn sections() -> Value {
     json!(
         ACTIVE

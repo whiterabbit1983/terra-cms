@@ -1084,6 +1084,37 @@ function pageTools(p) {
   label.before(resourceRow);
   button(resourceRow, "Дочерние страницы", () => childrenTable(p)).id =
     "openChildren";
+  if (role === "admin" && kind === "document")
+    button(resourceRow, "Подсказки расширений", async () => {
+      const title = p.title,
+        content = p.content;
+      const groups = await action("suggestions", { title, content });
+      if (
+        tab !== "pages" ||
+        key !== p.id ||
+        !site.pages.includes(p) ||
+        p.title !== title ||
+        p.content !== content
+      )
+        return;
+      workspacePanel("Предложения для документа");
+      if (!groups.some((g) => g.items.length))
+        row("Нет предложений от активных расширений.");
+      for (const g of groups)
+        for (const item of g.items) {
+          const label = item.field === "title" ? "Заголовок" : "SEO-описание";
+          const r = row(
+            g.name + " · " + item.label + " · " + label + ": " + item.value,
+          );
+          button(r, "Применить", () => {
+            if (item.field === "title") p.title = item.value;
+            else (p.seo ??= {}).description = item.value;
+            panel.close();
+            changed();
+            draw();
+          });
+        }
+    }).id = "editorSuggestions";
   const type = $("#resourceKind");
   type.value = kind;
   if (kind === "document" && Object.keys(site.models || {}).length) {

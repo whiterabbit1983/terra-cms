@@ -11,6 +11,11 @@ fn output(bytes: &[u8]) -> u64 {
     ((bytes.as_ptr() as u64) << 32) | bytes.len() as u64
 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn editor(_ptr: *const u8, _len: u32) -> u64 {
+    output(br#"[{"label":"Example summary","field":"description","value":"Example from Stamp"}]"#)
+}
+
 // Opt-in examples for packages that freeze edits, addresses or schedules.
 // None of these vetoes are subscribed by the default Stamp manifest.
 #[unsafe(no_mangle)]

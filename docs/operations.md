@@ -396,6 +396,10 @@ Set the optional model `handler` to the exact enabled package name exporting `re
 
 Subscribe to `update`, `move_resource` and `schedule` as described in [extensions](extensions.md). Each receives an array of existing resource IDs. Hooks can overlap; rejecting one aborts the entire change. Sibling order alone and changes to computed descendant URLs are not direct moves. Stamp exports opt-in veto examples not subscribed by default.
 
+## Extension editor suggestions
+
+Choose **Подсказки расширений** on a document. The administrator explicitly shares the unsaved title and text with enabled `editor` guests. Results appear as plain text with per-item Apply buttons. Applying changes the buffer only. No package scripts, arbitrary controls or direct persistence.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

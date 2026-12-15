@@ -566,6 +566,9 @@ def extras(root, editor):
             assert rejected.status_code==422 and "расширением" in rejected.text, rejected.text[:150]
             assert root.get(url).json()==original
             package("remove",name="Freeze")
+        assert action(root,"suggestions",title="Test",content="draft")[0]["items"][0]["value"]=="Example from Stamp"
+        assert editor.post(BASE+"/admin/action",json=dict(action="suggestions",title="X",content="Y")).status_code==403
+        assert root.post(BASE+"/admin/action",json=dict(action="suggestions",title="X"*4097,content="Y")).status_code==422
         assert action(root,"sections")==["Stamp"]
         assert editor.post(BASE+"/admin/action",json=dict(action="sections")).status_code==403
         assert action(root,"section",name="Stamp",query="")["rows"][0]==["render","<!-- Stamp -->"]
