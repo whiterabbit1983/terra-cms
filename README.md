@@ -42,6 +42,7 @@ The tree also supports filtering, copying, moving, sibling ordering and trash. A
 - **Errors.** Search **Ошибки** by message, page or version. Repeated failures are grouped. Resolve an entry after fixing its cause; a new occurrence appears again.
 - **Tasks.** Schedule cache clearing, expired session and recovery-copy cleanup, or element-file checks. Run once or repeat hourly, daily or weekly. The queue survives restarts.
 - **Backups.** [Create and verify an offline backup](docs/operations.md#offline-backups), then rehearse recovery into a new directory without replacing the live site.
+- **Resource API.** [List, read and change pages](docs/operations.md#resource-management-api) with a dedicated manager account. Changes require the current site version.
 - **Categories.** Use **Категории** to create, move and rename nested categories. Assign elements in their editor. Search matches parent names too. Save all to publish the tree.
 - **Search** (Ctrl/Cmd+K) finds pages by ID, title, alias, body and fields, including unsaved edits. Administrators can also search element names, categories and source. Type a category in the element editor or select an existing one.
 - **Групповые действия** (Bulk actions) works on a saved workspace. Select pages to publish or unpublish, or move, trash and restore branches. Moving a branch preserves its internal tree. Restoring a branch also restores previously deleted descendants. Confirmation applies the operation immediately, in one revision.

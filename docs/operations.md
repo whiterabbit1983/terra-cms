@@ -105,6 +105,15 @@ The directory includes database content (accounts, packages, media, private file
 
 Reinstall the matching release into the new directory, run setup.sh for fresh secrets, reconnect the restored database and remap sources/NAME, storage/elements and catalog before serving. Upload mirrors to new private test infrastructure, not live buckets. Isolate outbound traffic; review jobs, extensions and accounts (including potentially reactivated old passwords) before startup. Check admin login, history, private downloads, page rendering and tasks on loopback before switching over. Rotate credentials and reinstate production controls before exposing the restored site.
 
+## Resource management API
+
+Use HTTPS, a dedicated least-privilege manager, a cookie jar and JSON. Do not use the owner key. Base path: /admin/v1. GET /session returns csrf and user (null before login). Send X-CSRF-TOKEN on POSTs. POST /login with {"password":"…"} and fetch GET /session again after session rotation. POST /logout with {} to end the session. Standard manager revocation, audit, login expiry and role restrictions apply. Never cache session responses or log request bodies.
+
+- GET /pages?limit=25&offset=0 lists readable pages in storage order, with version and next offset (null at end). Optional parent ID, deleted=true for trash, limit 1–100. Supply version on subsequent pages; restart on 409. GET /pages/ID returns {version,page} or 404 for inaccessible and missing records.
+- POST /pages with the detail response plus "action":"save" replaces that full resource, not a partial patch. For creation use a fresh positive ID and an existing parent. Preserve unknown page properties. **An edit of published content can go live immediately.**
+- For an atomic batch use {"version":42,"action":"batch","ids":[3,4],"command":"unpublish"}. Other commands: publish, move (add parent), trash, restore. To reorder use {"version":42,"action":"place","id":4,"target":3,"position":"before"} (also after or inside).
+- A successful write returns the new version as a JSON number. 401: sign in, 403: insufficient permission, 409: refetch and reconcile, 422: correct validation or event errors. There is no automatic rebase. Errors need not be JSON. The API does not provide permanent access tokens or administrative configuration endpoints.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

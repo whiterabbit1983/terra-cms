@@ -2,6 +2,7 @@ mod audit;
 mod categories;
 pub mod customize;
 pub mod elements;
+pub mod management;
 pub mod resources;
 mod routes;
 mod rows;

@@ -153,6 +153,10 @@ def extras(root, editor):
     writer = login(action(root, "create", name="custom", role="writer")["key"])
     site = writer.get(url).json()
     assert site["pages"][0]["restricted"] and site["pages"][0]["content"] == ""
+    api = BASE+"/admin/v1/pages"
+    assert writer.get(api+"/1").status_code == 404
+    assert all(p["id"] != 1 for p in writer.get(api).json()["pages"])
+    assert writer.post(api,json=dict(action="batch",version=site["version"],ids=[1],command="trash")).status_code == 403
     assert site["pages"][3]["content"]
     assert site["categories"]["templates:Base"] == "Layout"
     assert site["category_parents"]["Layout"] == "Design"
@@ -663,6 +667,38 @@ def run(root):
     assert editor.get(url).status_code == 401
 
 
+def management(root):
+    base = BASE + "/admin/v1"
+    client = requests.Session()
+    def session():
+        info = client.get(base+"/session").json()
+        client.headers.update({"X-CSRF-TOKEN":info["csrf"]})
+        return info["user"]
+    assert session() is None
+    assert client.get(base+"/pages").status_code == 401
+    key = action(root,"create",name="integration",role="editor")["key"]
+    assert client.post(base+"/login",json={"password":key}).status_code==204
+    assert session()=={"name":"integration","role":"editor"}
+    url = base+"/pages"
+    first = client.get(url, params={"limit":1}).json()
+    assert first["next"]==1 and "content" not in first["pages"][0]
+    assert client.get(url,params={"limit":101}).status_code==400
+    detail = client.get(url+"/1").json()
+    payload = dict(detail,action="save",allow_rebase=True)
+    original = payload["page"]["title"]
+    payload["page"]["title"] = "Temporary API title"
+    assert client.post(url,json=payload).json()==first["version"]+1
+    assert client.post(url,json=payload).status_code==409
+    assert client.get(url,params={"version":first["version"],"offset":1}).status_code==409
+    detail = client.get(url+"/1").json()
+    assert detail["page"]["title"]=="Temporary API title"
+    detail["page"]["title"]=original
+    assert client.post(url,json=dict(detail,action="save")).ok
+    assert client.post(base+"/logout",json={}).ok
+    assert client.get(url).status_code == 401
+    action(root,"revoke",name="integration")
+
+
 def recovery(root, sink):
     url = BASE + "/account/recovery"
 
@@ -815,6 +851,7 @@ def main():
                     import_check(root, folder)
                     run(root)
                     recovery(root,sink)
+                    management(root)
                     jobs = BASE + "/admin/jobs"
                     later = root.post(jobs,json=dict(action="schedule",kind="clear",due=int(time.time())+600,period=3600)).json()["id"]
                 else:

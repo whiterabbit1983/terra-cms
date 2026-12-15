@@ -191,6 +191,10 @@ async fn save(s: Session, Json(mut next): Json<Site>) -> Response {
 }
 
 async fn save_resources(s: Session, Json(req): Json<site::resources::Request>) -> Response {
+    write_resources(s, req, true).await
+}
+
+async fn write_resources(s: Session, req: site::resources::Request, manager: bool) -> Response {
     use site::resources::Operation;
     let _guard = SAVE.lock().await;
     let Some(u) = user(&s).await else {
@@ -200,12 +204,16 @@ async fn save_resources(s: Session, Json(req): Json<site::resources::Request>) -
         return StatusCode::FORBIDDEN.into_response();
     }
     let old = site();
+    if !manager && !old.api_scope(&u.role, &req.operation) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     if old.version != req.version {
         let mut safe = false;
         if let Operation::Save {
             page,
             allow_rebase: true,
         } = &req.operation
+            && manager
             && let Ok(base) = db().revision(req.version).await
         {
             safe = old.can_rebase(&base, page.id);
@@ -226,7 +234,7 @@ async fn save_resources(s: Session, Json(req): Json<site::resources::Request>) -
     if let Err(e) = next.apply_resources(req.operation) {
         return (StatusCode::UNPROCESSABLE_ENTITY, e).into_response();
     }
-    commit(&u, &old, next, true).await
+    commit(&u, &old, next, manager).await
 }
 
 // Both write paths hold SAVE across validation, hooks and persistence.
@@ -461,6 +469,7 @@ fn web(r: &mut Router) {
     r.post("/admin/jobs", jobs::manage);
     r.post("/admin/diagnostics", diagnostics::manage);
     r.get("/admin/site", data);
+    site::management::routes(r);
     use laravel::http::middleware::LimitBody;
     r.post("/admin/drafts", drafts::manage)
         .middleware(LimitBody::megabytes(2));
