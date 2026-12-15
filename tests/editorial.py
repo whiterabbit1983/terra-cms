@@ -293,9 +293,17 @@ with tempfile.TemporaryDirectory() as work:
 
         notice(editor, "send", 403, recipient="root", message="test")
         notice(owner, "send", recipient="author", message="<em>message</em>")
-        item = notice(editor, "list")[0]
+        inbox = notice(editor, "list")
+        item = next(n for n in inbox if not n["page"])
+        events = {n["message"] for n in inbox if n["page"] == 2}
+        assert {
+            "Изменён ответственный",
+            "Материал согласован",
+            "Материал опубликован",
+            "Отложенная публикация заблокирована",
+        } <= events
         assert item["message"] == "<em>message</em>" and not item["seen"]
         assert not notice(owner, "read", id=item["id"])
         assert notice(editor, "read", id=item["id"])
-        assert notice(editor, "list")[0]["seen"]
+        assert next(n for n in notice(editor, "list") if n["id"] == item["id"])["seen"]
     print("Editorial workflow OK")

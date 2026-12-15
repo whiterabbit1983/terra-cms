@@ -205,6 +205,56 @@ async fn load(id: u32) -> sqlx::Result<Option<Draft>> {
         .transpose()
 }
 
+async fn notify(
+    conn: &mut sqlx::AnyConnection,
+    work: &Draft,
+    id: u32,
+    actor: &str,
+    event: &str,
+) -> sqlx::Result<()> {
+    let text = match event {
+        "assign" => "Изменён ответственный",
+        "submit" => "Материал на проверке",
+        "approve" if work.state == Stage::Approved => "Материал согласован",
+        "approve" => "Пройден этап проверки",
+        "return" => "Материал возвращён на доработку",
+        "schedule" => "Публикация запланирована",
+        "cancel" => "Публикация отменена",
+        "publish" => "Материал опубликован",
+        "blocked" => "Отложенная публикация заблокирована",
+        "note" => "Новый комментарий",
+        _ => return Ok(()),
+    };
+    let mut names =
+        std::collections::BTreeSet::from([work.author.as_str(), work.assignee.as_str()]);
+    if matches!(event, "blocked" | "submit") {
+        names.insert("root");
+    }
+    names.extend(work.approvers.iter().map(String::as_str));
+    for name in names {
+        if !name.is_empty() && name != actor {
+            crate::notices::push(conn, actor, name, text, id).await?;
+        }
+    }
+    Ok(())
+}
+
+pub async fn publication(
+    conn: &mut sqlx::AnyConnection,
+    id: u32,
+    actor: &str,
+    event: &str,
+) -> sqlx::Result<()> {
+    let raw = query_scalar::<_, String>("SELECT data FROM editorial WHERE page=$1")
+        .bind(i64::from(id))
+        .fetch_optional(&mut *conn)
+        .await?;
+    if let Some(raw) = raw {
+        let draft = serde_json::from_str(&raw).map_err(|e| sqlx::Error::Decode(Box::new(e)))?;
+        notify(conn, &draft, id, actor, event).await?;
+    }
+    Ok(())
+}
 async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
     let _guard = crate::SAVE.lock().await;
     let Some(u) = crate::user(&s).await.filter(|u| u.editor()) else {
@@ -485,6 +535,7 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
             .await?;
     }
     if let Some(mut work) = next {
+        notify(&mut tx, &work, id, &u.name, &req.action).await?;
         work.token = format!("{:032x}", rand::random::<u128>());
         query("INSERT INTO editorial(page,data) VALUES($1,$2) ON CONFLICT(page) DO UPDATE SET data=excluded.data").bind(i64::from(id)).bind(serde_json::to_string(&work).unwrap()).execute(&mut *tx).await?;
     } else {
@@ -554,6 +605,7 @@ pub async fn tick() -> sqlx::Result<()> {
         }
     }
     let mut tx = db().0.begin().await?;
+    publication(&mut tx, page, "system.editorial", "blocked").await?;
     query("UPDATE editorial_dates SET failed=1 WHERE page=$1")
         .bind(id)
         .execute(&mut *tx)
