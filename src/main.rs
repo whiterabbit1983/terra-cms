@@ -282,7 +282,7 @@ async fn write_resources(s: Session, req: site::resources::Request, manager: boo
 
 // Both write paths hold SAVE across validation, hooks and persistence.
 async fn commit(u: &User, old: &Site, mut next: Site, return_site: bool) -> Response {
-    if let Err(msg) = next.validate() {
+    if let Err(msg) = next.validate_change(old) {
         return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response();
     }
     if !u.admin() && !old.permits(&next, &u.role) {
@@ -309,10 +309,9 @@ async fn commit(u: &User, old: &Site, mut next: Site, return_site: bool) -> Resp
         return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response();
     }
     next.version += 1;
-    let payload = serde_json::to_string(&next).unwrap();
     if let Err(msg) = old
         .events(&next)
-        .and_then(|_| packages::validate("save", payload))
+        .and_then(|_| packages::validate_lazy("save", || serde_json::to_string(&next).unwrap()))
     {
         return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response();
     }

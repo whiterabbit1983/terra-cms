@@ -1171,6 +1171,7 @@ def management(root):
     assert detail["editable"] and "pages" not in detail
     payload = dict(detail,action="save",allow_rebase=True)
     original = payload["page"]["title"]
+    assert client.post(url,json=payload|{"page":payload["page"]|{"title":"  "}}).status_code==422
     payload["page"]["title"] = "Temporary API title"
     assert client.post(url,json=payload).json()==first["version"]+1
     assert client.post(url,json=payload).status_code==409

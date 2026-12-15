@@ -368,6 +368,10 @@ For trusted SQLite bundles run `python3 scripts/backup.py rehearse /private/site
 
 See [operational review](review-90.md) for reproduction, raw data, single-instance deployment gates and limits of the synthetic workload.
 
+## Incremental document validation
+
+The server compares the new snapshot against the validated base. Only document title/body edits with nonblank titles qualify. Other differences fall back to complete validation. Permissions, form locks, audit, revision checks and event hooks remain active. The save event payload is serialized only if an enabled guest subscribes.
+
 ## Typed field values
 
 TVs store strings. Use `1`/`0` for checkboxes (required means checked), `YYYY-MM-DD` for dates, `HH:MM` for times and `#RRGGBB` for colors. Separate multiple choices with `|`. Radio and multiselect options must be distinct and nonempty. Resource values store a positive page ID and render the visible URL or an empty string. Image fields use public `/media/{id}` URLs.

@@ -803,6 +803,32 @@ impl Site {
             .find(|p| self.path(p, false).as_deref() == Some(path) && self.target(p, false).is_ok())
     }
 
+    // The base must be a validated committed snapshot. Never trust a client
+    // change mask: compare every persisted field, including resource order.
+    pub fn validate_change(&self, base: &Self) -> Result<(), &'static str> {
+        if self.version != base.version
+            || !self.same_elements(base)
+            || self.pages.len() != base.pages.len()
+        {
+            return self.validate();
+        }
+        for (page, old) in self.pages.iter().zip(&base.pages) {
+            if page == old {
+                continue;
+            }
+            if !matches!(old.resource, Resource::Document) || page.title.trim().is_empty() {
+                return self.validate();
+            }
+            let mut expected = old.clone();
+            expected.title.clone_from(&page.title);
+            expected.content.clone_from(&page.content);
+            if &expected != page {
+                return self.validate();
+            }
+        }
+        Ok(())
+    }
+
     pub fn validate(&self) -> Result<(), &'static str> {
         if !self
             .pages
@@ -1369,6 +1395,26 @@ mod tests {
     fn demo() -> Site {
         serde_json::from_str(include_str!("../demo.json")).unwrap()
     }
+    #[test]
+    fn text_validation_matches_full_validation() {
+        let base = demo();
+        base.validate().unwrap();
+        for case in 0..7 {
+            let mut next = base.clone();
+            next.pages[1].content = "New content".into();
+            match case {
+                0 => next.pages[1].title = "Updated".into(),
+                1 => next.pages[1].title = "  ".into(),
+                2 => next.pages[1].parent = next.pages[1].id,
+                3 => next.templates.clear(),
+                4 => next.pages[2].id = 1,
+                5 => next.pages[2].cache_seconds = Some(90000),
+                _ => next.pages.swap(1, 2),
+            }
+            assert_eq!(next.validate_change(&base), next.validate());
+        }
+    }
+
     #[test]
     fn published_tree() {
         let mut site = demo();

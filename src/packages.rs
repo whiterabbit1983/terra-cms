@@ -337,6 +337,11 @@ pub fn snippet(name: &str, input: &str) -> Result<String> {
 }
 
 pub fn validate(event: &str, body: String) -> Result<()> {
+    validate_lazy(event, || body)
+}
+
+pub fn validate_lazy(event: &str, build: impl FnOnce() -> String) -> Result<()> {
+    let body = std::cell::LazyCell::new(build);
     for g in ACTIVE
         .read()
         .unwrap()
