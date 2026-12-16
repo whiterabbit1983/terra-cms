@@ -169,5 +169,8 @@ with tempfile.TemporaryDirectory() as tmp:
         run("workspace", "list")
         run("policy", "list")
         run("policy", "inspect", "editor", 2)
+        run("registration", "list")
+        run("visitor", "list")
+        run("download", "list")
         # feature checks
 print("Terra CLI OK")
