@@ -211,5 +211,22 @@ with tempfile.TemporaryDirectory() as tmp:
         page.write_text(original + " competing text")
         run("rebase", home / "conflict", cwd=project, error="MERGE_CONFLICT")
         assert not (home / "conflict").exists()
+        second = home / "second"
+        run("pull", "--directory", second)
+        (second / "chunks" / "Card.html").write_text("<b>Updated</b>")
+        (second / "pages" / "extra.md").write_text(
+            '---\n{"title":"Another draft","slug":"another"}\n---\nArticle body'
+        )
+        run("push", "--file", "approved.plan", "--dry-run", cwd=second)
+        bound = json.loads((second / "approved.plan").read_text())
+        signature = bound["approval"]["signature"]
+        bound["approval"]["signature"] = "0" * len(signature)
+        (second / "bad.plan").write_text(json.dumps(bound))
+        run("apply", "bad.plan", "--confirm", cwd=second, error="VERSION_CONFLICT")
+        run("push", "--file", "approved.plan", "--confirm", cwd=second)
+        fresh = run("site", "snapshot")
+        assert fresh["chunks"]["Card"] == "<b>Updated</b>"
+        assert fresh["pages"][-1]["content"] == "Article body"
+        assert not fresh["pages"][-1]["published"]
         # feature checks
 print("Terra CLI OK")
