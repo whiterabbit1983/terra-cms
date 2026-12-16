@@ -261,6 +261,11 @@ function resourceGrid() {
   suffix.placeholder = "Суффикс корней";
   suffix.value = "-copy";
   moveRow.append(suffix);
+  const rewrite = gridInput(
+    moveRow,
+    "Переназначить ссылки Markdown",
+    "checkbox",
+  );
   const unique = gridInput(moveRow, "Подбирать свободные адреса", "checkbox");
   const children = gridInput(
     moveRow,
@@ -279,6 +284,7 @@ function resourceGrid() {
       suffix: suffix.value,
       preserve: preserve.checked,
       unique: unique.checked,
+      rewrite: rewrite.checked,
       descendants:
         children.value.trim() === "*"
           ? undefined

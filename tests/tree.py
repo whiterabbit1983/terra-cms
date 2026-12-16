@@ -42,5 +42,17 @@ with tempfile.TemporaryDirectory() as work:
         assert len(branch) == 10 and branch[-1]["parent"] == branch[-2]["id"]
         assert copy([2], unique=True)[-1]["slug"] == "about-copy-2"
         assert copy([2], unique=True)[-1]["slug"] == "about-copy-3"
+        page = snapshot()["pages"][2]
+        page["content"] = (
+            "[go](/routes/pines?q=1#x) [outside](/about) `[code](/routes/pines)`"
+        )
+        post(
+            "pages", {"version": snapshot()["version"], "action": "save", "page": page}
+        )
+        mapped = copy([3], suffix="-links", rewrite=True)
+        assert (
+            mapped[-2]["content"]
+            == "[go](/routes-links/pines?q=1#x) [outside](/about) `[code](/routes/pines)`"
+        )
         # next
 print("Reviewed tree changes OK")

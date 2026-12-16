@@ -42,6 +42,8 @@ pub(super) struct CopyOptions {
     descendants: Option<Vec<u32>>,
     #[serde(default)]
     unique: bool,
+    #[serde(default)]
+    rewrite: bool,
 }
 pub(super) fn duplicate(
     site: &Site,
@@ -96,6 +98,35 @@ pub(super) fn duplicate(
         }
     }
     let (mut next, map) = plan(site, parent, bundle)?;
+    if options.rewrite {
+        let mut urls = HashMap::new();
+        for (old, new) in &map {
+            let from = site.path(site.by_id(*old).unwrap(), true).unwrap();
+            let to = next.path(next.by_id(*new).unwrap(), true).unwrap();
+            if from.starts_with("//") || to.starts_with("//") {
+                return Err("Проверьте домены ссылок");
+            }
+            urls.insert(from, to);
+        }
+        for page in next.pages.iter_mut().skip(site.pages.len()) {
+            let mut body = String::new();
+            let mut last = 0;
+            for (offset, path) in inline_links(&page.content) {
+                if let Some(target) = urls.get(path) {
+                    body.push_str(&page.content[last..offset]);
+                    body.push_str(target);
+                    last = offset + path.len();
+                    if body.len() > 4_000_000 {
+                        return Err("Слишком большой текст");
+                    }
+                }
+            }
+            if last != 0 {
+                body.push_str(&page.content[last..]);
+                page.content = body.into()
+            }
+        }
+    }
     if options.preserve {
         let start = site.pages.len();
         for (src, id) in &map {
@@ -128,6 +159,31 @@ pub(super) fn duplicate(
         next.validate()?;
     }
     Ok(next)
+}
+pub(super) fn inline_links(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    use pulldown_cmark::{Event, LinkType, Parser, Tag};
+    Parser::new(text)
+        .into_offset_iter()
+        .filter_map(move |(event, range)| {
+            let Event::Start(Tag::Link {
+                link_type: LinkType::Inline,
+                dest_url,
+                ..
+            }) = event
+            else {
+                return None;
+            };
+            let link = text.get(range.clone())?;
+            let offset = range.start + link.rfind("](")? + 2;
+            let literal = text.get(offset..range.end)?.strip_suffix(')')?;
+            if literal != dest_url.as_ref()
+                || !literal.starts_with('/')
+                || literal.starts_with("//")
+            {
+                return None;
+            }
+            Some((offset, literal.split(['?', '#']).next()?))
+        })
 }
 fn export(
     site: &Site,

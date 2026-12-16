@@ -12,4 +12,8 @@ Omit descendants to include the full branch, send [] for roots only, or list exa
 
 With unique:true try the requested root slug first, then -2 through -10000. Reserve destination sibling slugs (including trash), newly assigned aliases, reserved segments and redirect paths. Full validation remains authoritative; review actual paths before confirming. Default collisions still fail.
 
+## 349 · Remap simple inline Markdown links inside copied branches
+
+Enable rewrite to remap exact root-relative inline Markdown links between copied documents in the default domain. Preserve query and fragment suffixes and leave code spans, external destinations, raw HTML and links outside the selection unchanged. Review generated content. Numeric targets and resource TVs retain their existing strict remapping.
+
 <!-- next -->
