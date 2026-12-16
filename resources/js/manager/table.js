@@ -133,6 +133,7 @@ async function openDocument(id) {
       else el.value = current[el.name] ?? "";
     }
   $("#tvEdit").reset();
+  $("#blockFields").replaceChildren();
   showLocal();
   for (const el of $("#seo").elements)
     if (el.name) {
@@ -262,6 +263,34 @@ $("#tvKey").onchange = () => {
     ? current.fields[name]
     : "";
   $("#resetTV").checked = false;
+};
+$("#blockLoad").onclick = async () => {
+  const page = current,
+    v = version,
+    box = $("#blockFields");
+  try {
+    const schema = await api("blocks/" + page.id);
+    if (!editor.open || current !== page || busy) return;
+    if (schema.version !== version || v !== version)
+      throw Error("Обновите список");
+    box.replaceChildren();
+    for (const [key, kinds] of Object.entries(schema.fields)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = key;
+      btn.onclick = () => {
+        if (pending.has($("#tvEdit")) && !confirm("Заменить изменения TV?"))
+          return;
+        $("#tvKey").value = key;
+        $("#tvKey").onchange();
+        pending.delete($("#tvEdit"));
+      };
+      box.append(btn);
+    }
+    if (!box.childElementCount) box.textContent = "Нет полей с блоками";
+  } catch (e) {
+    $("#feedback").textContent = e.message;
+  }
 };
 let sourceSeq = 0,
   sourceTerm = "";

@@ -93,6 +93,12 @@ with tempfile.TemporaryDirectory() as work:
             owner.post(base + "/admin/site", json=data, timeout=10).raise_for_status()
 
         site = snapshot()
+        site["variables"]["story"] = {
+            "kind": "blocks",
+            "template": "",
+            "fallback": "",
+            "options": [],
+        }
         site["variables"]["cost"] = {
             "kind": "number",
             "template": "",
@@ -101,6 +107,8 @@ with tempfile.TemporaryDirectory() as work:
         }
         site["pages"][1]["fields"]["cost"] = "10"
         save(site)
+        schema = owner.get(base + "/admin/v1/blocks/2", timeout=10).json()
+        assert schema["fields"] == {"story": []} and "chunks" not in schema
         assert ids(tv="cost", value="10") == [2]
         assert ids(tv="cost", value="5") == []
         site = snapshot()

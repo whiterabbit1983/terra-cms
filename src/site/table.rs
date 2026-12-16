@@ -283,6 +283,45 @@ pub async fn preview(s: Session, Json(req): Json<Preview>) -> Response {
     )
         .into_response()
 }
+pub async fn blocks(s: Session, axum::extract::Path(id): axum::extract::Path<u32>) -> Response {
+    let Some(u) = crate::user(&s)
+        .await
+        .filter(|u| u.editor() && u.allows("direct"))
+    else {
+        return Code::FORBIDDEN.into_response();
+    };
+    let site = crate::site();
+    let Some(page) = site
+        .by_id(id)
+        .filter(|p| site.readable(&u.role, p) && site.can_draft(&u.role, id))
+    else {
+        return Code::NOT_FOUND.into_response();
+    };
+    let mut fields = std::collections::BTreeMap::new();
+    for (key, tv) in &site.variables {
+        if tv.kind != "blocks"
+            || !tv.template.is_empty() && tv.template != page.template
+            || !u.admin() && site.mode(&format!("variables:{key}"), &u.role) == "deny"
+        {
+            continue;
+        }
+        let kinds: Vec<_> = tv
+            .sections()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|(name, _)| {
+                u.admin() || site.mode(&format!("chunks:{name}"), &u.role) != "deny"
+            })
+            .map(|(name, columns)| json!({"name":name,"keys":columns.keys().collect::<Vec<_>>()}))
+            .collect();
+        fields.insert(key, kinds);
+    }
+    (
+        [("cache-control", "no-store")],
+        Json(json!({"version":site.version,"fields":fields})),
+    )
+        .into_response()
+}
 pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
     let _guard = crate::SAVE.lock().await;
     let Some(u) = crate::user(&s)

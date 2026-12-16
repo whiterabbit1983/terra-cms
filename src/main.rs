@@ -420,6 +420,7 @@ fn web(r: &mut Router) {
     r.post("/admin/diagnostics", diagnostics::manage);
     r.get("/admin/site", data);
     site::management::routes(r);
+    r.get("/admin/v1/blocks/{id}", site::table::blocks);
     r.post("/admin/v1/proof", site::table::preview)
         .middleware(LimitBody::megabytes(2));
     r.post("/admin/v1/document", site::table::save)

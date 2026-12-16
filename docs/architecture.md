@@ -28,4 +28,8 @@ Under the writer lock the table endpoint reconstructs a title/body replacement f
 
 The workspace requests media_page with limit 50 (API 1–100), optional exclusive before and q. Global lowercased terms match metadata; narrow searches may scan. Widths are loaded only for returned IDs. Current-page filters, selections and bulk actions reset on navigation. Legacy media lists remain available.
 
+## 308 · Load block schemas on demand for the current document
+
+GET /admin/v1/blocks/{id} returns compatible block TV names, visible custom type names and their field keys without templates, chunks or library bodies. Requires editor and direct access plus readable editable page. The table requests it only on demand and checks revision. Writes still validate form locks and scope.
+
 <!-- next -->
