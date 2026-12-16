@@ -19,6 +19,14 @@ READ.update(
         "revision.list",
     }
 )
+ADMIN = {
+    "doctor",
+    "index.status",
+    "job.list",
+    "diagnostic.list",
+    "audit.list",
+    "policy.inspect",
+}
 WRITE = {"draft.create", "draft.edit"}
 
 
@@ -46,12 +54,7 @@ def edit(client, id: int, version: int, content: str):
     current = get(client, id)
     check(current["version"], version)
     p = current["page"]
-    if (
-        p.get("published")
-        or p.get("deleted")
-        or p.get("publish_at")
-        or p.get("unpublish_at")
-    ):
+    if p.get("published") or p.get("deleted") or p.get("start") or p.get("end"):
         raise ValueError("Only unscheduled drafts can be edited")
     return update(client, id, version, {"content": content})
 
@@ -70,9 +73,10 @@ def error(code, message):
 class Server:
     def __init__(self, client, allow):
         self.client = client
-        if not set(allow) <= WRITE:
-            raise ValueError("Unsupported MCP write tool")
+        if not set(allow) <= WRITE | ADMIN:
+            raise ValueError("Unsupported optional MCP tool")
         self.tools = {tool_name(n): n for n in sorted(READ | set(allow))}
+        self.remaining = 20
         self.ready = False
         self.initialized = False
 
@@ -106,7 +110,7 @@ class Server:
                             "description": commands[name].description,
                             "inputSchema": schema(self.client, name)["inputSchema"],
                             "annotations": {
-                                "readOnlyHint": name in READ,
+                                "readOnlyHint": name not in WRITE,
                                 "openWorldHint": True,
                             },
                         }
@@ -125,11 +129,11 @@ class Server:
 
             target = Client(self.client.remote)
             if name in WRITE:
-                if not getattr(self, "remaining", 20):
+                if not self.remaining:
                     raise ValueError(
                         "Write allowance spent; restart only after operator review"
                     )
-                self.remaining = getattr(self, "remaining", 20) - 1
+                self.remaining -= 1
             with target.http:
                 result = execute(target, name, params.get("arguments", {}))
             value = json.dumps(result, ensure_ascii=False, allow_nan=False)
@@ -171,7 +175,7 @@ class Server:
 
 @command("mcp.serve", "local")
 def serve(client, allow: str = ""):
-    """Run MCP on stdin/stdout. Explicitly allow selected draft operations by comma-separated name."""
+    """Run MCP on stdin/stdout. Explicitly allow selected diagnostics or draft operations by comma-separated name."""
     if client.confirm:
         raise ValueError("MCP does not accept blanket confirmation")
     server = Server(client, allow.split(",") if allow else [])
