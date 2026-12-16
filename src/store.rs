@@ -12,7 +12,13 @@ pub(crate) fn checksum(bytes: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(Sha256::digest(bytes))
 }
 
-pub struct Store(pub AnyPool);
+mod bodies;
+pub struct Store(pub AnyPool, std::sync::Mutex<bodies::Cache>);
+impl From<AnyPool> for Store {
+    fn from(pool: AnyPool) -> Self {
+        Self(pool, Default::default())
+    }
+}
 
 impl Store {
     pub async fn init(url: &str, seed: impl FnOnce() -> Site) -> Result<(Self, Site)> {
@@ -67,7 +73,7 @@ impl Store {
         crate::registration::init(&pool).await?;
         crate::audit::init(&pool, sqlite).await?;
         crate::downloads::init(&pool, sqlite).await?;
-        let store = Self(pool);
+        let store = Self::from(pool);
         let site = store.bootstrap(seed).await?;
         Ok((store, site))
     }
@@ -289,7 +295,7 @@ mod tests {
     #[tokio::test]
     async fn migrate_and_reconstruct_retained_history() {
         sqlx::any::install_default_drivers();
-        let db = Store(
+        let db = Store::from(
             AnyPoolOptions::new()
                 .max_connections(1)
                 .connect("sqlite::memory:")

@@ -378,9 +378,13 @@ impl Store {
     }
 
     pub(crate) async fn document_body(&self, key: &str) -> Result<std::sync::Arc<str>> {
+        if let Some(value) = self.1.lock().unwrap().get(key) {
+            return Ok(value);
+        }
         let mut tx = self.0.begin().await?;
         let value = load(&mut tx, key).await?;
         tx.commit().await?;
+        self.1.lock().unwrap().insert(key, value.clone());
         Ok(value)
     }
     pub async fn revision(&self, id: u64) -> Result<Site> {

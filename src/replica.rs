@@ -60,7 +60,7 @@ pub async fn attach(url: &str) -> Result<(Store, Site)> {
         .connect(url)
         .await?;
     crate::schema::migrate(&pool, url.starts_with("sqlite:"), "check").await?;
-    let store = Store(pool);
+    let store = Store::from(pool);
     let initial = store.snapshot(latest(&store).await?.0, true).await?;
     Ok((store, initial))
 }

@@ -8,4 +8,8 @@ New writes externalize UTF-8 content from 4096 bytes (except NUL-containing stri
 
 Anonymous replicas keep only headers for large sources and fetch immutable text after resolving the visible document or mirror. Bound files and templates or chunks mentioning Search retain eager loading, as does the writer. Background indexing skips partial snapshots. No client-supplied body key is used.
 
+## 303 · Bound the private replica source cache by bytes and entries
+
+Each store has a separate FIFO of verified immutable sources, up to 16 MiB of text or 1024 entries. Oversized values bypass insertion. Active requests can hold references beyond eviction. No locks across database reads. This is separate from the public response cache and never grants access.
+
 <!-- next -->
