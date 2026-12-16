@@ -8,6 +8,8 @@ function resourceGrid() {
   list.innerHTML =
     '<details><summary>Колонки</summary><div id="gridCols" class="row"></div></details><div class="row" id="gridFilters"><input type="search" id="gridQuery" placeholder="ID, название или псевдоним"></div><div style="overflow:auto"><table id="gridTable"></table></div>';
   const columns = { ...gridColumns };
+  for (const name of Object.keys(site.variables))
+    columns["tv:" + name] = "TV · " + name;
   const visible = new Set(["id", "title", "slug", "template", "published"]),
     selected = new Set();
   const query = $("#gridQuery"),
@@ -97,7 +99,13 @@ function resourceGrid() {
             $("#filter").value = "";
             draw();
           });
-        else cell.textContent = gridValue(p, k);
+        else {
+          const value = gridValue(p, k);
+          cell.textContent =
+            value.length > 256
+              ? Array.from(value).slice(0, 256).join("") + "…"
+              : value;
+        }
       }
     }
     count();

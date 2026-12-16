@@ -13,5 +13,8 @@ const pages = [
 assert.equal(gridRows(pages, "").length, 2);
 assert.equal(gridRows(pages, "ЛЕС")[0].id, 2);
 assert.equal(gridValue(pages[0], "published"), "Нет");
+assert.equal(gridValue({ fields: { cost: "0" } }, "tv:cost"), "0");
+assert.equal(gridValue({ fields: { cost: "" } }, "tv:cost"), "");
+assert.equal(gridValue({ fields: {} }, "tv:constructor"), "—");
 // next
 console.log("Resource table OK");

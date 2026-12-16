@@ -6,4 +6,8 @@ Open **Таблица ресурсов** in the administrator's full workspace (
 
 The table excludes trash and restricted rows. Search ID, title or slug; toggle columns; open an editor by title. Publication shows the stored flag, not effective public visibility. Selection persists across filters and 25-row pages. Clear it explicitly before switching tasks. The existing group dialog excludes the homepage.
 
+## 257 · Display local TV values in selectable resource columns
+
+TV columns show stored local strings, not inherited defaults or rendered markup. A dash means no local key; an explicit empty string stays blank. Long values are abbreviated in cells. Open the document for full values.
+
 <!-- next -->

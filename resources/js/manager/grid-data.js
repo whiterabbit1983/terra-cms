@@ -13,6 +13,10 @@ const gridColumns = {
   end: "Конец (Unix)",
 };
 function gridValue(p, k) {
+  if (k.startsWith("tv:")) {
+    const name = k.slice(3);
+    return Object.hasOwn(p.fields || {}, name) ? p.fields[name] : "—";
+  }
   const value = p[k];
   return typeof value === "boolean"
     ? value
