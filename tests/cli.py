@@ -94,5 +94,14 @@ with tempfile.TemporaryDirectory() as tmp:
         assert run("trash", "list", v)["total"] == 1
         review = run("trash", "restore", pid, v)
         assert run("trash", "purge", pid, v)["approval"]
+        v = run(
+            "bulk",
+            "apply",
+            "--input",
+            "-",
+            "--confirm",
+            body={k: review[k] for k in ("request", "approval")},
+        )
+        assert run("trash", "list", v)["total"] == 0
         # feature checks
 print("Terra CLI OK")
