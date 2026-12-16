@@ -436,7 +436,16 @@ pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
             return (Code::UNPROCESSABLE_ENTITY, msg).into_response();
         }
         if crate::db()
-            .save_text(&mut next, &page, &u.name)
+            .save_local(
+                &mut next,
+                &page,
+                &u.name,
+                if page.seo != current.seo {
+                    "resource.seo"
+                } else {
+                    "resource.update"
+                },
+            )
             .await
             .is_err()
         {

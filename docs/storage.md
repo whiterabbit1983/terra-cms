@@ -24,4 +24,8 @@ A server-constructed edit updates the changed document’s stem counts, postings
 
 For administrators on documents without site models, a single local text, textarea, numeric, date, time, checkbox or color change can use independent persistence. Type, template, key and size constraints still apply. Custom fields, translations, complex data and delegated users retain full checks.
 
+## 322 · Validate and persist independent SEO changes with dedicated audit events
+
+A server-constructed administrator SEO patch with no other differences can use single-record persistence. Validate the entire SEO structure, update the search view when necessary, deliver the normal update hook, and record resource.seo rather than a text edit. Invalid patches fall through full validation.
+
 <!-- next -->

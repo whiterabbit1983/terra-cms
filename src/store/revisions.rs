@@ -314,8 +314,14 @@ impl Store {
         Ok(site)
     }
 
-    /// Called only with a server-built, text-only snapshot under SAVE.
-    pub(crate) async fn save_text(&self, site: &mut Site, page: &Page, author: &str) -> Result<()> {
+    /// Called only with a server-built, single-record snapshot under SAVE.
+    pub(crate) async fn save_local(
+        &self,
+        site: &mut Site,
+        page: &Page,
+        author: &str,
+        action: &'static str,
+    ) -> Result<()> {
         let v =
             i64::try_from(site.version).map_err(|_| Error::Protocol("Version overflow".into()))?;
         let mut tx = self.0.begin().await?;
@@ -332,13 +338,8 @@ impl Store {
             .execute(&mut *tx)
             .await?;
         let target = format!("#{}", page.id);
-        crate::delivery::enqueue(
-            &mut tx,
-            site.version,
-            &[("resource.update", target.clone())],
-        )
-        .await?;
-        crate::audit::record(&mut tx, author, "resource.update", &target, site.version).await?;
+        crate::delivery::enqueue(&mut tx, site.version, &[(action, target.clone())]).await?;
+        crate::audit::record(&mut tx, author, action, &target, site.version).await?;
         tx.commit().await
     }
 

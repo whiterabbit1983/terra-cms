@@ -109,6 +109,12 @@ impl Site {
             }
             edited.fields.clone_from(&page.fields);
         }
+        if page.seo != old.seo {
+            if &edited != old || page.validate_seo().is_err() {
+                return None;
+            }
+            edited.seo.clone_from(&page.seo);
+        }
         if &edited != page {
             return None;
         }
@@ -272,6 +278,15 @@ mod tests {
         );
         page.published = false;
         assert!(old.replace_text(&page).is_none());
+        let mut seo = old.pages[1].clone();
+        seo.seo.title = "Updated".into();
+        let local = old.replace_text(&seo).unwrap();
+        assert_eq!(
+            old.audit_changes(&local),
+            vec![("resource.seo", "#2".to_string())]
+        );
+        seo.seo.title = "a".repeat(181);
+        assert!(old.replace_text(&seo).is_none());
     }
     #[test]
     fn route_overlay_tracks_old_and_reused_slugs() {
