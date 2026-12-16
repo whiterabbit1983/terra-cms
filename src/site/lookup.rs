@@ -80,6 +80,35 @@ impl Site {
         let mut edited = old.clone();
         edited.title.clone_from(&page.title);
         edited.content.clone_from(&page.content);
+        if old.fields != page.fields {
+            if !self.models.is_empty() {
+                return None;
+            }
+            let mut changed = old
+                .fields
+                .keys()
+                .chain(page.fields.keys())
+                .filter(|k| old.fields.get(*k) != page.fields.get(*k));
+            let key = changed.next()?;
+            if changed.any(|k| k != key)
+                || matches!(
+                    key.as_str(),
+                    "title" | "content" | "pagetitle" | "url" | "translation"
+                )
+            {
+                return None;
+            }
+            let tv = self.variables.get(key)?;
+            if !matches!(
+                tv.kind.as_str(),
+                "text" | "textarea" | "number" | "checkbox" | "date" | "time" | "color"
+            ) || (!tv.template.is_empty() && tv.template != old.template)
+                || page.fields.get(key).is_some_and(|v| !tv.accepts(v))
+            {
+                return None;
+            }
+            edited.fields.clone_from(&page.fields);
+        }
         if &edited != page {
             return None;
         }

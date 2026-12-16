@@ -20,4 +20,8 @@ With TERRA_SEARCH_WARM=1, the writer persists one bounded (16 MB serialized) der
 
 A server-constructed edit updates the changed document’s stem counts, postings and excerpt without reparsing other documents. The immutable index is cloned and postings are scanned to remove prior entries. Non-search changes share the index. Checkpoints refresh for newer or repaired same-version data. Corrupt checkpoints are ignored.
 
+## 321 · Save validated scalar TV edits through the single-record path
+
+For administrators on documents without site models, a single local text, textarea, numeric, date, time, checkbox or color change can use independent persistence. Type, template, key and size constraints still apply. Custom fields, translations, complex data and delegated users retain full checks.
+
 <!-- next -->

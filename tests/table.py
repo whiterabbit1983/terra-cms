@@ -178,7 +178,9 @@ with tempfile.TemporaryDirectory() as work:
             },
             409,
         )
+        patch("tv", 422, name="unknown", value="1")
         patch("tv", 422, name="cost", value="bad")
+        assert detail()["page"]["fields"]["cost"] == "20"
         patch("tv", name="cost", value="30")
         assert detail()["page"]["fields"]["cost"] == "30"
         patch("tv", name="cost", value=None)

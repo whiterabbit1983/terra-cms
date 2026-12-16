@@ -375,16 +375,19 @@ pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
             page.end = end;
         }
         Patch::Tv { name, value } => {
-            let mut next = (*old).clone();
-            if let Err(msg) = next.apply_resources(super::resources::Operation::Tv {
-                ids: vec![page.id],
-                name,
-                reset: value.is_none(),
-                value,
-            }) {
-                return (Code::UNPROCESSABLE_ENTITY, msg).into_response();
+            if !old
+                .variables
+                .get(&name)
+                .is_some_and(|tv| tv.template.is_empty() || tv.template == page.template)
+                || value.as_ref().is_some_and(|s| s.len() > 2_000_000)
+            {
+                return Code::UNPROCESSABLE_ENTITY.into_response();
             }
-            return crate::commit(&u, &old, next, false).await;
+            if let Some(value) = value {
+                page.fields.insert(name, value);
+            } else {
+                page.fields.remove(&name);
+            }
         }
         Patch::Seo {
             title,
