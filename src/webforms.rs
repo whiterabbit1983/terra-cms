@@ -18,6 +18,8 @@ pub struct Definition {
     message: String,
     enabled: bool,
     fields: Vec<Field>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    attachment: bool,
 }
 
 #[derive(Serialize, Deserialize, PartialEq, Clone)]
@@ -189,6 +191,9 @@ impl Definition {
             }
             html.push_str("</label>");
         }
+        if self.attachment {
+            html.push_str(r#"<label>Вложение TXT, PNG или JPEG до 96 КБ<input type="file" data-private accept=".txt,.png,.jpg,.jpeg"></label>"#)
+        }
         html.push_str(
             r#"<button type="submit">Отправить</button><p role="status"></p></fieldset>"#,
         );
@@ -199,7 +204,7 @@ impl Definition {
                 "</script>"
             ))
         }
-        if asynchronous {
+        if asynchronous || self.attachment {
             html.push_str(concat!(
                 "<script>",
                 include_str!("../resources/js/public/submit.js"),
@@ -254,6 +259,36 @@ async fn store(
     })
 }
 
+fn valid_file(raw: &str) -> bool {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    if raw.len() > 128_000 {
+        return false;
+    }
+    let Some((ext, encoded)) = raw.split_once(':') else {
+        return false;
+    };
+    let Ok(bytes) = STANDARD.decode(encoded) else {
+        return false;
+    };
+    if bytes.is_empty() {
+        return false;
+    }
+    if ext == "txt" {
+        return std::str::from_utf8(&bytes).is_ok_and(|s| !s.contains('\0'));
+    }
+    let format = match ext {
+        "png" => image::ImageFormat::Png,
+        "jpg" => image::ImageFormat::Jpeg,
+        _ => return false,
+    };
+    let mut reader = image::ImageReader::with_format(std::io::Cursor::new(bytes), format);
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(2048);
+    limits.max_image_height = Some(2048);
+    limits.max_alloc = Some(16 * 1024 * 1024);
+    reader.limits(limits);
+    reader.decode().is_ok()
+}
 async fn submit(
     s: Session,
     Path(name): Path<String>,
@@ -270,6 +305,7 @@ async fn submit(
     if schema != digest(&serde_json::to_string(form).unwrap()) {
         return (StatusCode::CONFLICT, "Форма изменилась. Обновите страницу.").into_response();
     }
+    let attachment = values.remove("_attachment");
     if receipt.len() != 32
         || !receipt.bytes().all(|b| b.is_ascii_hexdigit())
         || !form.accepts(&values)
@@ -279,6 +315,12 @@ async fn submit(
             "Проверьте обязательные поля, длину и формат значений.",
         )
             .into_response();
+    }
+    if let Some(raw) = attachment {
+        if !form.attachment || !valid_file(&raw) {
+            return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+        }
+        values.insert("_attachment".into(), raw);
     }
     let result = store(&name, &receipt, &digest(&s.token()), &values).await;
     if matches!(result, Ok(StatusCode::CREATED)) {
@@ -353,11 +395,10 @@ async fn inbox(command: Command, actor: &str) -> sqlx::Result<serde_json::Value>
                     .bind(&id)
                     .fetch_one(&mut *tx)
                     .await?;
-            (
-                id,
-                "inbox.read",
-                json!({"values":serde_json::from_str::<Values>(&payload).map_err(|_|sqlx::Error::RowNotFound)?}),
-            )
+            let mut fields =
+                serde_json::from_str::<Values>(&payload).map_err(|_| sqlx::Error::RowNotFound)?;
+            let file = fields.remove("_attachment");
+            (id, "inbox.read", json!({"values":fields,"attachment":file}))
         }
         Command::Delete { id } => {
             query("DELETE FROM form_entries WHERE id=$1 RETURNING id")

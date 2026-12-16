@@ -78,6 +78,10 @@ async function inboxTools(offset = 0, form = "", unread = false) {
         .textContent.replace(/^● /, "");
       line.querySelector("pre")?.remove();
       line.append(text);
+      if(data.attachment){
+const [ext,encoded]=data.attachment.split(":");
+button(text,"Скачать вложение · "+ext,()=>{const link=document.createElement("a");link.download=e.id+"."+ext;link.href=URL.createObjectURL(new Blob([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))],{type:"application/octet-stream"}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)})
+}
     });
     button(line, "Удалить", async () => {
       if (confirm("Удалить заявку без возможности восстановления?")) {
@@ -94,7 +98,7 @@ function webformTools(reload) {
   );
   header.insertAdjacentHTML(
     "beforeend",
-    '<input id="webName" placeholder="Ключ, например contact"><input id="webTitle" placeholder="Заголовок"><input id="webMessage" value="Спасибо за обращение!"><label><input id="webEnabled" type="checkbox"> Принимать заявки</label>',
+    '<input id="webName" placeholder="Ключ, например contact"><input id="webTitle" placeholder="Заголовок"><input id="webMessage" value="Спасибо за обращение!"><label><input id="webEnabled" type="checkbox"> Принимать заявки</label><label><input id="webAttachment" type="checkbox"> Вложение до 96 КБ</label>',
   );
   const fields = document.createElement("div");
   list.append(fields);
@@ -140,7 +144,7 @@ const choices=document.createElement("textarea");choices.placeholder="По од�
     forms[key] = {
       title: $("#webTitle").value.trim(),
       message: $("#webMessage").value.trim(),
-      enabled: $("#webEnabled").checked,
+      enabled: $("#webEnabled").checked,attachment:$("#webAttachment").checked,
       fields: [...fields.children].map((r) => r.value()),
     };
     changed();
@@ -158,7 +162,7 @@ const choices=document.createElement("textarea");choices.placeholder="По од�
       $("#webName").value = name;
       $("#webTitle").value = form.title;
       $("#webMessage").value = form.message;
-      $("#webEnabled").checked = form.enabled;
+      $("#webEnabled").checked = form.enabled;$("#webAttachment").checked=!!form.attachment;
       fields.replaceChildren();
       form.fields.forEach(add);
     });

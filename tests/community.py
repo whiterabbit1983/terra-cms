@@ -1,6 +1,7 @@
 """Community workflows on a separate temporary site."""
 
 import atexit
+import base64
 import os
 import re
 import shutil
@@ -273,6 +274,20 @@ with tempfile.TemporaryDirectory() as work:
         submit(entry, 422)
         submit(entry | {"select": "Second & <more>", "extra": "hidden"}, 422)
         submit(entry | {"extra": "visible"}, 201)
+        definition["attachment"] = True
+        save_form()
+        file = "txt:" + base64.b64encode(b"PRIVATE_FILE").decode()
+        entry = receipt() | values | {"extra": "ok", "_attachment": file}
+        submit(entry | {"_attachment": "png:YWJj"}, 422)
+        submit(entry | {"_attachment": "txt:AA=="}, 422)
+        submit(entry, 201)
+        inbox = "/admin/inbox"
+        req = {"action": "read", "id": entry["_receipt"]}
+        post(alice, inbox, 403, **req)
+        message = post(owner, inbox, **req)
+        assert message["attachment"] == file and "_attachment" not in message["values"]
+        post(owner, inbox, action="delete", id=req["id"])
+        post(owner, inbox, 404, **req)
         # next
         post(owner, "/admin/visitors", action="revoke", name="alice")
         post(alice, "/account/profile", 401, action="read")

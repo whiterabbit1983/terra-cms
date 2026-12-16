@@ -64,4 +64,8 @@ Select offers 1–32 distinct nonempty options. The server checks exact membersh
 
 Optional when:["key","value"] targets an earlier unconditional select choice or checkbox value 1. Inactive controls are hidden and disabled, nonempty forged values rejected. Requiredness applies only when active. Without scripts labels explain the condition. Schema changes invalidate stale submissions.
 
+## 297 · Keep optional form attachments inside the private submission
+
+Enable attachment to accept a single small TXT, PNG or JPEG with JavaScript (95,990 raw bytes in the client, 128,000 encoded bytes including the type prefix on the server). Checks UTF-8 or bounded image decoding, max 2048 pixels per side. Download only through authenticated administrator inbox reads. No original filename or public URL. Stored with entry, removed with it. Treat received bytes as untrusted; no malware scanning or encryption at rest.
+
 <!-- next -->
