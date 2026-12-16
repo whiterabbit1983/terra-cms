@@ -69,10 +69,19 @@ async fn list(s: Session, Query(filter): Query<Filter>) -> Response {
         })
         .collect();
     let next = pages.next().map(|_| filter.offset + limit);
-    let mut result=json!({"version":site.version,"pages":entries,"next":next});
-    if filter.allocate && u.editor() {
-        let next_id=site.pages.iter().map(|p|p.id).max().unwrap_or_default().checked_add(1);
-        result["next_id"]=json!(next_id);
+    let mut result = json!({"version":site.version,"pages":entries,"next":next});
+    if filter.allocate {
+        if !u.editor() {
+            return StatusCode::FORBIDDEN.into_response();
+        }
+        let next_id = site
+            .pages
+            .iter()
+            .map(|p| p.id)
+            .max()
+            .unwrap_or_default()
+            .checked_add(1);
+        result["next_id"] = json!(next_id);
     }
     reply(result)
 }

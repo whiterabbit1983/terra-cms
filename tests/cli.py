@@ -239,5 +239,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert "content" not in run("page", "get", 1, "--fields", "title")["page"]
         run("changes", "list", 0)
         assert run("site", "summary")["version"] == fresh["version"]
+        run("checkpoint", "save", "handoff", "Verify changes", cwd=second)
+        assert run("checkpoint", "resume", "handoff", cwd=second)["server_changed"]
         # feature checks
 print("Terra CLI OK")
