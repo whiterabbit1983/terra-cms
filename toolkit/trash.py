@@ -2,7 +2,9 @@ from .registry import command
 
 
 @command("trash.list")
-def listing(client, version: int, q: str = "", parent: int = None, offset: int = 0):
+def listing(
+    client, version: int, q: str = "", parent: int | None = None, offset: int = 0
+):
     return client.post("v1/trash", version=version, q=q, parent=parent, offset=offset)
 
 

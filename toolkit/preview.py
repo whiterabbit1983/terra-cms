@@ -4,7 +4,11 @@ from .registry import command
 
 @command("page.preview")
 def preview(
-    client, id: int, title: str = None, content: str = None, output: str = None
+    client,
+    id: int,
+    title: str | None = None,
+    content: str | None = None,
+    output: str | None = None,
 ):
     """Render a proof without publishing. Optionally create a new local HTML file."""
     data = get(client, id)

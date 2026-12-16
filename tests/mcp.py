@@ -56,7 +56,25 @@ if __name__ == "__main__":
     assert all(t["annotations"]["readOnlyHint"] for t in tools.values())
     assert all(x["error"]["code"] == -32602 for x in rows[:3])
     assert rows[-1]["result"]["isError"]
-    tools, _ = session([], "doctor,draft.edit")
+    assert len(tools) == 14
+    tools, _ = session(
+        [],
+        "doctor,index.status,job.list,diagnostic.list,audit.list,policy.inspect,draft.edit,draft.create",
+    )
+    assert len(tools) == 22
+    assert {
+        name for name, t in tools.items() if not t["annotations"]["readOnlyHint"]
+    } == {"terra_draft_edit", "terra_draft_create"}
+    for t in tools.values():
+        schema = t["inputSchema"]
+        assert schema["additionalProperties"] is False
+        assert (
+            not {"file", "directory", "output", "confirm", "remote"}
+            & schema["properties"].keys()
+        )
+    _, attempts = session([call("draft.edit") for _ in range(21)], "draft.edit")
+    assert all(r["result"]["isError"] for r in attempts)
+    assert "allowance spent" in attempts[-1]["result"]["content"][0]["text"]
     assert tools["terra_doctor"]["annotations"]["readOnlyHint"]
     assert not tools["terra_draft_edit"]["annotations"]["readOnlyHint"]
     print("MCP negotiation, discovery, validation and isolation OK")

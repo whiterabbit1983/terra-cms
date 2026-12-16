@@ -1,9 +1,10 @@
 import json
 from pathlib import Path
-from .registry import command
-from .plans import proposal, bind, plan
-from .project import read, dump, digest
+
 from .errors import Failure
+from .plans import bind, plan, proposal
+from .project import digest, dump, read
+from .registry import command
 
 
 @command("apply", "sensitive")
@@ -26,7 +27,7 @@ def apply(client, file: str, directory: str = "."):
 
 
 @command("push", "local")
-def push(client, directory: str = ".", dry_run: bool = False, file: str = None):
+def push(client, directory: str = ".", dry_run: bool = False, file: str | None = None):
     """Dry run by default. A real push requires --file PLAN --confirm."""
     if dry_run or not file:
         return plan(client, directory, file)

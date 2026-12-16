@@ -18,6 +18,8 @@
 | Deploy with systemd or Compose, monitor, configure retention | [Release candidate](release.md) |
 | Fix a problem or report an error | [Troubleshooting](help.md) |
 
+[Develop from the terminal or connect an agent](agents.md)
+
 ## Signing in and finding tools
 
 1. Staff open `/admin`. Enter the generated password, not the account name. When required, enter the current authenticator code. Visitors use `/account` instead. The owner of a new local installation uses `storage/admin.key`.

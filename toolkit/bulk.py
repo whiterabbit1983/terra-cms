@@ -1,9 +1,15 @@
-from .registry import command
 from .pages import batch
+from .registry import command
 
 
 @command("bulk.plan")
-def plan(client, version: int, change: dict, ids: list = None, filter: dict = None):
+def plan(
+    client,
+    version: int,
+    change: dict,
+    ids: list | None = None,
+    filter: dict | None = None,
+):
     """Review grid changes by explicit IDs or server-side filter."""
     req = {
         "version": version,
@@ -25,7 +31,9 @@ def apply(client, request: dict, approval: str, background: bool = False):
 
 
 @command("bulk.batch", "sensitive")
-def apply_batch(client, version: int, ids: list, action: str, parent: int = None):
+def apply_batch(
+    client, version: int, ids: list, action: str, parent: int | None = None
+):
     """Immediate publish, unpublish, restore, move or trash."""
     return batch(client, version, ids, action, parent)
 

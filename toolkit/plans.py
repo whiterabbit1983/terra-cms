@@ -1,12 +1,13 @@
 import copy
 import json
 from pathlib import Path
-from .changes import scan, changes
+
+from .changes import changes, scan
 from .documents import parse
-from .sources import decode, TYPES
-from .project import dump, write, digest
-from .registry import command
 from .errors import Failure
+from .project import digest, dump, write
+from .registry import command
+from .sources import TYPES, decode
 
 
 def bind(client, data):
@@ -74,7 +75,7 @@ def proposal(directory):
 
 
 @command("plan", "local")
-def plan(client, directory: str = ".", output: str = None):
+def plan(client, directory: str = ".", output: str | None = None):
     """Validate a workspace without committing. Approval expires in 15 minutes."""
     data, site, delta = proposal(directory)
     bind(client, data)

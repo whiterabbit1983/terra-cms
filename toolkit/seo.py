@@ -1,6 +1,6 @@
-from .registry import command
 from .maps import section
 from .pages import check, get, update
+from .registry import command
 
 section("redirect", "redirects")
 section("crawler", "crawlers")
@@ -12,9 +12,9 @@ def save(
     client,
     id: int,
     version: int,
-    title: str = None,
-    description: str = None,
-    properties: dict = None,
+    title: str | None = None,
+    description: str | None = None,
+    properties: dict | None = None,
 ):
     """Merge SEO fields, retaining the other metadata."""
     page = get(client, id)

@@ -1,11 +1,12 @@
+import json
 import re
 import time
-from .registry import command
-from .changes import scan, changes
-from .project import read, write, digest, dump, root
+
+from .changes import changes, scan
 from .pages import version
 from .plans import bind
-import json
+from .project import digest, dump, read, root, write
+from .registry import command
 
 
 def key(directory, name):

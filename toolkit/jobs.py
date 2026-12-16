@@ -22,7 +22,7 @@ def search(
     limit: int = 20,
     offset: int = 0,
     body: bool = False,
-    version: int = None,
+    version: int | None = None,
 ):
     """Search via the manager table, optionally including bodies."""
     return client.post(

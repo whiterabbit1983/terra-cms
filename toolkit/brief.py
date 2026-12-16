@@ -1,5 +1,5 @@
+from .project import dump, state, write
 from .registry import command
-from .project import state, write, dump
 
 BRIEF = """# Terra project operating rules
 

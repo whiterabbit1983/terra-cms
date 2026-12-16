@@ -1,4 +1,4 @@
-from .media import endpoint, encode
+from .media import encode, endpoint
 from .registry import command
 
 

@@ -1,7 +1,8 @@
+import requests
+
+from .errors import Failure, http_error
 from .media import endpoint
 from .registry import command
-from .errors import http_error, Failure
-import requests
 
 endpoint(
     "audit.list",

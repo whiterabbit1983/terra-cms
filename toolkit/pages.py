@@ -1,5 +1,5 @@
-from .registry import command
 from .errors import Failure
+from .registry import command
 
 
 def version(client):
@@ -20,10 +20,10 @@ def project(page, fields):
 @command("page.list")
 def listing(
     client,
-    parent: int = None,
+    parent: int | None = None,
     limit: int = 25,
     offset: int = 0,
-    version: int = None,
+    version: int | None = None,
     deleted: bool = False,
     fields: str = "",
 ):
@@ -55,8 +55,8 @@ def create(
     parent: int = 1,
     template: str = "Base",
     content: str = "",
-    fields: dict = None,
-    version: int = None,
+    fields: dict | None = None,
+    version: int | None = None,
 ):
     """Create an unpublished resource, never overwrite an allocated ID."""
     site = client.get("v1/pages", limit=1, allocate="true")
@@ -82,6 +82,10 @@ def update(client, id: int, version: int, patch: dict):
     """Merge a page patch at the expected version; nested fields are replaced."""
     current = get(client, id)
     check(current["version"], version)
+    if "published" in patch and not client.confirm:
+        raise Failure(
+            "CONFIRM_REQUIRED", "Review publication changes and use --confirm"
+        )
     if not patch or set(patch) & {"id", "deleted", "restricted"}:
         raise ValueError("Invalid patch; use trash operations for deletion")
     return client.post(

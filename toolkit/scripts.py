@@ -6,7 +6,7 @@ elements("plugin", "plugins")
 
 
 @command("element.history")
-def history(client, key: str, before: int = None):
+def history(client, key: str, before: int | None = None):
     return client.post("v1/elements", action="history", key=key, before=before)
 
 

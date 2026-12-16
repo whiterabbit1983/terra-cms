@@ -1,9 +1,9 @@
-from .registry import command
-from .pull import checkout, files, snapshot
-from .project import root, write
-from .changes import scan, changes
-from .plans import bind
+from .changes import changes, scan
 from .errors import Failure
+from .plans import bind
+from .project import root, write
+from .pull import checkout, files, snapshot
+from .registry import command
 
 
 @command("rebase", "local")

@@ -5,6 +5,7 @@ import os
 import subprocess
 import tempfile
 from pathlib import Path
+
 import requests
 from mcp import call, data, session
 from replica import ROOT, serve
@@ -114,6 +115,14 @@ with tempfile.TemporaryDirectory() as tmp:
             pid = draft["id"]
             assert requests.get(url + "/" + slug, timeout=5).status_code == 404
             assert body in cli("page", "preview", pid)["html"]
+            cli(
+                "page",
+                "update",
+                pid,
+                draft["version"],
+                '{"published":true}',
+                error="CONFIRM_REQUIRED",
+            )
             v = cli(
                 "page",
                 "update",

@@ -1,7 +1,7 @@
 """Inventory server routes, not UI gestures. Fail on unreviewed route drift."""
 
-import re
 import json
+import re
 import subprocess
 from pathlib import Path
 

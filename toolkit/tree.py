@@ -9,7 +9,7 @@ def tree(
     limit: int = 50,
     offset: int = 0,
     q: str = "",
-    version: int = None,
+    version: int | None = None,
 ):
     """One bounded slice per level. Inspect next on each parent to continue."""
     if not 1 <= depth <= 32:
@@ -82,7 +82,9 @@ def export(client, version: int, roots: list):
 
 
 @command("tree.import", "write")
-def transfer(client, version: int, parent: int, bundle: dict, approval: str = None):
+def transfer(
+    client, version: int, parent: int, bundle: dict, approval: str | None = None
+):
     return client.post(
         "v1/branches",
         action="import",

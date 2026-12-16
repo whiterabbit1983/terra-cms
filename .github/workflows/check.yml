@@ -39,7 +39,7 @@ jobs:
           cargo build --locked
           cargo build --release --locked
           for f in tests/*.cjs; do node "$f"; done
-          for suite in cli_matrix cli docs layout guide installation checkpoint tree tree_jobs table grid staff seo community editorial crash replica operations smoke; do
+          for suite in cli_matrix cli mcp studio docs layout guide installation checkpoint tree tree_jobs table grid staff seo community editorial crash replica operations smoke; do
             python3 "tests/$suite.py"
           done
       - name: Disposable PostgreSQL and browsers

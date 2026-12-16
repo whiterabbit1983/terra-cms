@@ -17,7 +17,7 @@ def preview(client, version: int, name: str, id: int):
 
 
 @command("theme.activate", "sensitive")
-def activate(client, version: int, name: str, ids: list, approval: str = None):
+def activate(client, version: int, name: str, ids: list, approval: str | None = None):
     """Inspect proposed template changes before sending approval."""
     return client.post(
         "components",

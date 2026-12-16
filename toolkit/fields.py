@@ -7,7 +7,12 @@ section("model", "models")
 
 @command("tv.assign", "write")
 def assign(
-    client, version: int, ids: list, name: str, value: str = None, reset: bool = False
+    client,
+    version: int,
+    ids: list,
+    name: str,
+    value: str | None = None,
+    reset: bool = False,
 ):
     """Empty text overrides; reset removes the page value."""
     if reset == (value is not None):

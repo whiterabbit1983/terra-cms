@@ -1,7 +1,8 @@
 import json
-from .registry import command
+
 from .fields import assign
 from .pages import check, get
+from .registry import command
 
 
 @command("block.schema")

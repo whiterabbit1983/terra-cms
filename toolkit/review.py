@@ -14,8 +14,8 @@ def save(
     title: str,
     content: str,
     token: str = "",
-    fields: dict = None,
-    seo: dict = None,
+    fields: dict | None = None,
+    seo: dict | None = None,
 ):
     """Use live.base and the current draft token from review.read."""
     return client.post(

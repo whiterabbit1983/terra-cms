@@ -1,4 +1,4 @@
-from .project import root, write, dump, digest
+from .project import digest, dump, root, write
 from .registry import command
 
 

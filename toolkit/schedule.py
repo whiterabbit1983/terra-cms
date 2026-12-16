@@ -1,5 +1,5 @@
-from .registry import command
 from .pages import update
+from .registry import command
 
 
 @command("schedule.calendar")

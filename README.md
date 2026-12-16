@@ -66,6 +66,8 @@ Right-click a saved page for available actions. Reviewed grid copies, restores a
 
 ## Documentation by task
 
+[Developer and agent toolkit](docs/guide/agents.md) · `./terra commands --json` · `./terra mcp serve`
+
 - [Editing and publishing](docs/guide/editing.md) · [Review and recovery](docs/guide/review.md) · [Bulk changes and imports](docs/guide/bulk.md)
 - [Design, fields and media](docs/guide/design.md) · [Site administration](docs/guide/admin.md) · [Visitor accounts](docs/guide/visitors.md) · [Troubleshooting](docs/guide/help.md)
 - [Server table](docs/table.md) · [Resource grid](docs/grid.md) · [Media](docs/media.md) · [SEO](docs/seo.md) · [Staff](docs/staff.md) · [Community](docs/community.md)

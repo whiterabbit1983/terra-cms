@@ -1,13 +1,15 @@
 import hashlib
+
 import requests
-from .registry import command
-from .project import dump, root, write
-from .media import listing, replace
+
 from .errors import Failure
+from .media import listing, replace
+from .project import dump, root, write
+from .registry import command
 
 
 @command("media.pull", "local")
-def pull(client, directory: str = "media", limit: int = 20, before: int = None):
+def pull(client, directory: str = "media", limit: int = 20, before: int | None = None):
     """Download a page of public media to a new directory. No automatic uploads."""
     data = listing(client, limit, before)
     folder = root(directory)
@@ -35,7 +37,7 @@ def pull(client, directory: str = "media", limit: int = 20, before: int = None):
 
 
 @command("media.sync", "sensitive")
-def sync(client, id: int, file: str, approval: str = None):
+def sync(client, id: int, file: str, approval: str | None = None):
     """Compare local bytes and review an existing media replacement, outside site transactions."""
     client.login()
     try:

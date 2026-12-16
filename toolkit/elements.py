@@ -1,6 +1,7 @@
 from pathlib import Path
-from .registry import command
+
 from .pages import check
+from .registry import command
 
 
 def read_source(text, file):
@@ -19,7 +20,13 @@ def elements(name, key):
         return client.post("v1/elements", action="read", key=key + ":" + name)
 
     @command(name + ".update", "write", "Save guarded " + key + " source")
-    def save(client, name: str, version: int, source: str = None, file: str = None):
+    def save(
+        client,
+        name: str,
+        version: int,
+        source: str | None = None,
+        file: str | None = None,
+    ):
         return client.post(
             "v1/elements",
             action="save",
@@ -34,7 +41,11 @@ def elements(name, key):
         "Create " + key + " without replacing existing entries",
     )
     def create(
-        client, name: str, source: str = None, file: str = None, version: int = None
+        client,
+        name: str,
+        source: str | None = None,
+        file: str | None = None,
+        version: int | None = None,
     ):
         site = client.get("site")
         if version is not None:

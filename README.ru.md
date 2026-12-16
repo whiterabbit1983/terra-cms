@@ -66,6 +66,8 @@ cd terra-cms
 
 ## Документация по задачам
 
+[Инструменты разработчиков и агентов](docs/guide/agents.ru.md) · `./terra commands --json` · `./terra mcp serve`
+
 - [Редактирование и публикация](docs/guide/editing.ru.md) · [Согласование и восстановление](docs/guide/review.ru.md) · [Массовые операции и импорт](docs/guide/bulk.ru.md)
 - [Дизайн, поля и медиа](docs/guide/design.ru.md) · [Управление сайтом](docs/guide/admin.ru.md) · [Кабинет посетителя](docs/guide/visitors.ru.md) · [Решение проблем](docs/guide/help.ru.md)
 - [Серверная таблица](docs/table.md) · [Таблица ресурсов](docs/grid.md) · [Медиа](docs/media.md) · [SEO](docs/seo.md) · [Сотрудники](docs/staff.md) · [Сообщество](docs/community.md)

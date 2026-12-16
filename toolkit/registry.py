@@ -2,6 +2,7 @@
 
 import inspect
 from dataclasses import dataclass
+from typing import get_args
 
 commands = {}
 
@@ -27,7 +28,12 @@ def command(name, effect="read", description=""):
                     bool: "boolean",
                     list: "array",
                     dict: "object",
-                }[arg.annotation]
+                }[
+                    next(
+                        (t for t in get_args(arg.annotation) if t is not type(None)),
+                        arg.annotation,
+                    )
+                ]
             }
             if arg.default is inspect.Parameter.empty:
                 required.append(arg.name)

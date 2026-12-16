@@ -6,7 +6,7 @@ cargo build --locked --release
 bin=target/release/terra-cms
 version=$(env -i PATH="$PATH" "$bin" --version | cut -d' ' -f2)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+([-][a-z0-9.]+)?$ ]]
-name="terra-cms-$version-linux-$(uname -m)"
+name="terra-cms-$version-toolkit-preview-linux-$(uname -m)"
 mkdir -p target/dist
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -14,7 +14,10 @@ out="$tmp/$name"
 mkdir -p "$out"/{deploy,scripts}
 install -m 755 "$bin" "$out/"
 install -m 644 README{,.ru}.md CHANGELOG.md SECURITY.md Cargo.lock demo.json "$out/"
-install -m 755 setup.sh "$out/"
+install -m 755 setup.sh terra "$out/"
+install -d "$out/toolkit"
+install -m 644 toolkit/*.py "$out/toolkit/"
+"$out/terra" schema page.get --json >/dev/null
 install -d "$out/examples"
 install -m 644 examples/{walks,club,studio}.json "$out/examples/"
 install -m 644 scripts/{archive_check,backup,release}.py "$out/scripts/"

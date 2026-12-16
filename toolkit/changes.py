@@ -1,7 +1,8 @@
 import difflib
-from .project import state, read, digest
-from .sources import files, TYPES
+
+from .project import digest, read, state
 from .registry import command
+from .sources import TYPES, files
 
 
 def scan(directory):
@@ -41,7 +42,7 @@ def status(client, directory: str = "."):
 
 
 @command("diff", "local")
-def diff(client, directory: str = ".", path: str = None):
+def diff(client, directory: str = ".", path: str | None = None):
     _, old, current = scan(directory)
     result = []
     for row in changes(old, current):

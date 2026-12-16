@@ -1,6 +1,6 @@
 from .maps import section
-from .registry import command
 from .pages import version
+from .registry import command
 
 section("setting", "settings", str, "sensitive")
 section("setting_spec", "setting_specs", dict, "sensitive")

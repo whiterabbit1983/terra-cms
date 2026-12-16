@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+
 from .registry import command, commands
 
 BASE = Path(__file__).resolve().parents[1]

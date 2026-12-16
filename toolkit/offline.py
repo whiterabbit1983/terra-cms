@@ -4,8 +4,9 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from .registry import command
+
 from .errors import Failure
+from .registry import command
 
 
 def tool(client, script, *args):

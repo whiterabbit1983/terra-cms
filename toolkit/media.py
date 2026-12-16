@@ -1,6 +1,7 @@
 import base64
 from pathlib import Path
-from .registry import command, commands, Operation
+
+from .registry import Operation, command, commands
 
 
 def endpoint(name, route, args="", effect="read", action=None):
@@ -50,12 +51,12 @@ def upload(client, file: str):
 
 
 @command("media.list")
-def listing(client, limit: int = 25, before: int = None, q: str = ""):
+def listing(client, limit: int = 25, before: int | None = None, q: str = ""):
     return client.post("action", action="media_page", limit=limit, before=before, q=q)
 
 
 @command("media.replace", "sensitive")
-def replace(client, id: int, file: str, approval: str = None):
+def replace(client, id: int, file: str, approval: str | None = None):
     return client.post(
         "media", action="replace", id=id, data=encode(file), approval=approval
     )

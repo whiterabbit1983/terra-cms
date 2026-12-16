@@ -2,8 +2,9 @@
 
 import json
 from urllib.parse import quote, unquote
-from .project import dump
+
 from .documents import pages
+from .project import dump
 
 TYPES = {
     "templates": "html",

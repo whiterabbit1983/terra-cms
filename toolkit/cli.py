@@ -1,6 +1,7 @@
 import json
 import sys
-from .registry import commands, execute, command
+
+from .registry import command, commands, execute
 
 
 @command("schema")
@@ -31,48 +32,52 @@ def capabilities(client):
     }
 
 
-from . import remote  # noqa: E402,F401
-from . import agent  # noqa: E402,F401
-from . import pages  # noqa: E402,F401
-from . import tree  # noqa: E402,F401
-from . import trash  # noqa: E402,F401
-from . import bulk  # noqa: E402,F401
-from . import maps  # noqa: E402,F401
-from . import seo  # noqa: E402,F401
-from . import revision  # noqa: E402,F401
-from . import review  # noqa: E402,F401
-from . import schedule  # noqa: E402,F401
-from . import elements  # noqa: E402,F401
-from . import scripts  # noqa: E402,F401
-from . import fields  # noqa: E402,F401
-from . import blocks  # noqa: E402,F401
-from . import sections  # noqa: E402,F401
-from . import themes  # noqa: E402,F401
-from . import media  # noqa: E402,F401
-from . import files  # noqa: E402,F401
-from . import forms  # noqa: E402,F401
-from . import preview  # noqa: E402,F401
-from . import staff  # noqa: E402,F401
-from . import policies  # noqa: E402,F401
-from . import visitors  # noqa: E402,F401
-from . import inbox  # noqa: E402,F401
-from . import settings  # noqa: E402,F401
-from . import packages  # noqa: E402,F401
-from . import jobs  # noqa: E402,F401
-from . import monitor  # noqa: E402,F401
-from . import offline  # noqa: E402,F401
-from . import project  # noqa: E402,F401
-from . import pull  # noqa: E402,F401
-from . import assets  # noqa: E402,F401
-from . import changes  # noqa: E402,F401
-from . import plans  # noqa: E402,F401
-from . import apply  # noqa: E402,F401
-from . import rebase  # noqa: E402,F401
-from . import brief  # noqa: E402,F401
-from . import manual  # noqa: E402,F401
-from . import summary  # noqa: E402,F401
-from . import checkpoints  # noqa: E402,F401
-from . import mcp  # noqa: E402,F401
+# Import each provider to register its command schemas and handlers.
+from . import (  # noqa: F401
+    agent,
+    apply,
+    assets,
+    blocks,
+    brief,
+    bulk,
+    changes,
+    checkpoints,
+    elements,
+    fields,
+    files,
+    forms,
+    inbox,
+    jobs,
+    manual,
+    maps,
+    mcp,
+    media,
+    monitor,
+    offline,
+    packages,
+    pages,
+    plans,
+    policies,
+    preview,
+    project,
+    pull,
+    rebase,
+    remote,
+    review,
+    revision,
+    schedule,
+    scripts,
+    sections,
+    seo,
+    settings,
+    staff,
+    summary,
+    themes,
+    trash,
+    tree,
+    visitors,
+)
+
 # feature modules
 
 
@@ -96,7 +101,7 @@ def parse(args):
     raw = take(args, "--input")
     values = json.loads(sys.stdin.read() if raw == "-" else raw) if raw else {}
     if not isinstance(values, dict):
-        raise ValueError("Expected an object")
+        raise TypeError("Expected an object")
     if not args or args[0] in ("--help", "-h"):
         return "commands", {}
     name = args.pop(0)
@@ -142,7 +147,15 @@ def main():
         if name == "mcp.serve":
             return
         result = {"ok": True, "data": data, "meta": {"format": 1}}
-    except (ValueError, KeyError, OSError, TypeError, RuntimeError) as error:
+    except (
+        ValueError,
+        KeyError,
+        OSError,
+        TypeError,
+        RuntimeError,
+        IndexError,
+        AttributeError,
+    ) as error:
         result = {
             "ok": False,
             "error": {

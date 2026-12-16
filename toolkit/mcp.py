@@ -2,6 +2,7 @@
 
 import json
 import sys
+
 from .registry import command, commands, execute
 
 VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
@@ -48,14 +49,14 @@ def create(
 
 @command("draft.edit", "write")
 def edit(client, id: int, version: int, content: str):
-    """Replace only the body of an unpublished, non-scheduled page."""
-    from .pages import get, check, update
+    """Replace the body of an unpublished page without a publication window."""
+    from .pages import check, get, update
 
     current = get(client, id)
     check(current["version"], version)
     p = current["page"]
     if p.get("published") or p.get("deleted") or p.get("start") or p.get("end"):
-        raise ValueError("Only unscheduled drafts can be edited")
+        raise ValueError("Only drafts without a publication window can be edited")
     return update(client, id, version, {"content": content})
 
 
@@ -142,7 +143,15 @@ class Server:
                     "Result too large; narrow the request and verify any write"
                 )
             failed = False
-        except (ValueError, TypeError, KeyError, OSError, RuntimeError) as exc:
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+            OSError,
+            RuntimeError,
+            IndexError,
+            AttributeError,
+        ) as exc:
             value = json.dumps(
                 {
                     "code": getattr(exc, "code", "INVALID_INPUT"),

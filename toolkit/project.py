@@ -5,8 +5,9 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from .registry import command
+
 from .errors import Failure
+from .registry import command
 
 
 def dump(obj):
