@@ -288,6 +288,20 @@ with tempfile.TemporaryDirectory() as work:
         assert message["attachment"] == file and "_attachment" not in message["values"]
         post(owner, inbox, action="delete", id=req["id"])
         post(owner, inbox, 404, **req)
+        definition["handlers"] = ["trim", "verified", "notice", "audit"]
+        save_form()
+        submit(receipt() | values | {"extra": "guest"}, 403)
+        intake = alice
+        entry = receipt() | values | {"extra": "  Private note  "}
+        submit(entry, 201)
+        submit(entry, 409)
+        assert (
+            post(owner, inbox, action="read", id=entry["_receipt"])["values"]["extra"]
+            == "Private note"
+        )
+        notices = post(owner, "/admin/notices", action="list")
+        assert sum(entry["_receipt"] in n["message"] for n in notices) == 1
+        assert "Private note" not in str(notices)
         # next
         post(owner, "/admin/visitors", action="revoke", name="alice")
         post(alice, "/account/profile", 401, action="read")

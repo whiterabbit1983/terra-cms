@@ -68,4 +68,8 @@ Optional when:["key","value"] targets an earlier unconditional select choice or 
 
 Enable attachment to accept a single small TXT, PNG or JPEG with JavaScript (95,990 raw bytes in the client, 128,000 encoded bytes including the type prefix on the server). Checks UTF-8 or bounded image decoding, max 2048 pixels per side. Download only through authenticated administrator inbox reads. No original filename or public URL. Stored with entry, removed with it. Treat received bytes as untrusted; no malware scanning or encryption at rest.
 
+## 298 · Chain form processing with verified access and transactional notices
+
+Optional handlers, in this order: trim (text/email/tel/textarea), verified (require a visitor with a confirmed recovery address), notice (root inbox), audit (receipt identifier), email (operator-configured SMTP). Choose any ordered subset. Omission retains legacy email alerts, [] disables them. The manager accepts comma-separated names or - for none. Notice and audit commit with intake; mail is best effort after commit. This does not certify any address typed in a form.
+
 <!-- next -->

@@ -98,7 +98,7 @@ function webformTools(reload) {
   );
   header.insertAdjacentHTML(
     "beforeend",
-    '<input id="webName" placeholder="Ключ, например contact"><input id="webTitle" placeholder="Заголовок"><input id="webMessage" value="Спасибо за обращение!"><label><input id="webEnabled" type="checkbox"> Принимать заявки</label><label><input id="webAttachment" type="checkbox"> Вложение до 96 КБ</label>',
+    '<input id="webName" placeholder="Ключ, например contact"><input id="webTitle" placeholder="Заголовок"><input id="webMessage" value="Спасибо за обращение!"><label><input id="webEnabled" type="checkbox"> Принимать заявки</label><label><input id="webAttachment" type="checkbox"> Вложение до 96 КБ</label><input id="webSteps" placeholder="trim,verified,notice,audit,email" title="Пусто: email. Отключить: -">',
   );
   const fields = document.createElement("div");
   list.append(fields);
@@ -145,6 +145,7 @@ const choices=document.createElement("textarea");choices.placeholder="По од�
       title: $("#webTitle").value.trim(),
       message: $("#webMessage").value.trim(),
       enabled: $("#webEnabled").checked,attachment:$("#webAttachment").checked,
+      ...($("#webSteps").value.trim()?{handlers:$("#webSteps").value.trim()==="-"?[]:$("#webSteps").value.split(",").map(k=>k.trim())}:{}),
       fields: [...fields.children].map((r) => r.value()),
     };
     changed();
@@ -163,6 +164,7 @@ const choices=document.createElement("textarea");choices.placeholder="По од�
       $("#webTitle").value = form.title;
       $("#webMessage").value = form.message;
       $("#webEnabled").checked = form.enabled;$("#webAttachment").checked=!!form.attachment;
+      $("#webSteps").value=form.handlers?(form.handlers.join(",")||"-"):"";
       fields.replaceChildren();
       form.fields.forEach(add);
     });

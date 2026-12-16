@@ -20,6 +20,8 @@ pub struct Definition {
     fields: Vec<Field>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     attachment: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    handlers: Option<Vec<String>>,
 }
 
 #[derive(Serialize, Deserialize, PartialEq, Clone)]
@@ -38,6 +40,18 @@ struct Field {
 type Values = BTreeMap<String, String>;
 
 impl Definition {
+    fn handles(&self, step: &str) -> bool {
+        self.handlers
+            .as_ref()
+            .map_or(step == "email", |items| items.iter().any(|k| k == step))
+    }
+    fn valid_chain(&self) -> bool {
+        let Some(items) = &self.handlers else {
+            return true;
+        };
+        let mut steps = ["trim", "verified", "notice", "audit", "email"].into_iter();
+        items.iter().all(|key| steps.any(|step| step == key))
+    }
     pub fn valid(&self, name: &str) -> bool {
         let valid = |k: &str| {
             !k.is_empty()
@@ -46,6 +60,7 @@ impl Definition {
         };
         let mut keys = HashSet::new();
         valid(name)
+            && self.valid_chain()
             && !self.title.trim().is_empty()
             && self.title.len() <= 240
             && !self.message.trim().is_empty()
@@ -226,6 +241,7 @@ pub async fn init(pool: &AnyPool) -> sqlx::Result<()> {
 
 static WRITE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 async fn store(
+    form: &Definition,
     name: &str,
     receipt: &str,
     sender: &str,
@@ -250,8 +266,25 @@ async fn store(
     if count >= 10000 || recent >= 5 || global >= 60 {
         return Ok(StatusCode::TOO_MANY_REQUESTS);
     }
+    let mut tx = pool.begin().await?;
     let n=query("INSERT INTO form_entries(id,form_name,created,sender,payload,state) VALUES($1,$2,$3,$4,$5,'new') ON CONFLICT(id) DO NOTHING")
-        .bind(receipt).bind(name).bind(now).bind(sender).bind(serde_json::to_string(values).unwrap()).execute(pool).await?.rows_affected();
+        .bind(receipt).bind(name).bind(now).bind(sender).bind(serde_json::to_string(values).unwrap()).execute(&mut *tx).await?.rows_affected();
+    if n == 1 {
+        if form.handles("notice") {
+            crate::notices::push(
+                &mut tx,
+                "system.forms",
+                "root",
+                &format!("Новая заявка: {name} · {receipt}"),
+                0,
+            )
+            .await?;
+        }
+        if form.handles("audit") {
+            crate::audit::record(&mut tx, "system.forms", "inbox.accept", receipt, 0).await?
+        }
+    }
+    tx.commit().await?;
     Ok(if n == 1 {
         StatusCode::CREATED
     } else {
@@ -305,6 +338,32 @@ async fn submit(
     if schema != digest(&serde_json::to_string(form).unwrap()) {
         return (StatusCode::CONFLICT, "Форма изменилась. Обновите страницу.").into_response();
     }
+    if form.handles("trim") {
+        for f in &form.fields {
+            if matches!(f.kind.as_str(), "text" | "email" | "tel" | "textarea")
+                && let Some(v) = values.get_mut(&f.key)
+            {
+                *v = v.trim().to_owned()
+            }
+        }
+    }
+    if form.handles("verified") {
+        let _lock = crate::recovery::LOCK.lock().await;
+        let Ok(Some(visitor)) = crate::visitors::current(&s).await else {
+            return StatusCode::FORBIDDEN.into_response();
+        };
+        if !matches!(
+            query_scalar::<_, i64>(
+                "SELECT COUNT(*) FROM verified_mail WHERE kind='visitor' AND account=$1"
+            )
+            .bind(visitor.name)
+            .fetch_one(&db().0)
+            .await,
+            Ok(1)
+        ) {
+            return StatusCode::FORBIDDEN.into_response();
+        }
+    }
     let attachment = values.remove("_attachment");
     if receipt.len() != 32
         || !receipt.bytes().all(|b| b.is_ascii_hexdigit())
@@ -322,8 +381,8 @@ async fn submit(
         }
         values.insert("_attachment".into(), raw);
     }
-    let result = store(&name, &receipt, &digest(&s.token()), &values).await;
-    if matches!(result, Ok(StatusCode::CREATED)) {
+    let result = store(form, &name, &receipt, &digest(&s.token()), &values).await;
+    if form.handles("email") && matches!(result, Ok(StatusCode::CREATED)) {
         crate::recovery::notify_form(&name, &receipt);
     }
     match result {
