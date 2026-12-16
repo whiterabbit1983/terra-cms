@@ -390,9 +390,7 @@ pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
     else {
         return Code::FORBIDDEN.into_response();
     };
-    let Ok(old) = crate::db().materialize(crate::site()).await else {
-        return axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response();
-    };
+    let old = crate::site();
     if old.version != req.version {
         return Code::CONFLICT.into_response();
     }
@@ -402,6 +400,15 @@ pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
     else {
         return Code::NOT_FOUND.into_response();
     };
+    let loaded = if crate::packages::needs_snapshot() {
+        crate::db().materialize(old.clone()).await
+    } else {
+        old.with_source(current.id).await
+    };
+    let Ok(old) = loaded else {
+        return Code::SERVICE_UNAVAILABLE.into_response();
+    };
+    let current = old.by_id(req.id).unwrap();
     let mut page = current.clone();
     match req.patch {
         Patch::Document {
@@ -488,7 +495,13 @@ pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
         next.version += 1;
         if let Err(msg) = crate::packages::validate("update", json!([page.id]).to_string())
             .and_then(|_| {
-                crate::packages::validate_lazy("save", || serde_json::to_string(&next).unwrap())
+                if next.deferred.is_empty() {
+                    crate::packages::validate_lazy("save", || serde_json::to_string(&next).unwrap())
+                } else if crate::packages::needs_snapshot() {
+                    Err("Повторите сохранение после обновления расширений")
+                } else {
+                    Ok(())
+                }
             })
         {
             return (Code::UNPROCESSABLE_ENTITY, msg).into_response();
@@ -512,11 +525,26 @@ pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
             return Code::INTERNAL_SERVER_ERROR.into_response();
         }
         let version = next.version;
-        next.release_sources(&old, &crate::site());
+        if page.content.len() >= 4096
+            && !page.content.contains('\0')
+            && next.can_defer()
+            && std::env::var("TERRA_LAZY_WRITER").as_deref() == Ok("1")
+        {
+            std::sync::Arc::make_mut(&mut next.deferred)
+                .insert(page.id, crate::store::digest(&page.content));
+            next.pages
+                .iter_mut()
+                .find(|p| p.id == page.id)
+                .unwrap()
+                .content = Default::default();
+        }
         *crate::SITE.get().unwrap().write().unwrap() = std::sync::Arc::new(next);
         super::search::schedule();
         return Json(version).into_response();
     }
+    let Ok(old) = crate::db().materialize(old).await else {
+        return Code::SERVICE_UNAVAILABLE.into_response();
+    };
     let mut next = (*old).clone();
     if let Err(msg) = next.apply_resources(super::resources::Operation::Save {
         page: Box::new(page),

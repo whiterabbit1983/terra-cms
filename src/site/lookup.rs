@@ -64,6 +64,36 @@ impl Site {
         self.pages.iter().find(|p| p.id == id)
     }
 
+    pub(super) async fn with_source(
+        self: &std::sync::Arc<Self>,
+        id: u32,
+    ) -> sqlx::Result<std::sync::Arc<Self>> {
+        let Some(key) = self.deferred.get(&id) else {
+            return Ok(self.clone());
+        };
+        let body = crate::db().document_body(key).await?;
+        let i = self
+            .lookup
+            .positions
+            .get()
+            .and_then(|map| map.get(&id))
+            .copied()
+            .ok_or(sqlx::Error::RowNotFound)?;
+        let mut next = (**self).clone();
+        next.pages[i].content = body;
+        std::sync::Arc::make_mut(&mut next.deferred).remove(&id);
+        next.share_structure(self);
+        Ok(std::sync::Arc::new(next))
+    }
+    fn share_structure(&mut self, old: &Self) {
+        self.lookup.positions.clone_from(&old.lookup.positions);
+        self.lookup.domains.clone_from(&old.lookup.domains);
+        self.lookup.menu.clone_from(&old.lookup.menu);
+        self.lookup.routes.clone_from(&old.lookup.routes);
+        self.lookup.stable = old.lookup.stable;
+        self.lookup.links.clone_from(&old.lookup.links);
+    }
+
     // Only for the independently constructed replacement below; no caller
     // supplies an index or change mask.
     pub(super) fn replace_text(&self, page: &Page) -> Option<Self> {
@@ -72,7 +102,7 @@ impl Site {
             || !matches!(old.resource, super::Resource::Document)
             || page.title.trim().is_empty()
             || page == old
-            || !self.deferred.is_empty()
+            || self.deferred.contains_key(&page.id)
             || (page.id != 1 && !self.by_id(page.parent).is_some_and(|p| !p.deleted))
         {
             return None;
@@ -124,12 +154,7 @@ impl Site {
         }
         let mut next = self.clone();
         next.pages[i] = edited;
-        next.lookup.positions.clone_from(&self.lookup.positions);
-        next.lookup.domains.clone_from(&self.lookup.domains);
-        next.lookup.menu.clone_from(&self.lookup.menu);
-        next.lookup.routes.clone_from(&self.lookup.routes);
-        next.lookup.stable = self.lookup.stable;
-        next.lookup.links.clone_from(&self.lookup.links);
+        next.share_structure(self);
         next.update_single(self, old, page);
         Some(next)
     }

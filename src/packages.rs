@@ -448,6 +448,13 @@ pub fn validate(event: &str, body: String) -> Result<()> {
     validate_lazy(event, || body)
 }
 
+pub(crate) fn needs_snapshot() -> bool {
+    ACTIVE
+        .read()
+        .unwrap()
+        .iter()
+        .any(|g| g.manifest.events.iter().any(|e| e == "save"))
+}
 pub fn validate_lazy(event: &str, build: impl FnOnce() -> String) -> Result<()> {
     let body = std::cell::LazyCell::new(build);
     for g in ACTIVE

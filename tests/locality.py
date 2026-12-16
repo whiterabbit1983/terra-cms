@@ -1,0 +1,67 @@
+"""An unavailable unrelated source must not enter a page-local operation."""
+
+import json
+import shutil
+import sqlite3
+import subprocess
+import tempfile
+from pathlib import Path
+
+from grid_scale import ROOT, login
+from replica import serve
+
+with tempfile.TemporaryDirectory() as work:
+    folder = Path(work)
+    site = json.loads((ROOT / "demo.json").read_text())
+    for i in [1, 2]:
+        site["pages"][i - 1]["content"] = str(i) * 5000
+    (folder / "demo.json").write_text(json.dumps(site))
+    shutil.copy(ROOT / "setup.sh", folder)
+    subprocess.run(["sh", "setup.sh"], cwd=work, check=True)
+    env = {"TERRA_LAZY_WRITER": "1"}
+    with serve(folder, extra=env):
+        pass
+    with (
+        serve(folder, extra=env) as base,
+        sqlite3.connect(folder / "storage/terra.sqlite") as db,
+    ):
+        client = login(base, (folder / "storage/admin.key").read_text().strip())
+        api = base + "/admin/v1/"
+
+        def post(url, body):
+            r = client.post(base + "/admin/" + url, json=body, timeout=10)
+            r.raise_for_status()
+            return r.json() if r.content else None
+
+        db.execute(
+            "UPDATE document_bodies SET source='bad' WHERE source=?", ("1" * 5000,)
+        )
+        db.commit()
+        assert client.get(base + "/admin/site", timeout=10).status_code == 503
+        page = client.get(api + "pages/2", timeout=10).json()["page"]
+        assert page["content"] == "2" * 5000
+        patch = {
+            k: page[k]
+            for k in (
+                "parent",
+                "title",
+                "template",
+                "slug",
+                "menu",
+                "published",
+                "start",
+                "end",
+            )
+        }
+        patch.update(section="document", content="3" * 5000)
+        assert post("v1/document", {"version": 1, "id": 2, "patch": patch}) == 2
+        # more
+        db.execute(
+            "UPDATE document_bodies SET source=? WHERE source='bad'", ("1" * 5000,)
+        )
+        db.commit()
+    with serve(folder) as base:
+        client = login(base, (folder / "storage/admin.key").read_text().strip())
+        pages = client.get(base + "/admin/site", timeout=10).json()["pages"]
+        assert [p["content"] for p in pages[:2]] == ["1" * 5000, "3" * 5000]
+print("Independent source isolation OK")
