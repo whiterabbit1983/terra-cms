@@ -6,6 +6,7 @@ pub mod editorial;
 pub mod elements;
 pub mod grid;
 pub mod management;
+mod pages;
 pub mod resources;
 pub(crate) mod routes;
 pub(crate) mod rows;
@@ -158,7 +159,7 @@ pub struct Site {
     #[serde(skip)]
     search_index: std::sync::Arc<std::sync::OnceLock<Option<search::Index>>>,
     pub version: u64,
-    pub pages: Vec<Page>,
+    pub pages: pages::Pages,
     templates: Fields,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     themes: Fields,
@@ -1893,7 +1894,7 @@ mod tests {
                 options: vec![],
             },
         );
-        for p in &mut site.pages[..2] {
+        for p in site.pages.iter_mut().take(2) {
             p.fields.insert("translation".into(), "home".into());
         }
         site.pages[1].lang = "en".into();

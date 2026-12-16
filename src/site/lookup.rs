@@ -43,6 +43,11 @@ impl Clone for Lookup {
 }
 
 impl Site {
+    pub(super) fn indexed_mut(&mut self, id: u32) -> &mut Page {
+        let i = self.lookup.positions.get().unwrap()[&id];
+        assert_eq!(self.pages[i].id, id);
+        &mut self.pages[i]
+    }
     pub(crate) fn by_id(&self, id: u32) -> Option<&Page> {
         let positions = self.lookup.positions.get_or_init(|| {
             self.pages

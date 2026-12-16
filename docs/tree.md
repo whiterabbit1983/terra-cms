@@ -32,4 +32,8 @@ Grid purge requires deleted roots and only deleted descendants, up to 256 record
 
 Writer bootstrap verifies each parent against the authoritative snapshot and repairs missing or divergent edges. Structural writes batch changed edges in the resource transaction and remove purged ones. Administrator POST /admin/v1/descendants takes version, id and offset. A recursive SQL query returns at most 100 IDs in ascending order, including trashed descendants but excluding the root. The durable head is read in the same statement.
 
+## 354 · Detach only affected segments of the page sequence
+
+Pages are stored in copy-on-write groups of 256 references. Cloning a site copies the segment handles rather than every page handle. Point updates detach touched groups; serialization stays a flat array. Mutable scans may detach every visited group and structural insert/remove operations still reconstruct order. Tests verify sharing across segment boundaries and JSON round trips.
+
 <!-- next -->

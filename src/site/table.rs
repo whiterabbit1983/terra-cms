@@ -693,11 +693,7 @@ pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
         {
             std::sync::Arc::make_mut(&mut next.deferred)
                 .insert(page.id, crate::store::digest(&page.content));
-            next.pages
-                .iter_mut()
-                .find(|p| p.id == page.id)
-                .unwrap()
-                .content = Default::default();
+            next.indexed_mut(page.id).content = Default::default();
         }
         *crate::SITE.get().unwrap().write().unwrap() = std::sync::Arc::new(next);
         super::search::schedule();

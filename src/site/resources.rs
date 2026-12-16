@@ -159,9 +159,12 @@ impl Site {
         let page = self.pages.remove(index);
         let at = match position {
             Position::Inside => {
-                self.pages
-                    .iter()
-                    .rposition(|p| p.parent == parent || p.id == parent)
+                (0..self.pages.len())
+                    .rev()
+                    .find(|&i| {
+                        let p = &self.pages[i];
+                        p.parent == parent || p.id == parent
+                    })
                     .unwrap()
                     + 1
             }

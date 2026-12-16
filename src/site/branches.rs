@@ -108,7 +108,8 @@ pub(super) fn duplicate(
             }
             urls.insert(from, to);
         }
-        for page in next.pages.iter_mut().skip(site.pages.len()) {
+        for i in site.pages.len()..next.pages.len() {
+            let page = &mut next.pages[i];
             let mut body = String::new();
             let mut last = 0;
             for (offset, path) in inline_links(&page.content) {
@@ -131,10 +132,10 @@ pub(super) fn duplicate(
         let start = site.pages.len();
         for (src, id) in &map {
             let p = site.by_id(*src).unwrap();
-            let copy = next.pages[start..]
-                .iter_mut()
-                .find(|q| q.id == *id)
+            let i = (start..next.pages.len())
+                .find(|&i| next.pages[i].id == *id)
                 .unwrap();
+            let copy = &mut next.pages[i];
             copy.published = p.published;
             copy.start = p.start;
             copy.end = p.end;
@@ -366,9 +367,9 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
                 Ok(result) => result,
                 Err(msg) => return (Code::UNPROCESSABLE_ENTITY, msg).into_response(),
             };
-            let pages = &next.pages[site.pages.len()..];
+            let pages: Vec<_> = next.pages.iter().skip(site.pages.len()).collect();
             let token = crate::store::digest(
-                &serde_json::to_string(&("branches:1", version, parent, &ids, pages)).unwrap(),
+                &serde_json::to_string(&("branches:1", version, parent, &ids, &pages)).unwrap(),
             );
             if let Some(approval) = approval {
                 if token != approval {

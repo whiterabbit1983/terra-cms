@@ -53,7 +53,7 @@ fn header(raw: &str) -> Result<(Page, Option<String>)> {
 }
 async fn hydrate(
     tx: &mut Transaction<'_, Any>,
-    pages: &mut [Page],
+    pages: &mut impl std::ops::IndexMut<usize, Output = Page>,
     pending: Vec<(usize, String)>,
 ) -> Result<()> {
     let mut groups = HashMap::<String, Vec<usize>>::new();
@@ -371,7 +371,7 @@ impl Store {
                 pages.swap(i, target);
             }
         }
-        site.pages = pages;
+        site.pages = pages.into();
         Ok(site)
     }
 
