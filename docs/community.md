@@ -28,4 +28,8 @@ POST /account/profile with action read, then save with token and profile (displa
 
 In Visitors edit the account JSON and Save all. Example: {"fields":{"birthday":"date","city":"text","news":"checkbox","rating":"number"}}. Up to 16 optional keys, values stored as strings (checkbox 1/0, dates YYYY-MM-DD). The schema belongs to the revisioned site; personal data never does.
 
+## 288 · Edit personal details and typed attributes from the visitor account
+
+Logged-in visitors get native controls under /account. Fields are set through DOM properties, never evaluated as templates or markup. Saving replaces the profile; removed schema keys disappear on the next save. Do not repurpose field names for unrelated data.
+
 <!-- next -->

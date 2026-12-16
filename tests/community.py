@@ -116,6 +116,9 @@ with tempfile.TemporaryDirectory() as work:
         data["custom"] = {"birthday": "2024-02-29", "rating": "5"}
         update(data)
         assert read(alice)["profile"]["custom"] == data["custom"]
+        assert "Сохранить профиль" in account(alice)
+        assert "Сохранить профиль" not in account(requests.Session())
+        assert "Анна <A>" not in account(alice)
         # next
         post(owner, "/admin/visitors", action="revoke", name="alice")
         post(alice, "/account/profile", 401, action="read")

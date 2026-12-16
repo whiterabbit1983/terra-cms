@@ -28,6 +28,7 @@
         margin-bottom: 16px;
       }
       input,
+      textarea,
       button {
         display: block;
         width: 100%;
