@@ -705,6 +705,27 @@ $("#apply").onclick = async () => {
 };
 let timer,
   jobSeq = 0;
+async function trashAction(id, change, label) {
+  const request = { version, ids: [id], change, compact: true };
+  try {
+    const plan = await api("grid", request);
+    if (
+      request.version !== version ||
+      !confirm(
+        label +
+          "? " +
+          plan.changes.length +
+          "\n" +
+          plan.changes.map((p) => "#" + p.id + " " + p.title).join("\n"),
+      )
+    )
+      return;
+    version = await api("grid", { ...request, approval: plan.approval });
+    await load();
+  } catch (e) {
+    message(e);
+  }
+}
 let trashSeq = 0;
 async function trashPage(start) {
   const seq = ++trashSeq,
@@ -737,6 +758,17 @@ async function trashPage(start) {
         p.slug +
         " · родитель #" +
         p.parent;
+      for (const [text, only] of [
+        ["Вернуть страницу", true],
+        ["Вернуть ветку", false],
+      ])
+        button(row, text, () =>
+          trashAction(
+            p.id,
+            { action: "restore", only },
+            text + " с прежними настройками публикации",
+          ),
+        );
       box.append(row);
     }
     if (start) button(box, "Назад", () => trashPage(start - 25));

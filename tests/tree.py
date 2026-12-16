@@ -74,5 +74,25 @@ with tempfile.TemporaryDirectory() as work:
         assert trash()["total"] == 2
         assert trash(q="#4", parent=3)["rows"][0]["id"] == 4
         assert "content" not in trash(q="PINES")["rows"][0]
+
+        def reviewed(ids, action, **options):
+            data = {
+                "version": snapshot()["version"],
+                "ids": ids,
+                "change": {"action": action} | options,
+                "compact": True,
+            }
+            plan = post("grid", data)
+            assert (
+                post("grid", data | {"approval": plan["approval"]})
+                == data["version"] + 1
+            )
+
+        reviewed([3], "restore", only=True)
+        assert trash()["total"] == 1
+        reviewed([4], "restore")
+        batch("trash", [3])
+        reviewed([3], "restore")
+        assert not trash()["total"]
         # next
 print("Reviewed tree changes OK")

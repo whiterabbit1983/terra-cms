@@ -20,4 +20,8 @@ Enable rewrite to remap exact root-relative inline Markdown links between copied
 
 Administrators can query POST /admin/v1/trash by revision and optional q (title, alias, #ID), direct parent and offset. Results omit bodies and fields. The table shows 25 rows at a time; it does not fetch the complete site.
 
+## 351 · Review individual and recursive restores before publication
+
+Use the trash row to review restore (whole subtree) or restore with only:true (selected items). Ancestors must be live or included. Recheck revision, approval and normal validation. A restored document keeps its stored publication status and can become public immediately. Up to 256 status changes per plan.
+
 <!-- next -->

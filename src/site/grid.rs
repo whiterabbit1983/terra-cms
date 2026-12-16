@@ -52,6 +52,10 @@ enum Change {
         find: String,
         replace: String,
     },
+    Restore {
+        #[serde(default)]
+        only: bool,
+    },
     Undo,
 }
 async fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
@@ -59,11 +63,12 @@ async fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
     if selected.is_empty()
         || selected.len() > 256
         || selected.len() != req.ids.len()
-        || selected
-            .iter()
-            .any(|id| old.by_id(*id).is_none_or(|p| p.deleted))
+        || selected.iter().any(|id| {
+            old.by_id(*id)
+                .is_none_or(|p| p.deleted != matches!(req.change, Change::Restore { .. }))
+        })
     {
-        return Err("Выберите от 1 до 256 разных страниц вне корзины");
+        return Err("Выберите от 1 до 256 разных страниц подходящего статуса");
     }
     let mut next = old.clone();
     let chosen = |p: &&mut super::Page| selected.contains(&p.id);
@@ -170,6 +175,36 @@ async fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
                     .saturating_add(replace.len().saturating_mul(count));
                 left = left.checked_sub(len).ok_or("Сократите объём замены")?;
                 p.content = p.content.replace(find, replace).into();
+            }
+        }
+        Change::Restore { only } => {
+            if *only {
+                for p in next.pages.iter_mut().filter(chosen) {
+                    p.deleted = false
+                }
+                if req.ids.iter().any(|id| {
+                    next.by_id(*id)
+                        .and_then(|p| next.by_id(p.parent))
+                        .is_none_or(|p| p.deleted)
+                }) {
+                    return Err("Сначала восстановите родителей");
+                }
+            } else {
+                next.apply_resources(super::resources::Operation::Batch {
+                    ids: req.ids.clone(),
+                    command: super::resources::Command::Restore,
+                    parent: None,
+                })?;
+            }
+            if next
+                .pages
+                .iter()
+                .zip(&old.pages)
+                .filter(|(p, q)| p.deleted != q.deleted)
+                .count()
+                > 256
+            {
+                return Err("Восстановите не более 256 страниц");
             }
         }
         Change::Undo => {
