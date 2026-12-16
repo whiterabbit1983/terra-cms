@@ -61,7 +61,24 @@ def main():
     machine = "--json" in args
     if machine:
         args.remove("--json")
-    client = None
-    name, values = parse(args)
-    data = execute(client, name, values)
-    print(json.dumps(data, ensure_ascii=False, indent=None if machine else 2))
+    try:
+        client = None
+        name, values = parse(args)
+        data = execute(client, name, values)
+        result = {"ok": True, "data": data, "meta": {"format": 1}}
+    except (ValueError, KeyError, OSError, TypeError, RuntimeError) as error:
+        result = {
+            "ok": False,
+            "error": {
+                "code": getattr(error, "code", "INVALID_INPUT"),
+                "message": str(error),
+                "retryable": False,
+            },
+        }
+    print(
+        json.dumps(
+            result, ensure_ascii=False, indent=None if machine else 2, allow_nan=False
+        )
+    )
+    if not result["ok"]:
+        raise SystemExit(2)
