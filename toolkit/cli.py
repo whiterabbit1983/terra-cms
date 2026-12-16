@@ -72,6 +72,7 @@ from . import brief  # noqa: E402,F401
 from . import manual  # noqa: E402,F401
 from . import summary  # noqa: E402,F401
 from . import checkpoints  # noqa: E402,F401
+from . import mcp  # noqa: E402,F401
 # feature modules
 
 
@@ -138,6 +139,8 @@ def main():
         client = remote.Client(take(args, "--remote"), confirm)
         name, values = parse(args)
         data = execute(client, name, values)
+        if name == "mcp.serve":
+            return
         result = {"ok": True, "data": data, "meta": {"format": 1}}
     except (ValueError, KeyError, OSError, TypeError, RuntimeError) as error:
         result = {
