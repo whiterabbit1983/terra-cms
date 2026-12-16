@@ -18,4 +18,8 @@ Two ordered rules intersect with search. Use case-sensitive equality or case-ins
 
 Save or reopen columns, search and rules in one of three numbered slots (8192 encoded bytes each). Loading clears selection and skips deleted columns. Uses the existing per-account preferences, last save wins. Do not enter secrets: search terms persist in the management database.
 
+## 260 · Review and atomically switch document templates
+
+From a clean grid expand Проверить и применить изменения. Select an existing template for 1–256 documents without models. Local TV data is retained. Administrator-only POST /admin/v1/grid takes version, ids and change. Review field pairs [old,new] (4 MB total), then repeat with approval. The digest covers revision, selection, operation and changes; the server reconstructs the plan and runs normal checks again under the write lock. No-op batches fail. One commit publishes the change immediately for live pages.
+
 <!-- next -->

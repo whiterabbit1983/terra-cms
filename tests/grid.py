@@ -1,0 +1,83 @@
+"""Resource table workflows on a separate temporary site."""
+
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import requests
+from replica import ROOT, serve
+
+
+def login(password, status=204):
+    client = requests.Session()
+    api = base + "/admin/v1"
+
+    def csrf():
+        client.headers["X-CSRF-TOKEN"] = client.get(
+            api + "/session", timeout=10
+        ).json()["csrf"]
+
+    csrf()
+    response = client.post(api + "/login", json={"password": password}, timeout=10)
+    assert response.status_code == status, response.status_code
+    csrf()
+    return client
+
+
+with tempfile.TemporaryDirectory() as work:
+    folder = Path(work)
+    for name in ("setup.sh", "demo.json"):
+        shutil.copy(ROOT / name, folder)
+    subprocess.run(["sh", "setup.sh"], cwd=work, check=True)
+    password = (folder / "storage/admin.key").read_text().strip()
+    extra = {}
+    if url := os.environ.get("TERRA_TEST_DATABASE_URL"):
+        extra["TERRA_DATABASE_URL"] = url
+    with serve(folder, extra=extra) as base:
+        owner = login(password)
+
+        def snapshot():
+            r = owner.get(base + "/admin/site", timeout=10)
+            r.raise_for_status()
+            return r.json()
+
+        site = snapshot()
+
+        def send(change, ids=(2, 3), status=200, **opts):
+            r = owner.post(
+                base + "/admin/v1/grid",
+                json={"version": site["version"], "ids": ids, "change": change, **opts},
+                timeout=15,
+            )
+            assert r.status_code == status, (r.status_code, r.text[:300])
+            if status == 200:
+                return r.json()
+
+        def apply(change, ids=(2, 3)):
+            global site
+            review = send(change, ids)
+            assert snapshot()["version"] == site["version"]
+            send(change, ids, 409, approval="bad")
+            site = send(change, ids, approval=review["approval"])
+            assert snapshot()["version"] == site["version"]
+            return review
+
+        site["templates"]["Grid"] = "Grid [[*title]]"
+        owner.post(base + "/admin/site", json=site, timeout=10).raise_for_status()
+        site = snapshot()
+
+        def page(i):
+            return next(p for p in site["pages"] if p["id"] == i)
+
+        change = {"action": "template", "name": "Grid"}
+        send(change, [2, 99], 422)
+        send(change, [2, 2], 422)
+        send(dict(change, name="Missing"), status=422)
+        old = site["version"]
+        apply(change)
+        assert page(2)["template"] == page(3)["template"] == "Grid"
+        send(change, status=409, version=old)
+        # next
+print("Grid OK")

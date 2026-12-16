@@ -59,6 +59,7 @@ function resourceGrid() {
     show();
   }
   function count() {
+    invalidate();
     footer.firstChild.textContent =
       "Найдено: " +
       rows.length +
@@ -173,6 +174,79 @@ function resourceGrid() {
     await prefer(slot.value, "");
     views.firstChild.textContent = "Вид удалён";
   });
+  const controls = document.createElement("details");
+  controls.innerHTML =
+    '<summary>Проверить и применить изменения</summary><div id="gridPlan"></div>';
+  list.append(controls);
+  const review = $("#gridPlan");
+  function operation(title) {
+    const el = document.createElement("div");
+    el.className = "row";
+    el.append(title);
+    controls.insertBefore(el, review);
+    return el;
+  }
+  function pick(parent, options) {
+    const select = document.createElement("select");
+    for (const [v, label] of options) select.add(new Option(label, v));
+    parent.append(select);
+    return select;
+  }
+  let generation = 0;
+  function invalidate() {
+    generation++;
+    review.replaceChildren();
+  }
+  controls.oninput = invalidate;
+  async function preview(change) {
+    invalidate();
+    if (dirty || !selected.size || selected.size > 256)
+      throw Error("Выберите 1–256 страниц в сохранённой версии");
+    const seq = generation,
+      base = site,
+      request = { version: site.version, ids: [...selected], change };
+    const valid = () =>
+      seq === generation &&
+      review.isConnected &&
+      panel.open &&
+      base === site &&
+      !dirty;
+    const data = JSON.parse(await api("v1/grid", request));
+    if (!valid()) return;
+    const pre = document.createElement("pre");
+    pre.style.cssText = "max-height:40vh;overflow:auto;white-space:pre-wrap";
+    pre.textContent = JSON.stringify(data.changes, null, 2);
+    review.append(pre);
+    const confirm = button(
+      review,
+      "Применить сразу · " + data.changes.length,
+      async () => {
+        if (!valid()) throw Error("Повторите проверку");
+        invalidate();
+        const saved = JSON.parse(
+          await api("v1/grid", { ...request, approval: data.approval }),
+        );
+        if (dirty || base !== site || !panel.open || !review.isConnected)
+          throw Error("Сохранено. Обновите рабочее пространство");
+        site = saved;
+        acknowledge();
+        panel.close();
+        permissions();
+        draw();
+        statusText("Изменения сохранены");
+      },
+    );
+    confirm.id = "applyGrid";
+    confirm.scrollIntoView({ block: "nearest" });
+  }
+  const tplRow = operation("Шаблон"),
+    tpl = pick(
+      tplRow,
+      Object.keys(site.templates).map((n) => [n, n]),
+    );
+  button(tplRow, "Проверить шаблон", () =>
+    preview({ action: "template", name: tpl.value }),
+  ).id = "checkTemplate";
   // next
   refresh();
 }

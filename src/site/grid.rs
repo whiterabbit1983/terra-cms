@@ -1,0 +1,123 @@
+//! Administrator-only, revision-bound previews over the authoritative site.
+use super::{Resource, Site};
+use axum::{
+    Json,
+    http::StatusCode as Code,
+    response::{IntoResponse, Response},
+};
+use laravel::prelude::Session;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::collections::HashSet;
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Request {
+    version: u64,
+    ids: Vec<u32>,
+    change: Change,
+    approval: Option<String>,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+enum Change {
+    Template { name: String },
+    // variants
+}
+fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
+    let selected: HashSet<_> = req.ids.iter().copied().collect();
+    if selected.is_empty()
+        || selected.len() > 256
+        || selected.len() != req.ids.len()
+        || selected
+            .iter()
+            .any(|id| old.by_id(*id).is_none_or(|p| p.deleted))
+    {
+        return Err("Выберите от 1 до 256 разных страниц вне корзины");
+    }
+    let mut next = old.clone();
+    let chosen = |p: &&mut super::Page| selected.contains(&p.id);
+    match &req.change {
+        Change::Template { name } => {
+            if !old.templates.contains_key(name) {
+                return Err("Шаблон не найден");
+            }
+            for p in next.pages.iter_mut().filter(chosen) {
+                if !matches!(p.resource, Resource::Document) || !p.model.is_empty() {
+                    return Err("Только документы без модели");
+                }
+                p.template.clone_from(name)
+            }
+        } // actions
+    }
+    Ok(next)
+}
+fn report(old: &Site, next: &Site) -> Result<Vec<Value>, &'static str> {
+    let mut changes = Vec::new();
+    let mut budget = 4_000_000usize;
+    for p in &next.pages {
+        let before = old.by_id(p.id);
+        if before == Some(p) {
+            continue;
+        }
+        let a = json!(before);
+        let b = json!(p);
+        let mut diff = serde_json::Map::new();
+        for key in a
+            .as_object()
+            .into_iter()
+            .chain(b.as_object())
+            .flat_map(|m| m.keys())
+        {
+            if a[key] != b[key] {
+                diff.insert(key.clone(), json!([a[key], b[key]]));
+            }
+        }
+        let item = json!({"id":p.id,"title":p.title,"changes":diff});
+        budget = budget
+            .checked_sub(serde_json::to_vec(&item).unwrap().len())
+            .ok_or("Сократите объём изменений")?;
+        changes.push(item);
+    }
+    if changes.is_empty() {
+        return Err("Нет изменений");
+    }
+    Ok(changes)
+}
+pub async fn manage(s: Session, Json(req): Json<Request>) -> Response {
+    let _guard = crate::SAVE.lock().await;
+    let Some(user) = crate::user(&s)
+        .await
+        .filter(|u| u.admin() && u.allows("direct"))
+    else {
+        return Code::FORBIDDEN.into_response();
+    };
+    let old = crate::site();
+    if req.version != old.version {
+        return (Code::CONFLICT, "Обновите сайт").into_response();
+    }
+    let mut next = match plan(&old, &req) {
+        Ok(v) => v,
+        Err(e) => return (Code::UNPROCESSABLE_ENTITY, e).into_response(),
+    };
+    let changes = match report(&old, &next) {
+        Ok(v) => v,
+        Err(e) => return (Code::UNPROCESSABLE_ENTITY, e).into_response(),
+    };
+    let token = crate::store::digest(
+        &serde_json::to_string(&("grid:1", req.version, &req.ids, &req.change, &changes)).unwrap(),
+    );
+    if let Some(approval) = req.approval {
+        if approval != token {
+            return (Code::CONFLICT, "Проверьте изменения заново").into_response();
+        }
+        return crate::commit(&user, &old, next, true).await;
+    }
+    if let Err(response) = crate::prepare_commit(&user, &old, &mut next).await {
+        return response;
+    }
+    (
+        [("cache-control", "no-store")],
+        Json(json!({"changes":changes,"approval":token})),
+    )
+        .into_response()
+}
