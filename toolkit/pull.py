@@ -3,13 +3,9 @@ from .registry import command
 
 
 def files(site):
-    from .documents import pages
+    from .sources import files as render
 
-    return pages(site) | {
-        "site.json": dump(
-            {k: v for k, v in site.items() if k not in ("version", "pages")}
-        )
-    }
+    return render(site)
 
 
 def snapshot(client):
