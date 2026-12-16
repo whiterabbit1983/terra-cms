@@ -299,6 +299,7 @@ pub async fn preview(s: Session, Json(req): Json<Preview>) -> Response {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Composition {
+    library: Option<String>,
     version: u64,
     id: u32,
     field: String,
@@ -393,6 +394,26 @@ pub async fn composition(s: Session, Json(req): Json<Composition>) -> Response {
     }) else {
         return Code::NOT_FOUND.into_response();
     };
+    if let Some(name) = req.library {
+        let Some(set) = site
+            .block_library
+            .get(&name)
+            .filter(|s| s.field == req.field)
+        else {
+            return Code::NOT_FOUND.into_response();
+        };
+        return (
+            [("cache-control", "no-store")],
+            Json(json!({"version":site.version,"rows":tv.rows(&set.data)})),
+        )
+            .into_response();
+    }
+    let names: Vec<_> = site
+        .block_library
+        .iter()
+        .filter(|(_, set)| set.field == req.field)
+        .map(|(key, _)| key)
+        .collect();
     let value = page
         .fields
         .get(&req.field)
@@ -405,7 +426,7 @@ pub async fn composition(s: Session, Json(req): Json<Composition>) -> Response {
     let rows = serde_json::from_str::<Vec<super::Fields>>(value).unwrap_or_default();
     (
         [("cache-control", "no-store")],
-        Json(json!({"rows":rows,"expanded":expanded.len(),"version":site.version})),
+        Json(json!({"rows":rows,"expanded":expanded.len(),"library":names,"version":site.version})),
     )
         .into_response()
 }

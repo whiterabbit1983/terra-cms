@@ -83,6 +83,19 @@ try {
   await click("#blockRows details button");
   await p.type("#blockRows details textarea", "Nested");
   await p.select('#blockRows [data-style="padding"]', "medium");
+  for (const label of ["Связать: Promo", "Отвязать"])
+    await p.evaluate(
+      (label) =>
+        [...document.querySelectorAll("#blockRows button")]
+          .find((b) => b.textContent === label)
+          .click(),
+      label,
+    );
+  await p.waitForFunction(
+    () =>
+      JSON.parse(document.querySelector("#tvValue").value).at(-1).text ===
+      "Linked promo",
+  );
   await click("#blockProof");
   await p.waitForFunction(() =>
     document.querySelector("#proofArea iframe")?.srcdoc.includes("Nested"),

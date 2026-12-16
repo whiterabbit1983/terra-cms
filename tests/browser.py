@@ -24,6 +24,12 @@ with tempfile.TemporaryDirectory() as work:
             "template": "",
             "fallback": "",
         }
+        site["block_library"] = {
+            "Promo": {
+                "field": "story",
+                "data": json.dumps([{"type": "paragraph", "text": "Linked promo"}]),
+            }
+        }
         seed.write_text(json.dumps(site))
     with serve(folder) as base:
         subprocess.run(

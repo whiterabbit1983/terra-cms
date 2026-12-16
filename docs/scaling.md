@@ -36,4 +36,8 @@ Administrator POST /admin/v1/incoming accepts id, version and optional offset. A
 
 Nested containers and sections have enumerated padding, width, alignment, device visibility and optional color controls. The normal server style validator applies to proof and persistence. Firefox checks the rendered padding in an isolated proof.
 
+## 340 · Link and detach compatible shared block sets on demand
+
+The composition response includes compatible set names only. Link at the root or detach by fetching the selected validated set with the same page, version and TV checks. Stale or disconnected controls cannot apply the result. Editing the shared definition itself stays in the full workspace.
+
 <!-- next -->

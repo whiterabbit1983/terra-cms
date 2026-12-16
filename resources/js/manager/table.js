@@ -286,7 +286,7 @@ $("#tvKey").oninput =
   $("#tvValue").oninput =
   $("#resetTV").onchange =
     clearRows;
-function editRows(kinds) {
+function editRows(kinds, library) {
   const box = $("#blockRows"),
     source = $("#tvValue");
   const rows = JSON.parse(source.value || "[]");
@@ -377,6 +377,37 @@ function editRows(kinds) {
           );
         control(group, "Удалить", () => items.splice(i, 1));
         control(group, "Копия", () => items.splice(i + 1, 0, { ...row }));
+        if (row.type === "@shared" && depth === 0) {
+          const detach = document.createElement("button");
+          detach.type = "button";
+          detach.textContent = "Отвязать";
+          detach.onclick = async () => {
+            const v = version,
+              page = current;
+            try {
+              const copy = await api("composition", {
+                version: v,
+                id: page.id,
+                field: $("#tvKey").value,
+                library: row.name,
+              });
+              if (
+                !detach.isConnected ||
+                current !== page ||
+                busy ||
+                version !== v ||
+                copy.version !== v
+              )
+                return;
+              items.splice(i, 1, ...copy.rows);
+              changed();
+              draw();
+            } catch (e) {
+              $("#feedback").textContent = e.message;
+            }
+          };
+          group.append(detach);
+        }
         const nested =
           row.type === "columns"
             ? ["left", "right", "third"].filter((k) => Object.hasOwn(row, k))
@@ -454,6 +485,10 @@ function editRows(kinds) {
       });
     }
     render(box, rows, 0, () => {});
+    for (const name of library)
+      button(box, "Связать: " + name, () =>
+        rows.push({ type: "@shared", name }),
+      );
     const proof = document.createElement("button");
     proof.type = "button";
     proof.id = "blockProof";
@@ -530,7 +565,7 @@ $("#blockLoad").onclick = async () => {
           $("#tvKey").onchange();
           pending.delete($("#tvEdit"));
           $("#tvValue").value = JSON.stringify(data.rows);
-          editRows(kinds);
+          editRows(kinds, data.library);
         } catch (e) {
           $("#feedback").textContent = e.message;
         }
