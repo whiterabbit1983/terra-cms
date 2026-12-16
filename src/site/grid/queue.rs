@@ -27,6 +27,25 @@ pub async fn enqueue(s: Session, Json(mut req): Json<Request>) -> Response {
 Ok(r) if r.rows_affected()==1=>Json(json!({"id":id})).into_response(),Ok(_)=>Code::TOO_MANY_REQUESTS.into_response(),Err(_)=>Code::INTERNAL_SERVER_ERROR.into_response()
 }
 }
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tasks {
+    cancel: Option<String>,
+}
+pub async fn tasks(s: Session, Json(req): Json<Tasks>) -> Response {
+    let Some(user) = crate::user(&s).await.filter(|u| u.admin()) else {
+        return Code::FORBIDDEN.into_response();
+    };
+    let pool = &crate::db().0;
+    if let Some(id) = req.cancel {
+        return match query("UPDATE grid_jobs SET state='cancelled',login='',payload='' WHERE actor=$1 AND id=$2 AND state='queued'").bind(user.name).bind(id).execute(pool).await{
+Ok(r) if r.rows_affected()==1=>Json(true).into_response(),Ok(_)=>Code::CONFLICT.into_response(),Err(_)=>Code::INTERNAL_SERVER_ERROR.into_response()
+};
+    }
+    match query_as::<_,(String,String,i64,i64)>("SELECT id,state,revision,created FROM grid_jobs WHERE actor=$1 ORDER BY created DESC,id DESC LIMIT 25").bind(user.name).fetch_all(pool).await{
+Ok(rows)=>([("cache-control","no-store")],Json(rows.into_iter().map(|(id,state,revision,created)|json!({"id":id,"state":state,"version":revision,"created":created})).collect::<Vec<_>>())).into_response(),Err(_)=>Code::INTERNAL_SERVER_ERROR.into_response()
+}
+}
 async fn tick() -> Result<()> {
     let pool = &crate::db().0;
     let Some((id,actor,login,data))=query_as::<_,(String,String,String,String)>("SELECT id,actor,login,payload FROM grid_jobs WHERE state='queued' AND created<=$1 ORDER BY created,id LIMIT 1").bind(now() as i64-3).fetch_optional(pool).await? else{return Ok(())};

@@ -224,5 +224,23 @@ with tempfile.TemporaryDirectory() as work:
         else:
             raise AssertionError(job_id)
         assert detail()["version"] == queued["version"] + 1
+
+        def states():
+            return {j["id"]: j["state"] for j in post("tasks", {})}
+
+        assert states()[job_id] == "done"
+        post("tasks", {}, 403, reader)
+        post("tasks", {"cancel": job_id}, 409)
+        payload = {
+            "version": detail()["version"],
+            "ids": [2],
+            "change": {"action": "undo"},
+        }
+        payload["approval"] = post("grid", payload)["approval"]
+        cancel_id = post("queue", payload)["id"]
+        post("tasks", {"cancel": cancel_id})
+        assert states()[cancel_id] == "cancelled"
+        post("tasks", {"cancel": cancel_id}, 409)
+        assert detail()["page"]["content"] == "Queued content"
         # next
 print("Server table OK")

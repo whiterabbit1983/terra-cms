@@ -48,4 +48,8 @@ Administrators can apply text replacement, template changes, search visibility a
 
 POST /admin/v1/queue takes the confirmed grid request. Receipt of an ID means queued, not committed. The worker starts checking after about three seconds, checks the initiating administrator login and revision and rebuilds the plan under the normal write lock. Up to 16 queued/running jobs. Pending payloads are in the database; secure backups. Logout or revocation before execution prevents applying a queued change. Interrupted running jobs are not replayed; inspect the revision and audit records. Use one writer only.
 
+## 283 · Monitor personal queue states and cancel before claim
+
+The table offers immediate or queued confirmation. My background operations polls while active. POST /admin/v1/tasks with {} lists the latest 25 for this administrator, or pass cancel:id to stop a queued request. An atomic state check returns 409 once claimed. Progress is phase-based, not an estimated percentage. Refresh the table after completion.
+
 <!-- next -->

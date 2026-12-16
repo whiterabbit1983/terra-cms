@@ -55,6 +55,7 @@ async function load(start = 0) {
     });
     if (seq !== serial) return;
     version = result.version;
+    $("#tasks").hidden = !result.admin;
     $("#bulk").hidden = !result.admin || !result.total || result.total > 256;
     offset = start;
     $("#rows").replaceChildren();
@@ -296,7 +297,7 @@ let approval,
 function discard() {
   approval = null;
   reviewSeq++;
-  $("#apply").hidden = true;
+  $("#apply").hidden = $("#enqueue").hidden = true;
   $("#diff").textContent = "";
 }
 $("#filters").oninput = () => {
@@ -324,7 +325,7 @@ $("#review").onsubmit = async (e) => {
     if (seq !== reviewSeq) return;
     $("#diff").textContent = JSON.stringify(data.changes, null, 2);
     approval = { ...request, approval: data.approval };
-    $("#apply").hidden = false;
+    $("#apply").hidden = $("#enqueue").hidden = false;
   } catch (err) {
     message(err);
   }
@@ -336,6 +337,75 @@ $("#apply").onclick = async () => {
   try {
     version = await api("grid", request);
     await load();
+  } catch (e) {
+    message(e);
+  }
+};
+let timer,
+  jobSeq = 0;
+async function tasks() {
+  clearTimeout(timer);
+  const seq = ++jobSeq;
+  if (!$("#tasks").open) return;
+  try {
+    const jobs = await api("tasks", {});
+    if (seq !== jobSeq) return;
+    $("#jobs").replaceChildren();
+    const labels = {
+      queued: "Ожидает",
+      running: "Выполняется",
+      done: "Готово",
+      failed: "Ошибка",
+      expired: "Сеанс завершён",
+      conflict: "Конфликт версий",
+      cancelled: "Отменено",
+      interrupted: "Прервано",
+    };
+    let active = false;
+    for (const job of jobs) {
+      const row = document.createElement("p");
+      row.dataset.state = job.state;
+      row.append(
+        job.id.slice(0, 8) +
+          " · v" +
+          job.version +
+          " · " +
+          labels[job.state] +
+          " ",
+      );
+      if (["queued", "running"].includes(job.state)) {
+        active = true;
+        row.append(document.createElement("progress"));
+      }
+      if (job.state === "queued") {
+        const b = document.createElement("button");
+        b.textContent = "Отменить";
+        b.onclick = async () => {
+          try {
+            await api("tasks", { cancel: job.id });
+          } catch (e) {
+            message(e);
+          }
+          tasks();
+        };
+        row.append(b);
+      }
+      $("#jobs").append(row);
+    }
+    if (active) timer = setTimeout(tasks, 800);
+  } catch (e) {
+    message(e);
+  }
+}
+$("#tasks").ontoggle = tasks;
+$("#enqueue").onclick = async () => {
+  if (!approval) return;
+  const data = approval;
+  discard();
+  try {
+    await api("queue", data);
+    $("#tasks").open = true;
+    tasks();
   } catch (e) {
     message(e);
   }

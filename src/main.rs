@@ -425,6 +425,7 @@ fn web(r: &mut Router) {
     r.post("/admin/v1/views", site::table::views);
     r.post("/admin/v1/table", site::table::list)
         .middleware(LimitBody::megabytes(1));
+    r.post("/admin/v1/tasks", site::grid::queue::tasks);
     r.post("/admin/v1/queue", site::grid::queue::enqueue)
         .middleware(LimitBody::megabytes(2));
     r.post("/admin/v1/grid", site::grid::manage)
