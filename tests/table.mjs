@@ -75,6 +75,18 @@ try {
   await click("#blockFields button");
   await click("#blockRows button");
   await p.type("#blockRows textarea", "Chapter");
+  await p.evaluate(() =>
+    [...document.querySelectorAll("#blockRows>button")]
+      .find((b) => b.textContent === "+ Секция")
+      .click(),
+  );
+  await click("#blockRows details button");
+  await p.type("#blockRows details textarea", "Nested");
+  await click("#blockProof");
+  await p.waitForFunction(() =>
+    document.querySelector("#proofArea iframe")?.srcdoc.includes("Nested"),
+  );
+  assert.ok(!(await (await fetch(base + "/about")).text()).includes("Nested"));
   await p.evaluate(() => document.querySelector("#tvEdit").requestSubmit());
   await p.waitForFunction(() => !busy && version === 4);
   assert.equal(

@@ -242,6 +242,7 @@ pub struct Preview {
     id: u32,
     title: String,
     content: String,
+    blocks: Option<(String, String)>,
 }
 pub async fn preview(s: Session, Json(req): Json<Preview>) -> Response {
     let Some(u) = crate::user(&s).await else {
@@ -269,6 +270,16 @@ pub async fn preview(s: Session, Json(req): Json<Preview>) -> Response {
         let p = draft.pages.iter_mut().find(|p| p.id == req.id).unwrap();
         p.title = req.title;
         p.content = req.content.into();
+        if let Some((key, value)) = req.blocks {
+            if !site.variables.get(&key).is_some_and(|tv| {
+                tv.kind == "blocks"
+                    && (tv.template.is_empty() || tv.template == p.template)
+                    && site.resolved_rows(&key, tv, &value).is_some()
+            }) {
+                return Code::UNPROCESSABLE_ENTITY.into_response();
+            }
+            p.fields.insert(key, value);
+        }
         if let Err(msg) = draft.validate_change(&site) {
             return (Code::UNPROCESSABLE_ENTITY, msg).into_response();
         }

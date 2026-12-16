@@ -17,6 +17,7 @@ with tempfile.TemporaryDirectory() as work:
     if "--table" in sys.argv:
         seed = folder / "storage/site.json"
         site = json.loads(seed.read_text())
+        site["templates"]["Base"] += "[[Blocks? &field=`story`]]"
         site.setdefault("variables", {})["story"] = {
             "kind": "blocks",
             "options": [],

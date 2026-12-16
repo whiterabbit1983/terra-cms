@@ -260,6 +260,7 @@ function showLocal() {
 }
 let compositionSeq = 0;
 function clearRows() {
+  clearProof();
   compositionSeq++;
   $("#blockRows").replaceChildren();
 }
@@ -290,6 +291,7 @@ function editRows(kinds) {
     image: "Картинка",
   };
   function sync() {
+    clearProof();
     source.value = JSON.stringify(rows);
     pending.add($("#tvEdit"));
   }
@@ -306,43 +308,125 @@ function editRows(kinds) {
   }
   function draw() {
     box.replaceChildren();
-    for (const [type, keys] of fields)
-      button(
-        box,
-        "+ " + (Object.hasOwn(names, type) ? names[type] : type),
-        () =>
-          rows.push(
-            Object.fromEntries([["type", type], ...keys.map((k) => [k, ""])]),
-          ),
-      );
-    rows.forEach((row, i) => {
-      const group = document.createElement("fieldset"),
-        legend = document.createElement("legend");
-      legend.textContent = i + 1 + " · " + row.type;
-      group.append(legend);
-      if (i)
-        button(group, "↑", () => ([rows[i], rows[i - 1]] = [rows[i - 1], row]));
-      if (i + 1 < rows.length)
-        button(group, "↓", () => ([rows[i], rows[i + 1]] = [rows[i + 1], row]));
-      button(group, "Удалить", () => rows.splice(i, 1));
-      const keys = fields.get(row.type);
-      if (!keys) group.append("Сложный блок — откройте полный редактор");
-      else
-        for (const key of keys) {
-          const label = document.createElement("label"),
-            el = document.createElement("textarea");
-          label.textContent = key;
-          el.rows = 2;
-          el.value = Object.hasOwn(row, key) ? row[key] : "";
-          el.oninput = () => {
-            row[key] = el.value;
-            sync();
-          };
-          label.append(el);
-          group.append(label);
-        }
-      box.append(group);
-    });
+    function render(parent, items, depth, propagate) {
+      const changed = () => {
+        propagate();
+        sync();
+      };
+      function control(target, text, fn) {
+        button(target, text, () => {
+          fn();
+          propagate();
+        });
+      }
+      for (const [type, keys] of fields)
+        control(
+          parent,
+          "+ " + (Object.hasOwn(names, type) ? names[type] : type),
+          () =>
+            items.push(
+              Object.fromEntries([["type", type], ...keys.map((k) => [k, ""])]),
+            ),
+        );
+      if (depth < 2) {
+        for (const [type, title] of [
+          ["@section", "Секция"],
+          ["@container", "Контейнер"],
+        ])
+          control(parent, "+ " + title, () =>
+            items.push({ type, children: "[]" }),
+          );
+        control(parent, "+ Колонки", () =>
+          items.push({ type: "columns", left: "[]", right: "[]" }),
+        );
+      }
+      items.forEach((row, i) => {
+        const group = document.createElement("fieldset"),
+          legend = document.createElement("legend");
+        legend.textContent = i + 1 + " · " + row.type;
+        group.append(legend);
+        if (i)
+          control(
+            group,
+            "↑",
+            () => ([items[i], items[i - 1]] = [items[i - 1], row]),
+          );
+        if (i + 1 < items.length)
+          control(
+            group,
+            "↓",
+            () => ([items[i], items[i + 1]] = [items[i + 1], row]),
+          );
+        control(group, "Удалить", () => items.splice(i, 1));
+        control(group, "Копия", () => items.splice(i + 1, 0, { ...row }));
+        const nested =
+          row.type === "columns"
+            ? ["left", "right", "third"].filter((k) => Object.hasOwn(row, k))
+            : ["@container", "@section"].includes(row.type)
+              ? ["children"]
+              : [];
+        if (nested.length && depth < 2) {
+          for (const key of nested) {
+            const section = document.createElement("details"),
+              title = document.createElement("summary");
+            title.textContent = key;
+            section.open = true;
+            section.append(title);
+            group.append(section);
+            const children = JSON.parse(row[key]);
+            render(section, children, depth + 1, () => {
+              row[key] = JSON.stringify(children);
+              propagate();
+            });
+          }
+        } else if (fields.has(row.type)) {
+          for (const key of fields.get(row.type)) {
+            const label = document.createElement("label"),
+              el = document.createElement("textarea");
+            label.textContent = key;
+            el.rows = 2;
+            el.value = Object.hasOwn(row, key) ? row[key] : "";
+            el.oninput = () => {
+              row[key] = el.value;
+              changed();
+            };
+            label.append(el);
+            group.append(label);
+          }
+        } else group.append("Связанный блок: " + (row.name || row.type));
+        parent.append(group);
+      });
+    }
+    render(box, rows, 0, () => {});
+    const proof = document.createElement("button");
+    proof.type = "button";
+    proof.id = "blockProof";
+    proof.textContent = "Предпросмотр блоков";
+    proof.onclick = async () => {
+      clearProof();
+      const seq = proofSeq;
+      try {
+        const result = await api("proof", {
+          version,
+          id: current.id,
+          title: $("#document").elements.title.value,
+          content: $("#document").elements.content.value,
+          blocks: [$("#tvKey").value, source.value],
+        });
+        if (seq !== proofSeq || !editor.open || !proof.isConnected) return;
+        const frame = document.createElement("iframe");
+        frame.title = "Макет";
+        frame.setAttribute("sandbox", "");
+        frame.width = "100%";
+        frame.height = "400";
+        frame.srcdoc = result.html;
+        $("#proofArea").append(frame);
+        frame.scrollIntoView();
+      } catch (e) {
+        $("#feedback").textContent = e.message;
+      }
+    };
+    if (!$("#tasks").hidden) box.append(proof);
   }
   draw();
 }

@@ -36,4 +36,8 @@ After normal access and tree checks, an order-preserving single-root move or ren
 
 POST /admin/v1/composition with version, id and field checks direct access, read/edit permissions and block TV compatibility, then validates the nested tree and linked data. It returns local rows and an expanded row count, not the entire shared library. The table discards stale asynchronous selections.
 
+## 325 · Edit nested sections and preview unsaved blocks in the server table
+
+Compose, reorder, duplicate and delete nested sections, containers and two-column layouts. Editors keep linked sets as references. Administrators can proof one changed blocks field against the document template in a sandbox without persisting it. Advanced styles and shared-library authoring stay in the full workspace. Firefox checks nested proof, independent save and absence of /admin/site.
+
 <!-- next -->
