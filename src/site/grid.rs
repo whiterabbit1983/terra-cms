@@ -43,6 +43,9 @@ enum Change {
         title: Option<String>,
         description: Option<String>,
     },
+    Fields {
+        values: Vec<(String, Option<String>)>,
+    },
     // variants
 }
 fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
@@ -119,6 +122,29 @@ fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
                 if let Some(v) = description {
                     p.seo.description.clone_from(v)
                 }
+            }
+        }
+        Change::Fields { values } => {
+            let mut keys = HashSet::new();
+            if values.is_empty()
+                || values.len() > 16
+                || values.iter().any(|(k, _)| !keys.insert(k))
+                || values
+                    .iter()
+                    .map(|(k, v)| k.len() + v.as_ref().map_or(0, String::len))
+                    .sum::<usize>()
+                    .saturating_mul(selected.len())
+                    > 2_000_000
+            {
+                return Err("Проверьте поля и размер изменений");
+            }
+            for (name, value) in values {
+                next.apply_resources(super::resources::Operation::Tv {
+                    ids: req.ids.clone(),
+                    name: name.clone(),
+                    value: value.clone(),
+                    reset: value.is_none(),
+                })?
             }
         } // actions
     }

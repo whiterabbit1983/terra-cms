@@ -312,6 +312,32 @@ function resourceGrid() {
       if (cb.checked) change[k] = input.value;
     return preview(change);
   }).id = "checkVisibility";
+  const tvRow = operation("Локальные поля · до 16"),
+    patches = new Map();
+  button(tvRow, "Добавить TV", () => {
+    if (patches.size >= 16) throw Error("До 16 полей");
+    invalidate();
+    const line = operation("TV"),
+      name = pick(
+        line,
+        Object.keys(site.variables).map((k) => [k, k]),
+      ),
+      val = gridInput(line, "Значение"),
+      reset = gridInput(line, "Сброс", "checkbox");
+    reset.onchange = () => (val.disabled = reset.checked);
+    patches.set(line, () => [name.value, reset.checked ? null : val.value]);
+    button(line, "Убрать", () => {
+      invalidate();
+      patches.delete(line);
+      line.remove();
+    });
+  }).id = "addGridTV";
+  button(tvRow, "Проверить поля", () =>
+    preview({
+      action: "fields",
+      values: [...patches.values()].map((read) => read()),
+    }),
+  ).id = "checkFields";
   // next
   refresh();
 }

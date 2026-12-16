@@ -38,4 +38,8 @@ Both local browser date/time fields replace the current window; blanks clear bou
 
 Leave individual controls unchanged or set menu, noindex, hide-from-list, hide-from-search and sitemap omission. Opt in separately to writing a common SEO title or description (empty clears it). This does not change public access or publication. Use the existing SEO panel for per-document text.
 
+## 265 · Apply multiple TV assignments and resets in one revision
+
+Add up to 16 different TVs. Enter stored strings or select reset to remove a local key and resume fallback/inheritance. The two-million-byte expanded patch limit includes names. Incompatible templates and invalid values abort the entire operation.
+
 <!-- next -->

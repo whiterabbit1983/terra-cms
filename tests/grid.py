@@ -64,6 +64,15 @@ with tempfile.TemporaryDirectory() as work:
             assert snapshot()["version"] == site["version"]
             return review
 
+        site["variables"].update(
+            cost={"kind": "number", "fallback": "", "options": [], "template": "Grid"},
+            badge={
+                "kind": "text",
+                "fallback": "default",
+                "options": [],
+                "template": "",
+            },
+        )
         site["templates"]["Grid"] = "Grid [[*title]]"
         owner.post(base + "/admin/site", json=site, timeout=10).raise_for_status()
         site = snapshot()
@@ -123,5 +132,14 @@ with tempfile.TemporaryDirectory() as work:
             }
         )
         assert page(2)["seo"]["title"] == "Title" and page(3)["seo"]["hide_list"]
+        fields = {"action": "fields", "values": [["badge", ""], ["cost", "100"]]}
+        send(fields, [2, 5], 422)
+        send(dict(fields, values=[["badge", "new"], ["cost", "bad"]]), status=422)
+        send(dict(fields, values=[["badge", "new"], ["badge", None]]), status=422)
+        assert "badge" not in snapshot()["pages"][1]["fields"]
+        apply(fields)
+        assert page(3)["fields"]["badge"] == ""
+        apply(dict(fields, values=[["badge", None], ["cost", "250"]]))
+        assert "badge" not in page(3)["fields"] and page(2)["fields"]["cost"] == "250"
         # next
 print("Grid OK")
