@@ -120,4 +120,13 @@ with tempfile.TemporaryDirectory() as work:
         )
         routes["published"] = True
         save()
+        from copy import deepcopy
+
+        proposed = deepcopy(site)
+        proposed["pages"][1]["seo"]["title"] = "X" * 181
+        assert (
+            owner.post(base + "/admin/preflight", json=proposed, timeout=10).status_code
+            == 422
+        )
+        assert snapshot()["version"] == site["version"]
 print("SEO OK")

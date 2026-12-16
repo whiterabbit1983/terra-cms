@@ -452,7 +452,13 @@
       $("#save").onclick = async () => {
         $("main").inert = true;
         try {
-          site.version = Number(await api("site", site));
+          const savedVersion = Number(await api("site", site));
+          if(site.slug_rules?.remember){
+            const saved=JSON.parse(await api("site"));
+            if(saved.version!==savedVersion)throw Error("Сохранено, но появилась новая версия. Обновите страницу.");
+            site.redirects=saved.redirects;
+          }
+          site.version = savedVersion;
           clearSavedDrafts();
           acknowledge();
           statusText("Сохранено · версия " + site.version);

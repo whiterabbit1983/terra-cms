@@ -1,5 +1,140 @@
 // Generate only for new pages created with Add. Manual edits always win.
 const slugDrafts = new WeakSet();
+function seoPlan(snapshot, changes) {
+  const next = structuredClone(snapshot),
+    byId = new Map(next.pages.map((p) => [p.id, p]));
+  if (!changes.size || changes.size > 100)
+    throw Error("Измените от 1 до 100 страниц");
+  for (const [id, { title, description }] of changes) {
+    const p = byId.get(id);
+    if (
+      !p ||
+      p.deleted ||
+      typeof title !== "string" ||
+      typeof description !== "string" ||
+      [...title].length > 180 ||
+      [...description].length > 500
+    )
+      throw Error("Проверьте страницу #" + id);
+    p.seo = { ...p.seo, title, description };
+  }
+  return next;
+}
+function seoPanel() {
+  if (dirty) throw Error("Сначала сохраните все изменения");
+  workspacePanel("SEO · пакетное изменение");
+  const pages = site.pages.filter((p) => !p.deleted),
+    edits = new Map(),
+    original = site,
+    version = site.version;
+  const bar = row("До 100 изменений · пустое поле удаляет значение"),
+    term = document.createElement("input"),
+    missing = document.createElement("input"),
+    count = document.createElement("span"),
+    box = document.createElement("div");
+  missing.type = "checkbox";
+  term.placeholder = "Заголовок или #ID";
+  bar.append(term, missing, "Без описания", count);
+  let offset = 0;
+  button(bar, "←", () => {
+    offset = Math.max(0, offset - 20);
+    render();
+  });
+  button(bar, "→", () => {
+    offset += 20;
+    render();
+  });
+  const review = button(list, "Проверить изменения", async () => {
+    const next = seoPlan(original, edits);
+    const summary = next.pages
+      .filter((p) => edits.has(p.id))
+      .map(
+        (p) =>
+          "#" +
+          p.id +
+          " · " +
+          p.title +
+          " → " +
+          (p.seo.title || "—") +
+          " / " +
+          (p.seo.description || "—"),
+      )
+      .join("\n");
+    if (!confirm("Поместить изменения в редактор без публикации?\n" + summary))
+      return;
+    list.inert = true;
+    try {
+      await api("preflight", next);
+      if (
+        !review.isConnected ||
+        !panel.open ||
+        site !== original ||
+        site.version !== version ||
+        dirty
+      )
+        return;
+      site = next;
+      changed();
+      panel.close();
+      draw();
+      statusText("SEO подготовлено. Сохраните всё.");
+    } finally {
+      list.inert = false;
+    }
+  });
+  review.id = "reviewSeo";
+  list.append(box);
+  function render() {
+    const q = term.value.trim().toLowerCase();
+    const found = pages.filter(
+      (p) =>
+        (!missing.checked || !p.seo?.description?.trim()) &&
+        (!q || "#" + p.id === q || p.title.toLowerCase().includes(q)),
+    );
+    if (offset >= found.length)
+      offset = Math.max(0, Math.floor((found.length - 1) / 20) * 20);
+    const totals = () =>
+      (count.textContent =
+        "Найдено: " + found.length + " · изменено: " + edits.size);
+    totals();
+    box.replaceChildren();
+    for (const p of found.slice(offset, offset + 20)) {
+      const r = row(
+        "#" + p.id + " · " + p.title + (p.published ? "" : " · черновик"),
+      );
+      box.append(r);
+      const values = edits.get(p.id) || {
+        title: p.seo?.title || "",
+        description: p.seo?.description || "",
+      };
+      for (const k of ["title", "description"]) {
+        const input = document.createElement(
+          k === "title" ? "input" : "textarea",
+        );
+        input.value = values[k];
+        input.dataset.seoEdit = k + "-" + p.id;
+        input.placeholder = k === "title" ? "SEO-заголовок" : "SEO-описание";
+        input.oninput = () => {
+          values[k] = input.value;
+          if (
+            ["title", "description"].every(
+              (f) => values[f] === (p.seo?.[f] || ""),
+            )
+          )
+            edits.delete(p.id);
+          else edits.set(p.id, values);
+          totals();
+        };
+        r.append(input);
+      }
+    }
+  }
+  term.oninput = missing.onchange = () => {
+    offset = 0;
+    render();
+  };
+  render();
+}
 function slugControls() {
   const rules = site.slug_rules || {
     enabled: true,

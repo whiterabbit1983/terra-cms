@@ -30,4 +30,8 @@ Administrators can disable suggestions, select a separator, limit the stem to 12
 
 Enable remember under URL rules for 301s on aliases, moves and suffix changes including descendants. The writer compares anonymous before/after routes after authorization, before hooks. Only local paths, excluding domain-prefixed URLs, WebLinks, restricted or unavailable endpoints, occupied paths, existing rules and paths outside normal redirect limits. Over 256 additions rejects the commit. Target visibility is checked on each request. Browsers may cache 301s.
 
+## 233 · Review and stage bulk SEO edits with server preflight
+
+Addresses and errors → SEO: filter by title, #ID or missing description. Edit across batches of 20, confirm up to 100 changes in a clean workspace, run preflight and explicitly Save all. Published pages change on save. Save all also refreshes server-generated redirects before acknowledging the workspace.
+
 <!-- next -->

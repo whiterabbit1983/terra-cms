@@ -3,7 +3,9 @@ const source = require("node:fs").readFileSync(
   "resources/js/manager/seo.js",
   "utf8",
 );
-const { proposedSlug } = new Function(source + ";return {proposedSlug}")();
+const { proposedSlug, seoPlan } = new Function(
+  source + ";return {proposedSlug,seoPlan}",
+)();
 const page = { id: 6, parent: 1 };
 assert.equal(proposedSlug("Ёлка и чай! Café", page, []), "yolka-i-chay-cafe");
 assert.equal(proposedSlug("Admin", page, []), "admin-2");
@@ -13,4 +15,14 @@ assert.equal(
   proposedSlug("О Terra CMS", page, [], { separator: "_", append_id: true }),
   "o_terra_cms_6",
 );
-console.log("Address suggestions OK");
+const input = { pages: [{ id: 2, seo: { canonical: "preserved" } }] };
+const next = seoPlan(
+  input,
+  new Map([[2, { title: "One", description: "Two" }]]),
+);
+assert.equal(next.pages[0].seo.canonical, "preserved");
+assert.equal(input.pages[0].seo.title, undefined);
+assert.throws(() =>
+  seoPlan(input, new Map([[3, { title: "", description: "" }]])),
+);
+console.log("Address suggestions and SEO batch OK");

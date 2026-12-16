@@ -1,4 +1,5 @@
 function routeTools(reload) {
+  button(list,"Проверить и изменить SEO",seoPanel).id="seoBatch";
   slugControls();
   const panel = row("Индексация · sitemap.xml и robots.txt");
   panel.insertAdjacentHTML(
