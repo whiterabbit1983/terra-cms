@@ -124,7 +124,11 @@ let current,
 $("#incoming").onclick = async () => {
   const page = current;
   try {
-    const result = await api("incoming", { version, id: page.id });
+    const [result, sources] = await Promise.all(
+      ["incoming", "references"].map((url) =>
+        api(url, { version, id: page.id }),
+      ),
+    );
     if (page === current && version === result.version)
       $("#refs").textContent =
         "Всего: " +
@@ -132,7 +136,11 @@ $("#incoming").onclick = async () => {
         " · " +
         result.rows
           .map(([id, type]) => "#" + id + " (" + type + ")")
-          .join(", ");
+          .join(", ") +
+        " · В текстах: " +
+        sources.total +
+        " " +
+        sources.rows.join(", ");
   } catch (e) {
     $("#feedback").textContent = e.message;
   }

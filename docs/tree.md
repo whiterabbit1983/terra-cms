@@ -44,4 +44,8 @@ Slot 1 is a versioned manifest of 32 ordered digests. The single warm worker wri
 
 Only the server-built local edit path uses the narrow checks. It proves unchanged order, boundaries and configuration, then checks edit grants, both page scopes, applicable form locks and required values, lease and mandatory review. Debug builds compare policy and form decisions with full evaluation. The locality fixture verifies a locked blocks TV cannot be reset while an allowed title edit succeeds.
 
+## 357 · Index literal content and stored element references on demand
+
+Administrator POST /admin/v1/references takes version, id and offset. A snapshot-local lazy reverse index scans nondeleted stored text, templates and chunks for simple Markdown links, quoted hrefs and numeric link tags. Returns up to 100 names per page, not source values. Source budget 64 MB and 500,000 edges. On lazy sites a cold scan may fetch many sources. Static matches can include examples and miss dynamic or domain-specific links; never use as deletion authority.
+
 <!-- next -->

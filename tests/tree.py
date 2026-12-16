@@ -117,5 +117,7 @@ with tempfile.TemporaryDirectory() as work:
         reviewed([3], "purge")
         assert not {p["id"] for p in snapshot()["pages"]} & {3, 4}
         assert not {3, 4} & set(descendants())
+        refs = post("references", {"version": snapshot()["version"], "id": 2})
+        assert "page:13" in refs["rows"]
         # next
 print("Reviewed tree changes OK")

@@ -434,6 +434,7 @@ fn web(r: &mut Router) {
     site::management::routes(r);
     r.post("/admin/v1/trash", site::table::trash);
     r.post("/admin/v1/descendants", site::table::descendants);
+    r.post("/admin/v1/references", site::references::list);
     r.post("/admin/v1/incoming", site::table::incoming);
     r.post("/admin/v1/composition", site::table::composition);
     r.get("/admin/v1/blocks/{id}", site::table::blocks);

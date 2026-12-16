@@ -7,6 +7,7 @@ pub mod elements;
 pub mod grid;
 pub mod management;
 mod pages;
+pub mod references;
 pub mod resources;
 pub(crate) mod routes;
 pub(crate) mod rows;
