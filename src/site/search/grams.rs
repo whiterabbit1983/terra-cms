@@ -2,7 +2,7 @@
 //! cost an extra exact check; neither scores nor access decisions use the filter.
 use super::{document, plain};
 use crate::site::Site;
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub(in crate::site) struct Mask([u64; 4]);
 impl Mask {
     fn add(&mut self, text: &str) {

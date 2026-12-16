@@ -55,36 +55,52 @@ pub(crate) fn schedule() {
     DIRTY.notify_one()
 }
 
-fn checksum(version: u64, payload: &str) -> String {
-    crate::store::digest(&format!("stem-v1:{version}:{payload}"))
+async fn recover<T: serde::de::DeserializeOwned>(version: u64, slot: i64) -> Option<T> {
+    let (hash,raw)=sqlx::query_as::<_,(String,String)>("SELECT checksum,payload FROM search_checkpoint WHERE slot=$1 AND revision=$2 AND length(payload)<=16000000").bind(slot).bind(version as i64).fetch_optional(&crate::db().0).await.ok()??;
+    if raw.len() > 16_000_000 || hash != checksum(slot, version, &raw) {
+        return None;
+    }
+    serde_json::from_str(&raw).ok()
+}
+fn checksum(slot: i64, version: u64, raw: &str) -> String {
+    let format = if slot == 1 { "stem-v1" } else { "grams-v1" };
+    crate::store::digest(&format!("{format}:{version}:{raw}"))
 }
 pub(crate) async fn restore(site: &Site) {
     if !site.deferred.is_empty() {
         return;
     }
-    let Ok(Some((hash,raw)))=sqlx::query_as::<_,(String,String)>("SELECT checksum,payload FROM search_checkpoint WHERE slot=1 AND revision=$1 AND length(payload)<=16000000").bind(site.version as i64).fetch_optional(&crate::db().0).await else{return};
-    if raw.len() <= 16_000_000
-        && checksum(site.version, &raw) == hash
-        && let Ok(index) = serde_json::from_str::<Index>(&raw)
-    {
+    if let Some(index) = recover(site.version, 1).await {
         let _ = site.search_index.set(Some(index));
+    }
+    if let Some(masks) = recover::<Vec<grams::Mask>>(site.version, 2).await
+        && masks.len() == site.pages.len()
+    {
+        let _ = site.lookup.grams.set(Some(masks));
     }
 }
 async fn checkpoint(snapshot: &Site) {
     if crate::replica::enabled() {
         return;
     }
-    let Some(Some(index)) = snapshot.search_index.get() else {
-        return;
-    };
+    if let Some(Some(index)) = snapshot.search_index.get() {
+        persist(snapshot.version, 1, index).await
+    }
+    if let Some(Some(masks)) = snapshot.lookup.grams.get()
+        && masks.len() <= 160000
+    {
+        persist(snapshot.version, 2, masks).await
+    }
+}
+async fn persist(version: u64, slot: i64, index: &impl serde::Serialize) {
     let Ok(raw) = serde_json::to_string(index) else {
         return;
     };
     if raw.len() > 16_000_000 {
         return;
     }
-    let result=sqlx::query("INSERT INTO search_checkpoint(slot,revision,checksum,payload) VALUES(1,$1,$2,$3) ON CONFLICT(slot) DO UPDATE SET revision=excluded.revision,checksum=excluded.checksum,payload=excluded.payload WHERE search_checkpoint.revision<=excluded.revision")
-.bind(snapshot.version as i64).bind(checksum(snapshot.version,&raw)).bind(raw).execute(&crate::db().0).await;
+    let result=sqlx::query("INSERT INTO search_checkpoint(slot,revision,checksum,payload) VALUES($1,$2,$3,$4) ON CONFLICT(slot) DO UPDATE SET revision=excluded.revision,checksum=excluded.checksum,payload=excluded.payload WHERE search_checkpoint.revision<=excluded.revision")
+.bind(slot).bind(version as i64).bind(checksum(slot,version,&raw)).bind(raw).execute(&crate::db().0).await;
     if result.is_err() {
         eprintln!("Search checkpoint unavailable")
     }
@@ -97,7 +113,7 @@ pub(crate) async fn worker() {
         if !snapshot.deferred.is_empty() {
             continue;
         }
-        if snapshot.search_index.get().is_some() {
+        if snapshot.search_index.get().is_some() && snapshot.lookup.grams.get().is_some() {
             checkpoint(&snapshot).await;
             continue;
         }
@@ -105,8 +121,12 @@ pub(crate) async fn worker() {
         if tokio::task::spawn_blocking(move || {
             // Don't hold the OnceLock during a background build. A racing
             // foreground query may finish first and publish its own result.
-            let index = Index::build(&snapshot);
-            let _ = snapshot.search_index.set(index);
+            if snapshot.search_index.get().is_none() {
+                let _ = snapshot.search_index.set(Index::build(&snapshot));
+            }
+            if snapshot.lookup.grams.get().is_none() {
+                let _ = snapshot.lookup.grams.set(grams::build(&snapshot));
+            }
         })
         .await
         .is_err()

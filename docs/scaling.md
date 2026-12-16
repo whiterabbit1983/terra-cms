@@ -16,4 +16,8 @@ Local replacements use the same recursive block resolver and gallery/repeater co
 
 Eligible editor and custom-role patches use single-record persistence after normal scope, form, lease and mandatory-review comparisons. Authorization still examines page metadata. An editor credential updates one title while a different external source is unavailable.
 
+## 335 · Persist revision-bound substring exclusion masks
+
+Warm search stores the ordered trigram masks separately from stem postings. Both slots verify format, revision, digest and a 16 MB payload limit. Masks require exact row count; above 160,000 rows they remain in memory only. Unavailable masks fall back to rebuild or exact scanning. Visibility and final substring checks remain authoritative.
+
 <!-- next -->

@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as work:
         with sqlite3.connect(folder / "storage/terra.sqlite") as db:
             for _ in range(60):
                 if db.execute(
-                    "SELECT revision FROM search_checkpoint WHERE slot=1"
+                    "SELECT MIN(revision) FROM search_checkpoint HAVING COUNT(*)=2"
                 ).fetchone() == (version,):
                     return
                 time.sleep(0.1)
