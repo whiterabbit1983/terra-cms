@@ -248,16 +248,19 @@ function pageTools(p) {
   seo.innerHTML =
     "<summary>Поиск и соцсети · SEO</summary><small>Для вывода замените title в шаблоне на [[Seo]].</small>";
   for (const [k, title, type, limit] of [
-    ["title", "Заголовок", "text", 180],
-    ["description", "Описание", "text", 500],
+    ["longtitle", "Полный заголовок", "text", 256],
+    ["summary", "Описание ресурса", "text", 500],
+    ["introtext", "Аннотация", "textarea", 2000],
+    ["title", "SEO-заголовок", "text", 180],
+    ["description", "SEO-описание", "text", 500],
     ["canonical", "Основной адрес", "url", 2048],
     ["image", "Адрес изображения", "url", 2048],
     ["noindex", "Не индексировать", "checkbox"],
     ["nofollow", "Не переходить по ссылкам", "checkbox"],
   ]) {
     const label = document.createElement("label"),
-      input = document.createElement("input");
-    input.type = type;
+      input = document.createElement(type === "textarea" ? type : "input");
+    if (type !== "textarea") input.type = type;
     input.id = "seo-" + k;
     if (limit) input.maxLength = limit;
     const attr = type === "checkbox" ? "checked" : "value";

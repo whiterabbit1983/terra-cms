@@ -1467,6 +1467,15 @@ impl Site {
         fields
             .entry("heading".into())
             .or_insert_with(|| p.title.clone());
+        for (name, value) in [
+            ("longtitle", &p.seo.longtitle),
+            ("description", &p.seo.summary),
+            ("introtext", &p.seo.introtext),
+        ] {
+            if !value.is_empty() {
+                fields.entry(name.into()).or_insert_with(|| value.clone());
+            }
+        }
         fields.insert("pagetitle".into(), p.title.clone());
         fields.insert("title".into(), p.title.clone());
         fields.insert("url".into(), self.path(location, true).ok_or("Нет адреса")?);

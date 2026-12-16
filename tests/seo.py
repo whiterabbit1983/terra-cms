@@ -1,0 +1,72 @@
+"""Resource properties and discovery on a separate temporary site."""
+
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import requests
+from replica import ROOT, serve
+
+
+def login(password, status=204):
+    client = requests.Session()
+    api = base + "/admin/v1"
+
+    def csrf():
+        client.headers["X-CSRF-TOKEN"] = client.get(
+            api + "/session", timeout=10
+        ).json()["csrf"]
+
+    csrf()
+    response = client.post(api + "/login", json={"password": password}, timeout=10)
+    assert response.status_code == status, response.status_code
+    csrf()
+    return client
+
+
+with tempfile.TemporaryDirectory() as work:
+    folder = Path(work)
+    for name in ("setup.sh", "demo.json"):
+        shutil.copy(ROOT / name, folder)
+    subprocess.run(["sh", "setup.sh"], cwd=work, check=True)
+    password = (folder / "storage/admin.key").read_text().strip()
+    extra = {}
+    if url := os.environ.get("TERRA_TEST_DATABASE_URL"):
+        extra["TERRA_DATABASE_URL"] = url
+    with serve(folder, extra=extra) as base:
+        owner = login(password)
+
+        def snapshot():
+            r = owner.get(base + "/admin/site", timeout=10)
+            r.raise_for_status()
+            return r.json()
+
+        site = snapshot()
+
+        def save(status=200):
+            r = owner.post(base + "/admin/site", json=site, timeout=10)
+            assert r.status_code == status, (r.status_code, r.text[:200])
+            if status == 200:
+                site["version"] = snapshot()["version"]
+
+        def html(path="/about"):
+            r = requests.get(base + path, timeout=10)
+            r.raise_for_status()
+            return r.content.decode()
+
+        home, about, routes, pines = site["pages"][:4]
+        meta = about["seo"]
+        site["templates"]["Base"] = (
+            "[[Seo]] [[*longtitle]] · [[*description]] · [[*introtext]]"
+        )
+        meta.update(longtitle="L" * 257, summary="Summary", introtext="A < B [[Menu]]")
+        save(422)
+        meta.update(longtitle="Extended")
+        save()
+        assert "Extended · Summary · A &lt; B [[Menu]]" in html()
+        about["fields"]["description"] = "Legacy"
+        save()
+        assert "Extended · Legacy" in html()
+print("SEO OK")

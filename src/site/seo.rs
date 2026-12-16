@@ -142,6 +142,12 @@ use serde::{Deserialize, Serialize};
 #[derive(Default, Serialize, Deserialize, PartialEq, Clone)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct Seo {
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(super) longtitle: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(super) summary: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(super) introtext: String,
     title: String,
     description: String,
     canonical: String,
@@ -164,6 +170,12 @@ impl Page {
                             && u.fragment().is_none()
                     }))
         };
+        if s.longtitle.chars().count() > 256
+            || s.summary.chars().count() > 500
+            || s.introtext.chars().count() > 2000
+        {
+            return Err("Проверьте длину полного заголовка, описания и аннотации.");
+        }
         if !url(&s.image)
             || !url(&s.canonical)
             || s.title.chars().count() > 180
