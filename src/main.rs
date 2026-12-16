@@ -425,6 +425,8 @@ fn web(r: &mut Router) {
     r.post("/admin/v1/views", site::table::views);
     r.post("/admin/v1/table", site::table::list)
         .middleware(LimitBody::megabytes(1));
+    r.post("/admin/v1/queue", site::grid::queue::enqueue)
+        .middleware(LimitBody::megabytes(2));
     r.post("/admin/v1/grid", site::grid::manage)
         .middleware(LimitBody::megabytes(2));
     r.post("/admin/v1/branches", site::branches::manage)
@@ -529,6 +531,7 @@ fn main() -> ExitCode {
         && !std::env::args().any(|arg| matches!(arg.as_str(), "--help" | "-h"))
     {
         runtime.spawn(jobs::worker());
+        runtime.spawn(site::grid::queue::worker());
         runtime.spawn(delivery::worker());
     }
     Application::configure()

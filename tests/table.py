@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import requests
@@ -203,5 +204,25 @@ with tempfile.TemporaryDirectory() as work:
         post("grid", confirmed)
         post("grid", confirmed, 409)
         assert detail()["page"]["seo"]["noindex"]
+
+        def job():
+            data = {
+                "version": detail()["version"],
+                "filter": {"parent": 1, "published": True},
+                "change": {"action": "replace", "find": "Inline", "replace": "Queued"},
+            }
+            return data | {"approval": post("grid", data)["approval"]}
+
+        queued = job()
+        post("queue", queued, 403, reader)
+        post("queue", request, 409)
+        job_id = post("queue", queued)["id"]
+        for _ in range(25):
+            if detail()["page"]["content"] == "Queued content":
+                break
+            time.sleep(0.4)
+        else:
+            raise AssertionError(job_id)
+        assert detail()["version"] == queued["version"] + 1
         # next
 print("Server table OK")

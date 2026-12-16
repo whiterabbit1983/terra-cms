@@ -44,4 +44,8 @@ POST /admin/v1/views with slot 1–5. Add filter to save, omit to read, or set c
 
 Administrators can apply text replacement, template changes, search visibility and undo to 1–256 matches across all pages. Review first. POST /admin/v1/grid accepts filter instead of explicit ids, re-evaluates it and binds both criteria and exact results to approval. Changing a filter invalidates the plan. Review tokens issued by the previous binary must be regenerated.
 
+## 282 · Queue approved resource batches on the authoritative writer
+
+POST /admin/v1/queue takes the confirmed grid request. Receipt of an ID means queued, not committed. The worker starts checking after about three seconds, checks the initiating administrator login and revision and rebuilds the plan under the normal write lock. Up to 16 queued/running jobs. Pending payloads are in the database; secure backups. Logout or revocation before execution prevents applying a queued change. Interrupted running jobs are not replayed; inspect the revision and audit records. Use one writer only.
+
 <!-- next -->

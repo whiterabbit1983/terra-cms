@@ -1,4 +1,5 @@
 //! Administrator-only, revision-bound previews over the authoritative site.
+pub mod queue;
 use super::{Resource, Site};
 use axum::{
     Json,
@@ -240,7 +241,7 @@ fn report(old: &Site, next: &Site, routes: bool) -> Result<Vec<Value>, &'static 
     }
     Ok(changes)
 }
-pub async fn manage(s: Session, Json(mut req): Json<Request>) -> Response {
+pub async fn manage(s: Session, Json(req): Json<Request>) -> Response {
     let _guard = crate::SAVE.lock().await;
     let Some(user) = crate::user(&s)
         .await
@@ -248,6 +249,10 @@ pub async fn manage(s: Session, Json(mut req): Json<Request>) -> Response {
     else {
         return Code::FORBIDDEN.into_response();
     };
+    execute(&user, req).await
+}
+// Caller holds SAVE for the entire check and commit.
+async fn execute(user: &crate::User, mut req: Request) -> Response {
     let old = crate::site();
     if req.version != old.version {
         return (Code::CONFLICT, "Обновите сайт").into_response();
@@ -300,9 +305,9 @@ pub async fn manage(s: Session, Json(mut req): Json<Request>) -> Response {
         if approval != token {
             return (Code::CONFLICT, "Проверьте изменения заново").into_response();
         }
-        return crate::commit(&user, &old, next, !req.compact).await;
+        return crate::commit(user, &old, next, !req.compact).await;
     }
-    if let Err(response) = crate::prepare_commit(&user, &old, &mut next).await {
+    if let Err(response) = crate::prepare_commit(user, &old, &mut next).await {
         return response;
     }
     (

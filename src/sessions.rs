@@ -23,7 +23,7 @@ pub async fn init(pool: &AnyPool) -> Result<()> {
     Ok(())
 }
 
-fn handle(s: &Session, kind: &str) -> Option<String> {
+pub(crate) fn handle(s: &Session, kind: &str) -> Option<String> {
     s.get::<String>(&format!("{kind}_nonce"))
         .map(|v| digest(&v))
 }
