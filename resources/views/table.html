@@ -4,4 +4,11 @@
 <form id="filters"><input id="parent" type="number" min="0" placeholder="ID родителя"><input id="template" placeholder="Шаблон"><select id="published"><option value="">Публикация</option><option value="1">Опубликовано</option><option value="0">Черновик</option></select><select id="menu"><option value="">Меню</option><option value="1">В меню</option><option value="0">Вне меню</option></select><select id="sort1" aria-label="Сортировка"></select><select id="sort2" aria-label="Затем"></select><input id="tv" placeholder="Имя TV"><input id="value" placeholder="Точное значение TV"><input type="search" id="q" placeholder="#ID, название, адрес"><label><input id="body" type="checkbox">В тексте</label><button id="find">Показать</button></form>
 <p id="status" role="status"></p><div class="scroll"><table><thead><tr><th>ID</th><th>Название</th><th>Адрес</th><th>Шаблон</th><th>Публикация</th></tr></thead><tbody id="rows"></tbody></table></div>
 <nav><button id="prev">Назад</button><button id="next">Далее</button><button id="reload">Обновить</button></nav>
-</main><script>const token="__TOKEN__";__TABLE__</script></body></html>
+</main><dialog id="editor"><h2 id="heading"></h2><p id="feedback" role="status"></p><form id="document">
+<label>Название<input name="title" required></label><label>Адрес<input name="slug"></label>
+<label>Родитель<input name="parent" type="number" min="0" required></label><label>Шаблон<input name="template" required></label>
+<label>В меню<input name="menu" type="checkbox"></label><label>Опубликовано<input name="published" type="checkbox"></label>
+<label>Начало (Unix)<input name="start" type="number" min="0" required></label><label>Конец (Unix)<input name="end" type="number" min="0" required></label>
+<label>Текст<textarea name="content" rows="10"></textarea></label><button class="primary">Сохранить документ</button></form>
+<!-- sections -->
+<p><button id="close">Закрыть</button> <a id="full">Полный редактор</a></p></dialog><script>const token="__TOKEN__";__TABLE__</script></body></html>

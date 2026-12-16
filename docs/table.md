@@ -20,4 +20,8 @@ filter.tv names a TV, value is a raw local string up to 4096 bytes; absent value
 
 Use #123 or a case-insensitive substring (filter.q, 256 bytes). Normalized title and slug labels are reused up to a 32 MB estimate; body:true also scans stored source without transferring it. Drafts are included when readable. This is not a public full-text search.
 
+## 276 · Open and save a single document from the server table
+
+Click the title to load GET /admin/v1/pages/{id}. POST /admin/v1/document with version, id and patch.section=document edits title, source, slug, parent, template, menu, publication and Unix bounds. No silent rebase. The server reconstructs other data and runs role, form, lease and direct publication checks. Specialized controls remain in the full editor.
+
 <!-- next -->

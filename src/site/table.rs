@@ -164,6 +164,87 @@ impl Filter {
         Ok(rows)
     }
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Edit {
+    version: u64,
+    id: u32,
+    patch: Patch,
+}
+#[derive(Deserialize)]
+#[serde(tag = "section", rename_all = "snake_case", deny_unknown_fields)]
+enum Patch {
+    Document {
+        title: String,
+        content: String,
+        slug: String,
+        parent: u32,
+        template: String,
+        menu: bool,
+        published: bool,
+        start: u64,
+        end: u64,
+    },
+    // sections
+}
+pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
+    let _guard = crate::SAVE.lock().await;
+    let Some(u) = crate::user(&s)
+        .await
+        .filter(|u| u.editor() && u.allows("direct"))
+    else {
+        return Code::FORBIDDEN.into_response();
+    };
+    let old = crate::site();
+    if old.version != req.version {
+        return Code::CONFLICT.into_response();
+    }
+    let Some(current) = old
+        .by_id(req.id)
+        .filter(|p| old.readable(&u.role, p) && old.can_draft(&u.role, p.id))
+    else {
+        return Code::NOT_FOUND.into_response();
+    };
+    let mut page = current.clone();
+    match req.patch {
+        Patch::Document {
+            title,
+            content,
+            slug,
+            parent,
+            template,
+            menu,
+            published,
+            start,
+            end,
+        } => {
+            if current.parent != parent
+                && !old
+                    .by_id(parent)
+                    .is_some_and(|p| !p.deleted && old.readable(&u.role, p))
+            {
+                return Code::FORBIDDEN.into_response();
+            }
+            page.title = title;
+            page.content = content;
+            page.slug = slug;
+            page.parent = parent;
+            page.template = template;
+            page.menu = menu;
+            page.published = published;
+            page.start = start;
+            page.end = end;
+        } // patches
+    }
+    let mut next = (*old).clone();
+    if let Err(msg) = next.apply_resources(super::resources::Operation::Save {
+        page: Box::new(page),
+        allow_rebase: false,
+    }) {
+        return (Code::UNPROCESSABLE_ENTITY, msg).into_response();
+    }
+    crate::commit(&u, &old, next, false).await
+}
 pub async fn list(s: Session, Json(req): Json<Query>) -> Response {
     let Some(u) = crate::user(&s).await else {
         return Code::UNAUTHORIZED.into_response();

@@ -96,5 +96,48 @@ with tempfile.TemporaryDirectory() as work:
         save(site)
         assert ids(q="body_marker", body=True) == [3]
         assert ids(q="body_marker") == []
+
+        def detail():
+            return owner.get(base + "/admin/v1/pages/2", timeout=10).json()
+
+        def patch(section, status=200, **changes):
+            return post(
+                "document",
+                {
+                    "id": 2,
+                    "version": detail()["version"],
+                    "patch": {"section": section, **changes},
+                },
+                status,
+            )
+
+        before = detail()
+        core = {
+            k: before["page"][k]
+            for k in (
+                "title",
+                "content",
+                "slug",
+                "parent",
+                "template",
+                "menu",
+                "published",
+                "start",
+                "end",
+            )
+        }
+        core.update(title="Table page", content="Inline content")
+        patch("document", **core)
+        assert detail()["page"]["title"] == "Table page"
+        assert detail()["page"]["fields"]["cost"] == "20"
+        post(
+            "document",
+            {
+                "id": 2,
+                "version": before["version"],
+                "patch": {"section": "document", **core},
+            },
+            409,
+        )
         # next
 print("Server table OK")

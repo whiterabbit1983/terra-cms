@@ -61,6 +61,10 @@ async function load(start = 0) {
       const a = document.createElement("a");
       a.href = "/admin?workspace#" + p.id;
       a.textContent = p.title;
+      a.onclick = (e) => {
+        e.preventDefault();
+        openDocument(p.id).catch(message);
+      };
       row.insertCell().append(a);
       for (const value of [p.slug, p.template, p.published ? "Да" : "Нет"])
         row.insertCell().textContent = value;
@@ -105,5 +109,78 @@ for (const el of [$("#sort1"), $("#sort2")]) {
     el.add(new Option(v + " ↓", "-" + k));
   }
 }
+const editor = $("#editor"),
+  pending = new Set();
+let current,
+  busy = false;
+async function openDocument(id) {
+  const data = await api("pages/" + id);
+  if (data.version !== version || editor.open) throw Error("Обновите список");
+  current = data.page;
+  $("#feedback").textContent = data.editable ? "" : "Только чтение";
+  $("#heading").textContent = "#" + id + " · " + current.title;
+  $("#full").href = "/admin?workspace#" + id;
+  for (const el of $("#document").elements)
+    if (el.name) {
+      if (el.type === "checkbox") el.checked = current[el.name];
+      else el.value = current[el.name] ?? "";
+    }
+  // populate
+  for (const el of editor.querySelectorAll(
+    "form input,form textarea,form button",
+  ))
+    el.disabled = !data.editable;
+  pending.clear();
+  editor.showModal();
+}
+async function submit(form, patch) {
+  if (busy) return;
+  busy = true;
+  try {
+    const v = await api("document", { version, id: current.id, patch });
+    version = v;
+    pending.delete(form);
+    $("#feedback").textContent = "Сохранено · v" + v;
+    await load(offset);
+  } finally {
+    busy = false;
+  }
+}
+for (const form of editor.querySelectorAll("form")) {
+  form.oninput = () => pending.add(form);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const patch = { section: form.id };
+      for (const el of form.elements)
+        if (el.name)
+          patch[el.name] =
+            el.type === "checkbox"
+              ? el.checked
+              : el.type === "number"
+                ? el.valueAsNumber
+                : el.value;
+      // serialize
+      await submit(form, patch);
+    } catch (e) {
+      $("#feedback").textContent = e.message;
+    }
+  };
+}
+function closeEditor() {
+  if (!busy && (!pending.size || confirm("Отменить несохранённые изменения?")))
+    editor.close();
+}
+editor.oncancel = (e) => {
+  e.preventDefault();
+  closeEditor();
+};
+$("#close").onclick = closeEditor;
+window.onbeforeunload = (e) => {
+  if (editor.open && pending.size) {
+    e.preventDefault();
+    e.returnValue = true;
+  }
+};
 // next
 load();
