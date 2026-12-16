@@ -65,5 +65,28 @@ with tempfile.TemporaryDirectory() as work:
         assert ids(sort=["published", "-id"]) == [5, 4, 3, 2, 1]
         assert ids(sort=["parent", "id"]) == [1, 2, 3, 5, 4]
         post("table", {"filter": {"sort": ["id", "-id"]}}, 400)
+
+        def snapshot():
+            return owner.get(base + "/admin/site", timeout=10).json()
+
+        def save(data):
+            owner.post(base + "/admin/site", json=data, timeout=10).raise_for_status()
+
+        site = snapshot()
+        site["variables"]["cost"] = {
+            "kind": "number",
+            "template": "",
+            "fallback": "5",
+            "options": [],
+        }
+        site["pages"][1]["fields"]["cost"] = "10"
+        save(site)
+        assert ids(tv="cost", value="10") == [2]
+        assert ids(tv="cost", value="5") == []
+        site = snapshot()
+        site["pages"][1]["fields"]["cost"] = "20"
+        save(site)
+        assert ids(tv="cost", value="10") == []
+        assert ids(tv="cost", value="20") == [2]
         # next
 print("Server table OK")

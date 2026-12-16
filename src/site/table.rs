@@ -15,6 +15,8 @@ pub struct Filter {
     published: Option<bool>,
     menu: Option<bool>,
     sort: Vec<String>,
+    tv: String,
+    value: String,
     // fields
 }
 #[derive(Deserialize)]
@@ -26,6 +28,10 @@ pub struct Query {
     #[serde(default)]
     filter: Filter,
 }
+#[derive(Default)]
+pub(super) struct TvIndex(
+    std::collections::HashMap<String, std::collections::HashMap<String, Vec<usize>>>,
+);
 impl Filter {
     fn rows<'a>(
         &self,
@@ -49,6 +55,44 @@ impl Filter {
                     && self.menu.is_none_or(|v| p.menu == v)
                     && (self.template.is_empty() || p.template == self.template)
             })
+        }
+        if !self.tv.is_empty() {
+            if self.value.len() > 4096 || !site.variables.contains_key(&self.tv) {
+                return Err(Code::BAD_REQUEST);
+            }
+            let mut cache = site.lookup.tv_index.lock().unwrap();
+            if cache.0.len() >= 4 && !cache.0.contains_key(&self.tv) {
+                cache.0.clear()
+            }
+            if !cache.0.contains_key(&self.tv) {
+                let mut index = std::collections::HashMap::<String, Vec<usize>>::new();
+                let mut bytes = 0;
+                for (i, p) in site.pages.iter().enumerate() {
+                    if let Some(value) = p.fields.get(&self.tv).filter(|v| v.len() <= 4096) {
+                        bytes += value.len() + 64;
+                        if bytes > 32_000_000 {
+                            break;
+                        }
+                        index.entry(value.clone()).or_default().push(i);
+                    }
+                }
+                if bytes <= 32_000_000 {
+                    cache.0.insert(self.tv.clone(), index);
+                }
+            }
+            if let Some(index) = cache.0.get(&self.tv) {
+                if let Some(matches) = index.get(&self.value) {
+                    rows.to_mut().retain(|i| matches.binary_search(i).is_ok())
+                } else {
+                    rows = Cow::Owned(Vec::new())
+                }
+            } else {
+                drop(cache);
+                rows.to_mut()
+                    .retain(|i| site.pages[*i].fields.get(&self.tv) == Some(&self.value))
+            }
+        } else if !self.value.is_empty() {
+            return Err(Code::BAD_REQUEST);
         }
         // search
         if !self.sort.is_empty() {

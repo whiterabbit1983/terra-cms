@@ -12,4 +12,8 @@ filter.parent is a direct parent (0 for root). filter.template matches exactly. 
 
 filter.sort accepts up to two distinct keys: id, title, slug, template, parent and published. Prefix minus for descending order. Binary string ordering, then ascending ID for ties. Omit keys to retain tree order.
 
+## 274 · Index exact local TV matches per committed snapshot
+
+filter.tv names a TV, value is a raw local string up to 4096 bytes; absent values never match defaults. Lazy exact-value indexes retain up to four TV names. Above a 32 MB estimated key budget per TV the request scans instead. Results always intersect the current role positions. New snapshots start without those indexes.
+
 <!-- next -->

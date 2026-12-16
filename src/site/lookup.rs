@@ -7,6 +7,7 @@ use std::{collections::HashMap, sync::OnceLock};
 pub(super) struct Lookup {
     pub(super) branches:
         std::sync::Mutex<HashMap<String, std::sync::Arc<super::management::BranchIndex>>>,
+    pub(super) tv_index: std::sync::Mutex<super::table::TvIndex>,
     positions: OnceLock<HashMap<u32, usize>>,
     pub routes: Option<HashMap<String, u32>>,
     pub(super) stable: bool,
