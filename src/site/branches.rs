@@ -39,6 +39,7 @@ pub(super) struct CopyOptions {
     suffix: String,
     #[serde(default)]
     preserve: bool,
+    descendants: Option<Vec<u32>>,
 }
 pub(super) fn duplicate(
     site: &Site,
@@ -54,7 +55,7 @@ pub(super) fn duplicate(
     {
         return Err("Проверьте суффикс копии");
     }
-    let mut bundle = export(site, ids)?;
+    let mut bundle = export(site, ids, options.descendants.as_deref())?;
     for p in &mut bundle.pages {
         if p.parent == 0 {
             p.slug.push_str(suffix)
@@ -94,14 +95,28 @@ pub(super) fn duplicate(
     }
     Ok(next)
 }
-fn export(site: &Site, roots: Vec<u32>) -> Result<Bundle, &'static str> {
+fn export(
+    site: &Site,
+    roots: Vec<u32>,
+    descendants: Option<&[u32]>,
+) -> Result<Bundle, &'static str> {
     let selected: HashSet<_> = roots.iter().copied().collect();
     if roots.is_empty() || roots.len() > 32 || selected.len() != roots.len() {
         return Err("Выберите от 1 до 32 разных веток");
     }
+    let include = descendants.map(|ids| ids.iter().copied().collect::<HashSet<_>>());
+    if let Some(set) = &include
+        && (set.len() + roots.len() > 256
+            || set.len() != descendants.unwrap().len()
+            || !set.is_disjoint(&selected))
+    {
+        return Err("Проверьте выбор потомков");
+    }
     let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
     for p in &site.pages {
-        children.entry(p.parent).or_default().push(p.id)
+        if include.as_ref().is_none_or(|set| set.contains(&p.id)) {
+            children.entry(p.parent).or_default().push(p.id)
+        }
     }
     let mut stack = roots.clone();
     let mut ids = HashSet::new();
@@ -120,6 +135,9 @@ fn export(site: &Site, roots: Vec<u32>) -> Result<Bundle, &'static str> {
         }
         let mut parent = Some(p);
         while let Some(q) = parent {
+            if selected.contains(&id) && q.id != id && selected.contains(&q.id) {
+                return Err("Корни пересекаются");
+            }
             if !q.audience.is_empty() || q.deleted {
                 return Err("Нельзя экспортировать закрытые ветки");
             }
@@ -128,6 +146,9 @@ fn export(site: &Site, roots: Vec<u32>) -> Result<Bundle, &'static str> {
         if let Some(items) = children.get(&id) {
             stack.extend(items)
         }
+    }
+    if include.as_ref().is_some_and(|s| !s.is_subset(&ids)) {
+        return Err("Выберите потомков вместе с промежуточными родителями");
     }
     let mut types = Fields::new();
     let mut pages = Vec::new();
@@ -276,7 +297,7 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
             if version != site.version {
                 return Code::CONFLICT.into_response();
             }
-            match export(&site, roots) {
+            match export(&site, roots, None) {
                 Ok(bundle) if serde_json::to_vec(&bundle).unwrap().len() <= 8_000_000 => {
                     ([("cache-control", "no-store")], Json(bundle)).into_response()
                 }

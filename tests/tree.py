@@ -36,5 +36,9 @@ with tempfile.TemporaryDirectory() as work:
         pages = copy([2], preserve=True)
         assert pages[-1]["published"] and not pages[-1]["menu"]
         assert not copy([2], suffix="-draft")[-1]["published"]
+        root = copy([3], descendants=[])
+        assert len(root) == 8 and root[-1]["slug"] == "routes-copy"
+        branch = copy([3], descendants=[4], suffix="-branch")
+        assert len(branch) == 10 and branch[-1]["parent"] == branch[-2]["id"]
         # next
 print("Reviewed tree changes OK")

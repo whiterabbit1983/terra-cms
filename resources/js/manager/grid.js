@@ -261,6 +261,11 @@ function resourceGrid() {
   suffix.placeholder = "Суффикс корней";
   suffix.value = "-copy";
   moveRow.append(suffix);
+  const children = gridInput(
+    moveRow,
+    "Потомки: все (*), нет (-) или ID через запятую",
+  );
+  children.value = "*";
   const preserve = gridInput(
     moveRow,
     "Сохранить публикацию и расписание",
@@ -272,6 +277,12 @@ function resourceGrid() {
       parent: destination.valueAsNumber,
       suffix: suffix.value,
       preserve: preserve.checked,
+      descendants:
+        children.value.trim() === "*"
+          ? undefined
+          : children.value.trim() === "-"
+            ? []
+            : children.value.split(",").map((s) => Number(s.trim())),
     }),
   ).id = "checkCopy";
   function gridInput(parent, label, type = "text") {
