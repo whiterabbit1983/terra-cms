@@ -1,0 +1,28 @@
+from .maps import section
+from .media import endpoint
+
+section("workspace", "workspaces", list, "sensitive")
+section("dashboard", "dashboards", list, "sensitive")
+endpoint("staff.list", "action", action="users")
+endpoint("staff.create", "action", "name role", "sensitive", "create")
+endpoint("staff.revoke", "action", "name", "sensitive", "revoke")
+endpoint("staff.activity", "staff")
+endpoint("staff.history", "staff", "?before:i")
+endpoint("staff.read", "staff", "?owner")
+endpoint("staff.save", "staff", "token profile:o ?owner", "sensitive")
+endpoint("staff.inspect", "staff", "role page:i")
+endpoint("staff.directory", "staff", "command:o", "sensitive")
+endpoint("session.list", "sessions")
+endpoint("session.revoke", "sessions", "id", "sensitive")
+endpoint("desk.read", "desk", "?group")
+endpoint("desk.prefer", "desk", "attribute choice", "write")
+endpoint("desk.save", "desk", "tabs:a ?group", "write")
+endpoint("notice.list", "notices")
+endpoint("notice.send", "notices", "recipient message", "write")
+endpoint("notice.read", "notices", "id", "write")
+endpoint("draft.list", "drafts")
+endpoint("draft.store", "drafts", "id:i tab base:i copy:o", "write")
+endpoint("draft.read", "drafts", "id:i tab")
+endpoint("draft.delete", "drafts", "id:i tab", "sensitive")
+for verb in ("status", "present", "lock", "unlock"):
+    endpoint("team." + verb, "team", "page:i", "read" if verb == "status" else "write")

@@ -163,5 +163,9 @@ with tempfile.TemporaryDirectory() as tmp:
         assert "body" in run("page", "preview", pid)["html"]
         run("page", "preview", pid, "--output", "preview.html")
         assert "body" in (home / "preview.html").read_text()
+        run("staff", "list")
+        run("desk", "read")
+        run("draft", "list")
+        run("workspace", "list")
         # feature checks
 print("Terra CLI OK")
