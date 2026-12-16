@@ -256,6 +256,17 @@ function resourceGrid() {
   button(moveRow, "Проверить перемещение", () =>
     preview({ action: "move", parent: destination.valueAsNumber }),
   ).id = "checkMove";
+  const suffix = document.createElement("input");
+  suffix.placeholder = "Суффикс корней";
+  suffix.value = "-copy";
+  moveRow.append(suffix);
+  button(moveRow, "Проверить копирование", () =>
+    preview({
+      action: "copy",
+      parent: destination.valueAsNumber,
+      suffix: suffix.value,
+    }),
+  ).id = "checkCopy";
   // next
   refresh();
 }

@@ -22,6 +22,7 @@ pub struct Request {
 enum Change {
     Template { name: String },
     Move { parent: u32 },
+    Copy { parent: u32, suffix: String },
     // variants
 }
 fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
@@ -58,7 +59,11 @@ fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
             if !old.preserves_boundaries(&next) {
                 return Err("Переход между границами доступа запрещён");
             }
-        } // actions
+        }
+        Change::Copy { parent, suffix } => {
+            return super::branches::duplicate(old, req.ids.clone(), *parent, suffix);
+        }
+        // actions
     }
     Ok(next)
 }
@@ -114,7 +119,11 @@ pub async fn manage(s: Session, Json(req): Json<Request>) -> Response {
         Ok(v) => v,
         Err(e) => return (Code::UNPROCESSABLE_ENTITY, e).into_response(),
     };
-    let changes = match report(&old, &next, matches!(req.change, Change::Move { .. })) {
+    let changes = match report(
+        &old,
+        &next,
+        matches!(req.change, Change::Move { .. } | Change::Copy { .. }),
+    ) {
         Ok(v) => v,
         Err(e) => return (Code::UNPROCESSABLE_ENTITY, e).into_response(),
     };

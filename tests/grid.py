@@ -88,5 +88,14 @@ with tempfile.TemporaryDirectory() as work:
             "/routes/pines",
             "/about/routes/pines",
         ]
+        copy = {"action": "copy", "parent": 1, "suffix": "-copy"}
+        send(copy, [2, 3], 422)
+        send(dict(copy, suffix=""), [2], 422)
+        apply(copy, [2, 5])
+        assert page(6)["slug"] == "about-copy" and page(9)["slug"] == "notes-copy"
+        assert page(8)["parent"] == 7 and page(7)["parent"] == 6
+        assert all(
+            not page(i)["published"] and not page(i)["menu"] for i in range(6, 10)
+        )
         # next
 print("Grid OK")

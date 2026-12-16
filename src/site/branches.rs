@@ -32,6 +32,27 @@ pub enum Command {
     },
 }
 
+pub(super) fn duplicate(
+    site: &Site,
+    ids: Vec<u32>,
+    parent: u32,
+    suffix: &str,
+) -> Result<Site, &'static str> {
+    if suffix.len() > 32
+        || !suffix
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'-' | b'_'))
+    {
+        return Err("Проверьте суффикс копии");
+    }
+    let mut bundle = export(site, ids)?;
+    for p in &mut bundle.pages {
+        if p.parent == 0 {
+            p.slug.push_str(suffix)
+        }
+    }
+    plan(site, parent, bundle).map(|p| p.0)
+}
 fn export(site: &Site, roots: Vec<u32>) -> Result<Bundle, &'static str> {
     let selected: HashSet<_> = roots.iter().copied().collect();
     if roots.is_empty() || roots.len() > 32 || selected.len() != roots.len() {
