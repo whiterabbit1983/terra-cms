@@ -1,5 +1,85 @@
 // Generate only for new pages created with Add. Manual edits always win.
 const slugDrafts = new WeakSet();
+function seoDocuments(snapshot, report) {
+  if (report.version !== snapshot.version)
+    throw Error("Версия изменилась. Обновите страницу.");
+  const paths = new Map(
+    report.routes
+      .filter(([, path, seen]) => path && seen)
+      .map(([id, path]) => [id, path]),
+  );
+  return snapshot.pages
+    .filter(
+      (p) =>
+        paths.has(p.id) &&
+        !p.deleted &&
+        (p.resource?.type || "document") === "document" &&
+        (!p.format || ["html", "default"].includes(p.format)) &&
+        !p.suffix,
+    )
+    .map((p) => ({
+      p,
+      path: paths.get(p.id),
+      host: paths.get(p.id).match(/^\/\/[^/]+/)?.[0] || "",
+    }));
+}
+function seoDuplicates(snapshot, report) {
+  const groups = new Map();
+  for (const { p, host } of seoDocuments(snapshot, report)) {
+    if (p.seo?.noindex) continue;
+    for (const [field, value] of [
+      ["title", p.seo?.title || p.title],
+      ["description", p.seo?.description || ""],
+    ]) {
+      const text = value
+        .normalize("NFC")
+        .trim()
+        .replace(/\s+/g, " ")
+        .toLowerCase();
+      if (!text) continue;
+      const key = JSON.stringify([host, field, text]);
+      if (!groups.has(key)) groups.set(key, { host, field, text, ids: [] });
+      groups.get(key).ids.push(p.id);
+    }
+  }
+  return [...groups.values()]
+    .filter((g) => g.ids.length > 1)
+    .sort((a, b) => b.ids.length - a.ids.length);
+}
+function inspectSeo(id) {
+  panel.close();
+  tab = "pages";
+  key = id;
+  $("#filter").value = "";
+  draw();
+  $("#seoFields").open = true;
+  $("#seoFields").scrollIntoView();
+}
+async function discoveryPanel(mode) {
+  if (dirty) throw Error("Сохраните изменения перед проверкой");
+  const report = await action("link_audit");
+  if (dirty || !panel.open || !$("#seoDuplicates")) return;
+  const groups = seoDuplicates(site, report);
+  workspacePanel("Повторы SEO");
+  row(
+    "Групп: " +
+      groups.length +
+      " · до 100 групп и 20 адресов в каждой. Публичные HTML-документы без noindex; сравниваются поля, не вывод шаблонов.",
+  );
+  for (const g of groups.slice(0, 100)) {
+    const r = row(
+      (g.host || "/") +
+        " · " +
+        g.field +
+        " × " +
+        g.ids.length +
+        " · " +
+        g.text.slice(0, 180),
+    );
+    for (const id of g.ids.slice(0, 20))
+      button(r, "#" + id, () => inspectSeo(id));
+  }
+}
 function snippetData(snapshot, page) {
   const meta = page.seo || {},
     parts = [];

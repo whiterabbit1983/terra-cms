@@ -50,4 +50,8 @@ Select WebPage, AboutPage, ContactPage, Article, NewsArticle or BlogPosting. [[S
 
 For a configured host, omit individual URLs or provide a real last modification date, optional change frequency and priority in 0.1 steps. Noindex, inherited visitor restrictions, publication and domain checks still take precedence. These hints do not determine ranking.
 
+## 238 · Report repeated titles and descriptions by public domain
+
+Open Addresses and errors → SEO duplicates from a clean workspace. Compare effective title fields and nonempty descriptions of anonymously visible regular HTML documents, excluding noindex. Groups ignore case, Unicode composition and repeated whitespace, and do not cross hosts. Up to 100 groups, 20 editor links each. Not a crawl of rendered output.
+
 <!-- next -->
