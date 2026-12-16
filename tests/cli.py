@@ -143,5 +143,13 @@ with tempfile.TemporaryDirectory() as tmp:
         block = {"type": "paragraph", "text": "Block one"}
         v = run("block", "add", pid, "story", v, json.dumps(block))
         assert run("block", "list", pid, "story")["blocks"] == [block]
+        v = run(
+            "section",
+            "set",
+            "Promo",
+            v,
+            json.dumps({"field": "story", "data": json.dumps([block])}),
+        )
+        assert "Promo" in run("section", "list")["keys"]
         # feature checks
 print("Terra CLI OK")
