@@ -16,6 +16,8 @@ function listingTag(values) {
     throw Error("Выберите основное поле сортировки");
   if (args.sort) args.sort = sort.join(",");
   if (args.groupTpl && !args.group) throw Error("Выберите поле группировки");
+  if (args.similar && args.similar.split(",").length > 4)
+    throw Error("До четырёх полей");
   if (!args.relation) delete args.direction;
   if (!args.field) delete args.equals;
   const parts = [];
@@ -107,6 +109,14 @@ function queryBuilder() {
       )
       .map((k) => "tv." + k),
   ];
+  const similar = select(
+    "similar",
+    "Похожесть · до четырёх TV",
+    sortKeys.filter((k) => k.startsWith("tv.")).map((k) => k.slice(3)),
+    false,
+  );
+  similar.multiple = true;
+  similar.selectedIndex = -1;
   const choices = sortKeys.flatMap((k) => [k, "-" + k]);
   select("sort", "Сортировка", ["tree", ...choices], false);
   for (let i = 2; i <= 4; i++) select("sort" + i, "Затем " + i, choices);

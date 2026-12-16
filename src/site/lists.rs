@@ -303,6 +303,7 @@ impl<'a> Listing<'a> {
         links: &serde_json::Value,
         catalog: Option<&Catalog<'_>>,
     ) -> Result<(Vec<Params>, String)> {
+        let similar = args.get("similar");
         let relation = args
             .get("relation")
             .map(|key| {
@@ -396,7 +397,7 @@ impl<'a> Listing<'a> {
                         return false;
                     }
                 }
-                if relation.is_some() && !args.contains_key("parent") {
+                if (relation.is_some() || similar.is_some()) && !args.contains_key("parent") {
                     return true;
                 }
                 let mut cursor = p.parent;
@@ -412,7 +413,48 @@ impl<'a> Listing<'a> {
                 false
             })
             .collect();
+        let mut scores = HashMap::new();
+        if let Some(keys) = similar {
+            let mut metrics = Vec::new();
+            for key in keys.split(',') {
+                if metrics.len() >= 4 || metrics.iter().any(|(k, _, _)| *k == key) {
+                    return Err("Expected one to four distinct similarity TVs");
+                }
+                let tv = self.scalar(key)?;
+                let value = self.raw(self.current, key, tv);
+                metrics.push((key, tv, value));
+            }
+            pages.retain(|p| {
+                if p.id == self.current.id || !matches!(p.resource, super::Resource::Document) {
+                    return false;
+                }
+                let mut score = 0;
+                for &(key, tv, value) in &metrics {
+                    if value.is_empty() {
+                        continue;
+                    }
+                    let other = self.raw(p, key, tv);
+                    if if tv.kind == "multiselect" {
+                        other
+                            .split('|')
+                            .any(|s| !s.is_empty() && value.split('|').any(|v| s == v))
+                    } else {
+                        other == value
+                    } {
+                        score += 1
+                    }
+                }
+                if score == 0 {
+                    return false;
+                }
+                scores.insert(p.id, score);
+                true
+            });
+        }
         self.order(&mut pages, args)?;
+        if similar.is_some() {
+            pages.sort_by_key(|p| std::cmp::Reverse(scores[&p.id]));
+        }
         let group = args
             .get("group")
             .map(|key| self.scalar(key).map(|tv| (key, tv)))
@@ -454,6 +496,9 @@ impl<'a> Listing<'a> {
                     u8::from(previous != Some(label)).to_string(),
                 );
                 previous = Some(label);
+            }
+            if let Some(score) = scores.get(&p.id) {
+                row.insert("score".into(), score.to_string());
             }
             if let Some(include) = args.get("include") {
                 for key in include.split(',').take(16) {

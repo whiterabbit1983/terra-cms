@@ -50,4 +50,8 @@ Set group to a scalar TV name and groupTpl to a header chunk. Grouping by raw te
 
 ``[[Resources? &relation=`related` &direction=`in` &tpl=`Card`]]`` finds visible pages referring to the current document. Default out follows the selected resource TV. No self-links or cross-context targets. Omit parent for context-wide relationships; an explicit parent retains the subtree and depth filter. Builder queries specify a parent.
 
+## 253 · Rank related documents by shared field values
+
+``[[Resources? &similar=`topic,tags` &tpl=`Related`]]`` awards one point for each nonempty equal raw TV, or any shared multiselect option. Choose one to four distinct simple fields. Positive scores only, excluding the current document. [[+score]] is available. Group first, then descending similarity, then normal sort. No parent means current context. This is deterministic matching, not full-text or semantic search.
+
 <!-- next -->

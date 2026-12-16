@@ -165,4 +165,16 @@ with tempfile.TemporaryDirectory() as work:
         save()
         assert html() == "ID2;ID3;"
         pages[3]["audience"] = []
+        pages[0]["fields"].update(topic="A & C", price="2")
+        pages[2]["fields"]["price"] = "3"
+        chunks["Rank"] = "[[+id]]:[[+score]];"
+        templates["Base"] = "[[Resources? &similar=`topic,price` &tpl=`Rank`]]"
+        save()
+        assert html() == "4:2;3:1;"
+        pages[3]["seo"]["hide_list"] = True
+        save()
+        assert html() == "3:1;"
+        pages[3]["seo"]["hide_list"] = False
+        templates["Base"] = templates["Base"].replace("topic,price", "topic,topic")
+        preview(422)
 print("Queries OK")
