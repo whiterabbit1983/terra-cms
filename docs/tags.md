@@ -53,7 +53,7 @@ Plain `[[Menu]]` remains flat. With arguments Terra wraps items in nested ul/li 
 
 ## Public search
 
-`[[Search]]` renders a GET form (`q`) and escaped results. `[[Search? &tpl=`Hit` &limit=`10`]]` adds a custom result chunk. Use `[[+url]]`, `[[+title]]` and `[[+excerpt]]` for the first 200 characters. All words must match. Titles carry more weight. Up to eight terms and 128 characters; limit defaults to 20, maximum 50. Only documents in the current context participate; noindex, files, mirrors and redirects are excluded. Search scans Markdown text in memory, not rendered templates or a persistent index.
+`[[Search]]` renders a GET form (`q`) and escaped results. `[[Search? &tpl=`Hit` &limit=`10`]]` adds a custom result chunk. Use `[[+url]]`, `[[+title]]` and `[[+excerpt]]` for the first 200 characters. All words must match. Titles carry more weight. Up to eight terms and 128 characters; limit defaults to 20, maximum 50. Only documents in the current context participate; noindex, files, mirrors and redirects are excluded. Search matches titles and Markdown text, not the rendered template. It can skip candidates with a conservative substring mask, then checks exact matches and visibility. The warm worker can [checkpoint masks](tree-next.md) for restart.
 
 ## Public form builder
 

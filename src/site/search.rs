@@ -60,7 +60,7 @@ pub(crate) fn schedule() {
     DIRTY.notify_one()
 }
 
-async fn recover<T: serde::de::DeserializeOwned>(version: u64, slot: i64) -> Option<T> {
+pub(super) async fn recover<T: serde::de::DeserializeOwned>(version: u64, slot: i64) -> Option<T> {
     let (hash,raw)=sqlx::query_as::<_,(String,String)>("SELECT checksum,payload FROM search_checkpoint WHERE slot=$1 AND revision=$2 AND length(payload)<=16000000").bind(slot).bind(version as i64).fetch_optional(&crate::db().0).await.ok()??;
     if raw.len() > 16_000_000 || hash != checksum(slot, version, &raw) {
         return None;
@@ -68,10 +68,10 @@ async fn recover<T: serde::de::DeserializeOwned>(version: u64, slot: i64) -> Opt
     serde_json::from_str(&raw).ok()
 }
 fn checksum(slot: i64, version: u64, raw: &str) -> String {
-    let format = if slot == 1 {
-        "stem-manifest-v3"
-    } else {
-        "grams-v1"
+    let format = match slot {
+        1 => "stem-manifest-v3",
+        2 => "grams-manifest-v2",
+        _ => "references-v1",
     };
     crate::store::digest(&format!("{format}:{version}:{raw}"))
 }
@@ -82,7 +82,7 @@ pub(crate) async fn restore(site: &Site) {
     if let Some(index) = shards::load(site.version).await {
         let _ = site.search_index.set(Some(index));
     }
-    if let Some(masks) = recover::<Vec<grams::Mask>>(site.version, 2).await
+    if let Some(masks) = shards::load_masks(site.version).await
         && masks.len() == site.pages.len()
     {
         let _ = site.lookup.grams.set(Some(masks));
@@ -99,11 +99,12 @@ async fn checkpoint(snapshot: &Site, written: &mut shards::Written) {
     }
     if let Some(Some(masks)) = snapshot.lookup.grams.get()
         && masks.len() <= 160000
+        && written.save_masks(snapshot.version, masks).await.is_err()
     {
-        persist(snapshot.version, 2, masks).await
+        eprintln!("Mask checkpoint unavailable")
     }
 }
-async fn persist(version: u64, slot: i64, index: &impl serde::Serialize) {
+pub(super) async fn persist(version: u64, slot: i64, index: &impl serde::Serialize) {
     let Ok(raw) = serde_json::to_string(index) else {
         return;
     };

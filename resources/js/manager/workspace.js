@@ -53,12 +53,12 @@ async function savePage() {
     dirty = keepDrafts;
     draw();
     statusText(
-      "Страница сохранена · версия " +
+      "@@page_saved@@ · @@version@@ " +
         site.version +
         (keepDrafts
-          ? ". Другие правки ещё не сохранены."
+          ? ". @@other_edits_are_still_unsaved@@."
           : merged
-            ? ". Изменения других страниц загружены."
+            ? ". @@changes_to_other_pages_loaded@@."
             : ""),
     );
   } catch (e) {
@@ -83,30 +83,30 @@ async function comparePage(local) {
   const latest = JSON.parse(await api("site"));
   const remote = latest.pages.find((p) => p.id === local.id);
   if (!remote || remote.restricted || remote.deleted) return;
-  workspacePanel("Сравнение версий · #" + local.id);
+  workspacePanel("@@compare_versions@@ · #" + local.id);
   row(
-    "Разные поля объединятся автоматически. Выберите значение для каждого конфликта. Сайт не изменится до сохранения.",
+    "@@different_fields_merge_automatically@@. @@choose_a_value_for_every_conflict@@. @@site_will_not_change_until_you_save@@.",
   );
   const merged = structuredClone(remote);
   const fields = {
-    title: "Заголовок",
-    slug: "Адрес",
-    template: "Шаблон",
-    content: "Содержимое",
-    published: "Опубликовано",
-    parent: "Родитель",
-    menu: "В меню",
-    lang: "Язык",
-    domain: "Домен",
-    format: "Формат страницы",
-    start: "Начало показа",
-    end: "Конец показа",
-    resource: "Тип и источник",
-    mirror_local: "Оформление зеркала",
-    seo: "Поисковое оформление",
-    redirect_status: "Статус перенаправления",
-    audience: "Доступ посетителей",
-    fields: "Дополнительные поля",
+    title: "@@title@@",
+    slug: "@@address_2@@",
+    template: "@@template@@",
+    content: "@@content@@",
+    published: "@@published_2@@",
+    parent: "@@parent@@",
+    menu: "@@in_menu@@",
+    lang: "@@language@@",
+    domain: "@@domain@@",
+    format: "@@page_format@@",
+    start: "@@display_start@@",
+    end: "@@display_end@@",
+    resource: "@@type_and_source@@",
+    mirror_local: "@@mirror_layout@@",
+    seo: "@@search_appearance@@",
+    redirect_status: "@@redirect_status@@",
+    audience: "@@visitor_access@@",
+    fields: "@@additional_fields@@",
   };
   const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const choices = [];
@@ -114,18 +114,18 @@ async function comparePage(local) {
     if (equal(local[k], before[k]) || equal(local[k], remote[k])) continue;
     if (equal(remote[k], before[k])) {
       merged[k] = local[k];
-      row(name + " — применится ваша правка");
+      row(name + " — @@your_edit_will_apply@@");
       continue;
     }
     const select = document.createElement("select");
-    select.add(new Option("Выберите значение", ""));
-    select.add(new Option("Моё", "mine"));
-    select.add(new Option("На сервере", "server"));
+    select.add(new Option("@@choose_value@@", ""));
+    select.add(new Option("@@mine@@", "mine"));
+    select.add(new Option("@@on_server_2@@", "server"));
     row(name).append(select);
     choices.push({ k, select });
     for (const [label, value] of [
-      ["Моё", local[k]],
-      ["На сервере", remote[k]],
+      ["@@mine@@", local[k]],
+      ["@@on_server_2@@", remote[k]],
     ]) {
       const pre = document.createElement("pre");
       pre.textContent =
@@ -135,9 +135,9 @@ async function comparePage(local) {
       list.append(pre);
     }
   }
-  const apply = button(list, "Объединить в редакторе", () => {
+  const apply = button(list, "@@merge_in_editor@@", () => {
     for (const { k, select } of choices) {
-      if (!select.value) throw Error("Выберите значение для каждого конфликта");
+      if (!select.value) throw Error("@@choose_a_value_for_every_conflict@@");
       merged[k] = select.value === "mine" ? local[k] : remote[k];
     }
     baseline = latest;
@@ -147,12 +147,37 @@ async function comparePage(local) {
     permissions();
     draw();
     changed();
-    statusText("Версии объединены. Проверьте результат и сохраните страницу.");
+    statusText("@@versions_merged@@. @@review_result_and_save_page@@.");
   });
   apply.id = "resolve";
 }
 
 let draggedPage = null;
+async function treeActions(id, node) {
+  const page = site.pages.find((p) => p.id === id);
+  if (!page || page.restricted) return;
+  const actions = baseline.pages.some((p) => p.id === id)
+    ? JSON.parse(await api("v1/tree-actions/" + id))
+    : { version: site.version };
+  if (!node.isConnected || actions.version !== site.version) return;
+  const menu = document.createElement("dialog");
+  menu.id = "treeActions";
+  menu.setAttribute("aria-label", page.title);
+  menu.onclose = () => menu.remove();
+  const select = (selector) => {
+    menu.close();
+    if (!node.isConnected) return;
+    node.click();
+    if (selector) $(selector)?.click();
+  };
+  button(menu, "@@open@@", () => select());
+  button(menu, "@@preview@@", () => select("#preview"));
+  if (actions.create) button(menu, "@@new_child_page@@", () => select("#add"));
+  if (actions.trash) button(menu, "@@move_to_trash@@", () => select("#remove"));
+  button(menu, "@@close@@", () => menu.close());
+  document.body.append(menu);
+  menu.showModal();
+}
 function treeDrag(node, id) {
   node.dataset.pageId = id;
   const page = site.pages.find((p) => p.id === id);
@@ -169,11 +194,11 @@ function treeDrag(node, id) {
   if (id !== 1) {
     node.draggable = true;
     node.title =
-      "Перетащите на середину строки для вложения или к краю для изменения порядка";
+      "@@drag_to_row_center_to_nest_or_to_its_edge@@";
     node.ondragstart = (e) => {
       if (dirty) {
         e.preventDefault();
-        statusText("Перед переносом сохраните изменения", true);
+        statusText("@@save_changes_before_moving@@", true);
         return;
       }
       draggedPage = id;
@@ -213,18 +238,18 @@ function treeDrag(node, id) {
     delete node.dataset.drop;
     if (!source || source === id || !position || dirty) return;
     const title = site.pages.find((p) => p.id === source).title;
-    const label = { before: "перед", after: "после", inside: "внутрь" }[
+    const label = { before: "@@before_2@@", after: "@@after@@", inside: "@@inside@@" }[
       position
     ];
     if (
       !confirm(
-        "Переместить «" +
+        "@@move@@ «" +
           title +
           "» " +
           label +
           " «" +
           page.title +
-          "»? Ветка и адреса изменятся сразу. Проверьте наследуемый доступ.",
+          "»? @@branch_and_urls_will_change_immediately@@. @@check_inherited_access@@.",
       )
     )
       return;
@@ -241,9 +266,9 @@ function treeDrag(node, id) {
       );
       acknowledge();
       draw();
-      statusText("Ветка перемещена · версия " + site.version);
+      statusText("@@branch_moved@@ · @@version@@ " + site.version);
     } catch (error) {
-      statusText(error.message || "Нет прав на перенос", true);
+      statusText(error.message || "@@no_permission_to_move@@", true);
     } finally {
       $("main").inert = false;
     }

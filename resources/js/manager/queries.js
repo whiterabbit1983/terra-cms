@@ -1,23 +1,23 @@
 function listingTag(values) {
   const args = { ...values };
-  if (!args.tpl || !args.parent) throw Error("Нужны раздел и чанк");
+  if (!args.tpl || !args.parent) throw Error("@@section_and_chunk_required@@");
   for (const [key, max] of [
     ["depth", 32],
     ["limit", 100],
   ])
     if (!/^[1-9]\d*$/.test(args[key]) || Number(args[key]) > max)
-      throw Error("Проверьте " + key);
+      throw Error("@@check_2@@ " + key);
   const sort = [args.sort];
   for (let i = 2; i <= 4; i++) {
     if (args["sort" + i]) sort.push(args["sort" + i]);
     delete args["sort" + i];
   }
   if (sort.length > 1 && sort[0] === "tree")
-    throw Error("Выберите основное поле сортировки");
+    throw Error("@@choose_primary_sort_field@@");
   if (args.sort) args.sort = sort.join(",");
-  if (args.groupTpl && !args.group) throw Error("Выберите поле группировки");
+  if (args.groupTpl && !args.group) throw Error("@@choose_grouping_field@@");
   if (args.similar && args.similar.split(",").length > 4)
-    throw Error("До четырёх полей");
+    throw Error("@@up_to_four_fields@@");
   if (!args.relation) delete args.direction;
   if (!args.field) delete args.equals;
   if (!args.paginate) {
@@ -28,7 +28,7 @@ function listingTag(values) {
   for (const [key, value] of Object.entries(args)) {
     if (!value && key !== "equals") continue;
     if (/\x60|\[\[|\]\]|[\r\n]/.test(value))
-      throw Error("Недопустимый разделитель");
+      throw Error("@@invalid_separator@@");
     parts.push("&" + key + "=`" + value + "`");
   }
   return (
@@ -40,7 +40,7 @@ function listingTag(values) {
   );
 }
 function queryBuilder() {
-  workspacePanel("Конструктор выборок");
+  workspacePanel("@@query_builder@@");
   const controls = new Map(),
     fields = Object.keys(site.variables || {}),
     chunks = Object.keys(site.chunks);
@@ -63,20 +63,20 @@ function queryBuilder() {
   const pages = site.pages.filter((p) => !p.deleted && !p.restricted);
   select(
     "parent",
-    "Раздел",
+    "@@container@@",
     pages.map((p) => [p.id, "#" + p.id + " · " + p.title]),
     false,
   );
-  select("tpl", "Чанк строки", chunks, false);
-  select("template", "Шаблон", Object.keys(site.templates));
-  select("model", "Модель", Object.keys(site.models || {}));
-  select("isfolder", "Тип", [
-    ["1", "Разделы"],
-    ["0", "Документы"],
+  select("tpl", "@@row_chunk@@", chunks, false);
+  select("template", "@@template@@", Object.keys(site.templates));
+  select("model", "@@model@@", Object.keys(site.models || {}));
+  select("isfolder", "@@type@@", [
+    ["1", "@@sections_2@@"],
+    ["0", "@@documents_2@@"],
   ]);
   for (const [key, label, max, initial] of [
-    ["depth", "Глубина", 32, 1],
-    ["limit", "На странице", 100, 10],
+    ["depth", "@@depth@@", 32, 1],
+    ["limit", "@@per_page@@", 100, 10],
   ]) {
     const el = add(key, label, document.createElement("input"));
     el.type = "number";
@@ -86,20 +86,20 @@ function queryBuilder() {
   }
   select(
     "relation",
-    "Связь через ресурс",
+    "@@resource_relation@@",
     fields.filter((k) => site.variables[k].kind === "resource"),
   );
   select(
     "direction",
-    "Направление",
+    "@@direction@@",
     [
-      ["out", "От текущей страницы"],
-      ["in", "На текущую страницу"],
+      ["out", "@@from_current_page@@"],
+      ["in", "@@to_current_page@@"],
     ],
     false,
   );
-  select("field", "Поле для сравнения", fields);
-  add("equals", "Равно", document.createElement("input"));
+  select("field", "@@comparison_field@@", fields);
+  add("equals", "@@equals@@", document.createElement("input"));
   const sortKeys = [
     "title",
     "id",
@@ -121,31 +121,31 @@ function queryBuilder() {
   ];
   const similar = select(
     "similar",
-    "Похожесть · до четырёх TV",
+    "@@similarity@@ · @@up_to_four@@ TV",
     sortKeys.filter((k) => k.startsWith("tv.")).map((k) => k.slice(3)),
     false,
   );
   similar.multiple = true;
   similar.selectedIndex = -1;
   const choices = sortKeys.flatMap((k) => [k, "-" + k]);
-  select("sort", "Сортировка", ["tree", ...choices], false);
-  for (let i = 2; i <= 4; i++) select("sort" + i, "Затем " + i, choices);
-  select("order", "Порядок", ["asc", "desc"], false);
+  select("sort", "@@sort_by@@", ["tree", ...choices], false);
+  for (let i = 2; i <= 4; i++) select("sort" + i, "@@then_by@@ " + i, choices);
+  select("order", "@@order@@", ["asc", "desc"], false);
   select(
     "group",
-    "Группировать по TV",
+    "@@group_by@@ TV",
     sortKeys.filter((k) => k.startsWith("tv.")).map((k) => k.slice(3)),
   );
-  select("groupTpl", "Чанк заголовка группы", chunks);
-  const include = select("include", "Вывести TV · до 16", fields, false);
+  select("groupTpl", "@@group_heading_chunk@@", chunks);
+  const include = select("include", "@@output@@ TV · @@to_2@@ 16", fields, false);
   include.multiple = true;
   include.selectedIndex = -1;
-  select("paginate", "Постраничный вывод", [["1", "Включить"]]);
-  select("radius", "Соседние номера", ["1", "2", "3", "4", "5", "6"]);
-  select("arrows", "Назад и далее", [["1", "Показывать"]]);
+  select("paginate", "@@pagination@@", [["1", "@@enable@@"]]);
+  select("radius", "@@adjacent_numbers@@", ["1", "2", "3", "4", "5", "6"]);
+  select("arrows", "@@previous_and_next@@", [["1", "@@display@@"]]);
   const filter = select(
     "filters",
-    "Фильтры каталога · до 4 списков и 1 числа",
+    "@@catalog_filters@@ · @@to_2@@ 4 @@lists_and@@ 1 @@numbers@@",
     fields.filter((k) =>
       ["number", "select", "radio", "multiselect"].includes(
         site.variables[k].kind,
@@ -168,26 +168,26 @@ function queryBuilder() {
           : el.value,
       ]),
     );
-    if (include.selectedOptions.length > 16) throw Error("До 16 TV");
+    if (include.selectedOptions.length > 16) throw Error("@@up_to_2@@ 16 TV");
     const selected = [...filter.selectedOptions],
       numbers = selected.filter(
         (o) => site.variables[o.value].kind === "number",
       ).length;
     if (numbers > 1 || selected.length - numbers > 4)
-      throw Error("До четырёх списков и одного числа");
+      throw Error("@@up_to_four_lists_and_one_number@@");
     if (args.radius === "") delete args.radius;
     result.value = listingTag(args);
     return result.value;
   }
-  const bar = row("Скопируйте тег в шаблон или чанк");
-  button(bar, "Сформировать", () => {
+  const bar = row("@@copy_the_tag_into_a_template_or_chunk@@");
+  button(bar, "@@generate@@", () => {
     build();
     result.select();
   }).id = "buildListing";
   list.append(result);
   const preview = document.createElement("div");
   let generation = 0;
-  button(bar, "Предпросмотр", async () => {
+  button(bar, "@@preview@@", async () => {
     const tag = build(),
       copy = structuredClone(site),
       p = copy.pages.find((q) => q.id === Number(controls.get("parent").value));
@@ -197,7 +197,7 @@ function queryBuilder() {
       !["default", "html"].includes(p.format || "default") ||
       (p.resource?.type || "document") !== "document"
     )
-      throw Error("Для просмотра выберите HTML-раздел с хранимым шаблоном");
+      throw Error("@@to_preview_select@@ HTML-@@a_section_with_a_stored_template@@");
     copy.templates[p.template] = tag;
     const request = ++generation;
     const html = await api("preview", { site: copy, id: p.id });
@@ -208,7 +208,7 @@ function queryBuilder() {
       result.value === tag
     ) {
       const frame = document.createElement("iframe");
-      frame.title = "Предпросмотр выборки";
+      frame.title = "@@query_preview@@";
       frame.setAttribute("sandbox", "");
       frame.srcdoc = html;
       preview.replaceChildren(frame);

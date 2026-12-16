@@ -77,10 +77,10 @@ function displaySidebar() {
   $("#sidebar").textContent = show
     ? isEnglish
       ? "Hide sidebar"
-      : "Скрыть панель"
+      : "@@hide_sidebar@@"
     : isEnglish
       ? "Show sidebar"
-      : "Показать панель";
+      : "@@show_sidebar@@";
 }
 displaySidebar();
 $("#sidebar").onclick = guarded(async () => {
@@ -94,7 +94,7 @@ for (const [i, v] of ["left", "wide", "right", "right-wide"].entries())
     new Option(
       (isEnglish
         ? ["Left", "Wide left", "Right", "Wide right"]
-        : ["Слева", "Шире слева", "Справа", "Шире справа"])[i],
+        : ["@@left@@", "@@wide_left@@", "@@right@@", "@@wide_right@@"])[i],
       v,
     ),
   );
@@ -113,7 +113,7 @@ layout.onchange = guarded(async () => {
 function applyTheme() {
   const dark = choices.theme === "dark";
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  $("#theme").textContent = isEnglish ? "Dark theme" : "Тёмная тема";
+  $("#theme").textContent = isEnglish ? "Dark theme" : "@@dark_theme@@";
   $("#theme").setAttribute("aria-pressed", String(dark));
 }
 applyTheme();
@@ -128,7 +128,7 @@ async function prefer(attribute, choice) {
 $("#language").onclick = guarded(async () => {
   if (dirty)
     throw Error(
-      isEnglish ? "Save changes first" : "Сначала сохраните изменения",
+      isEnglish ? "Save changes first" : "@@save_changes_first@@",
     );
   await prefer("language", isEnglish ? "ru" : "en");
   if (!dirty) location.assign("/admin?workspace" + location.hash);

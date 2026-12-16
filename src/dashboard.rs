@@ -7,6 +7,51 @@ static HITS: AtomicU64 = AtomicU64::new(0);
 static MISSING: AtomicU64 = AtomicU64::new(0);
 static ERRORS: AtomicU64 = AtomicU64::new(0);
 
+pub(crate) fn metrics_token() -> Option<String> {
+    std::env::var("TERRA_METRICS_TOKEN")
+        .ok()
+        .filter(|v| (32..=128).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// Process-local counters only: no user names, request paths or site data.
+pub async fn metrics(headers: axum::http::HeaderMap) -> axum::response::Response {
+    use axum::{http::StatusCode, response::IntoResponse};
+    let Some(token) = metrics_token() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let provided = headers
+        .get("authorization")
+        .and_then(|h| h.to_str().ok())
+        .and_then(|s| s.strip_prefix("Bearer "));
+    if !provided.is_some_and(|s| crate::store::digest(s) == crate::store::digest(&token)) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let mut output = String::new();
+    for (name, counter) in [
+        ("requests", &REQUESTS),
+        ("cache_hits", &HITS),
+        ("not_found", &MISSING),
+        ("errors", &ERRORS),
+    ] {
+        output.push_str(&format!(
+            "# TYPE terra_public_{name}_total counter\nterra_public_{name}_total {}\n",
+            counter.load(Relaxed)
+        ));
+    }
+    output.push_str(&format!(
+        "# TYPE terra_site_revision gauge\nterra_site_revision {}\n",
+        site().version
+    ));
+    (
+        [
+            ("content-type", "text/plain; version=0.0.4; charset=utf-8"),
+            ("cache-control", "no-store"),
+        ],
+        output,
+    )
+        .into_response()
+}
+
 pub fn response(status: u16) {
     REQUESTS.fetch_add(1, Relaxed);
     if status == 404 {

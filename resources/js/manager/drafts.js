@@ -21,12 +21,12 @@ function writeDraft(id, copy) {
       );
       if (draftWrites.get(id) === write && key === id)
         $("#draftState").textContent = copy
-          ? "Автокопия №" + id + " · " + new Date().toLocaleTimeString("ru")
+          ? "@@autosave@@ №" + id + " · " + new Date().toLocaleTimeString("ru")
           : "";
     })
     .catch((e) => {
       $("#draftState").textContent =
-        "Ошибка автокопии №" + id + ": " + e.message;
+        "@@autosave_failed@@ №" + id + ": " + e.message;
     });
   draftWrites.set(id, write);
   write.then(() => {
@@ -67,10 +67,10 @@ function clearSavedDrafts() {
 }
 async function draftTools(reload) {
   row(
-    "Автокопии существующих страниц: заголовок, текст и поля за 7 дней. Вкладки сохраняются отдельно. Восстановление не публикует изменения.",
+    "@@autosaves_of_existing_pages@@: @@title_4@@, @@text_and_fields_for@@ 7 @@days@@. @@tabs_are_saved_separately@@. @@restoring_does_not_publish_changes@@.",
   );
   const items = JSON.parse(await api("drafts", { action: "list" }));
-  if (!items.length) row("Автокопий пока нет.");
+  if (!items.length) row("@@no_autosaves_yet@@.");
   for (const entry of items) {
     const { tab: slot, id, updated, base, title } = entry;
     const r = row(
@@ -80,21 +80,21 @@ async function draftTools(reload) {
         title +
         " · " +
         new Date(updated * 1000).toLocaleString("ru") +
-        " · версия " +
+        " · @@version@@ " +
         base,
     );
     const page = site.pages.find(
       (p) => p.id === id && !p.deleted && !p.restricted,
     );
     if (page)
-      button(r, "Сравнить", async () => {
+      button(r, "@@compare@@", async () => {
         const copy = JSON.parse(
           await api("drafts", { action: "read", id, tab: slot }),
         );
         compareRevision(page, copy, base, reload);
       });
-    button(r, "Удалить", async () => {
-      if (!confirm("Удалить эту автокопию?")) return;
+    button(r, "@@delete@@", async () => {
+      if (!confirm("@@delete_this_autosave@@?")) return;
       if (slot === draftTab) {
         clearDraft(id);
         await draftWrites.get(id);

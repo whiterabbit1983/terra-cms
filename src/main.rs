@@ -120,6 +120,7 @@ async fn user(s: &Session) -> Option<User> {
     Some(u)
 }
 
+mod installation;
 mod interface;
 use interface::admin;
 
@@ -359,7 +360,9 @@ async fn commit_with_draft(
     next.update_index(old);
     next.update_routes(old);
     let full = return_site.then(|| next.manager_view(&u.role));
-    next.release_sources(old, &site());
+    let origin = site();
+    next.release_sources(old, &origin);
+    next.update_sources(&origin);
     let next = Arc::new(next);
     *SITE.get().unwrap().write().unwrap() = next.clone();
     site::search::schedule();
@@ -422,6 +425,7 @@ fn web(r: &mut Router) {
         r.get("/{*path}", page);
         return;
     }
+    r.get("/account/metrics", dashboard::metrics);
     r.get("/admin", admin);
     r.post("/admin/login", login);
     r.post("/admin/logout", logout);
@@ -495,6 +499,9 @@ fn web(r: &mut Router) {
 
 fn main() -> ExitCode {
     let _ = dotenvy::dotenv();
+    if let Some(result) = installation::command() {
+        return result;
+    }
     replica::configure();
     if !replica::enabled() {
         media::retention();

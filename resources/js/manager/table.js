@@ -21,8 +21,8 @@ async function api(url, data) {
   if (!r.ok)
     throw Error(
       r.status === 409
-        ? "Версия изменилась. Обновите список."
-        : (await r.text()).slice(0, 200) || "Ошибка " + r.status,
+        ? "@@version_changed@@. @@refresh_list@@."
+        : (await r.text()).slice(0, 200) || "@@error@@ " + r.status,
     );
   return r.json();
 }
@@ -73,13 +73,13 @@ async function load(start = 0) {
         openDocument(p.id).catch(message);
       };
       row.insertCell().append(a);
-      for (const value of [p.slug, p.template, p.published ? "Да" : "Нет"])
+      for (const value of [p.slug, p.template, p.published ? "@@yes@@" : "@@no@@"])
         row.insertCell().textContent = value;
     }
     $("#prev").disabled = !offset;
     $("#next").disabled = offset + 25 >= result.total;
     $("#status").textContent =
-      "Найдено: " +
+      "@@found@@: " +
       result.total +
       " · " +
       (result.pages.length ? start + 1 : 0) +
@@ -104,14 +104,14 @@ $("#filters").onsubmit = (e) => {
   load();
 };
 for (const el of [$("#sort1"), $("#sort2")]) {
-  el.add(new Option("Порядок дерева", ""));
+  el.add(new Option("@@tree_order@@", ""));
   for (const [k, v] of Object.entries({
     id: "ID",
-    title: "Название",
-    slug: "Адрес",
-    template: "Шаблон",
-    parent: "Родитель",
-    published: "Публикация",
+    title: "@@title_3@@",
+    slug: "@@address_2@@",
+    template: "@@template@@",
+    parent: "@@parent@@",
+    published: "@@publication@@",
   })) {
     el.add(new Option(v + " ↑", k));
     el.add(new Option(v + " ↓", "-" + k));
@@ -131,13 +131,13 @@ $("#incoming").onclick = async () => {
     );
     if (page === current && version === result.version)
       $("#refs").textContent =
-        "Всего: " +
+        "@@total@@: " +
         result.total +
         " · " +
         result.rows
           .map(([id, type]) => "#" + id + " (" + type + ")")
           .join(", ") +
-        " · В текстах: " +
+        " · @@in_text@@: " +
         sources.total +
         " " +
         sources.rows.join(", ");
@@ -149,9 +149,9 @@ async function openDocument(id) {
   $("#incoming").hidden = $("#tasks").hidden;
   $("#refs").textContent = "";
   const data = await api("pages/" + id);
-  if (data.version !== version || editor.open) throw Error("Обновите список");
+  if (data.version !== version || editor.open) throw Error("@@refresh_list@@");
   current = data.page;
-  $("#feedback").textContent = data.editable ? "" : "Только чтение";
+  $("#feedback").textContent = data.editable ? "" : "@@read_only@@";
   $("#heading").textContent = "#" + id + " · " + current.title;
   $("#full").href = "/admin?workspace#" + id;
   for (const el of $("#document").elements)
@@ -193,7 +193,7 @@ async function submit(form, patch) {
       else current.fields = { ...current.fields, [patch.name]: patch.value };
       showLocal();
     }
-    $("#feedback").textContent = "Сохранено · v" + v;
+    $("#feedback").textContent = "@@saved@@ · v" + v;
     await load(offset);
   } finally {
     for (const el of form.elements) el.disabled = false;
@@ -257,7 +257,7 @@ $("#proof").onclick = async () => {
     });
     if (seq !== proofSeq || !editor.open) return;
     const frame = document.createElement("iframe");
-    frame.title = "Предпросмотр";
+    frame.title = "@@preview@@";
     frame.setAttribute("sandbox", "");
     frame.width = "100%";
     frame.height = "320";
@@ -268,7 +268,7 @@ $("#proof").onclick = async () => {
   }
 };
 function closeEditor() {
-  if (!busy && (!pending.size || confirm("Отменить несохранённые изменения?")))
+  if (!busy && (!pending.size || confirm("@@discard_unsaved_changes@@?")))
     editor.close();
 }
 editor.oncancel = (e) => {
@@ -297,7 +297,7 @@ $("#tvKey").oninput =
     clearRows;
 async function editShared(name, kinds) {
   if (busy || pending.size) {
-    $("#feedback").textContent = "Сначала сохраните изменения";
+    $("#feedback").textContent = "@@save_changes_first@@";
     return;
   }
   const page = current,
@@ -327,11 +327,11 @@ async function editShared(name, kinds) {
       save = document.createElement("button"),
       close = document.createElement("button");
     dialog.id = "sharedDialog";
-    title.textContent = "Общий набор · " + name;
+    title.textContent = "@@shared_set@@ · " + name;
     source.value = JSON.stringify(item.rows);
     source.hidden = true;
-    save.textContent = "Проверить изменения";
-    close.textContent = "Закрыть";
+    save.textContent = "@@review_changes@@";
+    close.textContent = "@@close@@";
     dialog.append(title, box, notice, save, close);
     const initial = source.value;
     dialog.oncancel = (e) => {
@@ -339,7 +339,7 @@ async function editShared(name, kinds) {
       close.click();
     };
     close.onclick = () => {
-      if (source.value === initial || confirm("Отменить правки набора?"))
+      if (source.value === initial || confirm("@@discard_set_changes@@?"))
         dialog.close();
     };
     dialog.onclose = () => dialog.remove();
@@ -351,7 +351,7 @@ async function editShared(name, kinds) {
         const plan = await api("shared", payload);
         if (
           !confirm(
-            "Изменить общий набор во всех публикациях? Прямых привязок: " +
+            "@@edit_shared_set_across_all_publications@@? @@direct_references@@: " +
               plan.direct,
           )
         )
@@ -360,7 +360,7 @@ async function editShared(name, kinds) {
         dialog.close();
         clearProof();
         await load(offset);
-        $("#feedback").textContent = "Общий набор сохранён";
+        $("#feedback").textContent = "@@shared_set_saved@@";
       } catch (e) {
         notice.textContent = e.message;
       } finally {
@@ -381,7 +381,7 @@ function editRows(kinds, library, shared) {
     !Array.isArray(rows) ||
     rows.some((r) => !r || typeof r.type !== "string")
   )
-    throw Error("Проверьте JSON");
+    throw Error("@@check_2@@ JSON");
   const fields = new Map([
     ["heading", ["text"]],
     ["paragraph", ["text"]],
@@ -390,10 +390,10 @@ function editRows(kinds, library, shared) {
     ...kinds.map((k) => [k.name, k.keys]),
   ]);
   const names = {
-    heading: "Заголовок",
-    paragraph: "Абзац",
-    quote: "Цитата",
-    image: "Картинка",
+    heading: "@@title@@",
+    paragraph: "@@paragraph@@",
+    quote: "@@quote@@",
+    image: "@@picture@@",
   };
   function sync() {
     clearProof();
@@ -435,13 +435,13 @@ function editRows(kinds, library, shared) {
         );
       if (depth < 2) {
         for (const [type, title] of [
-          ["@section", "Секция"],
-          ["@container", "Контейнер"],
+          ["@section", "@@section@@"],
+          ["@container", "@@container_2@@"],
         ])
           control(parent, "+ " + title, () =>
             items.push({ type, children: "[]" }),
           );
-        control(parent, "+ Колонки", () =>
+        control(parent, "+ @@columns@@", () =>
           items.push({ type: "columns", left: "[]", right: "[]" }),
         );
       }
@@ -462,12 +462,12 @@ function editRows(kinds, library, shared) {
             "↓",
             () => ([items[i], items[i + 1]] = [items[i + 1], row]),
           );
-        control(group, "Удалить", () => items.splice(i, 1));
-        control(group, "Копия", () => items.splice(i + 1, 0, { ...row }));
+        control(group, "@@delete@@", () => items.splice(i, 1));
+        control(group, "@@copy_3@@", () => items.splice(i + 1, 0, { ...row }));
         if (row.type === "@shared" && depth === 0) {
           const detach = document.createElement("button");
           detach.type = "button";
-          detach.textContent = "Отвязать";
+          detach.textContent = "@@unlink@@";
           detach.onclick = async () => {
             const v = version,
               page = current;
@@ -504,21 +504,21 @@ function editRows(kinds, library, shared) {
         if (nested.length && depth < 2) {
           if (row.type !== "columns") {
             for (const [key, name, values] of [
-              ["padding", "Отступ", ["small", "medium", "large"]],
-              ["width", "Ширина", ["article", "wide"]],
-              ["align", "Выравнивание", ["left", "center", "right"]],
-              ["phone", "Телефон", ["hide"]],
-              ["tablet", "Планшет", ["hide"]],
-              ["desktop", "Компьютер", ["hide"]],
+              ["padding", "@@spacing_2@@", ["small", "medium", "large"]],
+              ["width", "@@width@@", ["article", "wide"]],
+              ["align", "@@alignment@@", ["left", "center", "right"]],
+              ["phone", "@@phone@@", ["hide"]],
+              ["tablet", "@@tablet@@", ["hide"]],
+              ["desktop", "@@desktop@@", ["hide"]],
             ]) {
               const label = document.createElement("label"),
                 select = document.createElement("select");
               label.textContent = name;
               select.dataset.style = key;
-              select.add(new Option("По умолчанию", ""));
+              select.add(new Option("@@default@@", ""));
               for (const value of values)
                 select.add(
-                  new Option(value === "hide" ? "Скрыть" : value, value),
+                  new Option(value === "hide" ? "@@hide@@" : value, value),
                 );
               select.value = row[key] || "";
               select.onchange = () => {
@@ -532,13 +532,13 @@ function editRows(kinds, library, shared) {
             const color = document.createElement("input");
             color.type = "color";
             color.value = row.background || "#ffffff";
-            color.setAttribute("aria-label", "Фон");
+            color.setAttribute("aria-label", "@@background@@");
             color.oninput = () => {
               row.background = color.value;
               changed();
             };
             group.append(color);
-            control(group, "Без фона", () => delete row.background);
+            control(group, "@@no_background@@", () => delete row.background);
           }
           for (const key of nested) {
             const section = document.createElement("details"),
@@ -567,21 +567,21 @@ function editRows(kinds, library, shared) {
             label.append(el);
             group.append(label);
           }
-        } else group.append("Связанный блок: " + (row.name || row.type));
+        } else group.append("@@linked_block@@: " + (row.name || row.type));
         parent.append(group);
       });
     }
     render(box, rows, 0, () => {});
     if (shared) return;
     for (const name of library) {
-      button(box, "Связать: " + name, () =>
+      button(box, "@@link@@: " + name, () =>
         rows.push({ type: "@shared", name }),
       );
       if (!$("#tasks").hidden) {
         const edit = document.createElement("button");
         edit.type = "button";
         edit.dataset.shared = name;
-        edit.textContent = "Править общий набор: " + name;
+        edit.textContent = "@@edit_shared_set@@: " + name;
         edit.onclick = () => editShared(name, kinds);
         box.append(edit);
       }
@@ -589,7 +589,7 @@ function editRows(kinds, library, shared) {
     const proof = document.createElement("button");
     proof.type = "button";
     proof.id = "blockProof";
-    proof.textContent = "Предпросмотр блоков";
+    proof.textContent = "@@block_preview@@";
     proof.onclick = async () => {
       clearProof();
       const seq = proofSeq;
@@ -603,7 +603,7 @@ function editRows(kinds, library, shared) {
         });
         if (seq !== proofSeq || !editor.open || !proof.isConnected) return;
         const frame = document.createElement("iframe");
-        frame.title = "Макет";
+        frame.title = "@@layout@@";
         frame.setAttribute("sandbox", "");
         frame.width = "100%";
         frame.height = "400";
@@ -634,14 +634,14 @@ $("#blockLoad").onclick = async () => {
     const schema = await api("blocks/" + page.id);
     if (!editor.open || current !== page || busy) return;
     if (schema.version !== version || v !== version)
-      throw Error("Обновите список");
+      throw Error("@@refresh_list@@");
     box.replaceChildren();
     for (const [key, kinds] of Object.entries(schema.fields)) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = key;
       btn.onclick = async () => {
-        if (pending.has($("#tvEdit")) && !confirm("Заменить изменения TV?"))
+        if (pending.has($("#tvEdit")) && !confirm("@@replace_edits@@ TV?"))
           return;
         const seq = ++compositionSeq;
         try {
@@ -669,7 +669,7 @@ $("#blockLoad").onclick = async () => {
       };
       box.append(btn);
     }
-    if (!box.childElementCount) box.textContent = "Нет полей с блоками";
+    if (!box.childElementCount) box.textContent = "@@no_block_fields@@";
   } catch (e) {
     $("#feedback").textContent = e.message;
   }
@@ -690,7 +690,7 @@ async function sources(append = false) {
       query: sourceTerm,
     });
     if (seq !== sourceSeq) return;
-    if (data.version !== version) throw Error("Обновите список");
+    if (data.version !== version) throw Error("@@refresh_list@@");
     for (const key of data.keys) $("#keys").add(new Option(key, key));
     $("#sourceMore").hidden = !data.more;
   } catch (e) {
@@ -710,7 +710,7 @@ $("#sourceRead").onclick = async () => {
       key: $("#keys").value,
     });
     if (seq !== sourceSeq) return;
-    if (data.version !== version) throw Error("Обновите список");
+    if (data.version !== version) throw Error("@@refresh_list@@");
     $("#sourceText").textContent = data.key + "\n" + data.source;
   } catch (e) {
     $("#sourceText").textContent = e.message;
@@ -730,7 +730,7 @@ for (const [id, op] of [
       });
       if (op !== "load") {
         $("#status").textContent =
-          op === "save" ? "Выборка сохранена" : "Выборка удалена";
+          op === "save" ? "@@selection_saved@@" : "@@selection_deleted@@";
         return;
       }
       for (const k of ["parent", "template", "q", "tv", "value"])
@@ -809,13 +809,19 @@ async function trashAction(id, change, label) {
       request.version !== version ||
       !confirm(
         label +
-          "? " +
+          (plan.background ? " @@in_background@@? " : "? ") +
           plan.changes.length +
           "\n" +
           plan.changes.map((p) => "#" + p.id + " " + p.title).join("\n"),
       )
     )
       return;
+    if (plan.background) {
+      await api("queue", { ...request, approval: plan.approval });
+      $("#tasks").open = true;
+      tasks();
+      return;
+    }
     version = await api("grid", { ...request, approval: plan.approval });
     await load();
   } catch (e) {
@@ -835,7 +841,7 @@ async function trashPage(start) {
       offset: start,
     });
     if (seq !== trashSeq || version !== result.version) return;
-    box.append("Всего: " + result.total);
+    box.append("@@total@@: " + result.total);
     function button(parent, text, fn) {
       const b = document.createElement("button");
       b.type = "button";
@@ -852,31 +858,31 @@ async function trashPage(start) {
         p.title +
         " /" +
         p.slug +
-        " · родитель #" +
+        " · @@parent_2@@ #" +
         p.parent;
       for (const [text, only] of [
-        ["Вернуть страницу", true],
-        ["Вернуть ветку", false],
+        ["@@restore_page@@", true],
+        ["@@restore_branch@@", false],
       ])
         button(row, text, () =>
           trashAction(
             p.id,
             { action: "restore", only },
-            text + " с прежними настройками публикации",
+            text + " @@with_previous_publication_settings@@",
           ),
         );
-      button(row, "Удалить навсегда", () =>
+      button(row, "@@delete_permanently_2@@", () =>
         trashAction(
           p.id,
           { action: "purge" },
-          "Удалить ветку без восстановления из корзины",
+          "@@permanently_remove_branch_from_trash@@",
         ),
       );
       box.append(row);
     }
-    if (start) button(box, "Назад", () => trashPage(start - 25));
+    if (start) button(box, "@@back@@", () => trashPage(start - 25));
     if (start + 25 < result.total)
-      button(box, "Далее", () => trashPage(start + 25));
+      button(box, "@@next@@", () => trashPage(start + 25));
   } catch (e) {
     message(e);
   }
@@ -897,14 +903,14 @@ async function tasks() {
     if (seq !== jobSeq) return;
     $("#jobs").replaceChildren();
     const labels = {
-      queued: "Ожидает",
-      running: "Выполняется",
-      done: "Готово",
-      failed: "Ошибка",
-      expired: "Сеанс завершён",
-      conflict: "Конфликт версий",
-      cancelled: "Отменено",
-      interrupted: "Прервано",
+      queued: "@@queued@@",
+      running: "@@running_2@@",
+      done: "@@done@@",
+      failed: "@@error@@",
+      expired: "@@session_expired_2@@",
+      conflict: "@@version_conflict@@",
+      cancelled: "@@cancelled_2@@",
+      interrupted: "@@interrupted@@",
     };
     let active = false;
     for (const job of jobs) {
@@ -920,11 +926,18 @@ async function tasks() {
       );
       if (["queued", "running"].includes(job.state)) {
         active = true;
-        row.append(document.createElement("progress"));
+        const progress = document.createElement("progress");
+        progress.max = 3;
+        progress.value = job.phase;
+        row.append(progress, [" @@pending@@", " @@validation@@", " @@confirm_and_save@@"][job.phase]);
+      }
+      if (job.count != null) {
+        row.append(" · @@documents@@: " + job.count);
+        if (job.state === "done") row.append(" · v" + (job.version + 1));
       }
       if (job.state === "queued") {
         const b = document.createElement("button");
-        b.textContent = "Отменить";
+        b.textContent = "@@cancel_2@@";
         b.onclick = async () => {
           try {
             await api("tasks", { cancel: job.id });

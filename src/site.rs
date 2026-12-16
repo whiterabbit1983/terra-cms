@@ -14,6 +14,7 @@ pub(crate) mod rows;
 pub mod table;
 pub mod team;
 pub mod transfer;
+mod tree_rules;
 use crate::render;
 use pulldown_cmark::{Parser, html};
 use serde::{Deserialize, Serialize};
@@ -357,6 +358,9 @@ impl Site {
     }
 
     fn same_configuration(&self, other: &Self) -> bool {
+        self.block_library == other.block_library && self.same_non_library_configuration(other)
+    }
+    fn same_non_library_configuration(&self, other: &Self) -> bool {
         self.category_access == other.category_access
             && self.snippets == other.snippets
             && self.plugins == other.plugins
@@ -372,7 +376,6 @@ impl Site {
             && self.crawlers == other.crawlers
             && self.community == other.community
             && self.webforms == other.webforms
-            && self.block_library == other.block_library
             && self.themes == other.themes
             && self.models == other.models
             && self.object_denials == other.object_denials
@@ -997,19 +1000,107 @@ impl Site {
             .find(|p| self.path(p, false).as_deref() == Some(path) && self.target(p, false).is_ok())
     }
 
-    // The base must be a validated committed snapshot. Never trust a client
-    // change mask: compare every persisted field, including resource order.
-    pub fn validate_change(&self, base: &Self) -> Result<(), &'static str> {
+    fn validate_library(&self) -> Result<(), &'static str> {
+        if self.block_library.len() > 64
+            || self
+                .block_library
+                .values()
+                .map(|b| b.data.len())
+                .sum::<usize>()
+                > 2_000_000
+            || self.block_library.iter().any(|(name, b)| {
+                name.trim().is_empty()
+                    || name.len() > 128
+                    || name.chars().any(char::is_control)
+                    || !self.variables.get(&b.field).is_some_and(|tv| {
+                        tv.kind == "blocks" && tv.rows(&b.data).is_some_and(|rows| !rows.is_empty())
+                    })
+            })
+        {
+            return Err("Проверьте библиотеку секций, типы полей и объём данных.");
+        }
+        Ok(())
+    }
+
+    // Only stored, single-set replacements. Required inherited model values
+    // and combinations with any other edit still go through full validation.
+    fn validate_library_change(&self, base: &Self) -> Result<(), &'static str> {
         if self.version != base.version
-            || !self.same_elements(base)
+            || self.templates != base.templates
+            || self.chunks != base.chunks
+            || !self.same_non_library_configuration(base)
+            || !self.models.is_empty()
+            || self.block_library.len() != base.block_library.len()
             || self.pages.len() != base.pages.len()
         {
             return self.validate();
+        }
+        let mut changed = self
+            .block_library
+            .iter()
+            .filter(|(k, v)| base.block_library.get(*k) != Some(*v));
+        let Some((name, set)) = changed.next() else {
+            return self.validate();
+        };
+        if changed.next().is_some()
+            || !base
+                .block_library
+                .get(name)
+                .is_some_and(|b| b.field == set.field)
+        {
+            return self.validate();
+        }
+        self.validate_library()?;
+        let tv = &self.variables[&set.field];
+        for (page, old) in self.pages.iter().zip(&base.pages) {
+            if page != old {
+                return self.validate();
+            }
+            if (tv.template.is_empty() || tv.template == page.template)
+                && let Some(value) = page.fields.get(&set.field)
+                && Self::uses_shared(value, name)
+                && self.resolved_rows(&set.field, tv, value).is_none()
+            {
+                return Err("Значение поля не соответствует типу TV.");
+            }
+        }
+        Ok(())
+    }
+    fn uses_shared(value: &str, name: &str) -> bool {
+        serde_json::from_str::<Vec<Fields>>(value).is_ok_and(|rows| {
+            rows.iter().any(|r| {
+                r.get("type").is_some_and(|s| s == "@shared")
+                    && r.get("name").is_some_and(|s| s == name)
+            })
+        })
+    }
+    // The base must be a validated committed snapshot. Never trust a client
+    // change mask: compare every persisted field, including resource order.
+    pub fn validate_change(&self, base: &Self) -> Result<(), &'static str> {
+        if self.block_library != base.block_library {
+            return self.validate_library_change(base);
+        }
+        if self.version != base.version || !self.same_elements(base) {
+            return self.validate();
+        }
+        if self.pages.len() < base.pages.len() {
+            return self.validate_purge(base);
+        }
+        if self.pages.len() > base.pages.len() {
+            return self.validate_append(base);
         }
         let mut renamed = false;
         for (page, old) in self.pages.iter().zip(&base.pages) {
             if page == old {
                 continue;
+            }
+            // Deleting an ancestor can invalidate inherited required model fields.
+            if page.deleted != old.deleted && page.id != 1 && self.models.is_empty() {
+                let mut expected = old.clone();
+                expected.deleted = page.deleted;
+                if &expected == page {
+                    continue;
+                }
             }
             if !matches!(old.resource, Resource::Document) || page.title.trim().is_empty() {
                 return self.validate();
@@ -1050,6 +1141,186 @@ impl Site {
                 renamed = true;
             }
             if &expected != page {
+                return self.validate();
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_record(&self, p: &Page, ids: &mut HashSet<u32>) -> Result<(), &'static str> {
+        let name_ok = |s: &String| {
+            !s.is_empty()
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+        };
+        if p.id == 0
+            || !ids.insert(p.id)
+            || p.title.trim().is_empty()
+            || !self.templates.contains_key(&p.template)
+        {
+            return Err("Проверьте ID, заголовок и шаблон страниц.");
+        }
+        if !p.domain.is_empty()
+            && (p.id != 1 && p.parent != 1
+                || p.domain.len() > 253
+                || p.domain.split('.').any(|label| {
+                    label.is_empty()
+                        || label.len() > 63
+                        || label.starts_with('-')
+                        || label.ends_with('-')
+                        || !label
+                            .bytes()
+                            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+                }))
+        {
+            return Err(
+                "Домен задаётся у корня или дочернего узла первого уровня, без схемы и порта.",
+            );
+        }
+        if (p.id == 1 && p.deleted)
+            || (!p.lang.is_empty() && (!name_ok(&p.lang) || p.lang.len() > 16))
+            || (p.end != 0 && p.start >= p.end)
+        {
+            return Err("Проверьте язык, период публикации и главную страницу.");
+        }
+        if p.id != 1
+            && (!name_ok(&p.slug)
+                || (self
+                    .by_id(p.parent)
+                    .is_some_and(|parent| parent.id == 1 || !parent.domain.is_empty())
+                    && matches!(p.slug.as_str(), "admin" | "media" | "files" | "account")))
+        {
+            return Err(
+                "Некорректный адрес. Используйте латиницу, цифры, дефис и подчёркивание. /admin, /media, /files и /account зарезервированы.",
+            );
+        }
+        if !p.fields.keys().all(name_ok)
+            || p.fields
+                .keys()
+                .any(|k| matches!(k.as_str(), "title" | "pagetitle" | "content" | "url"))
+        {
+            return Err("Проверьте имена дополнительных полей.");
+        }
+        for (name, value) in &p.fields {
+            if let Some(tv) = self.variables.get(name)
+                && (tv.template.is_empty() || tv.template == p.template)
+                && if tv.kind == "blocks" {
+                    self.resolved_rows(name, tv, value).is_none()
+                } else {
+                    !tv.accepts(value)
+                }
+            {
+                return Err("Значение поля не соответствует типу TV.");
+            }
+        }
+        if p.redirect_status != 302
+            && (!matches!(p.resource, Resource::Weblink(_))
+                || !matches!(p.redirect_status, 301 | 307 | 308))
+        {
+            return Err("Недопустимый статус перенаправления.");
+        }
+        if p.cache_seconds.is_some_and(|s| s > 86400) {
+            return Err("Время кеширования: до 86400 секунд.");
+        }
+        if !p.model.is_empty() {
+            let Some(model) = self.models.get(&p.model) else {
+                return Err("Неизвестный тип документа.");
+            };
+            if !matches!(p.resource, Resource::Document)
+                || p.template != model.template
+                || (p.published
+                    && !p.deleted
+                    && model.required.iter().any(|k| {
+                        let v = self.tv_value(p, k, &self.variables[k]);
+                        v.trim().is_empty()
+                            || (matches!(
+                                self.variables[k].kind.as_str(),
+                                "blocks" | "gallery" | "repeater"
+                            ) && self
+                                .resolved_rows(k, &self.variables[k], v)
+                                .is_none_or(|rows| rows.is_empty()))
+                    }))
+            {
+                return Err("Проверьте шаблон и обязательные поля типа документа.");
+            }
+        }
+        p.validate_seo()?;
+        if p.mirror_local && !matches!(p.resource, Resource::Symlink(_)) {
+            return Err("Собственное оформление доступно только зеркалам.");
+        }
+        self.target(p, true)?;
+        Ok(())
+    }
+
+    // A subsequence of an already valid tree preserves every surviving path
+    // provided there are no dangling parents or external ID constraints.
+    fn validate_purge(&self, base: &Self) -> Result<(), &'static str> {
+        if !self.models.is_empty()
+            || !self.contexts.is_empty()
+            || !self.crawlers.is_empty()
+            || !self.redirects.is_empty()
+            || !self.error_pages.is_empty()
+            || !self.object_denials.is_empty()
+            || !self.context_settings.is_empty()
+            || !self.groups.is_empty()
+            || !self.policies.is_empty()
+        {
+            return self.validate();
+        }
+        let mut kept = self.pages.iter().peekable();
+        let mut removed = HashSet::new();
+        for p in &base.pages {
+            if kept.next_if(|q| *q == p).is_none() {
+                if !p.deleted || p.id == 1 {
+                    return self.validate();
+                }
+                removed.insert(p.id);
+            }
+        }
+        let dangling = |p: &Page| {
+            if removed.contains(&p.parent) {
+                return true;
+            }
+            match &p.resource {
+                Resource::Symlink(s) | Resource::Weblink(s) => {
+                    s.parse::<u32>().is_ok_and(|id| removed.contains(&id))
+                }
+                _ => false,
+            }
+        };
+        if kept.next().is_some() || self.pages.iter().any(dangling) {
+            return self.validate();
+        }
+        Ok(())
+    }
+
+    fn validate_append(&self, base: &Self) -> Result<(), &'static str> {
+        let Some(routes) = &base.lookup.routes else {
+            return self.validate();
+        };
+        if !self.models.is_empty()
+            || self.tree_limits()? != (None, None)
+            || !self.crawlers.is_empty()
+            || !self.pages.iter().zip(&base.pages).all(|(p, q)| p == q)
+        {
+            return self.validate();
+        }
+        let mut ids = HashSet::new();
+        let mut paths = HashSet::new();
+        for p in self.pages.iter().skip(base.pages.len()) {
+            if base.by_id(p.id).is_some()
+                || !p.domain.is_empty()
+                || !p.audience.is_empty()
+                || p.format != routes::Format::Default
+                || !p.valid_response()
+            {
+                return self.validate();
+            }
+            self.validate_record(p, &mut ids)?;
+            let Some(path) = self.path(p, true) else {
+                return self.validate();
+            };
+            if routes.contains_key(&path) || !paths.insert(path) {
                 return self.validate();
             }
         }
@@ -1226,24 +1497,7 @@ impl Site {
         {
             return Err("Проверьте пресеты: до 8 размеров, 16–1920 пикселей, суммарно до 4 Мп.");
         }
-        if self.block_library.len() > 64
-            || self
-                .block_library
-                .values()
-                .map(|b| b.data.len())
-                .sum::<usize>()
-                > 2_000_000
-            || self.block_library.iter().any(|(name, b)| {
-                name.trim().is_empty()
-                    || name.len() > 128
-                    || name.chars().any(char::is_control)
-                    || !self.variables.get(&b.field).is_some_and(|tv| {
-                        tv.kind == "blocks" && tv.rows(&b.data).is_some_and(|rows| !rows.is_empty())
-                    })
-            })
-        {
-            return Err("Проверьте библиотеку секций, типы полей и объём данных.");
-        }
+        self.validate_library()?;
         if !self.community.valid()
             || self
                 .community
@@ -1416,102 +1670,7 @@ impl Site {
         }
         let mut paths = HashSet::new();
         for p in &self.pages {
-            if p.id == 0
-                || !ids.insert(p.id)
-                || p.title.trim().is_empty()
-                || !self.templates.contains_key(&p.template)
-            {
-                return Err("Проверьте ID, заголовок и шаблон страниц.");
-            }
-            if !p.domain.is_empty()
-                && (p.id != 1 && p.parent != 1
-                    || p.domain.len() > 253
-                    || p.domain.split('.').any(|label| {
-                        label.is_empty()
-                            || label.len() > 63
-                            || label.starts_with('-')
-                            || label.ends_with('-')
-                            || !label
-                                .bytes()
-                                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
-                    }))
-            {
-                return Err(
-                    "Домен задаётся у корня или дочернего узла первого уровня, без схемы и порта.",
-                );
-            }
-            if (p.id == 1 && p.deleted)
-                || (!p.lang.is_empty() && (!name_ok(&p.lang) || p.lang.len() > 16))
-                || (p.end != 0 && p.start >= p.end)
-            {
-                return Err("Проверьте язык, период публикации и главную страницу.");
-            }
-            if p.id != 1
-                && (!name_ok(&p.slug)
-                    || (self
-                        .by_id(p.parent)
-                        .is_some_and(|parent| parent.id == 1 || !parent.domain.is_empty())
-                        && matches!(p.slug.as_str(), "admin" | "media" | "files" | "account")))
-            {
-                return Err(
-                    "Некорректный адрес. Используйте латиницу, цифры, дефис и подчёркивание. /admin, /media, /files и /account зарезервированы.",
-                );
-            }
-            if !p.fields.keys().all(name_ok)
-                || p.fields
-                    .keys()
-                    .any(|k| matches!(k.as_str(), "title" | "pagetitle" | "content" | "url"))
-            {
-                return Err("Проверьте имена дополнительных полей.");
-            }
-            for (name, value) in &p.fields {
-                if let Some(tv) = self.variables.get(name)
-                    && (tv.template.is_empty() || tv.template == p.template)
-                    && if tv.kind == "blocks" {
-                        self.resolved_rows(name, tv, value).is_none()
-                    } else {
-                        !tv.accepts(value)
-                    }
-                {
-                    return Err("Значение поля не соответствует типу TV.");
-                }
-            }
-            if p.redirect_status != 302
-                && (!matches!(p.resource, Resource::Weblink(_))
-                    || !matches!(p.redirect_status, 301 | 307 | 308))
-            {
-                return Err("Недопустимый статус перенаправления.");
-            }
-            if p.cache_seconds.is_some_and(|s| s > 86400) {
-                return Err("Время кеширования: до 86400 секунд.");
-            }
-            if !p.model.is_empty() {
-                let Some(model) = self.models.get(&p.model) else {
-                    return Err("Неизвестный тип документа.");
-                };
-                if !matches!(p.resource, Resource::Document)
-                    || p.template != model.template
-                    || (p.published
-                        && !p.deleted
-                        && model.required.iter().any(|k| {
-                            let v = self.tv_value(p, k, &self.variables[k]);
-                            v.trim().is_empty()
-                                || (matches!(
-                                    self.variables[k].kind.as_str(),
-                                    "blocks" | "gallery" | "repeater"
-                                ) && self
-                                    .resolved_rows(k, &self.variables[k], v)
-                                    .is_none_or(|rows| rows.is_empty()))
-                        }))
-                {
-                    return Err("Проверьте шаблон и обязательные поля типа документа.");
-                }
-            }
-            p.validate_seo()?;
-            if p.mirror_local && !matches!(p.resource, Resource::Symlink(_)) {
-                return Err("Собственное оформление доступно только зеркалам.");
-            }
-            self.target(p, true)?;
+            self.validate_record(p, &mut ids)?;
             if !paths.insert(
                 self.path(p, true)
                     .ok_or("Недопустимый родитель, цикл или глубина более 32.")?,
@@ -1546,7 +1705,7 @@ impl Site {
         {
             return Err("Проверьте имена и корни групп ресурсов.");
         }
-        Ok(())
+        self.validate_tree_rules()
     }
 
     fn dictionary(&self, lang: &str) -> Fields {
@@ -1745,6 +1904,44 @@ mod tests {
     use super::*;
     fn demo() -> Site {
         serde_json::from_str(include_str!("../demo.json")).unwrap()
+    }
+    #[test]
+    fn branch_validation_agrees_with_full_tree() {
+        let mut base = demo();
+        base.validate().unwrap();
+        base.prepare_routes();
+        for case in 0..11 {
+            let mut next = base.clone();
+            let mut p = base.pages[1].clone();
+            p.id = 99;
+            p.slug = "copy".into();
+            match case {
+                0 => p.id = 1,
+                1 => p.slug = "about".into(),
+                2 => p.parent = 99,
+                3 => p.slug = "admin".into(),
+                4 => next.pages[1].title.clear(),
+                5 => p.template.clear(),
+                6 => p.cache_seconds = Some(90000),
+                7 => p.parent = 404,
+                8 => next.pages.push(p.clone()),
+                9 => p.resource = Resource::Symlink("99".into()),
+                _ => {}
+            }
+            next.pages.push(p);
+            assert_eq!(next.validate_change(&base).is_ok(), next.validate().is_ok());
+        }
+        for i in 0..base.pages.len() {
+            let mut next = base.clone();
+            next.pages[i].deleted = true;
+            assert_eq!(next.validate_change(&base), next.validate());
+            if next.validate().is_ok() {
+                assert_eq!(base.validate_change(&next), base.validate());
+                let mut purged = next.clone();
+                purged.pages.remove(i);
+                assert_eq!(purged.validate_change(&next), purged.validate());
+            }
+        }
     }
     #[test]
     fn text_validation_matches_full_validation() {

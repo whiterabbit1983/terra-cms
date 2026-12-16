@@ -1,5 +1,7 @@
 # Product parity: acceptance scenarios
 
+[Manager audit 375](review-375.md) distinguishes replayed MODX observations from Terra-only browser, queue, storage and load tests. See [tree rules and checkpoints](tree-next.md) for updated limits.
+
 [Tree operations](tree.md) now include opt-in preservation of publication state and schedules. [Eleven recorded states](review-360.md) cover three duplicate configurations, recursive trash, restore and purge.
 
 [Live manager processor review](review-345.md) covers draft creation, publication, duplicate visibility, trash and restore. See [incremental operations](scaling.md) for role checks, search and archival limits.

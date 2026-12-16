@@ -1,14 +1,14 @@
 const formControls = {
-  published: "Публикация",
-  menu: "Отображение в меню",
-  slug: "Псевдоним",
-  parent: "Родитель",
-  template: "Шаблон",
-  lang: "Язык",
-  resource: "Тип и источник",
-  seo: "Поисковое оформление",
-  schedule: "Расписание",
-  custom: "Произвольные поля",
+  published: "@@publication@@",
+  menu: "@@menu_visibility@@",
+  slug: "@@alias@@",
+  parent: "@@parent@@",
+  template: "@@template@@",
+  lang: "@@language@@",
+  resource: "@@type_and_source@@",
+  seo: "@@search_appearance@@",
+  schedule: "@@schedule@@",
+  custom: "@@custom_fields@@",
 };
 function formFor(page) {
   const action = baseline.pages.some((p) => p.id === page.id)
@@ -81,7 +81,7 @@ function layoutFields(page, form) {
   for (const el of visible) {
     const name = el.dataset.tv,
       config = Object.hasOwn(layout, name) ? layout[name] : {};
-    const tabName = config.tab || "Общие";
+    const tabName = config.tab || "@@general@@";
     if (!groups.has(tabName)) groups.set(tabName, []);
     groups.get(tabName).push({ el, order: config.order || 0 });
     if (config.label) {
@@ -122,12 +122,12 @@ function layoutFields(page, form) {
   }
 }
 const coreFields = {
-  title: "Заголовок",
-  template: "Шаблон",
-  parent: "Родитель",
-  slug: "Псевдоним URL",
-  published: "Публикация",
-  menu: "В меню",
+  title: "@@title@@",
+  template: "@@template@@",
+  parent: "@@parent@@",
+  slug: "@@alias@@ URL",
+  published: "@@publication@@",
+  menu: "@@in_menu@@",
 };
 function coreOrder(form) {
   return [...new Set([...(form.core || []), ...Object.keys(coreFields)])];
@@ -171,7 +171,7 @@ function applyForm(p) {
     if (form.required?.includes(k)) {
       field.children[0].value = k + " *";
       field.children[1].setAttribute("aria-required", "true");
-      field.title = "Обязательно для публикации";
+      field.title = "@@required_for_publication@@";
     }
   }
   if (form.core?.length) {

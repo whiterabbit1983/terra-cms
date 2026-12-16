@@ -16,9 +16,9 @@ pub async fn init(pool: &AnyPool, sqlite: bool) -> Result<()> {
     } else {
         "BIGSERIAL PRIMARY KEY"
     };
-    query(&format!("CREATE TABLE IF NOT EXISTS admin_audit(
+    query(sqlx::AssertSqlSafe(format!("CREATE TABLE IF NOT EXISTS admin_audit(
         id {key},ts BIGINT NOT NULL,actor TEXT NOT NULL,action TEXT NOT NULL,
-        target TEXT NOT NULL,revision BIGINT NOT NULL,outcome TEXT NOT NULL,search_key TEXT NOT NULL)"))
+        target TEXT NOT NULL,revision BIGINT NOT NULL,outcome TEXT NOT NULL,search_key TEXT NOT NULL)")))
         .execute(pool).await?;
     query("CREATE INDEX IF NOT EXISTS audit_by_actor ON admin_audit(actor,id)")
         .execute(pool)

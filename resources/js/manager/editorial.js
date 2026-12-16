@@ -17,8 +17,8 @@ function watchEditors(parent, page) {
           await api("team", { action: "present", page }),
         );
         label.textContent = [
-          editors.length ? "Также открыли: " + editors.join(", ") : "",
-          lease ? "Блокировка: " + lease.owner : "",
+          editors.length ? "@@also_open_by@@: " + editors.join(", ") : "",
+          lease ? "@@lock@@: " + lease.owner : "",
         ]
           .filter(Boolean)
           .join(" · ");
@@ -32,31 +32,31 @@ function watchEditors(parent, page) {
 }
 async function leasePanel(page, action = "status") {
   const { lease, editors } = JSON.parse(await api("team", { page, action }));
-  workspacePanel("Блокировка · #" + page);
-  if (editors.length) row("Также открыли: " + editors.join(", "));
+  workspacePanel("@@lock@@ · #" + page);
+  if (editors.length) row("@@also_open_by@@: " + editors.join(", "));
   row(
     lease
-      ? "Редактирует: " + lease.owner + " · осталось " + lease.seconds + " с"
-      : "Документ свободен",
+      ? "@@editing_2@@: " + lease.owner + " · @@remaining@@ " + lease.seconds + " @@s@@"
+      : "@@document_unlocked@@",
   );
   if (!lease || lease.mine)
-    button(list, lease ? "Продлить" : "Занять на 5 минут", () =>
+    button(list, lease ? "@@extend@@" : "@@lock_for@@ 5 @@minutes@@", () =>
       leasePanel(page, "lock"),
     );
   if (lease && (lease.mine || role === "admin"))
-    button(list, "Освободить", () => leasePanel(page, "unlock"));
-  button(list, "Обновить", () => leasePanel(page));
+    button(list, "@@release@@", () => leasePanel(page, "unlock"));
+  button(list, "@@refresh@@", () => leasePanel(page));
 }
 async function noticePanel() {
   const items = JSON.parse(await api("notices", { action: "list" }));
   list.replaceChildren();
-  const top = row("Непрочитанных: " + items.filter((n) => !n.seen).length);
-  button(top, "Обновить", noticePanel);
+  const top = row("@@unread@@: " + items.filter((n) => !n.seen).length);
+  button(top, "@@refresh@@", noticePanel);
   if (role === "admin")
-    button(top, "Отправить", async () => {
-      const recipient = prompt("Имя сотрудника");
+    button(top, "@@send@@", async () => {
+      const recipient = prompt("@@staff_name@@");
       if (!recipient) return;
-      const message = prompt("Сообщение до 2000 байт");
+      const message = prompt("@@message_up_to@@ 2000 @@bytes@@");
       if (!message) return;
       await api("notices", { action: "send", recipient, message });
       await noticePanel();
@@ -72,7 +72,7 @@ async function noticePanel() {
     );
     if (n.page) button(item, "#" + n.page, () => editorial(n.page));
     if (!n.seen)
-      button(item, "Прочитано", async () => {
+      button(item, "@@read@@", async () => {
         await api("notices", { action: "read", id: n.id });
         await noticePanel();
       });
@@ -99,10 +99,10 @@ async function editorialCalendar(date = new Date()) {
   );
   if (y > 1970 || m > 0)
     button(top, "←", () => editorialCalendar(new Date(y, m - 1, 1)));
-  button(top, "Сегодня", () => editorialCalendar());
+  button(top, "@@today@@", () => editorialCalendar());
   button(top, "→", () => editorialCalendar(next));
   row(
-    "Сохранённые даты по местному времени. Видимость также зависит от прав и родительских страниц.",
+    "@@saved_dates_in_local_time@@. @@visibility_also_depends_on_permissions_and@@.",
   );
   const pages = new Map(site.pages.map((p) => [p.id, p]));
   let day = "";
@@ -122,7 +122,7 @@ async function editorialCalendar(date = new Date()) {
     const entry = row(
       date.toLocaleTimeString() +
         " · " +
-        { start: "Начало", end: "Окончание", revision: "Рабочая версия" }[
+        { start: "@@start@@", end: "@@end_2@@", revision: "@@working_copy@@" }[
           kind
         ] +
         " · #" +
@@ -130,9 +130,9 @@ async function editorialCalendar(date = new Date()) {
         " " +
         p.title,
     );
-    button(entry, "Открыть", () => openPage(id));
+    button(entry, "@@open@@", () => openPage(id));
   }
-  if (!day) row("На этот месяц публикации не запланированы");
+  if (!day) row("@@no_publications_scheduled_this_month@@");
 }
 async function editorial(id) {
   const call = async (action, options = {}) =>
@@ -150,34 +150,34 @@ async function editorial(id) {
     changed_route,cover,
   } = await call("read");
   const token = draft?.token || "";
-  workspacePanel("Рабочая версия · #" + id);
-  if (mandatory) row("Для вашей роли согласование обязательно.");
+  workspacePanel("@@working_copy@@ · #" + id);
+  if (mandatory) row("@@your_role_requires_approval@@.");
   row(
-    "Общий черновик редакторов. Сохранение не меняет сайт. Заголовок, текст, поля и SEO публикуются вместе.",
+    "@@shared_editorial_draft@@. @@saving_does_not_change_the_site@@. @@title@@, @@text_2@@, @@fields_and@@ SEO @@are_published_together@@.",
   );
   if (draft)
     row(
-      "Автор: " +
+      "@@author@@: " +
         draft.author +
         " · " +
         new Date(draft.ts * 1000).toLocaleString(),
     );
   if (stale)
     row(
-      "Документ изменён. Скопируйте нужный текст перед удалением устаревшей версии.",
+      "@@document_changed@@. @@copy_any_needed_text_before_deleting_the_o@@.",
     );
   const title = document.createElement("input"),
     content = document.createElement("textarea");
   title.value = (draft || live).title;
   content.value = (draft || live).content;
-  title.setAttribute("aria-label", "Рабочий заголовок");
-  content.setAttribute("aria-label", "Рабочий текст");
+  title.setAttribute("aria-label", "@@working_title@@");
+  content.setAttribute("aria-label", "@@working_text@@");
   content.rows = 14;
   list.append(title, content);
   const fields = document.createElement("textarea"),
     seo = document.createElement("textarea");
   for (const [input, name, label] of [
-    [fields, "fields", "Поля и TV"],
+    [fields, "fields", "@@fields_and_2@@ TV"],
     [seo, "seo", "SEO"],
   ]) {
     row(label + " · JSON");
@@ -195,40 +195,40 @@ async function editorial(id) {
   const controls = row("");
   if (draft) {
     row(
-      "Статус: " +
-        { draft: "Черновик", review: "На проверке", approved: "Согласован" }[
+      "@@status@@: " +
+        { draft: "@@draft_2@@", review: "@@in_review@@", approved: "@@approved@@" }[
           draft.state
         ] +
         (draft.reviewer ? " · " + draft.reviewer : ""),
     );
     if (changed_route)
       row(
-        "Маршрут изменён. Верните документ на доработку и отправьте повторно.",
+        "@@workflow_changed@@. @@return_the_document_for_revision_and_resub@@.",
       );
     if (draft.route.length)
       row(
-        "Маршрут: " +
+        "@@workflow@@: " +
           draft.route.join(" → ") +
-          " · согласовали: " +
-          (draft.approvers.join(", ") || "пока никто"),
+          " · @@approved_by@@: " +
+          (draft.approvers.join(", ") || "@@nobody_yet@@"),
       );
     if (draft.origin)
       row(
-        "Откат к тексту версии №" +
+        "@@revert_to_text_from_version@@ №" +
           draft.origin +
-          " · согласуйте и назначьте дату",
+          " · @@approve_and_schedule@@",
       );
-    if(cover)row("Замещает: "+cover);
-    const team = row("Ответственный: " + (draft.assignee || "не назначен"));
+    if(cover)row("@@covering_for@@: "+cover);
+    const team = row("@@assignee@@: " + (draft.assignee || "@@unassigned@@"));
     const annotate = async (action, options) => {
-      if (modified()) throw Error("Сначала сохраните текст");
+      if (modified()) throw Error("@@save_text_first@@");
       await call(action, { token, ...options });
       await editorial(id);
     };
     if (publisher && allowed.includes("assign"))
-      button(team, "Назначить", async () => {
+      button(team, "@@assign@@", async () => {
         const assignee = prompt(
-          "Имя сотрудника или пустая строка для снятия назначения",
+          "@@staff_name_or_leave_blank_to_unassign@@",
           draft.assignee,
         );
         if (assignee !== null) await annotate("assign", { assignee });
@@ -242,25 +242,25 @@ async function editorial(id) {
           n.text,
       );
     if (allowed.includes("note"))
-      button(team, "Комментарий", async () => {
-        const message = prompt("Внутренний комментарий (до 2000 байт)");
+      button(team, "@@comment@@", async () => {
+        const message = prompt("@@internal_comment@@ (@@to_2@@ 2000 @@bytes@@)");
         if (message) await annotate("note", { message });
       });
     const transition = (label, action) =>
       allowed.includes(action) &&
       button(controls, label, async () => {
-        if (modified()) throw Error("Сначала сохраните текст");
+        if (modified()) throw Error("@@save_text_first@@");
         if (
           action === "publish" &&
-          (dirty || !confirm("Опубликовать согласованную версию?"))
+          (dirty || !confirm("@@publish_approved_version@@?"))
         )
-          throw Error("Публикация отменена. Сохраните изменения в редакторе.");
+          throw Error("@@publication_cancelled@@. @@save_editor_changes@@.");
         await call(action, { token });
         if (action !== "publish") return editorial(id);
         const saved = JSON.parse(await api("site"));
         if (dirty)
           throw Error(
-            "Версия опубликована. Сохраните локальные правки отдельно перед обновлением.",
+            "@@version_published@@. @@save_local_edits_separately_before_refresh@@.",
           );
         site = saved;
         acknowledge();
@@ -272,16 +272,16 @@ async function editorial(id) {
         panel.close();
         draw();
         statusText(
-          "Рабочая версия опубликована · версия сайта " + site.version,
+          "@@working_copy_published@@ · @@site_version@@ " + site.version,
         );
       });
     if (date) {
       row(
-        (date[1] ? "Публикация заблокирована · " : "Назначено · ") +
+        (date[1] ? "@@publication_blocked@@ · " : "@@scheduled@@ · ") +
           new Date(date[0] * 1000).toLocaleString(),
       );
       if (actor === "root")
-        button(controls, "Снять задание", () => annotate("cancel", {}));
+        button(controls, "@@unschedule@@", () => annotate("cancel", {}));
     } else if (!stale) {
       if (
         actor === "root" &&
@@ -290,26 +290,26 @@ async function editorial(id) {
       ) {
         const when = document.createElement("input");
         when.type = "datetime-local";
-        when.setAttribute("aria-label", "Дата публикации");
+        when.setAttribute("aria-label", "@@publication_date@@");
         list.append(when);
-        button(list, "Запланировать публикацию", async () => {
+        button(list, "@@schedule_publication@@", async () => {
           const due = new Date(when.value).getTime() / 1000;
           if (!due || due <= Date.now() / 1000)
-            throw Error("Укажите будущую дату");
+            throw Error("@@enter_a_future_date@@");
           if (
             confirm(
-              "Заменить текст " + new Date(due * 1000).toLocaleString() + "?",
+              "@@replace_text@@ " + new Date(due * 1000).toLocaleString() + "?",
             )
           )
             await annotate("schedule", { due });
         });
       }
-      if (draft.state === "draft") transition("На проверку", "submit");
-      else transition("На доработку", "return");
+      if (draft.state === "draft") transition("@@submit_for_review@@", "submit");
+      else transition("@@request_revisions@@", "return");
       if (publisher && draft.state === "review" && eligible)
-        transition("Согласовать", "approve");
+        transition("@@approve@@", "approve");
       if (publisher && draft.state === "approved")
-        transition("Опубликовать", "publish");
+        transition("@@publish@@", "publish");
     }
   }
   fields.readOnly =
@@ -320,7 +320,7 @@ async function editorial(id) {
       stale ||
       !!(draft && draft.state !== "draft");
   if (!title.readOnly)
-    button(controls, "Сохранить черновик", async () => {
+    button(controls, "@@save_draft@@", async () => {
       await call("save", {
         token,
         base: live.base,
@@ -332,8 +332,8 @@ async function editorial(id) {
       await editorial(id);
     });
   if (draft && !date && allowed.includes("discard"))
-    button(controls, "Удалить черновик", async () => {
-      if (confirm("Удалить общую рабочую версию?")) {
+    button(controls, "@@delete_draft@@", async () => {
+      if (confirm("@@delete_shared_working_copy@@?")) {
         await call("discard", { token });
         panel.close();
       }

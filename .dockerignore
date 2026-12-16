@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!deploy/
+deploy/*
+!deploy/container.sh
+!target/
+target/*
+!target/release/
+target/release/*
+!target/release/terra-cms

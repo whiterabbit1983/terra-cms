@@ -4,7 +4,7 @@ function cardGrid(name) {
   grid.className = "componentGrid";
   search.type = "search";
   search.id = name + "Filter";
-  search.placeholder = isEnglish ? "Filter cards" : "Поиск по карточкам";
+  search.placeholder = isEnglish ? "Filter cards" : "@@search_cards@@";
   search.oninput = () => {
     const query = search.value.trim().toLowerCase();
     const exact = [...grid.children].find(
@@ -19,7 +19,7 @@ function cardGrid(name) {
   return grid;
 }
 async function themePanel(reload) {
-  if (dirty) throw Error("Сохраните изменения сайта");
+  if (dirty) throw Error("@@save_site_changes@@");
   list.replaceChildren();
   button(list, "←", reload);
   const page = document.createElement("input");
@@ -27,15 +27,15 @@ async function themePanel(reload) {
   page.min = 1;
   page.value = tab === "pages" ? key : 1;
   page.id = "themePage";
-  row("ID страницы для просмотра").append(page);
+  row("ID @@of_page_to_preview@@").append(page);
   const ids = document.createElement("input");
   ids.id = "themeIds";
   ids.value = page.value;
-  row("ID документов для переключения через запятую").append(ids);
+  row("ID @@of_documents_to_switch_separated_by_commas@@").append(ids);
   const output = document.createElement("div");
   for (const [name, template] of Object.entries(site.themes || {})) {
     const r = row(name + " · " + template);
-    button(r, "Предпросмотр", async () => {
+    button(r, "@@preview@@", async () => {
       const result = JSON.parse(
         await api("components", {
           action: "preview",
@@ -51,7 +51,7 @@ async function themePanel(reload) {
       frame.srcdoc = result.html;
       output.replaceChildren(frame);
     }).dataset.previewTheme = name;
-    button(r, "План переключения", async () => {
+    button(r, "@@switch_plan@@", async () => {
       const data = {
         action: "activate",
         name,
@@ -64,9 +64,9 @@ async function themePanel(reload) {
       output.replaceChildren(pre);
       button(
         output,
-        "Применить к указанным страницам, включая опубликованные",
+        "@@apply_to_specified_pages@@, @@including_published_pages@@",
         async () => {
-          if (dirty) throw Error("Сохраните изменения");
+          if (dirty) throw Error("@@save_changes@@");
           await api("components", { ...data, approval: result.approval });
           site = JSON.parse(await api("site"));
           acknowledge();
@@ -77,13 +77,13 @@ async function themePanel(reload) {
     }).dataset.activateTheme = name;
   }
   if (!Object.keys(site.themes || {}).length)
-    row("Добавьте тему через обмен компонентами.");
+    row("@@add_a_theme_via_component_exchange@@.");
   list.append(output);
   const kits = JSON.parse(
     await api("components", { action: "gallery", version: site.version }),
   );
   if (!output.isConnected) return;
-  row(isEnglish ? "Theme catalog" : "Каталог тем");
+  row(isEnglish ? "Theme catalog" : "@@theme_catalog@@");
   const grid = cardGrid("themes");
   for (const kit of kits) {
     const name = Object.keys(kit.themes)[0],
@@ -97,10 +97,10 @@ async function themePanel(reload) {
     grid.append(card);
     card.append(sample, caption);
     if (Object.hasOwn(site.themes || {}, name)) {
-      card.append(isEnglish ? "Installed" : "Установлена");
+      card.append(isEnglish ? "Installed" : "@@installed@@");
       continue;
     }
-    button(card, isEnglish ? "Review" : "Состав и установка", async () => {
+    button(card, isEnglish ? "Review" : "@@contents_and_installation@@", async () => {
       const data = { action: "import", bundle: kit, version: site.version };
       const plan = JSON.parse(await api("components", data));
       if (!card.isConnected) return;
@@ -111,9 +111,9 @@ async function themePanel(reload) {
       else
         button(
           output,
-          isEnglish ? "Install theme" : "Установить тему",
+          isEnglish ? "Install theme" : "@@install_theme@@",
           async () => {
-            if (dirty) throw Error("Сохраните изменения");
+            if (dirty) throw Error("@@save_changes@@");
             await api("components", { ...data, approval: plan.approval });
             site = JSON.parse(await api("site"));
             acknowledge();
@@ -126,13 +126,13 @@ async function themePanel(reload) {
   }
 }
 function componentPanel(reload) {
-  if (dirty) throw Error("Сначала сохраните сайт");
+  if (dirty) throw Error("@@save_the_site_first@@");
   list.replaceChildren();
   button(list, "←", reload);
   const keys = new Set();
   const call = async (data) =>
     JSON.parse(await api("components", { version: site.version, ...data }));
-  button(list, "Экспорт выбранного", async () => {
+  button(list, "@@export_selection@@", async () => {
     const data = await call({ action: "export", keys: [...keys] });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
@@ -143,9 +143,9 @@ function componentPanel(reload) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
   selectFile(
-    "Импорт компонентов",
+    "@@import_components@@",
     async (file) => {
-      if (file.size > 512000) throw Error("Файл слишком большой");
+      if (file.size > 512000) throw Error("@@file_too_large@@");
       const data = {
         action: "import",
         bundle: JSON.parse(await file.text()),
@@ -161,8 +161,8 @@ function componentPanel(reload) {
         row(plan.conflicts.join(", "));
         return;
       }
-      button(list, "Подтвердить импорт", async () => {
-        if (dirty) throw Error("Сохраните изменения");
+      button(list, "@@confirm_import@@", async () => {
+        if (dirty) throw Error("@@save_changes@@");
         await call({ ...data, approval: plan.approval });
         location.reload();
       });

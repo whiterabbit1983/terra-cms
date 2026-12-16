@@ -2,7 +2,7 @@
 function csvExport(version, pages) {
   const cell = (s) => "\"'" + s.replaceAll('"', '""') + '"';
   if (!pages.length || pages.length > 256)
-    throw Error("Выберите от 1 до 256 документов");
+    throw Error("@@select_from@@ 1 @@to_2@@ 256 @@documents@@");
   const output =
     [
       "version,id,title,content",
@@ -11,7 +11,7 @@ function csvExport(version, pages) {
       ),
     ].join("\r\n") + "\r\n";
   if (new TextEncoder().encode(output).length > 4_000_000)
-    throw Error("Сузьте выборку до 4 МБ");
+    throw Error("@@reduce_the_selection_to@@ 4 @@mb@@");
   return output;
 }
 function csvCell(text, i, error) {
@@ -40,13 +40,13 @@ function csvNew(text, site, destination) {
     !header ||
     !site.pages.some((p) => p.id === destination && !p.deleted && !p.restricted)
   )
-    throw Error("Проверьте заголовок CSV и родителя");
+    throw Error("@@check_header@@ CSV @@and_parent@@");
   const keys = new Map(),
     rows = [];
   let max = site.pages.reduce((v, p) => Math.max(v, p.id), 0),
     i = header[0].length;
   const error = () => {
-    throw Error("Недопустимая запись CSV №" + (rows.length + 1));
+    throw Error("@@invalid_record@@ CSV №" + (rows.length + 1));
   };
   const prefix = /([1-9]\d{0,9}),(0|[1-9]\d{0,9}),/y;
   while (i < text.length) {
@@ -86,7 +86,7 @@ function csvNew(text, site, destination) {
   if (!rows.length) error();
   for (const p of rows) {
     p.parent = p.parent === "0" ? destination : keys.get(p.parent);
-    if (!p.parent) throw Error("Не найден родитель для " + p.slug);
+    if (!p.parent) throw Error("@@parent_not_found_for@@ " + p.slug);
   }
   return rows;
 }
@@ -101,7 +101,7 @@ function importTree(pages, destination) {
   function visit(id, depth) {
     for (const p of children.get(id) || []) {
       if (depth > 32 || seen.has(p.id))
-        throw Error("Цикл или слишком глубокая ветка");
+        throw Error("@@cycle_or_excessive_depth@@");
       seen.add(p.id);
       output.push({ p, depth });
       visit(p.id, depth + 1);
@@ -109,18 +109,18 @@ function importTree(pages, destination) {
   }
   visit(destination, 0);
   if (!output.length || output.length !== pages.length)
-    throw Error("Ветка содержит недоступные узлы или цикл");
+    throw Error("@@branch_contains_inaccessible_nodes_or_a_cy@@");
   return output;
 }
 function renderImportTree(pages, destination, report) {
   const entries = importTree(pages, destination);
   const paths = new Map(report.routes.map(([id, path]) => [id, path]));
   row(
-    "Раздел #" +
+    "@@container@@ #" +
       destination +
-      " · новых документов: " +
+      " · @@new_documents@@: " +
       entries.length +
-      ". Проверка пройдена. Пока ничего не сохранено.",
+      ". @@checks_passed@@. @@nothing_saved_yet@@.",
   );
   const tree = document.createElement("section");
   tree.id = "proposedTree";
@@ -147,7 +147,7 @@ function renderImportTree(pages, destination, report) {
 }
 function csvChanges(text, site) {
   const error = () => {
-    throw Error("Проверьте формат CSV, версию сайта и уникальность ID");
+    throw Error("@@check_format@@ CSV, @@site_version_and_uniqueness_of@@ ID");
   };
   const header = /^\uFEFF?version,id,title,content\r?\n/.exec(text);
   if (!header) error();
@@ -278,13 +278,13 @@ async function unusedPanel() {
   const { unused } = inventory(site, files);
   const names = new Map(files.map((f) => ["media:" + f.id, f.name]));
   row(
-    "Кандидаты: " +
+    "@@candidates@@: " +
       unused.length +
-      ". Проверяйте вручную: динамические ссылки, архивы, внешние сайты и файлы развёртывания не анализируются. Ничего не удаляется.",
+      ". @@review_manually@@: @@dynamic_links@@, @@archives@@, @@external_sites_and_deployment_files_are_no@@. @@nothing_will_be_deleted@@.",
   );
   const query = document.createElement("input"),
     results = document.createElement("div");
-  query.placeholder = "Поиск · первые 200 совпадений";
+  query.placeholder = "@@search@@ · @@first@@ 200 @@matches@@";
   list.append(query, results);
   query.oninput = () => {
     results.replaceChildren();
@@ -323,7 +323,7 @@ function impactPanel() {
   for (const edges of graph.values()) for (const k of edges) keys.add(k);
   const search = document.createElement("input"),
     results = document.createElement("div");
-  search.placeholder = "Например, chunks:Footer";
+  search.placeholder = "@@example@@, chunks:Footer";
   list.append(search, results);
   function report(key, reverse) {
     search.value = key;
@@ -331,12 +331,12 @@ function impactPanel() {
     const { depth, cycle } = impact(graph, key, reverse);
     const p = document.createElement("p");
     p.textContent =
-      (reverse ? "Где используется: " : "Зависит от: ") +
+      (reverse ? "@@used_by@@: " : "@@depends_on@@: ") +
       depth.size +
-      (cycle ? " · есть цикл" : "") +
-      " · первые 200, число означает расстояние";
+      (cycle ? " · @@cycle_detected@@" : "") +
+      " · @@first@@ 200, @@number_indicates_distance@@";
     results.append(p);
-    button(results, reverse ? "Зависит от" : "Где используется", () =>
+    button(results, reverse ? "@@depends_on@@" : "@@used_by@@", () =>
       report(key, !reverse),
     );
     let i = 0;
@@ -357,7 +357,7 @@ function impactPanel() {
 }
 function brokenLinks(snapshot, report) {
   if (report.version !== snapshot.version)
-    throw Error("Версия сайта изменилась");
+    throw Error("@@site_version_changed@@");
   const paths = new Set(),
     prefixes = new Map(),
     notes = [],
@@ -399,25 +399,25 @@ function brokenLinks(snapshot, report) {
   return notes;
 }
 async function linksPanel() {
-  if (dirty) throw Error("Сохраните изменения перед проверкой");
+  if (dirty) throw Error("@@save_changes_before_checking@@");
   const notes = brokenLinks(site, await action("link_audit"));
   row(
-    "Недоступные для гостя цели: " +
+    "@@targets_unavailable_to_guests@@: " +
       notes.length +
-      " · первые 250. Проверьте права, даты и домены. Общие элементы проверяются для главного сайта.",
+      " · @@first@@ 250. @@check_permissions@@, @@dates_and_domains@@. @@shared_elements_are_checked_for_the_main_s@@.",
   );
   for (const [source, path] of notes.slice(0, 250)) {
     const r = row(source + " → " + path);
     if (source.startsWith("pages:"))
-      button(r, "Открыть", () => openPage(+source.slice(6)));
+      button(r, "@@open@@", () => openPage(+source.slice(6)));
   }
 }
 async function preflightPanel() {
   const s = structuredClone(site);
-  row("Проверяем рабочую область…");
+  row("@@checking_workspace@@…");
   const report = JSON.parse(await api("preflight", s));
   const files = await action("media");
-  if (!panel.open || $("#panel h2").textContent !== "Перед публикацией") return;
+  if (!panel.open || $("#panel h2").textContent !== "@@preflight@@") return;
   list.replaceChildren();
   const { unused, graph } = inventory(s, files);
   const notes = brokenLinks(s, report);
@@ -433,23 +433,23 @@ async function preflightPanel() {
         missing.push(key + " → " + edge);
     }
   row(
-    "Проверки сохранения пройдены · версия " +
+    "@@save_validation_passed@@ · @@version@@ " +
       report.version +
-      ". Изменений в журнале: " +
+      ". @@log_changes@@: " +
       report.count +
-      ". Ничего не сохранено.",
+      ". @@nothing_saved@@.",
   );
   row(
-    "Нет ссылок на элементы: " +
+    "@@no_element_references@@: " +
       unused.length +
-      ". Недоступные внутренние ссылки: " +
+      ". @@unavailable_internal_links@@: " +
       notes.length +
-      ". Не найдены чанки или изображения: " +
+      ". @@missing_chunks_or_images@@: " +
       missing.length +
       ".",
   );
   row(
-    "Результат относится к отправленной копии. Проверьте предпросмотр и расписание отдельно.",
+    "@@results_apply_to_the_submitted_copy@@. @@check_preview_and_schedule_separately@@.",
   );
   for (const m of missing.slice(0, 100)) row(m);
   for (const [key, path] of notes.slice(0, 100)) row(key + " → " + path);
@@ -457,16 +457,16 @@ async function preflightPanel() {
 }
 function branchPanel() {
   if (dirty) {
-    row("Сохраните изменения перед переносом");
+    row("@@save_changes_before_transfer@@");
     return;
   }
   row(
-    "До 32 веток и 256 ресурсов. В файл попадут и неопубликованные документы. Храните его в закрытом месте.",
+    "@@up_to_2@@ 32 @@branches_and@@ 256 @@resources_2@@. @@the_file_will_include_unpublished_document@@. @@keep_it_private@@.",
   );
   const ids = document.createElement("input");
-  ids.placeholder = "ID корней через запятую";
+  ids.placeholder = "ID @@of_roots_separated_by_commas@@";
   list.append(ids);
-  button(list, "Выгрузить ветки", async () => {
+  button(list, "@@export_branches@@", async () => {
     const roots = ids.value.split(",").map((s) => Number(s.trim()));
     const data = await api("v1/branches", {
       action: "export",
@@ -484,14 +484,14 @@ function branchPanel() {
   const file = document.createElement("input"),
     target = document.createElement("input");
   target.type = "number";
-  target.placeholder = "ID раздела назначения";
+  target.placeholder = "ID @@of_destination_section@@";
   file.type = "file";
   file.accept = ".json";
   list.append(target, file);
-  button(list, "Проверить перенос", async () => {
+  button(list, "@@check_transfer@@", async () => {
     const source = file.files[0];
     if (!source || source.size > 8_000_000)
-      throw Error("Выберите JSON до 8 МБ");
+      throw Error("@@select_2@@ JSON @@to_2@@ 8 @@mb@@");
     const parent = Number(target.value),
       bundle = JSON.parse(await source.text());
     const request = { action: "import", parent, bundle, version: site.version };
@@ -506,10 +506,10 @@ function branchPanel() {
           .join(", "),
     );
     row(
-      "Документы будут сохранены без публикации и меню. Проверьте встроенные ссылки, SEO, медиа, шаблоны и права вручную. Переводы отвязаны.",
+      "@@documents_will_be_saved_unpublished_and_ex@@. @@check_embedded_links@@, SEO, @@media@@, @@templates_and_permissions_manually@@. @@translations_unlinked@@.",
     );
-    button(list, "Сохранить ветки", async () => {
-      if (dirty || !confirm("Сохранить новые ресурсы одной версией?")) return;
+    button(list, "@@save_branches@@", async () => {
+      if (dirty || !confirm("@@save_new_resources_in_a_single_revision@@?")) return;
       await api("v1/branches", { ...request, approval: plan.approval });
       site = JSON.parse(await api("site"));
       acknowledge();
@@ -521,7 +521,7 @@ function branchPanel() {
 }
 function replacementPlan(site, term, sub) {
   if (!term || term.length > 512 || sub.length > 4096)
-    throw Error("Укажите строку поиска до 512 и замену до 4096 символов");
+    throw Error("@@enter_a_search_term_up_to@@ 512 @@and_replacement_up_to@@ 4096 @@characters@@");
   const result = [];
   let total = 0;
   for (const type of ["templates", "chunks", "snippets", "plugins"]) {
@@ -539,7 +539,7 @@ function replacementPlan(site, term, sub) {
       }
       total += before.length + count * (sub.length - term.length);
       if (result.length >= 64 || total > 2000000)
-        throw Error("Уточните запрос: до 64 элементов и 2 млн символов");
+        throw Error("@@refine_your_query@@: @@to_2@@ 64 @@elements_and@@ 2 @@million_characters@@");
       result.push({
         type,
         name,
@@ -553,16 +553,16 @@ function replacementPlan(site, term, sub) {
 }
 function replacePanel() {
   if (dirty) {
-    row("Сохраните изменения перед поиском с заменой");
+    row("@@save_changes_before_search_and_replace@@");
     return;
   }
   const find = document.createElement("textarea"),
     sub = document.createElement("textarea");
-  find.placeholder = "Искать · с учётом регистра";
-  sub.placeholder = "Заменить на";
+  find.placeholder = "@@search_2@@ · @@case_sensitive@@";
+  sub.placeholder = "@@replace_with@@";
   list.append(find, sub);
   const results = document.createElement("section");
-  button(list, "Показать совпадения", () => {
+  button(list, "@@show_matches@@", () => {
     results.replaceChildren();
     const matches = replacementPlan(site, find.value, sub.value);
     for (const item of matches) {
@@ -582,13 +582,13 @@ function replacePanel() {
       results.append(details);
     }
     if (!matches.length) {
-      results.textContent = "Нет совпадений";
+      results.textContent = "@@no_matches@@";
       return;
     }
-    button(results, "Перенести выбранное в редактор", async () => {
+    button(results, "@@send_selection_to_editor@@", async () => {
       const chosen = matches.filter((m) => m.toggle.checked);
       if (!chosen.length || dirty)
-        throw Error("Выберите совпадения в сохранённой рабочей области");
+        throw Error("@@choose_matches_in_the_saved_workspace@@");
       const proposal = structuredClone(site);
       for (const m of chosen) proposal[m.type][m.name] = m.after;
       await api("preflight", proposal);
@@ -598,7 +598,7 @@ function replacePanel() {
       panel.close();
       changed();
       draw();
-      statusText("Проверьте изменения и сохраните всё");
+      statusText("@@review_changes_and_save_all@@");
     });
   });
   find.oninput = sub.oninput = () => results.replaceChildren();
@@ -606,16 +606,16 @@ function replacePanel() {
 }
 function csvPanel() {
   if (dirty) {
-    row("Сохраните изменения перед обменом.");
+    row("@@save_changes_before_exchange@@.");
     return;
   }
   row(
-    "До 256 существующих документов, 4 МБ. UTF-8, запятая, кавычки и начальный апостроф у заголовка и текста обязательны. Не меняйте версию и ID.",
+    "@@up_to_2@@ 256 @@existing_documents@@, 4 @@mb@@. UTF-8, @@comma@@, @@quotes_and_leading_apostrophes_required_fo@@. @@do_not_change_version_or@@ ID.",
   );
   const filter = document.createElement("input");
-  filter.placeholder = "ID через запятую (пусто — все документы)";
+  filter.placeholder = "ID @@comma_separated@@ (@@empty@@ — @@all_documents@@)";
   list.append(filter);
-  button(list, "Выгрузить CSV", () => {
+  button(list, "@@export@@ CSV", () => {
     const ids = new Set(
       filter.value
         .split(",")
@@ -630,7 +630,7 @@ function csvPanel() {
         (!ids.size || ids.has(String(p.id))),
     );
     if (ids.size && ids.size !== pages.length)
-      throw Error("Проверьте список ID документов");
+      throw Error("@@check_the_list@@ ID @@documents@@");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
       new Blob([csvExport(site.version, pages)], {
@@ -648,14 +648,14 @@ function csvPanel() {
   const parent = document.createElement("input");
   parent.type = "number";
   parent.min = 1;
-  parent.placeholder = "ID родителя для новых документов";
+  parent.placeholder = "ID @@of_parent_for_new_documents@@";
   list.append(parent);
   row(
-    "Новые документы: key,parent,slug,template,title,content · родитель 0 означает выбранный раздел",
+    "@@new_documents_2@@: key,parent,slug,template,title,content · @@parent_2@@ 0 @@means_selected_section@@",
   );
-  button(list, "Создать из CSV", async () => {
+  button(list, "@@create_from@@ CSV", async () => {
     const source = file.files[0];
-    if (!source || source.size > 4_000_000) throw Error("Выберите CSV до 4 МБ");
+    if (!source || source.size > 4_000_000) throw Error("@@select_2@@ CSV @@to_2@@ 4 @@mb@@");
     const text = new TextDecoder("utf-8", { fatal: true }).decode(
       await source.arrayBuffer(),
     );
@@ -669,21 +669,21 @@ function csvPanel() {
     if (!file.isConnected || dirty || original !== site) return;
     list.replaceChildren();
     const first = renderImportTree(pages, destination, report);
-    button(list, "В редактор · " + pages.length + " новых документов", () => {
-      if (dirty || original !== site) throw Error("Сайт изменился");
+    button(list, "@@apply_to_editor@@ · " + pages.length + " @@new_documents@@", () => {
+      if (dirty || original !== site) throw Error("@@site_changed@@");
       site.pages.push(...pages);
       openPage(first);
     });
   });
-  button(list, "Проверить CSV", async () => {
+  button(list, "@@check@@ CSV", async () => {
     const source = file.files[0];
-    if (!source || source.size > 4_000_000) throw Error("Выберите CSV до 4 МБ");
+    if (!source || source.size > 4_000_000) throw Error("@@select_2@@ CSV @@to_2@@ 4 @@mb@@");
     const text = new TextDecoder("utf-8", { fatal: true }).decode(
       await source.arrayBuffer(),
     );
     if (!file.isConnected || dirty) return;
     const changes = csvChanges(text, site);
-    if (!changes.length) throw Error("Нет изменений");
+    if (!changes.length) throw Error("@@no_changes@@");
     list.replaceChildren();
     for (const { p, title, content } of changes) {
       row("#" + p.id + " · " + p.title + " → " + title);
@@ -691,21 +691,21 @@ function csvPanel() {
         const details = document.createElement("details"),
           summary = document.createElement("summary"),
           body = document.createElement("pre");
-        summary.textContent = "Сравнить текст";
+        summary.textContent = "@@compare_text@@";
         body.textContent = p.content + "\n→\n" + content;
         details.append(summary, body);
         list.append(details);
       }
     }
-    button(list, "В редактор · " + changes.length, () => {
+    button(list, "@@apply_to_editor@@ · " + changes.length, () => {
       if (dirty || !changes.every((c) => site.pages.includes(c.p)))
-        throw Error("Сайт изменился");
+        throw Error("@@site_changed@@");
       for (const { p, title, content } of changes)
         Object.assign(p, { title, content });
       panel.close();
       changed();
       draw();
-      statusText("Проверьте документы и сохраните все изменения");
+      statusText("@@review_documents_and_save_all_changes@@");
     });
   });
 }

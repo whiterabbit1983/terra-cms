@@ -37,8 +37,8 @@ function showChanges(target, a, b) {
   const changes = lineChanges(a, b);
   if (!changes || !changes.length) {
     target.textContent = changes
-      ? "Строки совпадают"
-      : "Слишком много строк для подсветки";
+      ? "@@lines_match@@"
+      : "@@too_many_lines_to_highlight@@";
     return;
   }
   for (const [sign, n, text] of changes) {

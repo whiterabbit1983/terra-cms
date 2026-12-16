@@ -5,29 +5,29 @@ function repeatControl(tv, value, set, depth = 0) {
   const gallery = tv.kind === "gallery",
     blocks = tv.kind === "blocks";
   const types = {
-    heading: "Заголовок",
-    paragraph: "Абзац",
-    quote: "Цитата",
-    image: "Иллюстрация",
+    heading: "@@title@@",
+    paragraph: "@@paragraph@@",
+    quote: "@@quote@@",
+    image: "@@illustration@@",
   };
   const field =
     blocks && Object.keys(site.variables).find((k) => site.variables[k] === tv);
   function saveSet(items) {
     if (items.some((r) => r.type === "@shared"))
-      throw Error("Сначала замените ссылки копиями");
+      throw Error("@@replace_links_with_copies_first@@");
     const name = prompt(
-      "Название для всех сотрудников. Не добавляйте закрытые данные.",
+      "@@name_visible_to_all_staff@@. @@do_not_include_private_data@@.",
     )?.trim();
     if (!name || name in Object.prototype) return;
     const library = (site.block_library ??= {});
     if (
       Object.hasOwn(library, name) &&
-      !confirm("Заменить набор «" + name + "»?")
+      !confirm("@@replace_set@@ «" + name + "»?")
     )
       return;
     library[name] = { field, data: JSON.stringify(items) };
     changed();
-    statusText("Набор добавлен. Сохраните весь сайт.");
+    statusText("@@set_added@@. @@save_the_entire_site@@.");
   }
   const sections = new Map();
   if (blocks)
@@ -84,7 +84,7 @@ function repeatControl(tv, value, set, depth = 0) {
     const raw = document.createElement("textarea");
     raw.value = value;
     raw.oninput = () => set(raw.value);
-    box.append("Исправьте JSON или сбросьте значение.", raw);
+    box.append("@@fix@@ JSON @@or_reset_the_value@@.", raw);
     return box;
   }
   function update() {
@@ -95,7 +95,7 @@ function repeatControl(tv, value, set, depth = 0) {
     box.replaceChildren();
     const search = document.createElement("input");
     search.type = "search";
-    search.placeholder = "Поиск по строкам";
+    search.placeholder = "@@search_rows@@";
     search.oninput = () => {
       const q = search.value.toLowerCase();
       box
@@ -109,7 +109,7 @@ function repeatControl(tv, value, set, depth = 0) {
         );
     };
     box.append(search);
-    button(box, "Экспорт JSON", () => {
+    button(box, "@@export_2@@ JSON", () => {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(
         new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" }),
@@ -124,7 +124,7 @@ function repeatControl(tv, value, set, depth = 0) {
     file.onchange = guarded(async () => {
       const f = file.files[0];
       if (!f) return;
-      if (f.size > 256000) throw Error("Файл слишком большой");
+      if (f.size > 256000) throw Error("@@file_too_large@@");
       const data = JSON.parse(await f.text());
       if (
         !Array.isArray(data) ||
@@ -143,25 +143,25 @@ function repeatControl(tv, value, set, depth = 0) {
             ),
         )
       )
-        throw Error("Проверьте размер и столбцы");
-      if (confirm("Добавить строк: " + data.length + "?")) {
+        throw Error("@@check_size_and_columns@@");
+      if (confirm("@@rows_to_add@@: " + data.length + "?")) {
         rows.push(...data);
         update();
       }
     });
-    button(box, "Импорт JSON", () => file.click());
+    button(box, "@@import@@ JSON", () => file.click());
     const selected = new Set();
     let dragged = null;
     rows.forEach((fields, i) => {
       const card = document.createElement("fieldset");
       const title = document.createElement("legend");
       title.textContent =
-        (blocks ? types[fields.type] : "Строка") + " " + (i + 1);
+        (blocks ? types[fields.type] : "@@row@@") + " " + (i + 1);
       card.append(title);
       if (blocks) {
         title.draggable = true;
         title.style.cursor = "grab";
-        title.title = "Перетащите блок за заголовок";
+        title.title = "@@drag_the_block_by_its_heading@@";
         title.ondragstart = (e) => {
           dragged = i;
           e.dataTransfer.setData("text/plain", "block:" + i);
@@ -210,20 +210,20 @@ function repeatControl(tv, value, set, depth = 0) {
         for (const [key, label, values] of [
           [
             "padding",
-            "Отступы",
-            { small: "Малые", medium: "Средние", large: "Большие" },
+            "@@spacing@@",
+            { small: "@@small@@", medium: "@@medium@@", large: "@@large@@" },
           ],
-          ["width", "Ширина", { article: "Статья", wide: "Широкая" }],
+          ["width", "@@width@@", { article: "@@article@@", wide: "@@wide@@" }],
           [
             "align",
-            "Выравнивание",
-            { left: "Слева", center: "По центру", right: "Справа" },
+            "@@alignment@@",
+            { left: "@@left@@", center: "@@center@@", right: "@@right@@" },
           ],
         ]) {
           const select = document.createElement("select");
           select.setAttribute("aria-label", label);
           select.dataset.style = key;
-          select.add(new Option(label + " · авто", ""));
+          select.add(new Option(label + " · @@auto_2@@", ""));
           for (const [v, name] of Object.entries(values))
             select.add(new Option(name, v));
           select.value = fields[key] || "";
@@ -233,13 +233,13 @@ function repeatControl(tv, value, set, depth = 0) {
         const color = document.createElement("input");
         color.type = "color";
         color.value = fields.background || "#ffffff";
-        color.setAttribute("aria-label", "Фон");
+        color.setAttribute("aria-label", "@@background@@");
         color.oninput = () => option("background", color.value);
-        settings.append("Фон", color);
+        settings.append("@@background@@", color);
         for (const [device, label] of [
-          ["phone", "Телефон"],
-          ["tablet", "Планшет"],
-          ["desktop", "Компьютер"],
+          ["phone", "@@phone@@"],
+          ["tablet", "@@tablet@@"],
+          ["desktop", "@@desktop@@"],
         ]) {
           const wrap = document.createElement("label"),
             show = document.createElement("input");
@@ -250,7 +250,7 @@ function repeatControl(tv, value, set, depth = 0) {
           wrap.append(show, label);
           settings.append(wrap);
         }
-        button(settings, "Без фона", () => {
+        button(settings, "@@no_background@@", () => {
           color.value = "#ffffff";
           option("background", "");
         });
@@ -259,9 +259,9 @@ function repeatControl(tv, value, set, depth = 0) {
         title.textContent =
           (group
             ? fields.type === "@section"
-              ? "Секция "
-              : "Контейнер "
-            : "Колонки ") +
+              ? "@@section@@ "
+              : "@@container_2@@ "
+            : "@@columns@@ ") +
           (i + 1);
         if (depth < 2) {
           for (const k of group ? ["children"] : ["left", "right", "third"]) {
@@ -269,10 +269,10 @@ function repeatControl(tv, value, set, depth = 0) {
             const section = document.createElement("details");
             const summary = document.createElement("summary");
             summary.textContent = {
-              children: "Содержимое",
-              left: "Первая колонка",
-              right: "Вторая колонка",
-              third: "Третья колонка",
+              children: "@@content@@",
+              left: "@@first_column@@",
+              right: "@@second_column@@",
+              third: "@@third_column@@",
             }[k];
             section.append(
               summary,
@@ -288,18 +288,18 @@ function repeatControl(tv, value, set, depth = 0) {
             );
             card.append(section);
           }
-        } else card.append("Превышена глубина вложения.");
+        } else card.append("@@nesting_limit_reached@@.");
       }
       const shared = blocks && fields.type === "@shared";
       if (shared) {
-        title.textContent = "Связанный набор · " + fields.name;
+        title.textContent = "@@linked_set@@ · " + fields.name;
         const entry = site.block_library?.[fields.name];
         if (entry?.field === field)
-          button(card, "Заменить копией", () => {
+          button(card, "@@replace_with_copy@@", () => {
             rows.splice(i, 1, ...JSON.parse(entry.data));
             update();
           });
-        else card.append("Набор не найден");
+        else card.append("@@set_not_found@@");
       }
       const custom = layout || shared ? [] : sections.get(fields.type);
       if (blocks && !custom && fields.type !== "image") {
@@ -325,10 +325,10 @@ function repeatControl(tv, value, set, depth = 0) {
         label.append(
           gallery || (blocks && !custom)
             ? {
-                text: "Текст",
-                photo: "Изображение",
-                alt: "Альтернативный текст",
-                caption: "Подпись",
+                text: "@@text@@",
+                photo: "@@image@@",
+                alt: "@@alternative_text@@",
+                caption: "@@caption@@",
               }[key]
             : key,
           tvControl({ fields }, key, { kind, options: [] }, () => {
@@ -355,7 +355,7 @@ function repeatControl(tv, value, set, depth = 0) {
       if (blocks && fields.type === "image") {
         button(
           card,
-          fields.widths ? "Оригинал вместо WebP" : "Адаптивные варианты WebP",
+          fields.widths ? "@@original_instead_of@@ WebP" : "@@responsive_variants@@ WebP",
           async () => {
             if (fields.widths) delete fields.widths;
             else {
@@ -363,7 +363,7 @@ function repeatControl(tv, value, set, depth = 0) {
                 (f) => "/media/" + f.id === fields.photo,
               );
               if (!file?.webp?.length)
-                throw Error("Выберите изображение с WebP");
+                throw Error("@@select_an_image_with@@ WebP");
               fields.widths = file.webp.join(",");
             }
             update();
@@ -380,12 +380,12 @@ function repeatControl(tv, value, set, depth = 0) {
         rows.splice(i + 1, 0, ...rows.splice(i, 1));
         update();
       }).disabled = i === rows.length - 1;
-      button(actions, "Копировать", () => {
+      button(actions, "@@copy@@", () => {
         rows.splice(i + 1, 0, structuredClone(fields));
         update();
       }).disabled = rows.length >= 100;
-      button(actions, "Убрать", () => {
-        if (confirm("Убрать строку " + (i + 1) + "?")) {
+      button(actions, "@@remove@@", () => {
+        if (confirm("@@remove_row@@ " + (i + 1) + "?")) {
           rows.splice(i, 1);
           update();
         }
@@ -397,26 +397,26 @@ function repeatControl(tv, value, set, depth = 0) {
         pick.className = "selectBlock";
         pick.onchange = () =>
           pick.checked ? selected.add(i) : selected.delete(i);
-        wrap.append(pick, "В набор");
+        wrap.append(pick, "@@add_to_set@@");
         actions.append(wrap);
-        button(actions, "В библиотеку", () => saveSet([fields])).className =
+        button(actions, "@@add_to_library@@", () => saveSet([fields])).className =
           "saveBlock";
       }
       card.append(actions);
       box.append(card);
     });
     if (gallery) {
-      button(box, "Добавить изображения", async () => {
-        workspacePanel("Выберите изображения");
+      button(box, "@@add_images@@", async () => {
+        workspacePanel("@@select_images@@");
         const selected = new Set();
         const files = await action("media");
         if (!files.length) {
-          row("Сначала загрузите изображения в медиатеку.");
+          row("@@upload_images_to_the_media_library_first@@.");
           return;
         }
-        button(list, "Добавить выбранные", () => {
+        button(list, "@@add_selected@@", () => {
           if (rows.length + selected.size > 100)
-            throw Error("До 100 изображений");
+            throw Error("@@up_to_2@@ 100 @@images@@");
           for (const photo of selected)
             rows.push({ photo, caption: "", alt: "" });
           update();
@@ -442,11 +442,11 @@ function repeatControl(tv, value, set, depth = 0) {
     if (blocks) {
       if (field && depth === 0) {
         const preview = document.createElement("iframe");
-        preview.title = "Блоки в макете";
+        preview.title = "@@blocks_in_layout@@";
         preview.setAttribute("sandbox", "");
         preview.hidden = true;
         preview.style.cssText = "height:380px;width:100%;background:white";
-        const refresh = button(box, "Блоки в макете", async () => {
+        const refresh = button(box, "@@blocks_in_layout@@", async () => {
           refresh.disabled = true;
           try {
             const html = await api("preview", { site, id: key });
@@ -454,7 +454,7 @@ function repeatControl(tv, value, set, depth = 0) {
             preview.srcdoc = html;
             if (!preview.isConnected) refresh.after(preview);
             preview.hidden = false;
-            refresh.textContent = "Обновить макет";
+            refresh.textContent = "@@refresh_layout@@";
           } finally {
             refresh.disabled = false;
           }
@@ -463,37 +463,37 @@ function repeatControl(tv, value, set, depth = 0) {
       }
       if (field) {
         if (role === "admin" && rows.length) {
-          button(box, "Сохранить набор", () => saveSet(rows));
-          button(box, "Сохранить отмеченные", () => {
-            if (!selected.size) throw Error("Отметьте блоки для библиотеки");
+          button(box, "@@save_set@@", () => saveSet(rows));
+          button(box, "@@save_selected@@", () => {
+            if (!selected.size) throw Error("@@check_blocks_to_add_to_the_library@@");
             saveSet(rows.filter((_, i) => selected.has(i)));
           }).className = "saveSelected";
         }
-        button(box, "Библиотека секций", () => {
-          workspacePanel("Секции · " + field);
+        button(box, "@@section_library@@", () => {
+          workspacePanel("@@sections@@ · " + field);
           const sets = Object.entries(site.block_library || {}).filter(
             ([, v]) => v.field === field,
           );
-          if (!sets.length) row("Нет сохранённых наборов для этого поля");
+          if (!sets.length) row("@@no_saved_sets_for_this_field@@");
           for (const [name, v] of sets) {
             const data = JSON.parse(v.data),
               line = row(name + " · " + data.length);
             if (depth === 0)
-              button(line, "Связать", () => {
-                if (rows.length >= 100) throw Error("До 100 блоков");
+              button(line, "@@link@@", () => {
+                if (rows.length >= 100) throw Error("@@up_to_2@@ 100 @@blocks@@");
                 rows.push({ type: "@shared", name });
                 panel.close();
                 update();
               }).className = "linkBlock";
-            button(line, "Вставить копию", () => {
-              if (rows.length + data.length > 100) throw Error("До 100 блоков");
+            button(line, "@@insert_copy@@", () => {
+              if (rows.length + data.length > 100) throw Error("@@up_to_2@@ 100 @@blocks@@");
               rows.push(...data);
               panel.close();
               update();
             }).className = "insertBlock";
             if (role === "admin")
-              button(line, "Удалить", () => {
-                if (confirm("Удалить набор? Вставленные копии останутся.")) {
+              button(line, "@@delete@@", () => {
+                if (confirm("@@delete_set@@? @@inserted_copies_will_remain@@.")) {
                   delete site.block_library[name];
                   line.remove();
                   changed();
@@ -516,8 +516,8 @@ function repeatControl(tv, value, set, depth = 0) {
       }
       if (depth < 2)
         for (const [type, label] of [
-          ["@section", "Секция"],
-          ["@container", "Контейнер"],
+          ["@section", "@@section@@"],
+          ["@container", "@@container_2@@"],
         ]) {
           button(box, "+ " + label, () => {
             rows.push({ type, children: "[]" });
@@ -526,7 +526,7 @@ function repeatControl(tv, value, set, depth = 0) {
         }
       if (depth < 2)
         for (const n of [2, 3]) {
-          button(box, "+ " + n + " колонки", () => {
+          button(box, "+ " + n + " @@columns_2@@", () => {
             rows.push({
               type: "columns",
               left: "[]",
@@ -542,7 +542,7 @@ function repeatControl(tv, value, set, depth = 0) {
           .forEach((b) => (b.disabled = true));
       return;
     }
-    button(box, "Добавить строку", () => {
+    button(box, "@@add_row@@", () => {
       rows.push({});
       update();
     }).disabled = rows.length >= 100;

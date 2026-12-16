@@ -3,22 +3,22 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width, initial-scale=1"
-  /><title>Вход · Terra</title>
+  /><title>@@sign_in@@ · Terra</title>
   <style>__STYLE__</style>
-  <form>
+  <form role="main">
     <b>◩　TERRA CMS</b>
-    <h1>Вход в панель</h1>
+    <h1>@@manager_sign_in@@</h1>
     <label
-      >Пароль администратора<input
+      >@@manager_password@@<input
         type="password"
         autocomplete="current-password"
         required
         autofocus /></label
     ><label
-      >Код, если включена двойная проверка<input
+      >@@code@@, @@if_two_factor_authentication_is_enabled@@<input
         id="code"
         autocomplete="one-time-code" /></label
-    ><button>Войти →</button>
+    ><button>@@sign_in_2@@ →</button>
     <p role="alert"></p>
     __MAIL__
   </form>
@@ -41,8 +41,8 @@
       else
         document.querySelector("p").textContent =
           res.status === 401
-            ? "Неверный пароль или код"
-            : "Обновите страницу и повторите вход";
+            ? "@@invalid_password_or_code@@"
+            : "@@refresh_and_sign_in_again@@";
     };
   </script>
 </html>

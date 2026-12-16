@@ -1,0 +1,56 @@
+name: Terra acceptance
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: "2"
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Toolchain and test dependencies
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+          echo "RUSTUP_TOOLCHAIN=1.100.1" >> "$GITHUB_ENV"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install requests pillow
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          npm ci --prefix tests --ignore-scripts
+          tests/node_modules/.bin/playwright install --with-deps chromium webkit firefox
+      - name: Locked build and checks
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --locked
+          cargo build --release --locked
+          for f in tests/*.cjs; do node "$f"; done
+          for suite in docs layout guide installation checkpoint tree tree_jobs table grid staff seo community editorial crash replica operations smoke; do
+            python3 "tests/$suite.py"
+          done
+      - name: Disposable PostgreSQL and browsers
+        run: |
+          bash tests/postgres.sh
+          python3 tests/browser.py --engines
+      - name: Container and HTTPS rehearsal
+        run: bash tests/deploy.sh
+      - name: RustSec lockfile audit
+        run: |
+          cargo install cargo-audit --version 0.22.1 --locked
+          cargo audit
+      - name: Build and verify private candidate (no publication)
+        run: |
+          bash scripts/package.sh
+          cd target/dist
+          sha256sum -c ./*.sha256

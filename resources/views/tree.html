@@ -3,23 +3,23 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width, initial-scale=1"
-  /><title>Дерево · Terra</title>
+  /><title>@@tree@@ · Terra</title>
   <style>__STYLE__</style>
   <header>
-    <b>◩ TERRA</b><a href="/admin?table">Таблица</a><a href="/admin?elements">Элементы</a
-    ><a href="/admin?workspace">Полный редактор</a
-    ><button id="logout">Выйти</button>
+    <b>◩ TERRA</b><a href="/admin?table">@@table@@</a><a href="/admin?elements">@@elements@@</a
+    ><a href="/admin?workspace">@@full_editor@@</a
+    ><button id="logout">@@sign_out@@</button>
   </header>
   <main>
     <aside>
-      <h2>Страницы</h2>
-      <input placeholder="Поиск по названию или #ID" type="search" />
+      <h2>@@pages@@</h2>
+      <input aria-label="@@search_by_title_or@@ #ID" placeholder="@@search_by_title_or@@ #ID" type="search" />
       <p id="error" role="alert"></p>
       <div id="tree"></div>
     </aside>
     <article>
-      <h2>Выберите страницу</h2>
-      Выберите страницу для быстрого изменения заголовка и текста.
+      <h2>@@choose_a_page@@</h2>
+      @@select_a_page_to_edit_its_title_and_text@@.
     </article>
   </main>
   <script>
@@ -30,7 +30,7 @@
       selection = 0,
       dirty = false;
     const discard = () =>
-      !dirty || confirm("Отменить несохранённые изменения?");
+      !dirty || confirm("@@discard_unsaved_changes@@?");
     window.onbeforeunload = (e) => {
       if (dirty) {
         e.preventDefault();
@@ -58,8 +58,8 @@
       if (!r.ok)
         throw Error(
           r.status === 409
-            ? "Версия изменилась. Обновите страницу."
-            : "Не удалось получить данные. Обновите страницу или войдите заново.",
+            ? "@@version_changed@@. @@reload_the_page@@."
+            : "@@unable_to_load_data@@. @@reload_or_sign_in_again@@.",
         );
       return r.json();
     }
@@ -69,7 +69,7 @@
       const data = await request("pages/" + id);
       if (token !== selection) return;
       if (data.version !== version)
-        throw Error("Версия изменилась. Обновите страницу.");
+        throw Error("@@version_changed@@. @@reload_the_page@@.");
       const article = $("article"),
         title = document.createElement("h2"),
         info = document.createElement("small"),
@@ -82,15 +82,15 @@
         " · " +
         data.page.template +
         " · " +
-        (data.page.published ? "Опубликована" : "Черновик");
+        (data.page.published ? "@@published_3@@" : "@@draft_2@@");
       body.textContent = data.page.content;
       edit.href = "/admin?workspace#" + id;
       edit.id = "edit";
-      edit.textContent = "Открыть в редакторе";
+      edit.textContent = "@@open_in_editor@@";
       dirty = false;
       article.replaceChildren(title, info, body, edit);
       if (!data.editable) return;
-      const quick = button(article, "Быстрая правка", () => {
+      const quick = button(article, "@@quick_edit@@", () => {
         selection++;
         quick.hidden = true;
         body.hidden = true;
@@ -98,10 +98,10 @@
           text = document.createElement("textarea");
         name.id = "quickTitle";
         name.value = data.page.title;
-        name.setAttribute("aria-label", "Заголовок");
+        name.setAttribute("aria-label", "@@title@@");
         text.id = "quickBody";
         text.value = data.page.content;
-        text.setAttribute("aria-label", "Содержимое");
+        text.setAttribute("aria-label", "@@content@@");
         text.style =
           "width:100%;height:44vh;display:block;margin:1em 0;box-sizing:border-box;font:inherit";
         text.hidden = (data.page.resource?.type || "document") !== "document";
@@ -110,8 +110,8 @@
         name.oninput = text.oninput = () => {
           dirty = true;
         };
-        button(article, "Сохранить страницу", async () => {
-          if (!name.value.trim()) throw Error("Введите заголовок");
+        button(article, "@@save_page@@", async () => {
+          if (!name.value.trim()) throw Error("@@enter_a_title@@");
           const page = { ...data.page, title: name.value, content: text.value };
           $("main").inert = true;
           try {
@@ -130,19 +130,19 @@
             if (!r.ok)
               throw Error(
                 r.status === 409
-                  ? "Версия изменилась. Скопируйте правки перед обновлением."
-                  : (await r.text()).slice(0, 200) || "Не удалось сохранить",
+                  ? "@@version_changed@@. @@copy_edits_before_refreshing@@."
+                  : (await r.text()).slice(0, 200) || "@@save_failed@@",
               );
             version = await r.json();
             dirty = false;
             reload();
             await show(id);
-            $("#error").textContent = "Сохранено · версия " + version;
+            $("#error").textContent = "@@saved@@ · @@version@@ " + version;
           } finally {
             $("main").inert = false;
           }
         }).id = "quickSave";
-        button(article, "Отмена", () => show(id));
+        button(article, "@@cancel@@", () => show(id));
         name.focus();
       });
       quick.id = "quickEdit";
@@ -167,17 +167,17 @@
           btn.setAttribute("aria-expanded", String(!children.hidden));
         });
         toggle.disabled = !page.children || !!query;
-        toggle.setAttribute("aria-label", "Ветка #" + page.id);
+        toggle.setAttribute("aria-label", "@@branch@@ #" + page.id);
         toggle.setAttribute("aria-expanded", "false");
         button(row, page.title + " · #" + page.id, () => show(page.id));
         node.append(row, children);
       }
       if (data.next !== null)
-        button(node, "Показать ещё", async (btn) => {
+        button(node, "@@show_more@@", async (btn) => {
           await branch(parent, node, data.next);
           btn.remove();
         });
-      if (!node.childElementCount) node.textContent = "Нет страниц";
+      if (!node.childElementCount) node.textContent = "@@no_pages@@";
     }
     function reload() {
       generation++;

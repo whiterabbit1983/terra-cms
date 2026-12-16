@@ -58,9 +58,9 @@ impl Store {
         .execute(&pool)
         .await?;
         let binary = if sqlite { "BLOB" } else { "BYTEA" };
-        query(&format!("CREATE TABLE IF NOT EXISTS media_webp(id BIGINT NOT NULL REFERENCES media(id) ON DELETE CASCADE,width BIGINT NOT NULL,bytes {binary} NOT NULL,PRIMARY KEY(id,width))")).execute(&pool).await?;
-        query(&format!("CREATE TABLE IF NOT EXISTS named_crops(id BIGINT NOT NULL REFERENCES media(id) ON DELETE CASCADE,name TEXT NOT NULL,bytes {binary} NOT NULL,PRIMARY KEY(id,name))")).execute(&pool).await?;
-        query(&format!("CREATE TABLE IF NOT EXISTS image_crops(id BIGINT PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,x BIGINT NOT NULL,y BIGINT NOT NULL,square {binary} NOT NULL,wide {binary} NOT NULL)")).execute(&pool).await?;
+        query(sqlx::AssertSqlSafe(format!("CREATE TABLE IF NOT EXISTS media_webp(id BIGINT NOT NULL REFERENCES media(id) ON DELETE CASCADE,width BIGINT NOT NULL,bytes {binary} NOT NULL,PRIMARY KEY(id,width))"))).execute(&pool).await?;
+        query(sqlx::AssertSqlSafe(format!("CREATE TABLE IF NOT EXISTS named_crops(id BIGINT NOT NULL REFERENCES media(id) ON DELETE CASCADE,name TEXT NOT NULL,bytes {binary} NOT NULL,PRIMARY KEY(id,name))"))).execute(&pool).await?;
+        query(sqlx::AssertSqlSafe(format!("CREATE TABLE IF NOT EXISTS image_crops(id BIGINT PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,x BIGINT NOT NULL,y BIGINT NOT NULL,square {binary} NOT NULL,wide {binary} NOT NULL)"))).execute(&pool).await?;
         crate::diagnostics::init(&pool).await?;
         crate::recovery::init(&pool).await?;
         crate::mfa::init(&pool).await?;
@@ -196,9 +196,9 @@ impl Store {
                 .collect::<Vec<_>>()
                 .join(",");
             let mut widths = std::collections::HashMap::<i64, Vec<i64>>::new();
-            for (id, width) in query_as::<_, (i64, i64)>(&format!(
+            for (id, width) in query_as::<_, (i64, i64)>(sqlx::AssertSqlSafe(format!(
                 "SELECT id,width FROM media_webp WHERE id IN ({ids}) ORDER BY width"
-            ))
+            )))
             .fetch_all(&self.0)
             .await?
             {

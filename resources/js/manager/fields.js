@@ -69,7 +69,7 @@ function tvControl(page, name, tv, notify = changed) {
         if (!p.deleted)
           control.add(new Option("#" + p.id + " · " + p.title, String(p.id)));
       if (value && ![...control.options].some((o) => o.value === value))
-        control.add(new Option("#" + value + " (недоступна)", value));
+        control.add(new Option("#" + value + " (@@unavailable@@)", value));
     } else for (const v of tv.options) control.add(new Option(v, v));
     if (control.multiple) {
       const selected = new Set(value.split("|"));
@@ -96,17 +96,17 @@ function tvControl(page, name, tv, notify = changed) {
       input.setAttribute("aria-label", name);
       control = document.createElement("div");
       control.append(input);
-      button(control, "Выбрать изображение", async () => {
-        workspacePanel("Изображения · " + name);
+      button(control, "@@choose_image@@", async () => {
+        workspacePanel("@@images_2@@ · " + name);
         const files = await action("media");
-        if (!files.length) row("Сначала загрузите изображение в медиатеку");
+        if (!files.length) row("@@upload_an_image_to_the_media_library_first@@");
         for (const file of files) {
           const r = row(file.name),
             image = new Image();
           image.src = "/media/" + file.id + "/thumb";
           image.loading = "lazy";
           r.prepend(image);
-          button(r, "Выбрать", () => {
+          button(r, "@@select@@", () => {
             input.value = "/media/" + file.id;
             set(input.value);
             panel.close();

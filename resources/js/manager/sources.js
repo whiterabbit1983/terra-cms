@@ -3,7 +3,7 @@ function fileBinding(el, code, reference) {
     input = document.createElement("input"),
     note = document.createElement("small");
   label.append(
-    "Файл элемента · относительно закрытой папки элементов",
+    "@@element_file@@ · @@relative_to_private_elements_directory@@",
     input,
     note,
   );
@@ -15,8 +15,8 @@ function fileBinding(el, code, reference) {
   function refresh() {
     code.readOnly = !!input.value.trim();
     note.textContent = code.readOnly
-      ? "Активен файл. Ниже — сохранённый код из базы, который вернётся после отвязки."
-      : "Оставьте пустым для редактирования в базе.";
+      ? "@@file_active@@. @@below@@ — @@saved_database_code@@, @@restored_after_unbinding@@."
+      : "@@leave_blank_to_edit_in_database@@.";
   }
   input.oninput = () => {
     site.element_files ??= {};
@@ -34,12 +34,12 @@ function fileBinding(el, code, reference) {
   ) {
     const panel = document.createElement("div");
     label.after(panel);
-    button(panel, "Открыть файл", async () => {
-      if (dirty) throw Error("Сначала сохраните изменения сайта.");
+    button(panel, "@@open_file@@", async () => {
+      if (dirty) throw Error("@@save_site_changes_first@@.");
       const state = JSON.parse(
         await api("element", { action: "read", reference }),
       );
-      if (state.version !== site.version) throw Error("Обновите страницу.");
+      if (state.version !== site.version) throw Error("@@reload_the_page@@.");
       panel.replaceChildren();
       const text = document.createElement("textarea");
       text.id = "fileSource";
@@ -47,7 +47,7 @@ function fileBinding(el, code, reference) {
       text.spellcheck = false;
       text.value = state.source;
       panel.append(
-        "Запись сразу изменит сайт. Предыдущий текст сохранится в истории файла.",
+        "@@writing_changes_the_site_immediately@@. @@previous_text_saved_in_file_history@@.",
         text,
       );
       const history = document.createElement("div");
@@ -56,7 +56,7 @@ function fileBinding(el, code, reference) {
           await api("element", { action: "history", reference, before }),
         );
         history.replaceChildren();
-        if (!entries.length) history.textContent = "Нет более ранних копий.";
+        if (!entries.length) history.textContent = "@@no_earlier_copies@@.";
         for (const [id, actor, ts] of entries) {
           button(
             history,
@@ -72,7 +72,7 @@ function fileBinding(el, code, reference) {
               );
               if (
                 confirm(
-                  "Загрузить копию в редактор вместо текущего текста? Файл не изменится до записи.",
+                  "@@replace_current_editor_text_with_copy@@? @@file_remains_unchanged_until_written@@.",
                 )
               )
                 text.value = old.source;
@@ -80,15 +80,15 @@ function fileBinding(el, code, reference) {
           );
         }
         if (entries.length === 25)
-          button(history, "Ранее", () => versions(entries.at(-1)[0]));
+          button(history, "@@earlier@@", () => versions(entries.at(-1)[0]));
       }
-      button(panel, "История файла", () => versions()).id = "fileHistory";
+      button(panel, "@@file_history@@", () => versions()).id = "fileHistory";
       panel.append(history);
-      button(panel, "Записать файл", async () => {
-        if (dirty) throw Error("Сначала сохраните изменения сайта.");
+      button(panel, "@@write_file@@", async () => {
+        if (dirty) throw Error("@@save_site_changes_first@@.");
         if (
           !confirm(
-            "Записать файл на сервере? Изменения затронут все его привязки.",
+            "@@write_file_on_server@@? @@changes_affect_all_bindings@@.",
           )
         )
           return;
@@ -102,7 +102,7 @@ function fileBinding(el, code, reference) {
           }),
         );
         state.hash = result.hash;
-        statusText("Файл записан.");
+        statusText("@@file_written@@.");
       }).id = "writeElement";
     }).id = "openElement";
   }
@@ -112,14 +112,14 @@ function categoryField(el) {
   site.categories ??= {};
   const reference = tab + ":" + key;
   const field = document.createElement("label");
-  field.textContent = "Категория";
+  field.textContent = "@@category@@";
   const input = document.createElement("input"),
     options = document.createElement("datalist");
   options.id = "categories";
   input.id = "category";
   input.setAttribute("list", options.id);
   input.maxLength = 80;
-  input.placeholder = "Без категории";
+  input.placeholder = "@@uncategorized@@";
   input.value = site.categories[reference] || "";
   for (const name of categoryNames())
     options.append(new Option(categoryPath(name).join(" / "), name));
@@ -137,7 +137,7 @@ function categoryPath(name, parents = site.category_parents || {}) {
   const path = [];
   while (name) {
     if (path.includes(name) || path.length === 16)
-      throw Error("Цикл или более 16 уровней категорий");
+      throw Error("@@cycle_or_more_than@@ 16 @@category_levels@@");
     path.unshift(name);
     name = Object.hasOwn(parents, name) ? parents[name] : "";
   }
@@ -154,7 +154,7 @@ function categoryNames() {
   );
 }
 function sourceTools() {
-  row("Элементы с категориями. Для применения правок нажмите «Сохранить всё».");
+  row("@@categorized_elements@@. @@to_apply_edits_click@@ «@@save_all@@».");
   const select = document.createElement("select"),
     code = document.createElement("textarea");
   code.className = "code";
@@ -169,7 +169,7 @@ function sourceTools() {
     );
   }
   if (!select.options.length) {
-    row("Нет доступных элементов");
+    row("@@no_accessible_elements@@");
     return;
   }
   list.append(select, code);
@@ -189,10 +189,10 @@ function sourceTools() {
 }
 function categoryPermissions(name, reload) {
   list.replaceChildren();
-  button(list, "← Категории", reload);
+  button(list, "← @@categories@@", reload);
   row(
     categoryPath(name).join(" / ") +
-      " · По умолчанию доступно чтение. Ближайшее правило заменяет родительское. Правка только для доверенных сотрудников: шаблоны и чанки влияют на весь сайт.",
+      " · @@read_access_by_default@@. @@nearest_rule_overrides_parent@@. @@only_trusted_staff_should_edit@@: @@templates_and_chunks_affect_the_entire_sit@@.",
   );
   const rules = Object.hasOwn(site.category_access || {}, name)
     ? site.category_access[name]
@@ -206,10 +206,10 @@ function categoryPermissions(name, reload) {
   ])) {
     const select = document.createElement("select");
     for (const [id, title] of [
-      ["", "Наследовать"],
-      ["deny", "Скрыть исходник"],
-      ["read", "Чтение"],
-      ["edit", "Правка разметки"],
+      ["", "@@inherit@@"],
+      ["deny", "@@hide_source@@"],
+      ["read", "@@read_3@@"],
+      ["edit", "@@edit_markup@@"],
     ]) {
       if (
         id === "edit" &&
@@ -223,7 +223,7 @@ function categoryPermissions(name, reload) {
     row(roleName).append(select);
     controls.set(roleName, select);
   }
-  button(list, "Применить", () => {
+  button(list, "@@apply@@", () => {
     const entries = [...controls]
       .filter(([, s]) => s.value)
       .map(([k, s]) => [k, s.value]);
@@ -241,29 +241,29 @@ function categoryPermissions(name, reload) {
 }
 function categoryTools(reload) {
   row(
-    "Названия уникальны во всём дереве. После изменений нажмите «Сохранить всё».",
+    "@@names_are_unique_across_the_tree@@. @@after_changes_click@@ «@@save_all@@».",
   );
   const names = categoryNames();
   function edit(name) {
-    const r = row(name ? categoryPath(name).join(" / ") : "Новая категория");
+    const r = row(name ? categoryPath(name).join(" / ") : "@@new_category@@");
     const field = document.createElement("input"),
       parent = document.createElement("select");
     field.value = name;
-    field.placeholder = "Название";
-    parent.add(new Option("Корень", ""));
+    field.placeholder = "@@title_3@@";
+    parent.add(new Option("@@root@@", ""));
     for (const option of names)
       if (!categoryPath(option).includes(name))
         parent.add(new Option(categoryPath(option).join(" / "), option));
     parent.value = categoryPath(name).at(-2) || "";
     r.append(field, parent);
-    button(r, name ? "Применить" : "Создать", () => {
+    button(r, name ? "@@apply@@" : "@@create@@", () => {
       const next = field.value.trim();
       if (
         !next ||
         Array.from(next).length > 80 ||
         (next !== name && names.includes(next))
       )
-        throw Error("Проверьте название и уникальность категории");
+        throw Error("@@check_category_name_and_uniqueness@@");
       const parents = new Map(
         names.map((n) => [n, categoryPath(n).at(-2) || ""]),
       );
@@ -293,14 +293,14 @@ function categoryTools(reload) {
       draw();
       reload();
     });
-    if (name) button(r, "Права", () => categoryPermissions(name, reload));
+    if (name) button(r, "@@permissions@@", () => categoryPermissions(name, reload));
     if (
       name &&
       !Object.hasOwn(site.category_access || {}, name) &&
       !Object.values(site.categories || {}).includes(name) &&
       !Object.values(site.category_parents || {}).includes(name)
     ) {
-      button(r, "Удалить", () => {
+      button(r, "@@delete@@", () => {
         delete site.category_parents[name];
         changed();
         draw();
@@ -317,7 +317,7 @@ function elementTree(root, item) {
   for (const name of Object.keys(site[tab])) {
     const category = site.categories?.[tab + ":" + name] || "";
     const path = categoryPath(category);
-    const full = path.join(" / ") || "Без категории";
+    const full = path.join(" / ") || "@@uncategorized@@";
     if (
       !(name + " " + full)
         .toLowerCase()
@@ -333,7 +333,7 @@ function elementTree(root, item) {
     const heading = document.createElement("small");
     heading.className = "category";
     heading.style.marginLeft = level * 12 + "px";
-    heading.textContent = category || "Без категории";
+    heading.textContent = category || "@@uncategorized@@";
     root.append(heading);
     for (const name of groups.get(category))
       item(
@@ -341,7 +341,7 @@ function elementTree(root, item) {
         name,
         level,
         false,
-        categoryPath(category).join(" / ") || "Без категории",
+        categoryPath(category).join(" / ") || "@@uncategorized@@",
       );
     if (category)
       for (const child of children.get(category) || [])

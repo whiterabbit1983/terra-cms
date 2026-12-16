@@ -27,7 +27,7 @@ function completeSource() {
       };
       choices.append(b);
     }
-    if (!tags.length) choices.textContent = "Нет совпадений";
+    if (!tags.length) choices.textContent = "@@no_matches@@";
   });
 }
 function highlightSource() {

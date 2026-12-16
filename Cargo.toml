@@ -1,6 +1,6 @@
 [package]
 name = "terra-cms"
-version = "0.1.0"
+version = "1.0.0-rc.1"
 edition = "2024"
 rust-version = "1.99"
 
@@ -12,7 +12,7 @@ tokio = { version = "1", features = ["full"] }
 axum = "0.8"
 pulldown-cmark = "0.13"
 
-sqlx = { version = "0.8.6", default-features = false, features = ["any","sqlite","postgres","runtime-tokio","tls-rustls-ring-webpki"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["any","sqlite","postgres","runtime-tokio","tls-rustls-ring-webpki"] }
 wasmi = { version = "2.0.6", default-features = false, features = ["std","validate"] }
 cap-std = "4"
 dotenvy = "0.15"
@@ -24,7 +24,7 @@ data-encoding = "2"
 reqwest = {version = "0.12", default-features = false, features = ["rustls-tls"]}
 semver = "1"
 lettre = { version = "0.11", default-features = false, features = ["builder","smtp-transport","rustls-tls"] }
-object_store = { version = "0.12", default-features = false, features = ["aws"] }
+object_store = { version = "0.14.3", default-features = false, features = ["aws"] }
 futures-util = "0.3"
 time = "0.3"
 image = { version = "0.25.10", default-features = false, features = ["png","jpeg","gif","webp"] }

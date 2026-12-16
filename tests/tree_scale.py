@@ -9,7 +9,8 @@ import time
 from pathlib import Path
 
 import requests
-from grid_scale import binary, login, seed, serve
+from grid_scale import binary as release_binary
+from grid_scale import login, seed, serve
 from mixed import guard, kb
 
 
@@ -103,7 +104,9 @@ def trial(folder, n):
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--output", type=Path, required=True)
+parser.add_argument("--binary", type=Path, default=release_binary)
 args = parser.parse_args()
+binary = args.binary.resolve(strict=True)
 results = []
 for n in [20101, 100000]:
     with tempfile.TemporaryDirectory() as work:

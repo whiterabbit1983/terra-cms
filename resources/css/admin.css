@@ -1,3 +1,6 @@
+:root:not([data-theme="dark"]) #navigation > small {
+  color: #435b56;
+}
 :root[data-theme="dark"] {
   color-scheme: dark;
 }

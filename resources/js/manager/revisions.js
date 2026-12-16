@@ -1,8 +1,8 @@
 // Revisions are loaded into the editor; applying one never publishes by itself.
 function compareStored(page, left, right, a, b) {
   list.replaceChildren();
-  button(list, "← Все версии", () => pageVersions(page));
-  row("Сравнение №" + a + " → №" + b + " · только чтение");
+  button(list, "← @@all_versions@@", () => pageVersions(page));
+  row("@@comparison@@ №" + a + " → №" + b + " · @@read_only_2@@");
   const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
   let count = 0;
   for (const key of keys) {
@@ -25,24 +25,24 @@ function compareStored(page, left, right, a, b) {
         n +
         " · " +
         (value === undefined
-          ? "(отсутствует)"
+          ? "(@@missing_2@@)"
           : typeof value === "string"
             ? value
             : JSON.stringify(value, null, 2));
       list.append(pre);
     }
   }
-  if (!count) row("Различий нет");
+  if (!count) row("@@no_differences@@");
 }
 async function pageVersions(page, before, first = null) {
-  if (!panel.open) workspacePanel("Версии страницы · #" + page.id);
+  if (!panel.open) workspacePanel("@@page_versions@@ · #" + page.id);
   list.replaceChildren();
   const revisions = await action("page_history", { id: page.id, before });
-  if (!revisions.length) row("Более ранних версий нет.");
+  if (!revisions.length) row("@@no_earlier_versions_3@@.");
   if (first !== null)
-    button(list, "Снять выбор №" + first, () => pageVersions(page, before));
+    button(list, "@@deselect@@ №" + first, () => pageVersions(page, before));
   if (before)
-    button(list, "К последним версиям", () =>
+    button(list, "@@latest_versions@@", () =>
       pageVersions(page, undefined, first),
     );
   for (const entry of revisions) {
@@ -54,16 +54,16 @@ async function pageVersions(page, before, first = null) {
       !page.deleted &&
       (page.resource?.type || "document") === "document"
     )
-      button(r, "Подготовить откат", async () => {
+      button(r, "@@prepare_rollback@@", async () => {
         const state = JSON.parse(
           await api("editorial", { action: "read", page: page.id }),
         );
-        if (state.draft) throw Error("У документа уже есть рабочая версия");
+        if (state.draft) throw Error("@@document_already_has_a_working_copy@@");
         if (
           !confirm(
-            "Скопировать заголовок и текст версии №" +
+            "@@copy_title_and_text_of_version@@ №" +
               entry.version +
-              " в общий черновик? Они станут доступны редакторам документа. Для публикации нужно согласование.",
+              " @@into_shared_draft@@? @@document_editors_will_be_able_to_access_th@@. @@approval_required_to_publish@@.",
           )
         )
           return;
@@ -76,11 +76,11 @@ async function pageVersions(page, before, first = null) {
         await editorial(page.id);
       });
     if (first === null)
-      button(r, "Выбрать №" + entry.version, () =>
+      button(r, "@@select@@ №" + entry.version, () =>
         pageVersions(page, before, entry.version),
       );
     else if (first !== entry.version)
-      button(r, "Сопоставить с №" + entry.version, async () => {
+      button(r, "@@compare_with@@ №" + entry.version, async () => {
         const [a, b] = await Promise.all(
           [first, entry.version].map((version) =>
             action("page_revision", { id: page.id, version }),
@@ -88,7 +88,7 @@ async function pageVersions(page, before, first = null) {
         );
         if (r.isConnected) compareStored(page, a, b, first, entry.version);
       });
-    button(r, "Сравнить", async () => {
+    button(r, "@@compare@@", async () => {
       const old = await action("page_revision", {
         id: page.id,
         version: entry.version,
@@ -97,7 +97,7 @@ async function pageVersions(page, before, first = null) {
     });
   }
   if (revisions.length === 25)
-    button(list, "Раньше →", () =>
+    button(list, "@@earlier_2@@ →", () =>
       pageVersions(page, revisions.at(-1).version, first),
     );
 }
@@ -106,22 +106,22 @@ function compareRevision(page, old, version, back = null) {
   list.replaceChildren();
   button(
     list,
-    back ? "← Автокопии" : "← Все версии",
+    back ? "← @@autosaves@@" : "← @@all_versions@@",
     back || (() => pageVersions(page)),
   );
   row(
-    (back ? "Автокопия на основе версии №" : "Версия №") +
+    (back ? "@@autosave_based_on_version@@ №" : "@@version_2@@ №") +
       version +
-      " и открытая страница. Отметьте поля для восстановления. Доступ, адрес, родитель и публикация сохраняются.",
+      " @@and_open_page@@. @@check_fields_to_restore@@. @@access@@, @@address@@, @@parent_and_publication_are_preserved@@.",
   );
   const labels = {
-    title: "Заголовок",
-    content: "Содержимое",
-    fields: "Дополнительные поля",
-    template: "Шаблон",
-    resource: "Тип и источник",
-    menu: "В меню",
-    lang: "Язык",
+    title: "@@title@@",
+    content: "@@content@@",
+    fields: "@@additional_fields@@",
+    template: "@@template@@",
+    resource: "@@type_and_source@@",
+    menu: "@@in_menu@@",
+    lang: "@@language@@",
   };
   const changes = [];
   for (const [key, label] of Object.entries(labels)) {
@@ -135,8 +135,8 @@ function compareRevision(page, old, version, back = null) {
     r.prepend(check);
     changes.push({ key, check });
     for (const [title, value] of [
-      ["Было", old[key]],
-      ["Сейчас", page[key]],
+      ["@@before@@", old[key]],
+      ["@@now@@", page[key]],
     ]) {
       const text = document.createElement("pre");
       text.textContent =
@@ -147,22 +147,22 @@ function compareRevision(page, old, version, back = null) {
     }
   }
   if (!changes.length) {
-    row("В восстанавливаемых полях нет отличий.");
+    row("@@no_differences_in_restorable_fields@@.");
     return;
   }
-  button(list, "Вернуть выбранное в редактор", () => {
-    if (!changes.some((c) => c.check.checked)) throw Error("Выберите поля");
+  button(list, "@@restore_selection_to_editor@@", () => {
+    if (!changes.some((c) => c.check.checked)) throw Error("@@choose_fields@@");
     const patch = Object.fromEntries(
       changes.filter((c) => c.check.checked).map((c) => [c.key, old[c.key]]),
     );
     if (patch.template && !Object.hasOwn(site.templates, patch.template))
       throw Error(
-        "Старого шаблона больше нет. Снимите отметку с поля «Шаблон».",
+        "@@previous_template_no_longer_exists@@. @@uncheck_the_field@@ «@@template@@».",
       );
     Object.assign(page, patch);
     openPage(page.id);
     statusText(
-      "Загружены поля версии №" + version + ". Проверьте и сохраните страницу.",
+      "@@loaded_fields_from_version@@ №" + version + ". @@review_and_save_the_page@@.",
     );
   }).id = "applyRevision";
   list.children[1].after($("#applyRevision"));

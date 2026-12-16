@@ -1,5 +1,7 @@
 # Tree operations and revision indexes
 
+Historical stages 346–360. [Stages 361–375](tree-next.md) supersede the limits below for inline HTML anchors, queued tree operations, validation, segments and checkpoints.
+
 ## 346 · Offer reviewed publication-preserving copies
 
 The administrator grid accepts preserve:true to copy stored publication flags and windows, keeping menu entries off. Default copies remain drafts. Reject detached ancestors with publication constraints, private sources and incompatible references. The full diff is bound to the revision and options.

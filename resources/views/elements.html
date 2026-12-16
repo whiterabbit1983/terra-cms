@@ -4,44 +4,44 @@
     name="viewport"
     content="width=device-width, initial-scale=1"
   />
-  <title>Элементы · Terra</title>
+  <title>@@elements@@ · Terra</title>
   <style>__STYLE__</style>
   <header>
-    <strong>TERRA · Элементы</strong><a href="/admin?tree">Страницы</a
-    ><a href="/admin?workspace">Полный редактор</a>
+    <strong>TERRA · @@elements@@</strong><a href="/admin?tree">@@pages@@</a
+    ><a href="/admin?workspace">@@full_editor@@</a>
   </header>
-  <div id="status" role="status">Загрузка…</div>
+  <div id="status" role="status">@@loading@@…</div>
   <main>
     <aside>
       <form>
         <input
           type="search"
-          placeholder="Тип или имя"
-          aria-label="Поиск"
-        /><button>Найти</button>
+          placeholder="@@type_or_name@@"
+          aria-label="@@search@@"
+        /><button>@@find@@</button>
       </form>
       <nav></nav>
-      <button id="prev">Назад</button> <button id="next">Далее</button>
+      <button id="prev">@@back@@</button> <button id="next">@@next@@</button>
     </aside>
     <article>
-      <h2>Выберите элемент</h2>
-      <label><input id="highlight" type="checkbox" checked> Подсветка</label>
-      <button id="complete">Теги · Ctrl+Space</button><div id="choices"></div>
+      <h2>@@choose_an_element@@</h2>
+      <label><input id="highlight" type="checkbox" checked> @@highlight@@</label>
+      <button id="complete">@@tags@@ · Ctrl+Space</button><div id="choices"></div>
       <div id="codeBox"><pre id="numbers" aria-hidden="true"></pre><pre id="syntax" aria-hidden="true"></pre>
       <textarea wrap="off"
         readonly
         spellcheck="false"
-        aria-label="Исходный текст"
+        aria-label="@@source@@"
       ></textarea></div>
-      <button id="save" disabled>Сохранить элемент</button>
-      <button id="history" hidden>История</button>
+      <button id="save" disabled>@@save_element@@</button>
+      <button id="history" hidden>@@history@@</button>
       <div id="versions"></div>
       <section id="comparison" hidden>
         <h3 id="compareLabel"></h3>
-        <button id="diffRefresh">Сравнить строки</button><div id="diffLines"></div>
-        <textarea id="prior" readonly aria-label="Старая версия"></textarea>
-        <button id="restorePart">Вставить выделенное в текущий текст</button>
-        <button id="restoreAll">Восстановить весь текст</button>
+        <button id="diffRefresh">@@compare_lines@@</button><div id="diffLines"></div>
+        <textarea id="prior" readonly aria-label="@@old_version@@"></textarea>
+        <button id="restorePart">@@insert_selection_into_current_text@@</button>
+        <button id="restoreAll">@@restore_entire_text@@</button>
       </section>
     </article>
   </main>
@@ -73,8 +73,8 @@
         if (!res.ok)
           throw Error(
             res.status === 409
-              ? "Версия изменилась. Скопируйте правки и откройте элемент заново."
-              : (await res.text()).slice(0, 200) || "Ошибка " + res.status,
+              ? "@@version_changed@@. @@copy_edits_and_reopen_the_element@@."
+              : (await res.text()).slice(0, 200) || "@@error@@ " + res.status,
           );
         statusBox.textContent = "";
         done(await res.json());
@@ -94,7 +94,7 @@
           const btn = document.createElement("button");
           btn.textContent = key;
           btn.onclick = () => {
-            if (dirty && !confirm("Отменить несохранённые изменения?")) return;
+            if (dirty && !confirm("@@discard_unsaved_changes@@?")) return;
             perform({ action: "read", key }, (item) => {
               active = item;
               closeHistory();
@@ -106,14 +106,14 @@
               dirty = false;
               save.disabled = true;
               statusBox.textContent =
-                "Версия " +
+                "@@version_2@@ " +
                 item.version +
-                (item.editable ? "" : " · Только чтение");
+                (item.editable ? "" : " · @@read_only@@");
             });
           };
           nav.append(btn);
         }
-        if (!data.keys.length) nav.textContent = "Ничего не найдено";
+        if (!data.keys.length) nav.textContent = "@@nothing_found@@";
         $("#prev").disabled = !offset;
         $("#next").disabled = !data.more;
       });
@@ -151,11 +151,11 @@
                 let i = 0;
                 while (i < a.length && a[i] === b[i]) i++;
                 $("#compareLabel").textContent =
-                  "Версия " +
+                  "@@version_2@@ " +
                   data.version +
                   (a === b
-                    ? " · совпадает"
-                    : " · первое отличие: строка " +
+                    ? " · @@identical@@"
+                    : " · @@first_difference@@: @@line@@ " +
                       a.slice(0, i).split("\n").length);
               },
             );
@@ -163,23 +163,23 @@
         }
         if (items.length === 25) {
           const more = document.createElement("button");
-          more.textContent = "Ранее";
+          more.textContent = "@@earlier@@";
           more.onclick = () => versions(items.at(-1).version);
           historyList.append(more);
         }
-        if (!items.length) historyList.textContent = "Нет более ранних версий.";
+        if (!items.length) historyList.textContent = "@@no_earlier_versions@@.";
       });
     }
     $("#history").onclick = () => versions();
     $("#restoreAll").onclick = () => {
-      if (!confirm("Заменить текущий текст в редакторе без сохранения?"))
+      if (!confirm("@@replace_editor_text_without_saving@@?"))
         return;
       source.value = prior.value;
       source.oninput();
     };
     $("#restorePart").onclick = () => {
       if (prior.selectionStart === prior.selectionEnd) {
-        statusBox.textContent = "Выделите фрагмент старой версии.";
+        statusBox.textContent = "@@select_some_text_from_the_old_version@@.";
         return;
       }
       source.setRangeText(
@@ -205,7 +205,7 @@
       $("#diffLines").replaceChildren();
       if (!$("#comparison").hidden)
         $("#compareLabel").textContent =
-          "Сравнение с предыдущим состоянием редактора";
+          "@@compare_with_previous_editor_state@@";
       dirty = source.value !== active.source;
       save.disabled = !dirty || !active.editable;
     };
@@ -223,7 +223,7 @@
           closeHistory();
           dirty = false;
           save.disabled = true;
-          statusBox.textContent = "Сохранено · версия " + version;
+          statusBox.textContent = "@@saved@@ · @@version@@ " + version;
         },
       );
     window.onbeforeunload = (e) => {

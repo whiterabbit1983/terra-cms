@@ -1,16 +1,16 @@
 const gridColumns = {
   id: "ID",
-  title: "Название",
-  parent: "Родитель",
-  slug: "Псевдоним",
-  template: "Шаблон",
-  published: "Публикация",
-  menu: "Меню",
-  model: "Модель",
-  lang: "Язык",
-  domain: "Домен",
-  start: "Начало (Unix)",
-  end: "Конец (Unix)",
+  title: "@@title_3@@",
+  parent: "@@parent@@",
+  slug: "@@alias@@",
+  template: "@@template@@",
+  published: "@@publication@@",
+  menu: "@@menu@@",
+  model: "@@model@@",
+  lang: "@@language@@",
+  domain: "@@domain@@",
+  start: "@@start@@ (Unix)",
+  end: "@@end@@ (Unix)",
 };
 function gridValue(p, k) {
   if (k.startsWith("tv:")) {
@@ -20,8 +20,8 @@ function gridValue(p, k) {
   const value = p[k];
   return typeof value === "boolean"
     ? value
-      ? "Да"
-      : "Нет"
+      ? "@@yes@@"
+      : "@@no@@"
     : String(value ?? "");
 }
 function gridRows(pages, q) {
@@ -73,7 +73,7 @@ function gridDecode(encoded, columns) {
     v.rules.length !== 2 ||
     typeof v.query !== "string"
   )
-    throw Error("Некорректный вид");
+    throw Error("@@invalid_view@@");
   v.visible = [
     "id",
     "title",
@@ -87,7 +87,7 @@ function gridSimilar(rows, reference) {
   let budget = 12000000;
   function normalized(p) {
     budget -= p.content.length;
-    if (budget < 0) throw Error("Сузьте выборку: более 12 млн символов");
+    if (budget < 0) throw Error("@@narrow_the_selection@@: @@more_than_2@@ 12 @@million_characters@@");
     return p.content
       .normalize("NFC")
       .toLowerCase()
@@ -97,7 +97,7 @@ function gridSimilar(rows, reference) {
   const words = (s) =>
     new Set(s.slice(0, 16000).match(/[\p{L}\p{N}]+/gu) || []);
   const doc = (p) => (p.resource?.type || "document") === "document";
-  if (reference && !doc(reference)) throw Error("Выберите документ");
+  if (reference && !doc(reference)) throw Error("@@select_document@@");
   const base = reference ? normalized(reference) : "",
     tokens = words(base);
   for (const p of rows) {
@@ -121,7 +121,7 @@ function gridSimilar(rows, reference) {
 }
 function gridCSV(rows, columns) {
   if (!rows.length || rows.length > 10000 || columns.length > 64)
-    throw Error("Нужно 1–10000 строк и до 64 колонок");
+    throw Error("@@required_2@@ 1–10000 @@rows_and_up_to@@ 64 @@columns_3@@");
   const encoder = new TextEncoder(),
     lines = [];
   let left = 8000000;
@@ -131,7 +131,7 @@ function gridCSV(rows, columns) {
         .map((value) => "\"'" + value.replaceAll('"', '""') + '"')
         .join(",") + "\r\n";
     left -= encoder.encode(data).length;
-    if (left < 0) throw Error("Сузьте выборку до 8 МБ");
+    if (left < 0) throw Error("@@reduce_the_selection_to@@ 8 @@mb@@");
     lines.push(data);
   }
   line(columns);

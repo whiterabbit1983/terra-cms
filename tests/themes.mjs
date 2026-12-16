@@ -14,7 +14,7 @@ try {
   const p = await b.newPage();
   p.setDefaultTimeout(5000);
   p.on("pageerror", (e) => {
-    console.log(e.message);
+    console.log(e.stack || e.message);
     process.exitCode = 1;
   });
   await p.goto(base + "/admin");

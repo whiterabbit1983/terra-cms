@@ -1,7 +1,7 @@
 function searchSite() {
-  workspacePanel(isEnglish ? "Commands and search" : "Команды и поиск");
+  workspacePanel(isEnglish ? "Commands and search" : "@@commands_and_search@@");
   list.innerHTML =
-    '<input id="query" type="search" placeholder="ID, адрес, содержимое, категория или имя"><p id="count"></p><div id="results"></div>';
+    '<input id="query" type="search" placeholder="ID, @@address@@, @@content_2@@, @@category_or_name@@"><p id="count"></p><div id="results"></div>';
   const entries = [];
   for (const p of site.pages) {
     if (p.deleted || p.restricted) continue;
@@ -47,7 +47,7 @@ function searchSite() {
     results = $("#results");
   input.placeholder = isEnglish
     ? "Search content or type > for commands"
-    : "Поиск по сайту или > для команд";
+    : "@@search_site_or@@ > @@for_commands@@";
   const commands = [
     ...document.querySelectorAll("#tools [data-tool],nav [data-tab]"),
   ].filter(
@@ -67,10 +67,10 @@ function searchSite() {
       el.textContent.toLowerCase().includes(q),
     );
     $("#count").textContent =
-      (isEnglish ? "Content: " : "Материалы: ") +
+      (isEnglish ? "Content: " : "@@content_3@@: ") +
       matches.length +
       (matches.length > 100
-        ? " · " + (isEnglish ? "first 100" : "первые 100")
+        ? " · " + (isEnglish ? "first 100" : "@@first@@ 100")
         : "");
     const renderCommands = () => {
       for (const el of tools) {
@@ -118,24 +118,24 @@ function searchSite() {
 }
 
 function childrenTable(parent) {
-  workspacePanel("Дочерние страницы · " + parent.title);
+  workspacePanel("@@child_pages@@ · " + parent.title);
   const items = site.pages.filter(
     (p) => p.parent === parent.id && !p.deleted && !p.restricted,
   );
   list.innerHTML =
-    '<div class="row"><input id="childSearch" type="search" placeholder="Название, адрес или шаблон"><select id="childState"><option value="">Все</option><option value="yes">Опубликованные</option><option value="no">Не опубликованы</option></select><select id="childSort"><option value="">Порядок дерева</option><option value="title">Название</option><option value="id">ID</option></select></div><table id="childTable"><thead><tr><th>Выбор</th><th>ID</th><th>Название</th><th>Адрес</th><th>Шаблон</th><th>Публикация</th></tr></thead><tbody></tbody></table>';
+    '<div class="row"><input id="childSearch" type="search" placeholder="@@title_3@@, @@address_or_template@@"><select id="childState"><option value="">@@all@@</option><option value="yes">@@published_4@@</option><option value="no">@@unpublished@@</option></select><select id="childSort"><option value="">@@tree_order@@</option><option value="title">@@title_3@@</option><option value="id">ID</option></select></div><table id="childTable"><thead><tr><th>@@selection_2@@</th><th>ID</th><th>@@title_3@@</th><th>@@address_2@@</th><th>@@template@@</th><th>@@publication@@</th></tr></thead><tbody></tbody></table>';
   const footer = row(""),
     chosen = new Set();
   let start = 0;
-  const prev = button(footer, "Назад", () => {
+  const prev = button(footer, "@@back@@", () => {
     start -= 25;
     show();
   });
-  const next = button(footer, "Далее", () => {
+  const next = button(footer, "@@next@@", () => {
     start += 25;
     show();
   });
-  const apply = button(footer, "Групповые действия", () => {
+  const apply = button(footer, "@@bulk_actions@@", () => {
     panel.close();
     bulkPanel([...chosen]);
   });
@@ -159,16 +159,16 @@ function childrenTable(parent) {
     body.replaceChildren();
     function count() {
       footer.querySelector("span").textContent =
-        "Найдено: " + filtered.length + " · выбрано: " + chosen.size;
+        "@@found@@: " + filtered.length + " · @@selected@@: " + chosen.size;
       apply.disabled = !chosen.size || dirty || $("#batch").hidden;
-      apply.title = dirty ? "Сначала сохраните изменения" : "";
+      apply.title = dirty ? "@@save_changes_first@@" : "";
     }
     for (const p of filtered.slice(start, start + 25)) {
       const line = body.insertRow(),
         cb = document.createElement("input");
       cb.type = "checkbox";
       cb.checked = chosen.has(p.id);
-      cb.setAttribute("aria-label", "Выбрать " + p.title);
+      cb.setAttribute("aria-label", "@@select@@ " + p.title);
       cb.onchange = () => {
         if (cb.checked) chosen.add(p.id);
         else chosen.delete(p.id);
@@ -183,7 +183,7 @@ function childrenTable(parent) {
         key = p.id;
         draw();
       });
-      for (const value of [p.slug, p.template, p.published ? "Да" : "Нет"])
+      for (const value of [p.slug, p.template, p.published ? "@@yes@@" : "@@no@@"])
         line.insertCell().textContent = value;
     }
     count();
@@ -199,22 +199,22 @@ function childrenTable(parent) {
 function bulkPanel(initial = []) {
   if (dirty)
     return statusText(
-      "Есть несохранённые правки. Сохраните их перед групповыми действиями.",
+      "@@there_are_unsaved_changes@@. @@save_them_before_bulk_actions@@.",
       true,
     );
-  workspacePanel("Групповые действия");
+  workspacePanel("@@bulk_actions@@");
   list.innerHTML = `
-    <div class="row"><select id="command" aria-label="Действие">
-      <option value="publish">Опубликовать</option><option value="unpublish">Снять с публикации</option>
-      <option value="move">Переместить ветки</option><option value="trash">В корзину с потомками</option>
-      <option value="restore">Восстановить с потомками</option>
-      <option value="tv">Изменить TV</option>
-    </select><select id="destination" aria-label="Новый родитель"></select></div>
-    <div id="bulkTV" hidden><select id="tvName" aria-label="Поле TV"></select><textarea id="tvRaw" placeholder="Значение поля"></textarea><label><input id="tvReset" type="checkbox"> Сбросить локальное значение</label></div>
+    <div class="row"><select id="command" aria-label="@@action@@">
+      <option value="publish">@@publish@@</option><option value="unpublish">@@unpublish@@</option>
+      <option value="move">@@move_branches@@</option><option value="trash">@@trash_with_descendants@@</option>
+      <option value="restore">@@restore_with_descendants@@</option>
+      <option value="tv">@@edit_2@@ TV</option>
+    </select><select id="destination" aria-label="@@new_parent@@"></select></div>
+    <div id="bulkTV" hidden><select id="tvName" aria-label="@@field@@ TV"></select><textarea id="tvRaw" placeholder="@@field_value@@"></textarea><label><input id="tvReset" type="checkbox"> @@reset_local_value@@</label></div>
     <p id="explain"></p>
-    <div class="row"><input id="bulkQuery" type="search" placeholder="Название или ID"><label><input id="allVisible" type="checkbox"> Все найденные</label></div>
+    <div class="row"><input id="bulkQuery" type="search" placeholder="@@title_or@@ ID"><label><input id="allVisible" type="checkbox"> @@all_matches@@</label></div>
     <div id="candidates"></div>
-    <div class="row"><span id="selection" class="spacer"></span><button class="primary" id="apply">Применить</button></div>
+    <div class="row"><span id="selection" class="spacer"></span><button class="primary" id="apply">@@apply@@</button></div>
     <p id="bulkError" role="alert"></p>`;
   const cmd = $("#command"),
     dest = $("#destination"),
@@ -234,7 +234,7 @@ function bulkPanel(initial = []) {
     all.checked = !!visible.length && visible.every((el) => el.checked);
     all.indeterminate = !all.checked && visible.some((el) => el.checked);
     apply.disabled = !checked.size;
-    $("#selection").textContent = "Выбрано: " + checked.size;
+    $("#selection").textContent = "@@selected_2@@: " + checked.size;
     $("#bulkError").textContent = "";
   }
   function show() {
@@ -243,12 +243,12 @@ function bulkPanel(initial = []) {
     $("#bulkTV").hidden = cmd.value !== "tv";
     $("#explain").textContent =
       {
-        tv: "До 256 страниц. Введите хранимое значение TV. Пустая строка отличается от сброса. При ошибке изменения не применятся.",
-        move: "Родители и потомки перемещаются вместе. Вложенность сохраняется.",
-        trash: "В корзину попадут все потомки выбранных страниц.",
-        restore: "Восстановятся все потомки, включая ранее удалённые.",
+        tv: "@@up_to_2@@ 256 @@pages_2@@. @@enter_the_stored_value@@ TV. @@an_empty_string_differs_from_a_reset@@. @@no_changes_will_be_applied_on_error@@.",
+        move: "@@parents_and_descendants_move_together@@. @@nesting_is_preserved@@.",
+        trash: "@@all_descendants_of_selected_pages_will_go@@.",
+        restore: "@@all_descendants_will_be_restored@@, @@including_previously_deleted_pages@@.",
       }[cmd.value] ||
-      "Меняется только флаг публикации отмеченных страниц. Расписание сохраняется.";
+      "@@only_publication_flags_of_selected_pages_w@@. @@schedules_are_preserved@@.";
     const term = query.value.trim().toLowerCase();
     for (const p of site.pages) {
       const title = "#" + p.id + " · " + p.title;
@@ -272,7 +272,7 @@ function bulkPanel(initial = []) {
       label.append(cb, " " + title);
       box.append(label);
     }
-    if (!box.children.length) box.textContent = "Нет подходящих страниц";
+    if (!box.children.length) box.textContent = "@@no_matching_pages@@";
     count();
   }
   query.oninput = show;
@@ -296,9 +296,9 @@ function bulkPanel(initial = []) {
       !checked.size ||
       !confirm(
         cmd.selectedOptions[0].textContent +
-          " · выбрано: " +
+          " · @@selected@@: " +
           checked.size +
-          "? Изменения применятся сразу.",
+          "? @@changes_take_effect_immediately@@.",
       )
     )
       return;
@@ -332,7 +332,7 @@ function bulkPanel(initial = []) {
       )
         key = 1;
       draw();
-      statusText("Групповое действие выполнено · версия " + site.version);
+      statusText("@@bulk_action_complete@@ · @@version@@ " + site.version);
     } catch (e) {
       $("#bulkError").textContent = e.message;
     } finally {

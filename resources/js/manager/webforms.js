@@ -3,15 +3,15 @@ async function commentTools(offset = 0, published = false) {
     await api("comments", { action: "list", offset, public: published }),
   );
   list.replaceChildren();
-  const header = row(published ? "Опубликованы" : "Ожидают проверки");
-  button(header, published ? "Ожидающие" : "Опубликованные", () =>
+  const header = row(published ? "@@published_5@@" : "@@pending_review@@");
+  button(header, published ? "@@pending_3@@" : "@@published_4@@", () =>
     commentTools(0, !published),
   );
   if (offset)
-    button(header, "Назад", () => commentTools(offset - 25, published));
+    button(header, "@@back@@", () => commentTools(offset - 25, published));
   if (entries.length === 25)
-    button(header, "Далее", () => commentTools(offset + 25, published));
-  if (!entries.length) row("Нет комментариев");
+    button(header, "@@next@@", () => commentTools(offset + 25, published));
+  if (!entries.length) row("@@no_comments@@");
   for (const e of entries) {
     const line = row(
       "#" +
@@ -29,9 +29,9 @@ async function commentTools(offset = 0, published = false) {
       await api("comments", { action, id: e.id });
       await commentTools(offset, published);
     }
-    if (!published) button(line, "Опубликовать", () => apply("approve"));
-    button(line, "Удалить", () => {
-      if (confirm("Удалить комментарий?")) return apply("delete");
+    if (!published) button(line, "@@publish@@", () => apply("approve"));
+    button(line, "@@delete@@", () => {
+      if (confirm("@@delete_comment@@?")) return apply("delete");
     });
   }
 }
@@ -40,18 +40,18 @@ async function inboxTools(offset = 0, form = "", unread = false) {
     await api("inbox", { action: "list", offset, form, unread }),
   );
   list.replaceChildren();
-  const search = row("Заявки · " + (offset + 1));
+  const search = row("@@applications_2@@ · " + (offset + 1));
   search.insertAdjacentHTML(
     "beforeend",
-    '<input placeholder="Ключ формы"><label><input type="checkbox"> Новые</label>',
+    '<input placeholder="@@form_key@@"><label><input type="checkbox"> @@new@@</label>',
   );
   const [name, fresh] = search.querySelectorAll("input");
   name.value = form;
   fresh.checked = unread;
-  button(search, "Найти", () =>
+  button(search, "@@find@@", () =>
     inboxTools(0, name.value.trim(), fresh.checked),
   );
-  button(search, "JSON · текущая страница", async () => {
+  button(search, "JSON · @@current_page@@", async () => {
     const data = JSON.parse(
       await api("inbox", { action: "export", offset, form, unread }),
     );
@@ -64,10 +64,10 @@ async function inboxTools(offset = 0, form = "", unread = false) {
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   }).id = "exportInbox";
   if (offset)
-    button(search, "Назад", () => inboxTools(offset - 25, form, unread));
+    button(search, "@@back@@", () => inboxTools(offset - 25, form, unread));
   if (result.more)
-    button(search, "Далее", () => inboxTools(offset + 25, form, unread));
-  if (!result.entries.length) row("Нет заявок");
+    button(search, "@@next@@", () => inboxTools(offset + 25, form, unread));
+  if (!result.entries.length) row("@@no_entries@@");
   for (const e of result.entries) {
     const line = row(
       (e.state === "new" ? "● " : "") +
@@ -77,7 +77,7 @@ async function inboxTools(offset = 0, form = "", unread = false) {
         " · " +
         e.id,
     );
-    button(line, "Прочитать", async () => {
+    button(line, "@@read_4@@", async () => {
       const data = JSON.parse(await api("inbox", { action: "read", id: e.id }));
       const text = document.createElement("pre");
       text.style.whiteSpace = "pre-wrap";
@@ -92,7 +92,7 @@ async function inboxTools(offset = 0, form = "", unread = false) {
       line.append(text);
       if (data.attachment) {
         const [ext, encoded] = data.attachment.split(":");
-        button(text, "Скачать вложение · " + ext, () => {
+        button(text, "@@download_attachment@@ · " + ext, () => {
           const link = document.createElement("a");
           link.download = e.id + "." + ext;
           link.href = URL.createObjectURL(
@@ -105,8 +105,8 @@ async function inboxTools(offset = 0, form = "", unread = false) {
         });
       }
     });
-    button(line, "Удалить", async () => {
-      if (confirm("Удалить заявку без возможности восстановления?")) {
+    button(line, "@@delete@@", async () => {
+      if (confirm("@@delete_submission_permanently@@?")) {
         await api("inbox", { action: "delete", id: e.id });
         await inboxTools(offset, form, unread);
       }
@@ -116,11 +116,11 @@ async function inboxTools(offset = 0, form = "", unread = false) {
 function webformTools(reload) {
   const forms = (site.webforms ??= {});
   const header = row(
-    "Публичная форма. Любой посетитель может отправить включённую форму. Не запрашивайте пароли.",
+    "@@public_form@@. @@any_visitor_may_submit_an_enabled_form@@. @@never_request_passwords@@.",
   );
   header.insertAdjacentHTML(
     "beforeend",
-    '<input id="webName" placeholder="Ключ, например contact"><input id="webTitle" placeholder="Заголовок"><input id="webMessage" value="Спасибо за обращение!"><label><input id="webEnabled" type="checkbox"> Принимать заявки</label><label><input id="webAttachment" type="checkbox"> Вложение до 96 КБ</label><input type="number" id="webDays" min="1" max="36500" placeholder="Дней хранения (пусто: бессрочно)"><input id="webSteps" placeholder="trim,verified,notice,audit,email" title="Пусто: email. Отключить: -">',
+    '<input id="webName" placeholder="@@key_2@@, @@for_example@@ contact"><input id="webTitle" placeholder="@@title@@"><input id="webMessage" value="@@thank_you_for_contacting_us@@!"><label><input id="webEnabled" type="checkbox"> @@accept_submissions@@</label><label><input id="webAttachment" type="checkbox"> @@attachment_up_to@@ 96 @@kb@@</label><input type="number" id="webDays" min="1" max="36500" placeholder="@@retention_days@@ (@@empty@@: @@indefinitely@@)"><input id="webSteps" placeholder="trim,verified,notice,audit,email" title="@@blank@@: email. @@disable@@: -">',
   );
   const fields = document.createElement("div");
   list.append(fields);
@@ -128,7 +128,7 @@ function webformTools(reload) {
     const line = document.createElement("div");
     line.className = "row";
     line.innerHTML =
-      '<input placeholder="Ключ"><input placeholder="Подпись"><select><option value="text">Строка</option><option value="email">Эл. почта</option><option value="tel">Телефон</option><option value="textarea">Текст</option><option value="select">Список</option><option value="number">Число</option><option value="time">Время</option><option value="date">Дата</option><option value="checkbox">Флажок</option></select><label><input type="checkbox"> Обязательно</label>';
+      '<input placeholder="@@key_2@@"><input placeholder="@@caption@@"><select><option value="text">@@row@@</option><option value="email">@@e@@. @@mail@@</option><option value="tel">@@phone@@</option><option value="textarea">@@text@@</option><option value="select">@@list@@</option><option value="number">@@number@@</option><option value="time">@@time@@</option><option value="date">@@date@@</option><option value="checkbox">@@checkbox@@</option></select><label><input type="checkbox"> @@required@@</label>';
     fields.append(line);
     const [key, label, required] = line.querySelectorAll("input"),
       kind = line.querySelector("select");
@@ -137,7 +137,7 @@ function webformTools(reload) {
     kind.value = f.kind || "text";
     required.checked = !!f.required;
     const choices = document.createElement("textarea");
-    choices.placeholder = "По одному варианту на строку";
+    choices.placeholder = "@@one_option_per_line@@";
     choices.value = (f.options || []).join("\n");
     line.append(choices);
     kind.onchange = () => (choices.hidden = kind.value !== "select");
@@ -149,8 +149,8 @@ function webformTools(reload) {
     button(line, "×", () => line.remove());
     const dependency = document.createElement("input"),
       expected = document.createElement("input");
-    dependency.placeholder = "Зависит от ключа";
-    expected.placeholder = "Равно";
+    dependency.placeholder = "@@depends_on_key@@";
+    expected.placeholder = "@@equals@@";
     dependency.value = f.when?.[0] || "";
     expected.value = f.when?.[1] || "";
     line.append(dependency, expected);
@@ -167,16 +167,16 @@ function webformTools(reload) {
   }
   add({
     key: "email",
-    label: "Электронная почта",
+    label: "@@email@@",
     kind: "email",
     required: true,
   });
-  const options = row("До 16 полей. Ключи: латинские буквы, цифры, дефис.");
-  button(options, "Добавить поле", () => add());
-  button(options, "Применить", () => {
+  const options = row("@@up_to_2@@ 16 @@fields_2@@. @@keys@@: @@latin_letters_2@@, @@digits@@, @@hyphen@@.");
+  button(options, "@@add_field@@", () => add());
+  button(options, "@@apply@@", () => {
     const key = $("#webName").value.trim();
     if (!/^[a-zA-Z0-9-]{1,48}$/.test(key) || key in Object.prototype)
-      throw Error("Проверьте ключ формы");
+      throw Error("@@check_form_key@@");
     forms[key] = {
       title: $("#webTitle").value.trim(),
       message: $("#webMessage").value.trim(),
@@ -206,9 +206,9 @@ function webformTools(reload) {
         " · [[Form? &name=`" +
         name +
         "`]] · " +
-        (form.enabled ? "приём открыт" : "отключена"),
+        (form.enabled ? "@@accepting_submissions@@" : "@@disabled_3@@"),
     );
-    button(r, "Изменить", () => {
+    button(r, "@@edit_2@@", () => {
       $("#webName").value = name;
       $("#webTitle").value = form.title;
       $("#webMessage").value = form.message;
@@ -221,8 +221,8 @@ function webformTools(reload) {
       fields.replaceChildren();
       form.fields.forEach(add);
     });
-    button(r, "Удалить", () => {
-      if (confirm("Удалить определение формы? Заявки останутся.")) {
+    button(r, "@@delete@@", () => {
+      if (confirm("@@delete_form_definition@@? @@submissions_will_remain@@.")) {
         delete forms[name];
         changed();
         reload();

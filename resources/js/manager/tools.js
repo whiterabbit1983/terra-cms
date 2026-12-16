@@ -79,7 +79,7 @@ function openPage(id) {
 async function openTool(tool, title) {
   if (tool === "clear") {
     await action("clear");
-    statusText("Кеш очищен");
+    statusText("@@cache_cleared@@");
     return;
   }
   list.replaceChildren();
@@ -110,12 +110,12 @@ async function openTool(tool, title) {
   if (tool === "categories") return categoryTools(reload);
   if (tool === "sections") {
     const sections = await action("sections");
-    if (!sections.length) row("Включённых расширений с разделами нет.");
+    if (!sections.length) row("@@no_enabled_extensions_with_sections@@.");
     for (const name of sections) {
       const line = row(name);
-      button(line, "Открыть", () => renderSection(name, reload));
+      button(line, "@@open@@", () => renderSection(name, reload));
       const link = document.createElement("a");
-      link.textContent = "Отдельная страница";
+      link.textContent = "@@separate_page@@";
       link.href = "/admin?sections#" + name;
       link.target = "_blank";
       link.rel = "noopener";
@@ -126,9 +126,9 @@ async function openTool(tool, title) {
   if (tool === "comments") return commentTools();
   if (tool === "inbox") return inboxTools();
   if (tool === "catalogFilter") {
-    button(list,"Конструктор выборок",queryBuilder).id="queryBuilder";
+    button(list,"@@query_builder@@",queryBuilder).id="queryBuilder";
     const header = row(
-      "Выберите до четырёх списков и одно число. Скопируйте тег в шаблон.",
+      "@@choose_up_to_four_lists_and_one_number@@. @@copy_the_tag_into_the_template@@.",
     );
     const parent = document.createElement("select"),
       chunk = document.createElement("select");
@@ -147,7 +147,7 @@ async function openTool(tool, title) {
     }
     const result = document.createElement("textarea");
     result.readOnly = true;
-    button(row("Тег выборки"), "Сформировать", () => {
+    button(row("@@query_tag@@"), "@@generate@@", () => {
       result.value = "";
       const fields = options.filter((o) => o.check.checked),
         numbers = fields.filter((o) => o.kind === "number").length;
@@ -157,7 +157,7 @@ async function openTool(tool, title) {
         fields.length - numbers > 4 ||
         !chunk.value
       )
-        throw Error("Проверьте чанк и набор полей");
+        throw Error("@@check_chunk_and_field_set@@");
       result.value =
         "[[Catalog? &parent=`" +
         parent.value +
@@ -174,18 +174,18 @@ async function openTool(tool, title) {
   if (tool === "models") {
     const models = (site.models ??= {});
     const line = row(
-      "Типы документов · обязательные поля проверяются при публикации",
+      "@@document_types@@ · @@required_fields_checked_at_publication@@",
     );
     line.insertAdjacentHTML(
       "beforeend",
-      '<input id="modelKey" placeholder="Ключ"><input id="modelLabel" placeholder="Название"><select id="modelTemplate"></select><input id="modelFields" placeholder="Ключи TV через запятую"><input id="modelHandler" placeholder="Пакет обработчика (необязательно)">',
+      '<input id="modelKey" placeholder="@@key_2@@"><input id="modelLabel" placeholder="@@title_3@@"><select id="modelTemplate"></select><input id="modelFields" placeholder="@@keys@@ TV @@comma_separated@@"><input id="modelHandler" placeholder="@@handler_package@@ (@@optional@@)">',
     );
     for (const t of Object.keys(site.templates))
       $("#modelTemplate").add(new Option(t, t));
-    button(line, "Применить", () => {
+    button(line, "@@apply@@", () => {
       const k = $("#modelKey").value.trim();
       if (!/^[a-zA-Z0-9_-]+$/.test(k) || k in Object.prototype)
-        throw Error("Проверьте ключ");
+        throw Error("@@check_key@@");
       models[k] = {
         label: $("#modelLabel").value.trim(),
         handler: $("#modelHandler").value.trim(),
@@ -208,16 +208,16 @@ async function openTool(tool, title) {
           " · " +
           m.required.join(", "),
       );
-      button(item, "Изменить", () => {
+      button(item, "@@edit_2@@", () => {
         $("#modelKey").value = k;
         $("#modelLabel").value = m.label;
         $("#modelHandler").value = m.handler || "";
         $("#modelTemplate").value = m.template;
         $("#modelFields").value = m.required.join(",");
       });
-      button(item, "Удалить", () => {
+      button(item, "@@delete@@", () => {
         if (site.pages.some((x) => x.model === k))
-          throw Error("Тип используется");
+          throw Error("@@type_in_use@@");
         delete models[k];
         changed();
         reload();
@@ -236,32 +236,32 @@ async function openTool(tool, title) {
   if (tool === "variables") {
     site.variables ??= {};
     list.innerHTML =
-      '<div class="row"><input id="tvName" placeholder="Имя TV"><select id="tvKind"><option value="text">Строка</option><option value="number">Число</option><option value="textarea">Текст</option><option value="select">Список</option><option value="image">Изображение</option><option value="resource">Страница</option><option value="checkbox">Флажок</option><option value="radio">Переключатели</option><option value="multiselect">Несколько вариантов</option><option value="color">Цвет</option><option value="date">Дата</option><option value="time">Время</option><option value="repeater">Группа строк</option><option value="gallery">Галерея</option><option value="blocks">Блоки страницы</option></select><select id="tvTemplate"><option value="">Все шаблоны</option></select><select id="tvBinding" aria-label="Источник TV"><option value="">По умолчанию</option><option value="inherit">Наследовать от родителя</option><option value="title">Заголовок страницы</option><option value="slug">Псевдоним страницы</option><option value="setting">Настройка контекста</option></select><select id="tvOutput" aria-label="Формат вывода"></select><input hidden id="tvSetting" placeholder="Ключ настройки"><input id="tvDefault" placeholder="По умолчанию"><input id="tvOptions" placeholder="Варианты через |"></div>';
+      '<div class="row"><input id="tvName" placeholder="@@name@@ TV"><select id="tvKind"><option value="text">@@row@@</option><option value="number">@@number@@</option><option value="textarea">@@text@@</option><option value="select">@@list@@</option><option value="image">@@image@@</option><option value="resource">@@page@@</option><option value="checkbox">@@checkbox@@</option><option value="radio">@@radio_buttons@@</option><option value="multiselect">@@multiple_options@@</option><option value="color">@@color@@</option><option value="date">@@date@@</option><option value="time">@@time@@</option><option value="repeater">@@repeater@@</option><option value="gallery">@@gallery@@</option><option value="blocks">@@page_blocks@@</option></select><select id="tvTemplate"><option value="">@@all_templates@@</option></select><select id="tvBinding" aria-label="@@source_3@@ TV"><option value="">@@default@@</option><option value="inherit">@@inherit_from_parent_2@@</option><option value="title">@@page_title@@</option><option value="slug">@@page_alias@@</option><option value="setting">@@context_setting@@</option></select><select id="tvOutput" aria-label="@@output_format@@"></select><input hidden id="tvSetting" placeholder="@@setting_key@@"><input id="tvDefault" placeholder="@@default@@"><input id="tvOptions" placeholder="@@options_separated_by@@ |"></div>';
     row(
-      "Варианты и множественные значения разделяйте |. Флажок: 1 или 0. Страница: ID. Дата: ГГГГ-ММ-ДД. Время: ЧЧ:ММ. Цвет: #RRGGBB.",
+      "@@separate_options_and_multiple_values_with@@ |. @@checkbox@@: 1 @@or@@ 0. @@page@@: ID. @@date@@: @@yyyy@@-@@mm@@-@@dd@@. @@time@@: @@hh@@:@@mm@@. @@color@@: #RRGGBB.",
     );
     row(
-      "Группа строк: в вариантах задайте столбцы, например title|price:number|photo:image. В шаблоне: [[Rows? &field=`cards` &tpl=`Card`]]. В чанке: [[+idx]] · [[+title]].",
+      "@@repeater@@: @@define_columns_in_options@@, @@for_example@@ title|price:number|photo:image. @@in_template@@: [[Rows? &field=`cards` &tpl=`Card`]]. @@in_chunk@@: [[+idx]] · [[+title]].",
     );
-    $("#tvKind").add(new Option("Расширение", "custom"));
+    $("#tvKind").add(new Option("@@extension@@", "custom"));
     row(
-      "Для расширения укажите вид поля и пакет через |, например text|Stamp. Виды: text, textarea, number, date.",
+      "@@for_extensions_separate_field_type_and_pac@@ |, @@for_example@@ text|Stamp. @@types@@: text, textarea, number, date.",
     );
     $("#tvKind").onchange = () => {
       const output = $("#tvOutput"),
-        text = { upper: "Заглавные", lower: "Строчные" };
+        text = { upper: "@@uppercase@@", lower: "@@lowercase@@" };
       const options = {
         text,
         textarea: text,
         select: text,
         radio: text,
-        date: { dmy: "ДД.ММ.ГГГГ", mdy: "ММ/ДД/ГГГГ" },
-        image: { thumbnail: "Адрес миниатюры" },
-        resource: { title: "Заголовок страницы" },
-        checkbox: { yesno: "Да / Нет" },
-        multiselect: { commas: "Через запятую" },
+        date: { dmy: "@@dd@@.@@mm@@.@@yyyy@@", mdy: "@@mm@@/@@dd@@/@@yyyy@@" },
+        image: { thumbnail: "@@thumbnail_url@@" },
+        resource: { title: "@@page_title@@" },
+        checkbox: { yesno: "@@yes@@ / @@no@@" },
+        multiselect: { commas: "@@comma_separated_2@@" },
       };
-      output.replaceChildren(new Option("Обычный вывод", ""));
+      output.replaceChildren(new Option("@@standard_output@@", ""));
       for (const [k, v] of Object.entries(options[$("#tvKind").value] || {}))
         output.add(new Option(v, k));
     };
@@ -271,20 +271,20 @@ async function openTool(tool, title) {
     };
     for (const k of Object.keys(site.templates))
       $("#tvTemplate").add(new Option(k, k));
-    button(list.firstChild, "Применить", () => {
+    button(list.firstChild, "@@apply@@", () => {
       const k = $("#tvName").value.trim();
       if (!/^[a-zA-Z0-9_-]+$/.test(k) || k in Object.prototype)
-        throw Error("Некорректное имя");
+        throw Error("@@invalid_name@@");
       let binding = $("#tvBinding").value;
       if (
         ["title", "slug", "setting"].includes(binding) &&
         !["text", "textarea"].includes($("#tvKind").value)
       )
-        throw Error("Этот источник доступен для строки или текста");
+        throw Error("@@this_source_supports_string_or_text_fields@@");
       if (binding === "setting") {
         const name = $("#tvSetting").value.trim();
         if (!/^[a-zA-Z0-9_-]{1,96}$/.test(name))
-          throw Error("Проверьте ключ настройки");
+          throw Error("@@check_setting_key@@");
         binding += ":" + name;
       }
       site.variables[k] = {
@@ -306,13 +306,13 @@ async function openTool(tool, title) {
       reload();
     });
     row(
-      "Блоки страницы: задайте секции через | в вариантах, например Promo=title,body:textarea|Price=cost:number. Сначала создайте одноимённые чанки.",
+      "@@page_blocks@@: @@specify_sections_separated_by@@ | @@in_options@@, @@for_example@@ Promo=title,body:textarea|Price=cost:number. @@create_matching_chunks_first@@.",
     );
     for (const [k, tv] of Object.entries(site.variables)) {
       const r = row(
-        k + " · " + tv.kind + " · " + (tv.template || "Все шаблоны"),
+        k + " · " + tv.kind + " · " + (tv.template || "@@all_templates@@"),
       );
-      button(r, "Изменить", () => {
+      button(r, "@@edit_2@@", () => {
         $("#tvName").value = k;
         $("#tvKind").value = tv.kind;
         $("#tvKind").onchange();
@@ -325,7 +325,7 @@ async function openTool(tool, title) {
         $("#tvDefault").value = tv.fallback;
         $("#tvOptions").value = tv.options.join("|");
       });
-      button(r, "Убрать", () => {
+      button(r, "@@remove@@", () => {
         delete site.variables[k];
         changed();
         draw();
@@ -336,17 +336,17 @@ async function openTool(tool, title) {
     for (const p of site.pages.filter((x) => x.deleted)) {
       const r = row(p.title + " · #" + p.id);
       if (role === "viewer") continue;
-      button(r, "Вернуть", () => {
+      button(r, "@@restore@@", () => {
         if (site.pages.some((x) => x.id === p.parent && x.deleted))
-          throw Error("Сначала восстановите родителя");
+          throw Error("@@restore_parent_first@@");
         p.deleted = false;
         openPage(p.id);
       });
       if (role === "admin")
-        button(r, "Удалить", () => {
+        button(r, "@@delete@@", () => {
           if (site.pages.some((x) => x.parent === p.id))
-            throw Error("Сначала удалите дочерние страницы");
-          if (confirm("Удалить из корзины?")) {
+            throw Error("@@remove_child_pages_first@@");
+          if (confirm("@@remove_from_trash@@?")) {
             site.pages = site.pages.filter((x) => x.id !== p.id);
             delete site.context_settings?.[p.id];
             delete site.object_denials?.[p.id];
@@ -360,10 +360,10 @@ async function openTool(tool, title) {
       const r = row(
         "№ " + rev.version + " · " + rev.author + " · " + rev.created + " UTC",
       );
-      button(r, "Загрузить", async () => {
+      button(r, "@@load@@", async () => {
         if (
           !confirm(
-            "Заменить содержимое редактора? Для применения нажмите «Сохранить всё».",
+            "@@replace_editor_content@@? @@to_apply_click@@ «@@save_all@@».",
           )
         )
           return;
@@ -377,10 +377,10 @@ async function openTool(tool, title) {
     }
   } else if (tool === "users") {
     list.innerHTML =
-      '<div class="row"><input placeholder="Имя пользователя" required><select><option value="editor">Редакторы</option><option value="viewer">Наблюдатели</option><option value="admin">Администраторы</option></select></div>';
+      '<div class="row"><input placeholder="@@username@@" required><select><option value="editor">@@editors@@</option><option value="viewer">@@viewers@@</option><option value="admin">@@administrators@@</option></select></div>';
     for (const k of Object.keys(site.policies || {}))
       $("#list select").add(new Option(k, k));
-    button(list.firstChild, "Добавить", async () => {
+    button(list.firstChild, "@@add@@", async () => {
       const result = await action("create", {
         name: $("#list input").value.trim(),
         role: $("#list select").value,
@@ -389,17 +389,17 @@ async function openTool(tool, title) {
       const field = document.createElement("input");
       field.readOnly = true;
       field.value = result.key;
-      row("Пароль для входа (показывается один раз)").append(field);
+      row("@@login_password@@ (@@shown_once@@)").append(field);
       field.select();
     });
-    button(list,"Активность редакции",staffActivity).id="staffActivity";
-    button(list,"Группы сотрудников",staffDirectory).id="staffDirectory";
+    button(list,"@@editorial_activity@@",staffActivity).id="staffActivity";
+    button(list,"@@staff_groups@@",staffDirectory).id="staffDirectory";
     for (const u of await action("users")) {
       const r = row(u.name + " · " + u.role);
-      button(r,"Профиль",()=>staffProfile(u.name));
+      button(r,"@@profile@@",()=>staffProfile(u.name));
       resetButton(r, "manager", u.name);
-      button(r, "Отозвать доступ", async () => {
-        if (confirm("Удалить пользователя?")) {
+      button(r, "@@revoke_access@@", async () => {
+        if (confirm("@@delete_user@@?")) {
           await action("revoke", { name: u.name });
           await reload();
         }
@@ -408,5 +408,5 @@ async function openTool(tool, title) {
   } else if (tool === "media") {
     await mediaPanel(reload);
   }
-  if (!list.children.length) list.textContent = "Пока пусто";
+  if (!list.children.length) list.textContent = "@@empty_2@@";
 }

@@ -11,10 +11,10 @@ async function extraTool(tool, reload) {
   if (tool === "packages") return packageTools(reload);
   if (tool === "import") {
     row(
-      "Выберите снимок сайта или результат конвертации MODX. Данные в редакторе будут заменены. Сохранение выполняется отдельно.",
+      "@@choose_a_site_snapshot_or_conversion_resul@@ MODX. @@editor_data_will_be_replaced@@. @@save_separately@@.",
     );
     selectFile(
-      "Загрузить JSON",
+      "@@load@@ JSON",
       async (file) => {
         const incoming = JSON.parse(await file.text());
         if (
@@ -22,7 +22,7 @@ async function extraTool(tool, reload) {
           !incoming.templates ||
           !incoming.chunks
         )
-          throw Error("Некорректный снимок");
+          throw Error("@@invalid_snapshot@@");
         incoming.version = site.version;
         for (const field of [
           "settings",
@@ -36,7 +36,7 @@ async function extraTool(tool, reload) {
         const response = await api("preview", { site: incoming, id: 1 });
         if (
           response === undefined ||
-          !confirm("Заменить содержимое редактора?")
+          !confirm("@@replace_editor_content@@?")
         )
           return;
         site = incoming;
@@ -44,7 +44,7 @@ async function extraTool(tool, reload) {
       },
       ".json",
     );
-    button(list, "Выгрузить снимок", () => {
+    button(list, "@@export_snapshot@@", () => {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(
         new Blob([JSON.stringify(site, null, 2)], { type: "application/json" }),
@@ -66,12 +66,12 @@ function selectFile(label, fn, accept = "") {
 }
 
 function configTransfer() {
-  if (dirty) throw Error("Сначала сохраните изменения сайта.");
+  if (dirty) throw Error("@@save_site_changes_first@@.");
   const call = async (data) => JSON.parse(await api("v1/transfer", data));
   row(
-    "Переносите только доверенные файлы. Сверьте исходники и публичные настройки перед применением.",
+    "@@only_transfer_trusted_files@@. @@check_source_and_public_settings_before_ap@@.",
   );
-  button(list, "Выгрузить JSON", async () => {
+  button(list, "@@export@@ JSON", async () => {
     const bundle = await call({ action: "export" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(
@@ -83,10 +83,10 @@ function configTransfer() {
   });
   const preview = document.createElement("div");
   selectFile(
-    "Проверить JSON",
+    "@@check@@ JSON",
     async (file) => {
       preview.replaceChildren();
-      if (file.size > 15 * 1024 * 1024) throw Error("Файл больше 15 МБ");
+      if (file.size > 15 * 1024 * 1024) throw Error("@@file_larger_than@@ 15 @@mb@@");
       const request = {
         action: "merge",
         version: site.version,
@@ -94,14 +94,14 @@ function configTransfer() {
       };
       const { plan, approval } = await call(request);
       const pre = document.createElement("pre");
-      pre.textContent = plan.join("\n") || "Нет изменений";
+      pre.textContent = plan.join("\n") || "@@no_changes@@";
       preview.append(pre);
       if (plan.length)
-        button(preview, "Применить изменения", async () => {
+        button(preview, "@@apply_changes@@", async () => {
           if (
             dirty ||
             !confirm(
-              "Добавить (+) и заменить (~) перечисленные объекты? Изменения вступят в силу сразу.",
+              "@@add@@ (+) @@and_replace@@ (~) @@listed_objects@@? @@changes_take_effect_immediately_2@@.",
             )
           )
             return;
@@ -118,9 +118,9 @@ function accessTools(reload) {
   site.groups ??= {};
   site.policies ??= {};
   row(
-    "Группы ресурсов включают выбранные страницы и их потомков. Вне группы видна структура сайта, но не текст и поля страниц.",
+    "@@resource_groups_include_selected_pages_and@@. @@outside_the_group_the_site_structure_is_vi@@, @@but_not_page_text_or_fields@@.",
   );
-  const group = row("Группа ресурсов");
+  const group = row("@@resource_group@@");
   const groupName = document.createElement("input");
   groupName.placeholder = "news";
   group.append(groupName);
@@ -132,13 +132,13 @@ function accessTools(reload) {
   group.append(roots);
   function validateKey(key) {
     if (!/^[A-Za-z0-9_-]+$/.test(key) || key in Object.prototype)
-      throw Error("Укажите уникальное имя латиницей");
+      throw Error("@@enter_a_unique_latin_name@@");
   }
   function refresh() {
     changed();
     reload();
   }
-  button(group, "Применить", () => {
+  button(group, "@@apply@@", () => {
     const k = groupName.value.trim();
     validateKey(k);
     site.groups[k] = Array.from(roots.selectedOptions, (x) => Number(x.value));
@@ -146,23 +146,23 @@ function accessTools(reload) {
   });
   for (const [name, ids] of Object.entries(site.groups)) {
     const r = row(name + " · #" + ids.join(", #"));
-    button(r, "Изменить", () => {
+    button(r, "@@edit_2@@", () => {
       groupName.value = name;
       for (const opt of roots.options) opt.selected = ids.includes(+opt.value);
     });
-    button(r, "Убрать", () => {
+    button(r, "@@remove@@", () => {
       delete site.groups[name];
       refresh();
     });
   }
-  const policy = row("Политика");
+  const policy = row("@@policy@@");
   const policyName = document.createElement("input");
   policyName.placeholder = "writers";
   policy.append(policyName);
   const groups = document.createElement("select");
   groups.multiple = true;
   groups.size = 4;
-  groups.add(new Option("Все ресурсы", "*"));
+  groups.add(new Option("@@all_resources@@", "*"));
   for (const name of Object.keys(site.groups))
     groups.add(new Option(name, name));
   policy.append(groups);
@@ -174,20 +174,20 @@ function accessTools(reload) {
     if (p.id === 1 || p.domain)
       contexts.add(
         new Option(
-          "#" + p.id + " · " + (p.domain || "Основной сайт"),
+          "#" + p.id + " · " + (p.domain || "@@main_site@@"),
           String(p.id),
         ),
       );
-  scope.append("Контексты (пусто — все)", contexts);
+  scope.append("@@contexts@@ (@@empty@@ — @@all_2@@)", contexts);
   policy.append(scope);
   const flags = {};
   for (const [grant, text] of Object.entries({
-    read_all: "Чтение всех страниц выбранных контекстов",
-    edit: "Редактирование",
-    create: "Создание",
-    publish: "Публикация и адрес",
-    trash: "Корзина",
-    upload: "Загрузка в медиатеку",
+    read_all: "@@read_all_pages_in_selected_contexts@@",
+    edit: "@@editing@@",
+    create: "@@create_3@@",
+    publish: "@@publication_and_address@@",
+    trash: "@@trash@@",
+    upload: "@@media_upload@@",
   })) {
     const label = document.createElement("label");
     const box = document.createElement("input");
@@ -196,11 +196,11 @@ function accessTools(reload) {
     label.append(box, text);
     policy.append(label);
   }
-  button(policy, "Применить", () => {
+  button(policy, "@@apply@@", () => {
     const k = policyName.value.trim();
     validateKey(k);
     if (["root", "admin", "editor", "viewer"].includes(k))
-      throw Error("Зарезервированная роль");
+      throw Error("@@reserved_role@@");
     site.policies[k] = {
       groups: Array.from(groups.selectedOptions, (x) => x.value),
       contexts: Array.from(contexts.selectedOptions, (x) => Number(x.value)),
@@ -216,10 +216,10 @@ function accessTools(reload) {
         " · " +
         rights.grants.join(", ") +
         (rights.contexts?.length
-          ? " · Контексты: " + rights.contexts.join(", ")
+          ? " · @@contexts@@: " + rights.contexts.join(", ")
           : ""),
     );
-    button(r, "Изменить", () => {
+    button(r, "@@edit_2@@", () => {
       policyName.value = name;
       for (const opt of contexts.options)
         opt.selected = rights.contexts?.includes(Number(opt.value)) || false;
@@ -228,29 +228,29 @@ function accessTools(reload) {
       for (const k of Object.keys(flags))
         flags[k].checked = rights.grants.includes(k);
     });
-    button(r, "Убрать", () => {
+    button(r, "@@remove@@", () => {
       delete site.policies[name];
       refresh();
     });
   }
-  row("Сохраните сайт, затем назначьте политику при создании пользователя.");
+  row("@@save_the_site@@, @@then_assign_the_policy_when_creating_a_use@@.");
 }
 
 async function packageTools(reload) {
-  button(list, "Темы сайта", () => themePanel(reload)).id = "websiteThemes";
-  button(list, "Обмен компонентами", () => componentPanel(reload));
+  button(list, "@@site_themes@@", () => themePanel(reload)).id = "websiteThemes";
+  button(list, "@@component_exchange@@", () => componentPanel(reload));
   const request = async (action, args = {}) =>
     JSON.parse(await api("packages", { action, ...args }));
   row(
-    "Устанавливайте только проверенные пакеты. Обычная установка отключает пакет. Совместное обновление сразу активирует выбранные версии.",
+    "@@only_install_trusted_packages@@. @@standard_installation_disables_the_package@@. @@joint_upgrade_activates_selected_versions@@.",
   );
   selectFile(
-    "Пакет",
+    "@@package@@",
     async (file) => {
       const pkg = JSON.parse(await file.text());
       if (
         !confirm(
-          "Установить или заменить " + pkg.name + " " + pkg.version + "?",
+          "@@install_or_replace@@ " + pkg.name + " " + pkg.version + "?",
         )
       )
         return;
@@ -263,20 +263,20 @@ async function packageTools(reload) {
     Object.entries(pkg.requires || {})
       .map(([name, range]) => name + " " + range)
       .join(", ");
-  button(list, "Каталог расширений и обновления", async () => {
+  button(list, "@@extension_catalog_and_updates@@", async () => {
     const entries = await request("catalog");
     list.replaceChildren();
-    button(list, "← Установленные", reload);
+    button(list, "← @@installed_2@@", reload);
     if (!entries.length)
       row(
-        "Каталог пуст. Настройте TERRA_PACKAGE_CATALOG или TERRA_REPOSITORY_URL на сервере.",
+        "@@catalog_is_empty@@. @@configure_2@@ TERRA_PACKAGE_CATALOG @@or@@ TERRA_REPOSITORY_URL @@on_server@@.",
       );
     const upgrades = new Set();
     if (entries.some((p) => p.newer))
-      button(list, "Проверить совместное обновление", async () => {
+      button(list, "@@check_joint_upgrade@@", async () => {
         const digests = [...upgrades];
         if (!digests.length)
-          throw Error("Отметьте версии включённых пакетов и их зависимостей.");
+          throw Error("@@select_versions_of_enabled_packages_and_de@@.");
         const { plan, approval } = await request("upgrade", { digests });
         const report = plan
           .map(
@@ -287,12 +287,12 @@ async function packageTools(reload) {
               " → " +
               p.to +
               " · " +
-              (p.repository || "локальный") +
+              (p.repository || "@@local@@") +
               "\n" +
               p.digest,
           )
           .join("\n");
-        if (!confirm("Обновить и сразу активировать код?\n" + report)) return;
+        if (!confirm("@@upgrade_and_activate_code_immediately@@?\n" + report)) return;
         await request("upgrade", { digests, approval });
         await reload();
       });
@@ -303,24 +303,24 @@ async function packageTools(reload) {
           " " +
           pkg.version +
           (pkg.signed
-            ? " · подпись проверена · " + pkg.repository
-            : " · локальный файл") +
+            ? " · @@signature_verified@@ · " + pkg.repository
+            : " · @@local_file@@") +
           " · " +
           pkg.events.join(", ") +
-          (pkg.current ? " · установлена " + pkg.current : "") +
-          (requires(pkg) ? " · требует " + requires(pkg) : ""),
+          (pkg.current ? " · @@installed_3@@ " + pkg.current : "") +
+          (requires(pkg) ? " · @@requires@@ " + requires(pkg) : ""),
       );
       button(
         r,
-        pkg.newer ? "Обновить" : pkg.current ? "Заменить" : "Установить",
+        pkg.newer ? "@@refresh@@" : pkg.current ? "@@replace@@" : "@@install@@",
         async () => {
           if (
             !confirm(
-              "Установить " +
+              "@@install@@ " +
                 pkg.name +
                 " " +
                 pkg.version +
-                "? Пакет будет выключен. SHA-256 (Base64): " +
+                "? @@package_will_be_disabled@@. SHA-256 (Base64): " +
                 pkg.digest,
             )
           )
@@ -335,14 +335,14 @@ async function packageTools(reload) {
         cb.type = "checkbox";
         cb.setAttribute(
           "aria-label",
-          "Включить в план " + pkg.name + " " + pkg.version,
+          "@@include_in_plan@@ " + pkg.name + " " + pkg.version,
         );
         cb.onchange = () =>
           cb.checked ? upgrades.add(pkg.digest) : upgrades.delete(pkg.digest);
         r.prepend(cb);
       }
       if (!pkg.current && Object.keys(pkg.requires || {}).length)
-        button(r, "С зависимостями", async () => {
+        button(r, "@@with_dependencies@@", async () => {
           const { plan, approval } = await request("resolve", {
             digest: pkg.digest,
           });
@@ -351,11 +351,11 @@ async function packageTools(reload) {
               p.name +
               " " +
               p.version +
-              (p.existing ? " (уже активен)" : " · " + p.digest),
+              (p.existing ? " (@@already_active@@)" : " · " + p.digest),
           );
           if (
             !confirm(
-              "Установить по плану? Новые пакеты будут выключены. Включайте по порядку.\n" +
+              "@@install_as_planned@@? @@new_packages_will_be_disabled@@. @@enable_in_order@@.\n" +
                 lines.join("\n"),
             )
           )
@@ -368,13 +368,13 @@ async function packageTools(reload) {
   const installed = await request("list"),
     selected = new Set();
   if (installed.some((p) => p.previous && p.enabled))
-    button(list, "Проверить совместный откат", async () => {
+    button(list, "@@check_joint_rollback@@", async () => {
       const names = [...selected];
-      if (!names.length) throw Error("Отметьте пакеты для отката.");
+      if (!names.length) throw Error("@@select_packages_to_roll_back@@.");
       const { plan, approval } = await request("rollback_group", { names });
       if (
         !confirm(
-          "Вернуть и активировать предыдущие версии?\n" +
+          "@@restore_and_activate_previous_versions@@?\n" +
             plan
               .map(
                 (p) => p.name + " " + p.from + " → " + p.to + " · " + p.digest,
@@ -393,11 +393,11 @@ async function packageTools(reload) {
         pkg.version +
         " · " +
         pkg.events.join(", ") +
-        " · приоритет " +
+        " · @@priority@@ " +
         pkg.priority +
-        (requires(pkg) ? " · требует " + requires(pkg) : ""),
+        (requires(pkg) ? " · @@requires@@ " + requires(pkg) : ""),
     );
-    button(r, pkg.enabled ? "Отключить" : "Включить", async () => {
+    button(r, pkg.enabled ? "@@disable@@" : "@@enable@@", async () => {
       await request("enable", { name: pkg.name, enabled: !pkg.enabled });
       await reload();
     });
@@ -405,14 +405,14 @@ async function packageTools(reload) {
       for (const update of pkg.previous ? [false, true] : [false])
         button(
           r,
-          update ? "Обновить элементы" : "Установить элементы",
+          update ? "@@update_elements@@" : "@@install_elements@@",
           async () => {
-            if (dirty) throw Error("Сохраните изменения сайта");
+            if (dirty) throw Error("@@save_site_changes@@");
             const data = { name: pkg.name, version: site.version, update };
             const review = JSON.parse(await api("packages/provision", data));
             list.replaceChildren();
             const options = row(
-              "Проверьте код. Элементы сохранятся независимо от пакета.",
+              "@@review_code@@. @@elements_will_be_saved_independently_of_th@@.",
             );
             const pre = document.createElement("pre");
             pre.style.whiteSpace = "pre-wrap";
@@ -424,7 +424,7 @@ async function packageTools(reload) {
             }
             const details = document.createElement("details"),
               caption = document.createElement("summary");
-            caption.textContent = "Исходный код и значения";
+            caption.textContent = "@@source_code_and_values@@";
             pre.textContent = JSON.stringify(
               update
                 ? { before: review.previous, after: review.bundle }
@@ -435,51 +435,51 @@ async function packageTools(reload) {
             details.append(caption, pre);
             list.append(summary, details);
             if (review.conflicts.length) {
-              row("Конфликты: " + review.conflicts.join(", "));
-              button(options, "Назад", reload);
+              row("@@conflicts@@: " + review.conflicts.join(", "));
+              button(options, "@@back@@", reload);
               return;
             }
-            button(options, "Подтвердить установку", async () => {
-              if (dirty) throw Error("Сохраните изменения сайта");
+            button(options, "@@confirm_installation@@", async () => {
+              if (dirty) throw Error("@@save_site_changes@@");
               await api("packages/provision", {
                 ...data,
                 approval: review.approval,
               });
               location.reload();
             });
-            button(options, "Отмена", reload);
+            button(options, "@@cancel@@", reload);
           },
         );
     if (pkg.previous && pkg.enabled) {
       const cb = document.createElement("input");
       cb.type = "checkbox";
-      cb.setAttribute("aria-label", "Совместный откат " + pkg.name);
+      cb.setAttribute("aria-label", "@@joint_rollback@@ " + pkg.name);
       cb.onchange = () =>
         cb.checked ? selected.add(pkg.name) : selected.delete(pkg.name);
       r.prepend(cb);
     }
     if (pkg.previous)
-      button(r, "Откатить на " + pkg.previous, async () => {
+      button(r, "@@roll_back_to@@ " + pkg.previous, async () => {
         if (
           !confirm(
-            "Заменить пакет предыдущей версией? После отката включите его вручную.",
+            "@@replace_package_with_previous_version@@? @@enable_manually_after_rollback@@.",
           )
         )
           return;
         await request("rollback", { name: pkg.name });
         await reload();
       });
-    button(r, "Удалить", async () => {
+    button(r, "@@delete@@", async () => {
       const dependents = installed.filter((p) =>
         Object.hasOwn(p.requires, pkg.name),
       );
       if (dependents.length)
         throw Error(
-          "Зависимые пакеты: " + dependents.map((p) => p.name).join(", "),
+          "@@dependent_packages@@: " + dependents.map((p) => p.name).join(", "),
         );
       if (
         confirm(
-          "Удалить пакет, его данные и предыдущую версию? Элементы сайта и страницы останутся.",
+          "@@delete_package@@, @@its_data_and_previous_version@@? @@site_elements_and_pages_will_remain@@.",
         )
       ) {
         await request("remove", { name: pkg.name });
@@ -502,15 +502,15 @@ async function browse(source, path) {
       browse(source, path.split("/").slice(0, -1).join("/")),
     );
   const chooser = document.createElement("select");
-  chooser.setAttribute("aria-label", "Источник файлов");
+  chooser.setAttribute("aria-label", "@@file_source@@");
   for (const [name, writable] of Object.entries(fileSources))
-    chooser.add(new Option(name + (writable ? "" : " · чтение"), name));
+    chooser.add(new Option(name + (writable ? "" : " · @@read_2@@"), name));
   chooser.value = source;
   chooser.onchange = guarded(() => browse(chooser.value, ""));
   r.prepend(chooser);
   const search = document.createElement("input");
   search.type = "search";
-  search.placeholder = "Поиск в папке";
+  search.placeholder = "@@search_folder@@";
   r.append(search);
   search.oninput = () => {
     for (const entry of list.querySelectorAll("[data-file-name]"))
@@ -520,15 +520,15 @@ async function browse(source, path) {
   };
   if (fileSources[source]) {
     if (!data.bucket)
-      button(r, "＋ Папка", async () => {
-        const name = prompt("Имя папки");
+      button(r, "＋ @@folder_2@@", async () => {
+        const name = prompt("@@folder_name@@");
         if (name) {
           await request("mkdir", join(name));
           await refresh();
         }
       });
-    selectFile("Загрузить до 1 МБ", async (file) => {
-      if (file.size > 1000000) throw Error("Файл больше 1 МБ");
+    selectFile("@@upload_up_to@@ 1 @@mb@@", async (file) => {
+      if (file.size > 1000000) throw Error("@@file_larger_than@@ 1 @@mb@@");
       const result = await new Promise((ok, fail) => {
         const reader = new FileReader();
         reader.onload = () => ok(reader.result);
@@ -536,7 +536,7 @@ async function browse(source, path) {
         reader.readAsDataURL(file);
       });
       const dest = data.bucket
-        ? prompt("Путь объекта от корня, включая папки", join(file.name))
+        ? prompt("@@object_path_from_root@@, @@including_folders@@", join(file.name))
         : join(file.name);
       if (!dest) return;
       await request("upload", dest, { data: result.split(",")[1] });
@@ -547,17 +547,17 @@ async function browse(source, path) {
     const full = join(item.name);
     const r = row((item.folder ? "▸ " : "") + item.name);
     r.dataset.fileName = item.name;
-    if (item.folder) button(r, "Открыть", () => browse(source, full));
+    if (item.folder) button(r, "@@open@@", () => browse(source, full));
     else
-      button(r, "Адрес", () =>
-        prompt("Путь к файлу", "/files/" + source + "/" + full),
+      button(r, "@@address_2@@", () =>
+        prompt("@@file_path@@", "/files/" + source + "/" + full),
       );
     if (
       !item.folder &&
       $("#resourceKind")?.value === "static" &&
       /\.(md|txt|html?)$/i.test(full)
     ) {
-      button(r, "Выбрать", () => {
+      button(r, "@@select@@", () => {
         const target = $("#resourceTarget");
         target.value = source + "/" + full;
         target.dispatchEvent(new Event("input"));
@@ -565,15 +565,15 @@ async function browse(source, path) {
       });
     }
     if (fileSources[source] && (!data.bucket || !item.folder)) {
-      button(r, "Переместить", async () => {
-        const dest = prompt("Новый путь от корня", full);
+      button(r, "@@move@@", async () => {
+        const dest = prompt("@@new_path_from_root@@", full);
         if (dest && dest !== full) {
           await request("move", full, { dest });
           await refresh();
         }
       });
-      button(r, "Удалить", async () => {
-        if (confirm("Удалить без восстановления?")) {
+      button(r, "@@delete@@", async () => {
+        if (confirm("@@delete_permanently@@?")) {
           await request("delete", full);
           await refresh();
         }

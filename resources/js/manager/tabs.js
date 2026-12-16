@@ -19,12 +19,12 @@ function tabLabel(item) {
 function drawTabs() {
   const strip = $("#openTabs");
   strip.replaceChildren();
-  button(strip, "Запомнить", async () => {
-    if (dirty) throw Error("Сначала сохраните изменения");
+  button(strip, "@@remember@@", async () => {
+    if (dirty) throw Error("@@save_changes_first@@");
     await api("desk", { action: "save", tabs: opened });
-    statusText("Набор вкладок сохранён");
+    statusText("@@tab_set_saved@@");
   }).id = "rememberTabs";
-  button(strip, "Мои вкладки", async () => {
+  button(strip, "@@my_tabs@@", async () => {
     const tabs = JSON.parse(await api("desk", { action: "read" }));
     opened = tabs.filter((t) => tabLabel(t) !== null);
     drawTabs();
@@ -49,7 +49,7 @@ function drawTabs() {
     group.setAttribute("role", "group");
     group.setAttribute(
       "aria-label",
-      kind === "pages" ? "Страницы" : "Элементы",
+      kind === "pages" ? "@@pages@@" : "@@elements@@",
     );
     strip.append(group);
     for (const item of entries) {
@@ -67,7 +67,7 @@ function drawTabs() {
         button(group, "×", () => {
           opened = opened.filter((t) => t !== item);
           drawTabs();
-        }).setAttribute("aria-label", "Закрыть вкладку " + text);
+        }).setAttribute("aria-label", "@@close_tab@@ " + text);
     }
   }
 }

@@ -109,6 +109,34 @@ async fn prune() -> Result<String> {
         .await?
         .rows_affected();
     let entries = crate::webforms::expire(&mut tx, now).await?;
+    if let Some(days) = std::env::var_os("TERRA_APPLICANT_DAYS") {
+        let days = days
+            .to_str()
+            .and_then(|v| v.parse::<i64>().ok())
+            .filter(|n| (1..=36500).contains(n))
+            .ok_or_else(|| sqlx::Error::Protocol("Invalid TERRA_APPLICANT_DAYS".into()))?;
+        let ids =
+            query_scalar::<_, String>("DELETE FROM applicants WHERE created<=$1 RETURNING id")
+                .bind(now - days * 86400)
+                .fetch_all(&mut *tx)
+                .await?;
+        for id in &ids {
+            query("DELETE FROM signup_data WHERE id=$1")
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
+        }
+        if !ids.is_empty() {
+            audit::record(
+                &mut tx,
+                "system",
+                "registration.expire",
+                &ids.len().to_string(),
+                0,
+            )
+            .await?;
+        }
+    }
     let events = if let Some(value) = std::env::var_os("TERRA_AUDIT_DAYS") {
         audit::expire(&mut tx, value.to_string_lossy().parse().unwrap_or_default()).await?
     } else {

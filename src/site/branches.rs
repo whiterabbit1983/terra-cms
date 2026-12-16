@@ -59,7 +59,7 @@ pub(super) fn duplicate(
     {
         return Err("Проверьте суффикс копии");
     }
-    let mut bundle = export(site, ids, options.descendants.as_deref())?;
+    let mut bundle = export(site, ids, options.descendants.as_deref(), 1024)?;
     let mut used = HashSet::new();
     if options.unique {
         for p in &site.pages {
@@ -97,7 +97,7 @@ pub(super) fn duplicate(
             }
         }
     }
-    let (mut next, map) = plan(site, parent, bundle)?;
+    let (mut next, map) = plan(site, parent, bundle, 1024)?;
     if options.rewrite {
         let mut urls = HashMap::new();
         for (old, new) in &map {
@@ -113,6 +113,9 @@ pub(super) fn duplicate(
             let mut body = String::new();
             let mut last = 0;
             for (offset, path) in inline_links(&page.content) {
+                if offset < last {
+                    continue;
+                }
                 if let Some(target) = urls.get(path) {
                     body.push_str(&page.content[last..offset]);
                     body.push_str(target);
@@ -124,6 +127,9 @@ pub(super) fn duplicate(
             }
             if last != 0 {
                 body.push_str(&page.content[last..]);
+                if body.len() > 4_000_000 {
+                    return Err("Слишком большой текст");
+                }
                 page.content = body.into()
             }
         }
@@ -157,15 +163,59 @@ pub(super) fn duplicate(
                 }
             }
         }
-        next.validate()?;
+        next.validate_change(site)?;
     }
     Ok(next)
+}
+// Accept only a complete inline anchor with quoted attributes. Keep byte
+// offsets in the original source; never serialize a parsed DOM over Markdown.
+fn anchor(tag: &str) -> Option<(usize, &str)> {
+    let mut rest = tag
+        .strip_prefix("<a")
+        .or_else(|| tag.strip_prefix("<A"))?
+        .strip_suffix('>')?;
+    let mut result = None;
+    while !rest.trim().is_empty() {
+        if !rest.starts_with(char::is_whitespace) {
+            return None;
+        }
+        let (key, value) = rest.trim_start().split_once('=')?;
+        let key = key.trim_end();
+        if key.is_empty()
+            || !key
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_:".contains(&b))
+        {
+            return None;
+        }
+        let value = value.trim_start();
+        let quote = value.chars().next()?;
+        if !matches!(quote, '\'' | '"') {
+            return None;
+        }
+        let (literal, tail) = value[1..].split_once(quote)?;
+        if key.eq_ignore_ascii_case("href") {
+            if result.is_some() || !literal.starts_with('/') || literal.starts_with("//") {
+                return None;
+            }
+            result = Some((
+                tag.len() - tail.len() - literal.len() - 2,
+                literal.split(['?', '#']).next()?,
+            ));
+        }
+        rest = tail;
+    }
+    result
 }
 pub(super) fn inline_links(text: &str) -> impl Iterator<Item = (usize, &str)> {
     use pulldown_cmark::{Event, LinkType, Parser, Tag};
     Parser::new(text)
         .into_offset_iter()
         .filter_map(move |(event, range)| {
+            if matches!(event, Event::InlineHtml(_)) {
+                let (offset, path) = anchor(text.get(range.clone())?)?;
+                return Some((range.start + offset, path));
+            }
             let Event::Start(Tag::Link {
                 link_type: LinkType::Inline,
                 dest_url,
@@ -186,10 +236,19 @@ pub(super) fn inline_links(text: &str) -> impl Iterator<Item = (usize, &str)> {
             Some((offset, literal.split(['?', '#']).next()?))
         })
 }
+#[test]
+fn literal_anchor_offsets() {
+    let text = r#"Текст <A title="x" HREF = '/a?x#f' class="link">A</A> <a href="//other/a">x</a> `<a href="/b">` [m](/c)"#;
+    let links: Vec<_> = inline_links(text)
+        .map(|(i, p)| &text[i..i + p.len()])
+        .collect();
+    assert_eq!(links, ["/a", "/c"]);
+}
 fn export(
     site: &Site,
     roots: Vec<u32>,
     descendants: Option<&[u32]>,
+    limit: usize,
 ) -> Result<Bundle, &'static str> {
     let selected: HashSet<_> = roots.iter().copied().collect();
     if roots.is_empty() || roots.len() > 32 || selected.len() != roots.len() {
@@ -197,7 +256,7 @@ fn export(
     }
     let include = descendants.map(|ids| ids.iter().copied().collect::<HashSet<_>>());
     if let Some(set) = &include
-        && (set.len() + roots.len() > 256
+        && (set.len() + roots.len() > limit
             || set.len() != descendants.unwrap().len()
             || !set.is_disjoint(&selected))
     {
@@ -221,8 +280,8 @@ fn export(
         if id == 1 || p.deleted || !p.domain.is_empty() || !ids.insert(id) {
             return Err("Выберите непересекающиеся ветки без корней доменов и корзины");
         }
-        if ids.len() > 256 {
-            return Err("Не более 256 ресурсов");
+        if ids.len() > limit {
+            return Err("Слишком много ресурсов в ветке");
         }
         let mut parent = Some(p);
         while let Some(q) = parent {
@@ -267,11 +326,12 @@ fn plan(
     site: &Site,
     parent: u32,
     bundle: Bundle,
+    limit: usize,
 ) -> Result<(Site, std::collections::BTreeMap<u32, u32>), &'static str> {
     if !site.by_id(parent).is_some_and(|p| !p.deleted)
         || bundle.format != 1
         || bundle.pages.is_empty()
-        || bundle.pages.len() > 256
+        || bundle.pages.len() > limit
         || bundle.roots.is_empty()
         || bundle.roots.len() > 32
         || serde_json::to_vec(&bundle).unwrap().len() > 8_000_000
@@ -363,7 +423,7 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
             if version != site.version {
                 return Code::CONFLICT.into_response();
             }
-            let (next, ids) = match plan(&site, parent, *bundle) {
+            let (next, ids) = match plan(&site, parent, *bundle, 256) {
                 Ok(result) => result,
                 Err(msg) => return (Code::UNPROCESSABLE_ENTITY, msg).into_response(),
             };
@@ -388,7 +448,7 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
             if version != site.version {
                 return Code::CONFLICT.into_response();
             }
-            match export(&site, roots, None) {
+            match export(&site, roots, None, 256) {
                 Ok(bundle) if serde_json::to_vec(&bundle).unwrap().len() <= 8_000_000 => {
                     ([("cache-control", "no-store")], Json(bundle)).into_response()
                 }

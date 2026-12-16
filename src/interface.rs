@@ -1,24 +1,39 @@
 use super::*;
 
-// Only embedded interface assets pass through this dictionary, never stored site data.
-fn english(source: &str) -> String {
-    static WORDS: std::sync::LazyLock<std::collections::HashMap<String, String>> =
-        std::sync::LazyLock::new(|| {
-            serde_json::from_str(include_str!("../resources/en.json")).expect("manager dictionary")
-        });
-    let russian = |c: char| matches!(c, 'А'..='я' | 'ё' | 'Ё');
+// Only expand tokens in embedded manager assets, before injecting runtime data.
+fn localized(source: &str, en: bool) -> String {
+    use std::{collections::HashMap, sync::LazyLock};
+    type Messages = HashMap<&'static str, &'static str>;
+    static RU: LazyLock<Messages> = LazyLock::new(|| {
+        serde_json::from_str(include_str!("../resources/ru.json")).expect("Russian manager catalog")
+    });
+    static EN: LazyLock<Messages> = LazyLock::new(|| {
+        serde_json::from_str(include_str!("../resources/en.json")).expect("English manager catalog")
+    });
+    let messages = if en { &EN } else { &RU };
     let mut output = String::with_capacity(source.len());
-    let mut rest = source;
-    while let Some(i) = rest.find(russian) {
-        output.push_str(&rest[..i]);
-        rest = &rest[i..];
-        let n = rest.find(|c| !russian(c) && c != ' ').unwrap_or(rest.len());
-        let key = rest[..n].trim_end();
-        output.push_str(WORDS.get(key).map_or(key, String::as_str));
-        rest = &rest[key.len()..];
+    let mut parts = source.split("@@");
+    while let Some(literal) = parts.next() {
+        output.push_str(literal);
+        if let Some(key) = parts.next() {
+            output.push_str(
+                messages
+                    .get(key)
+                    .or_else(|| RU.get(key))
+                    .copied()
+                    .unwrap_or(key),
+            );
+        }
     }
-    output.push_str(rest);
-    output.replacen("lang=\"ru\"", "lang=\"en\"", 1)
+    output = output.replacen(
+        "</style>",
+        concat!(include_str!("../resources/css/access.css"), "</style>"),
+        1,
+    );
+    if en {
+        output = output.replacen("lang=\"ru\"", "lang=\"en\"", 1);
+    }
+    output
 }
 
 pub(super) async fn admin(s: Session, uri: Uri) -> Response {
@@ -26,6 +41,7 @@ pub(super) async fn admin(s: Session, uri: Uri) -> Response {
     let mut en = uri
         .query()
         .is_some_and(|q| q.split('&').any(|p| p == "lang=en"));
+    let mut settings = None;
     let source = if let Some(u) = user(&s).await {
         let prefs = site::team::preferences(&u.name).await;
         if !uri
@@ -63,10 +79,14 @@ pub(super) async fn admin(s: Session, uri: Uri) -> Response {
             include_str!("../resources/views/tree.html")
                 .replace("__STYLE__", include_str!("../resources/css/tree.css"))
         } else {
+            settings = Some((
+                serde_json::to_string(&prefs).unwrap(),
+                files::visible(&u.role).to_string(),
+                u.role.clone(),
+            ));
             include_str!("../resources/views/admin.html").replace("__STYLE__",include_str!("../resources/css/admin.css"))
             .replace("__STAFF__",concat!(include_str!("../resources/js/manager/staff.js"),"\n",include_str!("../resources/js/manager/seo.js")))
             .replace("__PERSONAL__",include_str!("../resources/js/manager/personal.js"))
-            .replace("__CHOICES__",&serde_json::to_string(&prefs).unwrap())
             .replace("__FAVORITES__",include_str!("../resources/js/manager/favorites.js"))
             .replace("__TABS__",include_str!("../resources/js/manager/tabs.js"))
             .replace("__CANVAS__",include_str!("../resources/js/manager/canvas.js"))
@@ -79,9 +99,8 @@ pub(super) async fn admin(s: Session, uri: Uri) -> Response {
             .replace("__WORKSPACE__", concat!(include_str!("../resources/js/manager/content.js"),"\n",concat!(include_str!("../resources/js/manager/workspace.js"),"\n",include_str!("../resources/js/manager/sources.js"),"\n",include_str!("../resources/js/manager/editorial.js"),"\n",include_str!("../resources/js/manager/collections.js"),"\n",include_str!("../resources/js/manager/grid-data.js"),"\n",include_str!("../resources/js/manager/grid.js"))))
             .replace("__MORE__", concat!(include_str!("../resources/js/manager/components.js"),"\n",include_str!("../resources/js/manager/more.js")))
             .replace("__TOOLS__", concat!(include_str!("../resources/js/manager/queries.js"),"\n",include_str!("../resources/js/manager/section.js"),"\n",concat!(include_str!("../resources/js/manager/media.js"),"\n",include_str!("../resources/js/manager/tools.js"),"\n",include_str!("../resources/js/manager/blocks.js"),"\n",include_str!("../resources/js/manager/fields.js"),"\n",include_str!("../resources/js/manager/page.js"))))
-            .replace("__MFA__",if mfa::enabled(){r#"<button onclick="window.open('/account/mfa?manager','_blank','noopener')">Двойная проверка</button>"#}else{""})
+            .replace("__MFA__",if mfa::enabled(){r#"<button onclick="window.open('/account/mfa?manager','_blank','noopener')">@@two_factor_authentication@@</button>"#}else{""})
             .replace("__OWNER__", if u.name == "root" { "true" } else { "false" })
-            .replace("__FILE_SOURCES__", &files::visible(&u.role).to_string())
             .replace(
                 "__MAIL_ENABLED__",
                 if recovery::configured() {
@@ -98,7 +117,6 @@ pub(super) async fn admin(s: Session, uri: Uri) -> Response {
                     "false"
                 },
             )
-            .replace("__ROLE__", &u.role)
         }
     } else {
         include_str!("../resources/views/login.html")
@@ -106,15 +124,22 @@ pub(super) async fn admin(s: Session, uri: Uri) -> Response {
             .replace(
                 "__MAIL__",
                 if recovery::configured() {
-                    r#"<a href="/account/recovery?manager">Забыли пароль?</a>"#
+                    r#"<a href="/account/recovery?manager">@@forgot_password@@?</a>"#
                 } else {
                     ""
                 },
             )
     };
+    let mut html = localized(&source, en).replace("__TOKEN__", &s.token());
+    if let Some((prefs, files, role)) = settings {
+        html = html
+            .replace("__ROLE__", &role)
+            .replace("__FILE_SOURCES__", &files.replace('<', "\\u003c"))
+            .replace("__CHOICES__", &prefs.replace('<', "\\u003c"));
+    }
     (
         [("cache-control", "no-store"), ("x-frame-options", "DENY")],
-        Html((if en { english(&source) } else { source }).replace("__TOKEN__", &s.token())),
+        Html(html),
     )
         .into_response()
 }

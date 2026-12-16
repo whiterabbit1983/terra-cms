@@ -1,6 +1,8 @@
 const assert = require("node:assert/strict"),
   fs = require("node:fs");
-const grid = fs.readFileSync("resources/js/manager/grid-data.js", "utf8");
+const messages = require("../resources/ru.json");
+const grid = fs.readFileSync("resources/js/manager/grid-data.js", "utf8")
+  .replace(/@@(\w+)@@/g, (_, key) => messages[key]);
 const { gridRows, gridValue } = new Function(
   grid + ";return {gridRows,gridValue}",
 )();

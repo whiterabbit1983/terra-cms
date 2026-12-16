@@ -37,7 +37,9 @@ with tempfile.TemporaryDirectory() as work:
                 "node",
                 ROOT
                 / (
-                    "tests/table.mjs"
+                    "tests/engines.mjs"
+                    if "--engines" in sys.argv
+                    else "tests/table.mjs"
                     if "--table" in sys.argv
                     else "tests/grid.mjs"
                     if "--grid" in sys.argv
@@ -61,5 +63,5 @@ with tempfile.TemporaryDirectory() as work:
             ],
             cwd=work,
             check=True,
-            timeout=60,
+            timeout=180 if "--engines" in sys.argv else 90,
         )

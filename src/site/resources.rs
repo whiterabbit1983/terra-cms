@@ -227,12 +227,13 @@ impl Site {
         {
             return Err("Сначала восстановите родительскую ветку.");
         }
-        for page in &mut self.pages {
-            if !roots.contains(&page.id)
-                && !(matches!(command, Trash | Restore) && below_selection(page.id))
+        for i in 0..self.pages.len() {
+            let id = self.pages[i].id;
+            if !roots.contains(&id) && !(matches!(command, Trash | Restore) && below_selection(id))
             {
                 continue;
             }
+            let page = &mut self.pages[i];
             match command {
                 Publish => page.published = true,
                 Unpublish => page.published = false,

@@ -170,6 +170,31 @@ async fn tree(s: Session, Query(filter): Query<Branch>) -> Response {
     reply(json!({"version":site.version,"pages":entries,"next":next,"total":total}))
 }
 
+async fn tree_actions(s: Session, Path(id): Path<u32>) -> Response {
+    let Some(u) = user(&s).await else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let site = site();
+    let Some(p) = site
+        .by_id(id)
+        .filter(|p| !p.deleted && site.readable(&u.role, p))
+    else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let grant = |action: &str| u.admin() || u.role == "editor" || site.policy(&u.role, action);
+    let edit = u.editor() && u.allows("direct") && site.can_draft(&u.role, id);
+    let create =
+        edit && grant("create") && !site.denied(&u.role, p, "create") && site.can_add_child(p);
+    let trash = edit
+        && id != 1
+        && grant("trash")
+        && !site.denied(&u.role, p, "trash")
+        && !(p.published && super::editorial::needs_review(&u.role))
+        && !super::team::blocked(id, &u.name)
+        && !site.pages.iter().any(|q| q.parent == id && !q.deleted);
+    reply(json!({"version":site.version,"create":create,"trash":trash}))
+}
+
 async fn detail(s: Session, Path(id): Path<u32>) -> Response {
     let Some(u) = user(&s).await else {
         return StatusCode::UNAUTHORIZED.into_response();
@@ -477,5 +502,6 @@ pub fn routes(r: &mut Router) {
     r.get("/admin/v1/pages", list);
     r.get("/admin/v1/tree", tree);
     r.get("/admin/v1/pages/{id}", detail);
+    r.get("/admin/v1/tree-actions/{id}", tree_actions);
     r.post("/admin/v1/pages", write);
 }

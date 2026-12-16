@@ -1,5 +1,6 @@
 """Exercise Terra's administrative counterparts to the MODX processor run."""
 
+import json
 import os
 import shutil
 import sqlite3
@@ -90,6 +91,10 @@ with tempfile.TemporaryDirectory() as work:
             timeout=10,
         ).json()["key"]
         editor = login(base, editor_key)
+        actions = base + "/admin/v1/tree-actions/"
+        assert not editor.get(actions + "1", timeout=10).json()["trash"]
+        assert editor.get(actions + "2", timeout=10).json()["create"]
+        assert editor.get(actions + "3", timeout=10).status_code == 404
         for endpoint in ("trash", "descendants", "references"):
             assert (
                 editor.post(
@@ -161,7 +166,27 @@ with tempfile.TemporaryDirectory() as work:
         assert not {3, 4} & set(descendants())
         refs = post("references", {"version": snapshot()["version"], "id": 2})
         assert "page:13" in refs["rows"]
+        updated = next(p for p in snapshot()["pages"] if p["id"] == 13)
+        updated["content"] = "[new](/)"
+        post(
+            "pages",
+            {"version": snapshot()["version"], "action": "save", "page": updated},
+        )
+        assert (
+            "page:13"
+            not in post("references", {"version": snapshot()["version"], "id": 2})[
+                "rows"
+            ]
+        )
+        assert (
+            "page:13"
+            in post("references", {"version": snapshot()["version"], "id": 1})["rows"]
+        )
         site = snapshot()
+        site["object_denials"] = {
+            "1": {"editor": ["create"]},
+            "2": {"editor": ["trash"]},
+        }
         site["templates"]["Base"] += "[[Blocks? &field=`story`]]"
         site["variables"]["story"] = {
             "kind": "blocks",
@@ -172,14 +197,37 @@ with tempfile.TemporaryDirectory() as work:
         site["block_library"] = {
             "Promo": {"field": "story", "data": '[{"type":"paragraph","text":"old"}]'}
         }
-        site["pages"][1]["fields"]["story"] = '[{"type":"@shared","name":"Promo"}]'
+        site["pages"][1]["fields"]["story"] = json.dumps(
+            [
+                {"type": "@shared", "name": "Promo"},
+                {"type": "paragraph", "text": "Local"},
+            ]
+        )
         client.post(base + "/admin/site", json=site, timeout=10).raise_for_status()
+        denied = editor.get(actions + "2", timeout=10).json()
+        assert not denied["create"] and not denied["trash"]
+        allowed = client.get(actions + "2", timeout=10).json()
+        assert allowed["create"] and allowed["trash"]
         change = {
             "version": snapshot()["version"],
             "name": "Promo",
             "field": "story",
             "data": '[{"type":"paragraph","text":"New promo"}]',
         }
+        assert (
+            client.post(
+                base + "/admin/v1/shared", json=change | {"data": "[]"}, timeout=10
+            ).status_code
+            == 422
+        )
+        # A legal set by itself overflows the 100-row composition with the local row.
+        over = json.dumps([{"type": "paragraph", "text": "row"}] * 100)
+        assert (
+            client.post(
+                base + "/admin/v1/shared", json=change | {"data": over}, timeout=10
+            ).status_code
+            == 422
+        )
         plan = post("shared", change)
         assert plan["direct"] == 1
         assert (

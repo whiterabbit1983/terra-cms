@@ -3,10 +3,10 @@ if (role === "admin") {
   $("#resourceGrid").onclick = guarded(resourceGrid);
 }
 function resourceGrid() {
-  if (role !== "admin" || dirty) throw Error("Сначала сохраните изменения");
-  workspacePanel("Таблица ресурсов");
+  if (role !== "admin" || dirty) throw Error("@@save_changes_first@@");
+  workspacePanel("@@resource_grid@@");
   list.innerHTML =
-    '<details><summary>Колонки</summary><div id="gridCols" class="row"></div></details><div class="row" id="gridFilters"><input type="search" id="gridQuery" placeholder="ID, название или псевдоним"></div><div style="overflow:auto"><table id="gridTable"></table></div>';
+    '<details><summary>@@columns@@</summary><div id="gridCols" class="row"></div></details><div class="row" id="gridFilters"><input type="search" id="gridQuery" placeholder="ID, @@title_or_alias@@"></div><div style="overflow:auto"><table id="gridTable"></table></div>';
   const columns = { ...gridColumns };
   for (const name of Object.keys(site.variables))
     columns["tv:" + name] = "TV · " + name;
@@ -15,22 +15,22 @@ function resourceGrid() {
   const query = $("#gridQuery"),
     table = $("#gridTable"),
     footer = row(""),
-    actions = row("Действия");
+    actions = row("@@actions@@");
   let start = 0,
     rows = [];
-  const prev = button(footer, "Назад", () => {
+  const prev = button(footer, "@@back@@", () => {
       start -= 25;
       show();
     }),
-    next = button(footer, "Далее", () => {
+    next = button(footer, "@@next@@", () => {
       start += 25;
       show();
     });
-  const batch = button(actions, "Групповые действия", () => {
+  const batch = button(actions, "@@bulk_actions@@", () => {
     panel.close();
     bulkPanel([...selected]);
   });
-  button(footer, "Снять выбор", () => {
+  button(footer, "@@deselect@@", () => {
     selected.clear();
     show();
   });
@@ -62,9 +62,9 @@ function resourceGrid() {
   function count() {
     invalidate();
     footer.firstChild.textContent =
-      "Найдено: " +
+      "@@found@@: " +
       rows.length +
-      " · выбрано: " +
+      " · @@selected@@: " +
       selected.size +
       " · " +
       (rows.length ? start + 1 : 0) +
@@ -78,7 +78,7 @@ function resourceGrid() {
     table.replaceChildren();
     const head = table.createTHead().insertRow(),
       body = table.createTBody();
-    for (const label of ["Выбор", ...[...visible].map((k) => columns[k])]) {
+    for (const label of ["@@selection_2@@", ...[...visible].map((k) => columns[k])]) {
       const th = document.createElement("th");
       th.textContent = label;
       head.append(th);
@@ -88,7 +88,7 @@ function resourceGrid() {
         cb = document.createElement("input");
       cb.type = "checkbox";
       cb.checked = selected.has(p.id);
-      cb.setAttribute("aria-label", "Выбрать #" + p.id);
+      cb.setAttribute("aria-label", "@@select@@ #" + p.id);
       cb.onchange = () => {
         if (cb.checked) selected.add(p.id);
         else selected.delete(p.id);
@@ -121,9 +121,9 @@ function resourceGrid() {
     const el = document.createElement("div");
     el.className = "row";
     el.innerHTML =
-      '<select aria-label="Поле"></select><select aria-label="Сравнение"><option value="has">Содержит</option><option value="eq">Равно</option></select><input placeholder="Значение"><select aria-label="Порядок"><option value="">Не сортировать</option><option value="asc">↑</option><option value="desc">↓</option></select>';
+      '<select aria-label="@@field@@"></select><select aria-label="@@comparison@@"><option value="has">@@contains@@</option><option value="eq">@@equals@@</option></select><input placeholder="@@value@@"><select aria-label="@@order@@"><option value="">@@no_sorting@@</option><option value="asc">↑</option><option value="desc">↓</option></select>';
     const field = el.firstChild;
-    field.add(new Option("Без условия", ""));
+    field.add(new Option("@@no_condition@@", ""));
     for (const [k, name] of Object.entries(columns))
       field.add(new Option(name, k));
     $("#gridFilters").before(el);
@@ -138,11 +138,11 @@ function resourceGrid() {
       sort: sort.value,
     };
   }
-  const views = row("Личные виды"),
+  const views = row("@@personal_views@@"),
     slot = document.createElement("select");
-  for (let i = 1; i <= 3; i++) slot.add(new Option("Вид " + i, "grid" + i));
+  for (let i = 1; i <= 3; i++) slot.add(new Option("@@view@@ " + i, "grid" + i));
   views.append(slot);
-  button(views, "Сохранить вид", async () => {
+  button(views, "@@save_view@@", async () => {
     const encoded = encodeURIComponent(
       JSON.stringify({
         visible: [...visible],
@@ -150,13 +150,13 @@ function resourceGrid() {
         query: query.value,
       }),
     );
-    if (encoded.length > 8192) throw Error("Слишком длинные условия");
+    if (encoded.length > 8192) throw Error("@@conditions_too_long@@");
     await prefer(slot.value, encoded);
-    views.firstChild.textContent = "Вид сохранён";
+    views.firstChild.textContent = "@@view_saved@@";
   }).id = "saveGrid";
-  button(views, "Открыть вид", () => {
+  button(views, "@@open_view@@", () => {
     const data = choices[slot.value];
-    if (!data) throw Error("Пустой вид");
+    if (!data) throw Error("@@empty_view@@");
     const v = gridDecode(data, columns);
     visible.clear();
     for (const k of v.visible) visible.add(k);
@@ -171,13 +171,13 @@ function resourceGrid() {
     selected.clear();
     refresh();
   }).id = "loadGrid";
-  button(views, "Удалить вид", async () => {
+  button(views, "@@delete_view@@", async () => {
     await prefer(slot.value, "");
-    views.firstChild.textContent = "Вид удалён";
+    views.firstChild.textContent = "@@view_deleted@@";
   });
   const controls = document.createElement("details");
   controls.innerHTML =
-    '<summary>Проверить и применить изменения</summary><div id="gridPlan"></div>';
+    '<summary>@@check_and_apply_changes@@</summary><div id="gridPlan"></div>';
   list.append(controls);
   const review = $("#gridPlan");
   function operation(title) {
@@ -202,7 +202,7 @@ function resourceGrid() {
   async function preview(change) {
     invalidate();
     if (dirty || !selected.size || selected.size > 256)
-      throw Error("Выберите 1–256 страниц в сохранённой версии");
+      throw Error("@@select_2@@ 1–256 @@pages_in_saved_version@@");
     const seq = generation,
       base = site,
       request = { version: site.version, ids: [...selected], change };
@@ -220,64 +220,71 @@ function resourceGrid() {
     review.append(pre);
     const confirm = button(
       review,
-      "Применить сразу · " + data.changes.length,
+      "@@apply_now@@ · " + data.changes.length,
       async () => {
-        if (!valid()) throw Error("Повторите проверку");
+        if (!valid()) throw Error("@@check_again@@");
         invalidate();
         const saved = JSON.parse(
           await api("v1/grid", { ...request, approval: data.approval }),
         );
         if (dirty || base !== site || !panel.open || !review.isConnected)
-          throw Error("Сохранено. Обновите рабочее пространство");
+          throw Error("@@saved@@. @@refresh_workspace@@");
         site = saved;
         acknowledge();
         panel.close();
         permissions();
         draw();
-        statusText("Изменения сохранены");
+        statusText("@@changes_saved@@");
       },
     );
     confirm.id = "applyGrid";
-    confirm.scrollIntoView({ block: "nearest" });
+    confirm.hidden = data.background;
+    const queued = button(review, "@@run_in_background@@ · " + data.changes.length, async () => {
+      if (!valid()) throw Error("@@check_again@@");
+      invalidate();
+      const job = JSON.parse(await api("v1/queue", { ...request, approval: data.approval }));
+      review.textContent = "@@job@@ " + job.id.slice(0, 8) + " @@submitted@@. @@status@@ — @@in_table@@, @@jobs_section@@. @@refresh_the_site_after_completion@@.";
+    });
+    (data.background ? queued : confirm).scrollIntoView({ block: "nearest" });
   }
-  const tplRow = operation("Шаблон"),
+  const tplRow = operation("@@template@@"),
     tpl = pick(
       tplRow,
       Object.keys(site.templates).map((n) => [n, n]),
     );
-  button(tplRow, "Проверить шаблон", () =>
+  button(tplRow, "@@check_template@@", () =>
     preview({ action: "template", name: tpl.value }),
   ).id = "checkTemplate";
-  const moveRow = operation("Родитель"),
+  const moveRow = operation("@@parent@@"),
     destination = document.createElement("input");
   destination.type = "number";
   destination.min = 1;
-  destination.placeholder = "ID раздела";
+  destination.placeholder = "ID @@of_section@@";
   moveRow.append(destination);
-  button(moveRow, "Проверить перемещение", () =>
+  button(moveRow, "@@check_move@@", () =>
     preview({ action: "move", parent: destination.valueAsNumber }),
   ).id = "checkMove";
   const suffix = document.createElement("input");
-  suffix.placeholder = "Суффикс корней";
+  suffix.placeholder = "@@root_suffix@@";
   suffix.value = "-copy";
   moveRow.append(suffix);
   const rewrite = gridInput(
     moveRow,
-    "Переназначить ссылки Markdown",
+    "@@remap_links@@ Markdown @@and@@ HTML",
     "checkbox",
   );
-  const unique = gridInput(moveRow, "Подбирать свободные адреса", "checkbox");
+  const unique = gridInput(moveRow, "@@pick_available_addresses@@", "checkbox");
   const children = gridInput(
     moveRow,
-    "Потомки: все (*), нет (-) или ID через запятую",
+    "@@descendants@@: @@all_2@@ (*), @@none@@ (-) @@or@@ ID @@comma_separated@@",
   );
   children.value = "*";
   const preserve = gridInput(
     moveRow,
-    "Сохранить публикацию и расписание",
+    "@@keep_publication_and_schedule@@",
     "checkbox",
   );
-  button(moveRow, "Проверить копирование", () =>
+  button(moveRow, "@@check_copy@@", () =>
     preview({
       action: "copy",
       parent: destination.valueAsNumber,
@@ -301,78 +308,78 @@ function resourceGrid() {
     parent.append(wrap);
     return el;
   }
-  const schedule = operation("Расписание · местное время, пусто = сброс"),
-    from = gridInput(schedule, "С", "datetime-local"),
-    until = gridInput(schedule, "До", "datetime-local");
+  const schedule = operation("@@schedule@@ · @@local_time_2@@, @@empty@@ = @@reset_3@@"),
+    from = gridInput(schedule, "@@from@@", "datetime-local"),
+    until = gridInput(schedule, "@@up_to_2@@", "datetime-local");
   function stamp(el) {
-    if (!el.checkValidity()) throw Error("Проверьте дату");
+    if (!el.checkValidity()) throw Error("@@check_date@@");
     return el.value ? Math.floor(new Date(el.value).getTime() / 1000) : 0;
   }
-  button(schedule, "Проверить даты", () =>
+  button(schedule, "@@check_dates@@", () =>
     preview({ action: "schedule", start: stamp(from), end: stamp(until) }),
   ).id = "checkDates";
-  const vis = operation("SEO и видимость");
+  const vis = operation("SEO @@and_visibility@@");
   const flags = Object.entries({
-    menu: "Меню",
+    menu: "@@menu@@",
     noindex: "Noindex",
-    hide_list: "Скрыть из списков",
-    hide_search: "Скрыть из поиска",
-    omit_sitemap: "Скрыть из sitemap",
+    hide_list: "@@hide_from_lists@@",
+    hide_search: "@@hide_from_search@@",
+    omit_sitemap: "@@hide_from@@ sitemap",
   }).map(([k, label]) => {
     const el = pick(vis, [
-      ["", label + " · оставить"],
-      ["yes", label + " · да"],
-      ["no", label + " · нет"],
+      ["", label + " · @@keep@@"],
+      ["yes", label + " · @@yes_2@@"],
+      ["no", label + " · @@none@@"],
     ]);
     return [k, el];
   });
   const seoText = ["title", "description"].map((k) => [
     k,
-    gridInput(vis, "Изменить SEO " + k, "checkbox"),
-    gridInput(vis, "Значение"),
+    gridInput(vis, "@@edit_2@@ SEO " + k, "checkbox"),
+    gridInput(vis, "@@value@@"),
   ]);
-  button(vis, "Проверить видимость", () => {
+  button(vis, "@@check_visibility@@", () => {
     const change = { action: "visibility" };
     for (const [k, el] of flags) if (el.value) change[k] = el.value === "yes";
     for (const [k, cb, input] of seoText)
       if (cb.checked) change[k] = input.value;
     return preview(change);
   }).id = "checkVisibility";
-  const tvRow = operation("Локальные поля · до 16"),
+  const tvRow = operation("@@local_fields@@ · @@to_2@@ 16"),
     patches = new Map();
-  button(tvRow, "Добавить TV", () => {
-    if (patches.size >= 16) throw Error("До 16 полей");
+  button(tvRow, "@@add@@ TV", () => {
+    if (patches.size >= 16) throw Error("@@up_to_2@@ 16 @@fields_2@@");
     invalidate();
     const line = operation("TV"),
       name = pick(
         line,
         Object.keys(site.variables).map((k) => [k, k]),
       ),
-      val = gridInput(line, "Значение"),
-      reset = gridInput(line, "Сброс", "checkbox");
+      val = gridInput(line, "@@value@@"),
+      reset = gridInput(line, "@@reset@@", "checkbox");
     reset.onchange = () => (val.disabled = reset.checked);
     patches.set(line, () => [name.value, reset.checked ? null : val.value]);
-    button(line, "Убрать", () => {
+    button(line, "@@remove@@", () => {
       invalidate();
       patches.delete(line);
       line.remove();
     });
   }).id = "addGridTV";
-  button(tvRow, "Проверить поля", () =>
+  button(tvRow, "@@check_fields@@", () =>
     preview({
       action: "fields",
       values: [...patches.values()].map((read) => read()),
     }),
   ).id = "checkFields";
   const substitute = operation(
-    "Замена в исходном тексте документов, включая разметку",
+    "@@replace_in_document_source@@, @@including_markup@@",
   );
   const needle = document.createElement("textarea"),
     replacement = document.createElement("textarea");
-  needle.placeholder = "Найти";
-  replacement.placeholder = "Заменить на";
+  needle.placeholder = "@@find@@";
+  replacement.placeholder = "@@replace_with@@";
   substitute.append(needle, replacement);
-  button(substitute, "Проверить замену", () =>
+  button(substitute, "@@check_replacement@@", () =>
     preview({
       action: "replace",
       find: needle.value,
@@ -384,13 +391,13 @@ function resourceGrid() {
   function compare(ref) {
     matches.replaceChildren();
     const pairs = gridSimilar(rows, ref);
-    matches.append("Пар (до 100): " + pairs.length);
+    matches.append("@@pairs@@ (@@to_2@@ 100): " + pairs.length);
     for (const [a, b, score] of pairs) {
       const line = document.createElement("p");
       line.append(
         score === 1
-          ? "Совпадение · "
-          : "Похожесть " + Math.floor(score * 100) + "% · ",
+          ? "@@match@@ · "
+          : "@@similarity@@ " + Math.floor(score * 100) + "% · ",
       );
       for (const p of [a, b])
         button(line, "#" + p.id + " " + p.title, () => {
@@ -403,12 +410,12 @@ function resourceGrid() {
       matches.append(line);
     }
   }
-  button(actions, "Дубли в выдаче", () => compare(null)).id = "gridDuplicates";
-  button(actions, "Похожие на выбранную", () => {
-    if (selected.size !== 1) throw Error("Выберите одну страницу");
+  button(actions, "@@duplicates_in_results@@", () => compare(null)).id = "gridDuplicates";
+  button(actions, "@@similar_to_selected@@", () => {
+    if (selected.size !== 1) throw Error("@@select_a_single_page@@");
     compare(site.pages.find((p) => selected.has(p.id)));
   }).id = "gridSimilar";
-  button(actions, "CSV · вся выдача", () => {
+  button(actions, "CSV · @@all_results_2@@", () => {
     const blob = new Blob([gridCSV(rows, [...visible])], {
       type: "text/csv;charset=utf-8",
     });
@@ -419,11 +426,11 @@ function resourceGrid() {
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   }).id = "gridCSV";
   const undo = operation(
-    "Вернуть выбранные страницы к версии " +
+    "@@revert_selected_pages_to_version@@ " +
       (site.version - 1) +
-      " · новые в корзину",
+      " · @@trash_new_pages@@",
   );
-  button(undo, "Проверить возврат", () => preview({ action: "undo" })).id =
+  button(undo, "@@check_rollback@@", () => preview({ action: "undo" })).id =
     "checkUndo";
   refresh();
 }

@@ -185,8 +185,8 @@ async fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
                 let mut ancestor = Some(p);
                 while let Some(q) = ancestor {
                     if selected.contains(&q.id) {
-                        if !p.deleted || p.id == 1 || removed.len() >= 256 {
-                            return Err("Можно удалить до 256 страниц только из корзины");
+                        if !p.deleted || p.id == 1 || removed.len() >= 1024 {
+                            return Err("Можно удалить до 1024 страниц только из корзины");
                         }
                         removed.insert(p.id);
                         break;
@@ -208,8 +208,10 @@ async fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
         }
         Change::Restore { only } => {
             if *only {
-                for p in next.pages.iter_mut().filter(chosen) {
-                    p.deleted = false
+                for (i, p) in old.pages.iter().enumerate() {
+                    if selected.contains(&p.id) {
+                        next.pages[i].deleted = false
+                    }
                 }
                 if req.ids.iter().any(|id| {
                     next.by_id(*id)
@@ -231,9 +233,9 @@ async fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
                 .zip(&old.pages)
                 .filter(|(p, q)| p.deleted != q.deleted)
                 .count()
-                > 256
+                > 1024
             {
-                return Err("Восстановите не более 256 страниц");
+                return Err("Восстановите не более 1024 страниц");
             }
         }
         Change::Undo => {
@@ -271,7 +273,9 @@ fn report(old: &Site, next: &Site, routes: bool) -> Result<Vec<Value>, &'static 
     let mut budget = 4_000_000usize;
     for p in &next.pages {
         let before = old.by_id(p.id);
-        let paths = routes.then(|| (before.and_then(|q| old.path(q, true)), next.path(p, true)));
+        // Appended copies cannot move existing routes.
+        let paths = (routes || before.is_none())
+            .then(|| (before.and_then(|q| old.path(q, true)), next.path(p, true)));
         if before == Some(p) && paths.as_ref().is_none_or(|(a, b)| a == b) {
             continue;
         }
@@ -298,7 +302,8 @@ fn report(old: &Site, next: &Site, routes: bool) -> Result<Vec<Value>, &'static 
         changes.push(item);
     }
     if next.pages.len() < old.pages.len() {
-        for p in old.pages.iter().filter(|p| next.by_id(p.id).is_none()) {
+        let kept: HashSet<_> = next.pages.iter().map(|p| p.id).collect();
+        for p in old.pages.iter().filter(|p| !kept.contains(&p.id)) {
             let item = json!({"id":p.id,"title":p.title,"changes":{"purge":[true,null]}});
             budget = budget
                 .checked_sub(serde_json::to_vec(&item).unwrap().len())
@@ -321,11 +326,11 @@ pub async fn manage(s: Session, Json(req): Json<Request>) -> Response {
     let Some(login) = crate::sessions::handle(&s, crate::sessions::MANAGER) else {
         return Code::FORBIDDEN.into_response();
     };
-    execute(&user, req, &login).await
+    execute(&user, req, &login, None).await
 }
 // Plan on an immutable revision. Bound concurrent planners independently of the writer.
 static PLANNERS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
-async fn execute(user: &crate::User, mut req: Request, login: &str) -> Response {
+async fn execute(user: &crate::User, mut req: Request, login: &str, job: Option<&str>) -> Response {
     let _permit = PLANNERS
         .acquire()
         .await
@@ -362,14 +367,28 @@ async fn execute(user: &crate::User, mut req: Request, login: &str) -> Response 
     let changes = match report(
         &old,
         &next,
-        matches!(
-            req.change,
-            Change::Move { .. } | Change::Copy(_) | Change::Undo
-        ),
+        matches!(req.change, Change::Move { .. } | Change::Undo),
     ) {
         Ok(v) => v,
         Err(e) => return (Code::UNPROCESSABLE_ENTITY, e).into_response(),
     };
+    let background = changes.len() > 256
+        && matches!(
+            req.change,
+            Change::Copy(_) | Change::Purge | Change::Restore { .. }
+        );
+    if background && req.approval.is_some() && job.is_none() {
+        return (
+            Code::UNPROCESSABLE_ENTITY,
+            "Подтвердите крупную операцию через очередь",
+        )
+            .into_response();
+    }
+    if let Some(id) = job
+        && queue::planned(id, changes.len()).await.is_err()
+    {
+        return Code::SERVICE_UNAVAILABLE.into_response();
+    }
     let token = crate::store::digest(
         &serde_json::to_string(&(
             "grid:2",
@@ -399,7 +418,7 @@ async fn execute(user: &crate::User, mut req: Request, login: &str) -> Response 
     }
     (
         [("cache-control", "no-store")],
-        Json(json!({"changes":changes,"approval":token})),
+        Json(json!({"changes":changes,"approval":token,"background":background})),
     )
         .into_response()
 }

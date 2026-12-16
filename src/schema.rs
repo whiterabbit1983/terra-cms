@@ -162,7 +162,7 @@ pub async fn migrate(pool: &AnyPool, sqlite: bool, mode: &str) -> Result<Vec<&'s
     if mode == "apply" && !pending.is_empty() {
         query("CREATE TABLE IF NOT EXISTS terra_schema(step BIGINT PRIMARY KEY,name TEXT NOT NULL,checksum TEXT NOT NULL,applied TEXT NOT NULL)").execute(&mut *tx).await?;
         for (i, (name, sql)) in STEPS.iter().enumerate().skip(rows.len()) {
-            query(sql).execute(&mut *tx).await?;
+            query(*sql).execute(&mut *tx).await?;
             query("INSERT INTO terra_schema(step,name,checksum,applied) VALUES($1,$2,$3,CAST(CURRENT_TIMESTAMP AS TEXT))").bind(i as i64+1).bind(*name).bind(digest(sql)).execute(&mut *tx).await?;
         }
     }

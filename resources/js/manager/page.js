@@ -5,7 +5,7 @@ function pageTools(p) {
   const resourceRow = document.createElement("div");
   resourceRow.className = "row";
   resourceRow.innerHTML =
-    '<label>Тип ресурса<select id="resourceKind"><option value="document">Документ</option><option value="weblink">Ссылка</option><option value="symlink">Зеркало</option><option value="static">Из файла</option></select></label>';
+    '<label>@@resource_type@@<select id="resourceKind"><option value="document">@@document@@</option><option value="weblink">@@link_2@@</option><option value="symlink">@@mirror@@</option><option value="static">@@from_file@@</option></select></label>';
   label.before(resourceRow);
   if (
     kind === "document" &&
@@ -13,7 +13,7 @@ function pageTools(p) {
     !p.restricted &&
     ["html", "default"].includes(p.format || "default")
   )
-    button(resourceRow, "Править в макете", () => editCanvas(p)).id =
+    button(resourceRow, "@@edit_in_layout@@", () => editCanvas(p)).id =
       "editCanvas";
   if (
     !p.deleted &&
@@ -21,7 +21,7 @@ function pageTools(p) {
     role !== "viewer" &&
     baseline?.pages.some((item) => item.id === p.id)
   ) {
-    button(resourceRow, "Блокировка", () => leasePanel(p.id)).id = "lease";
+    button(resourceRow, "@@lock@@", () => leasePanel(p.id)).id = "lease";
     watchEditors(resourceRow, p.id);
   }
   if (
@@ -31,12 +31,12 @@ function pageTools(p) {
     !p.restricted &&
     role !== "viewer"
   )
-    button(resourceRow, "Рабочая версия", () => editorial(p.id)).id =
+    button(resourceRow, "@@working_copy@@", () => editorial(p.id)).id =
       "editorial";
-  button(resourceRow, "Дочерние страницы", () => childrenTable(p)).id =
+  button(resourceRow, "@@child_pages@@", () => childrenTable(p)).id =
     "openChildren";
   if (role === "admin" && kind === "document")
-    button(resourceRow, "Подсказки расширений", async () => {
+    button(resourceRow, "@@extension_suggestions@@", async () => {
       const title = p.title,
         content = p.content;
       const groups = await action("suggestions", { title, content });
@@ -48,16 +48,16 @@ function pageTools(p) {
         p.content !== content
       )
         return;
-      workspacePanel("Предложения для документа");
+      workspacePanel("@@document_suggestions@@");
       if (!groups.some((g) => g.items.length))
-        row("Нет предложений от активных расширений.");
+        row("@@no_suggestions_from_active_extensions@@.");
       for (const g of groups)
         for (const item of g.items) {
-          const label = item.field === "title" ? "Заголовок" : "SEO-описание";
+          const label = item.field === "title" ? "@@title@@" : "SEO-@@description@@";
           const r = row(
             g.name + " · " + item.label + " · " + label + ": " + item.value,
           );
-          button(r, "Применить", () => {
+          button(r, "@@apply@@", () => {
             if (item.field === "title") p.title = item.value;
             else (p.seo ??= {}).description = item.value;
             panel.close();
@@ -71,7 +71,7 @@ function pageTools(p) {
   if (kind === "document" && Object.keys(site.models || {}).length) {
     const select = document.createElement("select");
     select.id = "documentModel";
-    select.add(new Option("Обычный документ", ""));
+    select.add(new Option("@@standard_document@@", ""));
     for (const [k, m] of Object.entries(site.models))
       select.add(new Option(m.label, k));
     select.value = p.model || "";
@@ -88,13 +88,13 @@ function pageTools(p) {
       $("#template").disabled = true;
       const fields = site.models[p.model].required;
       if (fields.length)
-        resourceRow.append("Обязательно: " + fields.join(", "));
+        resourceRow.append("@@required@@: " + fields.join(", "));
     }
   }
   if (role === "admin" && kind !== "weblink") {
     const label = document.createElement("label");
     label.innerHTML =
-      '<span>Кеш, с · 0 — выкл.</span><input id="cacheSeconds" type="number" min="0" max="86400" placeholder="По умолчанию">';
+      '<span>@@cache@@, @@s@@ · 0 — @@off@@.</span><input id="cacheSeconds" type="number" min="0" max="86400" placeholder="@@default@@">';
     resourceRow.append(label);
     const input = label.querySelector("input");
     input.value = p.cache_seconds ?? "";
@@ -107,14 +107,14 @@ function pageTools(p) {
   if (role === "admin" && p.id !== 1 && kind !== "weblink") {
     const label = document.createElement("label");
     label.innerHTML =
-      '<span>Формат страницы</span><select id="pageFormat"><option value="default">HTML без расширения</option><option value="html">HTML · .html</option><option value="txt">Текст · .txt</option><option value="xml">XML · .xml</option><option value="json">JSON · .json</option></select>';
+      '<span>@@page_format@@</span><select id="pageFormat"><option value="default">HTML @@no_extension@@</option><option value="html">HTML · .html</option><option value="txt">@@text@@ · .txt</option><option value="xml">XML · .xml</option><option value="json">JSON · .json</option></select>';
     resourceRow.append(label);
     const format = $("#pageFormat");
     format.value = p.format || "default";
     const custom = document.createElement("div");
     custom.className = "row";
     custom.innerHTML =
-      '<input id="customSuffix" aria-label="Расширение" placeholder=".feed"><input id="customMime" aria-label="MIME" placeholder="application/rss+xml">';
+      '<input id="customSuffix" aria-label="@@extension@@" placeholder=".feed"><input id="customMime" aria-label="MIME" placeholder="application/rss+xml">';
     resourceRow.append(custom);
     const refresh = () => {
       custom.hidden = !["txt", "xml", "json"].includes(p.format);
@@ -157,9 +157,9 @@ function pageTools(p) {
   if (kind !== "document") {
     const targetLabel = document.createElement("label");
     targetLabel.textContent = {
-      weblink: "Адрес или ID страницы",
-      symlink: "Исходная страница",
-      static: "Путь к файлу",
+      weblink: "@@address_or@@ ID @@of_page@@",
+      symlink: "@@source_page@@",
+      static: "@@file_path@@",
     }[kind];
     const dest = document.createElement(
       kind === "symlink" ? "select" : "input",
@@ -170,14 +170,14 @@ function pageTools(p) {
     if (kind === "static") {
       dest.placeholder = "local/pages/article.md";
       if (Object.keys(fileSources).length)
-        button(resourceRow, "Выбрать файл", () => openTool("files", "Файлы"));
+        button(resourceRow, "@@choose_file@@", () => openTool("files", "@@files@@"));
     } else {
       const list =
         kind === "symlink" ? dest : document.createElement("datalist");
       if (kind === "weblink") {
         const status = document.createElement("label");
         status.innerHTML =
-          '<span>Статус HTTP</span><select id="redirectStatus"><option value="302">302 · временно</option><option value="301">301 · навсегда</option><option value="307">307 · временно, сохранить метод</option><option value="308">308 · навсегда, сохранить метод</option></select>';
+          '<span>@@status@@ HTTP</span><select id="redirectStatus"><option value="302">302 · @@temporary@@</option><option value="301">301 · @@permanent@@</option><option value="307">307 · @@temporary@@, @@keep_method@@</option><option value="308">308 · @@permanent@@, @@keep_method@@</option></select>';
         resourceRow.append(status);
         const codes = $("#redirectStatus");
         codes.value = String(p.redirect_status || 302);
@@ -185,11 +185,11 @@ function pageTools(p) {
           p.redirect_status = Number(codes.value);
           changed();
         };
-        dest.placeholder = "https://example.org или ID";
+        dest.placeholder = "https://example.org @@or@@ ID";
         list.id = "resourceOptions";
         dest.setAttribute("list", list.id);
         resourceRow.append(list);
-      } else list.add(new Option("Выбрать страницу", ""));
+      } else list.add(new Option("@@select_page@@", ""));
       for (const q of site.pages) {
         if (
           q.id === p.id ||
@@ -210,7 +210,7 @@ function pageTools(p) {
     if (kind === "symlink") {
       const choice = document.createElement("label");
       choice.innerHTML =
-        '<span>Оформление зеркала</span><select id="mirrorMode"><option value="source">Как у источника</option><option value="local">Свой заголовок, шаблон и поля</option></select>';
+        '<span>@@mirror_layout@@</span><select id="mirrorMode"><option value="source">@@same_as_source@@</option><option value="local">@@own_title@@, @@template_and_fields@@</option></select>';
       resourceRow.append(choice);
       const mode = $("#mirrorMode");
       mode.value = p.mirror_local ? "local" : "source";
@@ -225,12 +225,12 @@ function pageTools(p) {
   const meta = document.createElement("div");
   meta.className = "row";
   meta.innerHTML =
-    '<label>Контекст · язык<input placeholder="Наследовать (ru)"></label><label>Публикация с<input type="datetime-local"></label><label>Снять с публикации<input type="datetime-local"></label>';
+    '<label>@@context@@ · @@language_2@@<input placeholder="@@inherit@@ (ru)"></label><label>@@publish_from@@<input type="datetime-local"></label><label>@@unpublish@@<input type="datetime-local"></label>';
   label.before(meta);
   const [lang, start, end] = meta.querySelectorAll("input");
   if (role === "admin") {
     const field = document.createElement("label");
-    field.textContent = "Домен";
+    field.textContent = "@@domain@@";
     const input = document.createElement("input");
     input.placeholder = "example.org";
     input.value = p.domain || "";
@@ -246,26 +246,26 @@ function pageTools(p) {
   const seo = document.createElement("details");
   seo.id = "seoFields";
   seo.innerHTML =
-    "<summary>Поиск и соцсети · SEO</summary><small>Для вывода замените title в шаблоне на [[Seo]].</small>";
+    "<summary>@@search_and_social@@ · SEO</summary><small>@@for_output_replace@@ title @@in_the_template_with@@ [[Seo]].</small>";
   for (const [k, title, type, limit] of [
-    ["container", "Логический раздел", "checkbox"],
-    ["menutitle", "Подпись в меню", "text", 128],
-    ["longtitle", "Полный заголовок", "text", 256],
-    ["summary", "Описание ресурса", "text", 500],
-    ["introtext", "Аннотация", "textarea", 2000],
-    ["title", "SEO-заголовок", "text", 180],
-    ["description", "SEO-описание", "text", 500],
-    ["canonical", "Основной адрес", "url", 2048],
-    ["social_title", "Заголовок для соцсетей", "text", 180],
-    ["social_description", "Описание для соцсетей", "textarea", 500],
-    ["image_alt", "Описание изображения", "text", 420],
-    ["image", "Адрес изображения", "url", 2048],
-    ["omit_sitemap", "Не включать в sitemap.xml", "checkbox"],
-    ["lastmod", "Карта сайта · дата изменения", "date"],
-    ["hide_search", "Скрыть из поиска по сайту", "checkbox"],
-    ["hide_list", "Скрыть из списков и каталогов", "checkbox"],
-    ["noindex", "Не индексировать", "checkbox"],
-    ["nofollow", "Не переходить по ссылкам", "checkbox"],
+    ["container", "@@logical_container@@", "checkbox"],
+    ["menutitle", "@@menu_label@@", "text", 128],
+    ["longtitle", "@@full_title@@", "text", 256],
+    ["summary", "@@resource_description@@", "text", 500],
+    ["introtext", "@@abstract@@", "textarea", 2000],
+    ["title", "SEO-@@title_4@@", "text", 180],
+    ["description", "SEO-@@description@@", "text", 500],
+    ["canonical", "@@canonical_address@@", "url", 2048],
+    ["social_title", "@@social_title@@", "text", 180],
+    ["social_description", "@@social_description@@", "textarea", 500],
+    ["image_alt", "@@image_description@@", "text", 420],
+    ["image", "@@image_url@@", "url", 2048],
+    ["omit_sitemap", "@@exclude_from@@ sitemap.xml", "checkbox"],
+    ["lastmod", "@@sitemap@@ · @@last_modified@@", "date"],
+    ["hide_search", "@@hide_from_site_search@@", "checkbox"],
+    ["hide_list", "@@hide_from_lists_and_catalogs@@", "checkbox"],
+    ["noindex", "@@no_indexing@@", "checkbox"],
+    ["nofollow", "@@no_following_links@@", "checkbox"],
   ]) {
     const label = document.createElement("label"),
       input = document.createElement(type === "textarea" ? type : "input");
@@ -285,8 +285,8 @@ function pageTools(p) {
   }
   for(const [key,label,values] of [
     ["og_type","Open Graph",["website","article","profile"]],
-    ["changefreq","Карта сайта · частота",["always","hourly","daily","weekly","monthly","yearly","never"]],
-    ["priority","Карта сайта · приоритет",Array.from({length:11},(_,i)=>(i/10).toFixed(1))],
+    ["changefreq","@@sitemap@@ · @@frequency@@",["always","hourly","daily","weekly","monthly","yearly","never"]],
+    ["priority","@@sitemap@@ · @@priority@@",Array.from({length:11},(_,i)=>(i/10).toFixed(1))],
     ["schema_type","Schema.org",["WebPage","Article","NewsArticle","BlogPosting","AboutPage","ContactPage"]],
     ["card","Twitter Card",["summary","summary_large_image"]],
   ]){
@@ -340,18 +340,18 @@ function pageTools(p) {
       e.clipboardData.getData("text/plain"),
     );
   };
-  const toggle = button(tools, "Визуальный редактор", async () => {
+  const toggle = button(tools, "@@visual_editor@@", async () => {
     if (rich.hidden) {
       rich.innerHTML = await action("format", { content: p.content });
       if (!rich.isConnected) return;
       rich.hidden = false;
       label.hidden = true;
-      toggle.textContent = "Исходный код";
+      toggle.textContent = "@@source_code@@";
       rich.focus();
     } else {
       rich.hidden = true;
       label.hidden = false;
-      toggle.textContent = "Визуальный редактор";
+      toggle.textContent = "@@visual_editor@@";
     }
     toolbar.hidden = rich.hidden;
   });
@@ -359,14 +359,14 @@ function pageTools(p) {
   toolbar.hidden = true;
   tools.append(toolbar);
   toolbar.setAttribute("role", "toolbar");
-  toolbar.setAttribute("aria-label", "Форматирование");
+  toolbar.setAttribute("aria-label", "@@formatting@@");
   function selection() {
     const s = window.getSelection();
     if (
       !s.rangeCount ||
       !rich.contains(s.getRangeAt(0).commonAncestorContainer)
     )
-      throw Error("Установите курсор внутри текста");
+      throw Error("@@place_the_cursor_inside_the_text@@");
     return s.getRangeAt(0).cloneRange();
   }
   function apply(range, cmd, value = null) {
@@ -384,36 +384,36 @@ function pageTools(p) {
     rich.oninput();
   }
   for (const [text, cmd, arg] of [
-    ["Ж", "bold"],
-    ["К", "italic"],
-    ["• Список", "insertUnorderedList"],
-    ["1. Список", "insertOrderedList"],
-    ["Абзац", "formatBlock", "p"],
-    ["Заголовок", "formatBlock", "h2"],
-    ["Подзаголовок", "formatBlock", "h3"],
-    ["Цитата", "formatBlock", "blockquote"],
-    ["Код", "formatBlock", "pre"],
-    ["Ссылка", "createLink"],
-    ["Убрать ссылку", "unlink"],
-    ["Очистить стиль", "removeFormat"],
-    ["Отменить", "undo"],
-    ["Повторить", "redo"],
-    ["Изображение", "image"],
+    ["@@b_2@@", "bold"],
+    ["@@i@@", "italic"],
+    ["• @@list@@", "insertUnorderedList"],
+    ["1. @@list@@", "insertOrderedList"],
+    ["@@paragraph@@", "formatBlock", "p"],
+    ["@@title@@", "formatBlock", "h2"],
+    ["@@subheading@@", "formatBlock", "h3"],
+    ["@@quote@@", "formatBlock", "blockquote"],
+    ["@@code@@", "formatBlock", "pre"],
+    ["@@link_2@@", "createLink"],
+    ["@@remove_link@@", "unlink"],
+    ["@@clear_style@@", "removeFormat"],
+    ["@@cancel_2@@", "undo"],
+    ["@@retry@@", "redo"],
+    ["@@image@@", "image"],
   ]) {
     const control = button(toolbar, text, async () => {
       const range = selection();
       if (cmd === "createLink") {
-        if (range.collapsed) throw Error("Выделите текст ссылки");
-        const url = prompt("Адрес: https://… или /путь")?.trim();
+        if (range.collapsed) throw Error("@@select_link_text@@");
+        const url = prompt("@@address_2@@: https://… @@or@@ /@@path@@")?.trim();
         if (!url) return;
         if (!/^(https?:\/\/|\/(?!\/)|#)/i.test(url) || /[\s\\]/.test(url))
-          throw Error("Проверьте адрес");
+          throw Error("@@check_address@@");
         return apply(range, cmd, url);
       }
       if (cmd !== "image") return apply(range, cmd, arg);
       const files = await action("media");
-      workspacePanel("Вставка изображения");
-      if (!files.length) row("Сначала загрузите изображение в медиатеку.");
+      workspacePanel("@@insert_image@@");
+      if (!files.length) row("@@upload_an_image_to_the_media_library_first@@.");
       for (const file of files) {
         const line = row(file.name),
           image = new Image(),
@@ -421,9 +421,9 @@ function pageTools(p) {
         image.src = "/media/" + file.id + "/thumb";
         image.loading = "lazy";
         line.prepend(image);
-        alt.placeholder = "Альтернативный текст";
+        alt.placeholder = "@@alternative_text@@";
         line.append(alt);
-        button(line, "Вставить", () => {
+        button(line, "@@insert@@", () => {
           const img = new Image();
           img.setAttribute("src", "/media/" + file.id);
           img.alt = alt.value;
@@ -435,27 +435,27 @@ function pageTools(p) {
     control.dataset.rich = cmd;
     control.onmousedown = (e) => e.preventDefault();
   }
-  const media = button(tools, "Медиа", () => openTool("media", "Медиатека"));
+  const media = button(tools, "@@media_2@@", () => openTool("media", "@@media_library@@"));
   media.hidden = toggle.hidden = kind !== "document";
   if (role === "admin" && baseline.pages.some((x) => x.id === p.id)) {
-    button(tools, "Версии страницы", () => pageVersions(p)).id = "pageVersions";
+    button(tools, "@@page_versions@@", () => pageVersions(p)).id = "pageVersions";
   }
   if (role === "admin")
-    button(tools, "Права ветки", () => {
-      workspacePanel("Запреты · " + p.title);
+    button(tools, "@@branch_permissions@@", () => {
+      workspacePanel("@@restrictions@@ · " + p.title);
       row(
-        "Отметьте запрещённые действия. Запреты наследуются потомками и не расширяют права. Без чтения изменения невозможны.",
+        "@@check_actions_to_deny@@. @@descendants_inherit_restrictions_which_nev@@. @@read_access_is_required_for_changes@@.",
       );
       const table = document.createElement("table");
       list.append(table);
       const header = table.insertRow();
       for (const text of [
-        "Роль",
-        "Чтение",
-        "Изменение",
-        "Создание",
-        "Публикация",
-        "Корзина",
+        "@@role@@",
+        "@@read_3@@",
+        "@@modify@@",
+        "@@create_3@@",
+        "@@publication@@",
+        "@@trash@@",
       ])
         header.insertCell().textContent = text;
       const values = [];
@@ -475,7 +475,7 @@ function pageTools(p) {
           values.push({ name, perm, cb });
         }
       }
-      button(list, "Применить", () => {
+      button(list, "@@apply@@", () => {
         const rules = Object.create(null);
         for (const { name, perm, cb } of values)
           if (cb.checked) (rules[name] ??= []).push(perm);
@@ -487,18 +487,18 @@ function pageTools(p) {
       });
     }).id = "objectMatrix";
   if (role === "admin")
-    button(tools, "Настройки ветки", () => contextTools(p)).id =
+    button(tools, "@@branch_settings@@", () => contextTools(p)).id =
       "contextSettings";
   if (role === "admin")
-    button(tools, "Переводы", () => translationTools(p)).id =
+    button(tools, "@@translations@@", () => translationTools(p)).id =
       "translationLinks";
-  button(tools, "Копировать", () => {
+  button(tools, "@@copy@@", () => {
     const id = Math.max(...site.pages.map((x) => x.id)) + 1;
     site.pages.push({
       ...structuredClone(p),
       id,
       parent: p.parent || 1,
-      title: p.title + " — копия",
+      title: p.title + " — @@copy_2@@",
       slug: "page-" + id,
       domain: "",
       format: role === "admin" ? p.format : "default",

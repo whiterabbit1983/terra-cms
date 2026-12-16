@@ -1,24 +1,24 @@
 async function jobTools(reload) {
   const request = async (data) => JSON.parse(await api("jobs", data));
   const kinds = {
-    clear: "Очистка кеша",
-    prune: "Удаление просроченных сессий и автокопий",
-    bindings: "Проверка файлов элементов",
+    clear: "@@clear_cache_2@@",
+    prune: "@@prune_expired_sessions_and_autosaves@@",
+    bindings: "@@check_element_files@@",
   };
   const states = {
-    queued: "Ожидает",
-    running: "В работе",
-    done: "Готово",
-    failed: "Ошибка",
-    cancelled: "Отменена",
+    queued: "@@queued@@",
+    running: "@@running@@",
+    done: "@@done@@",
+    failed: "@@error@@",
+    cancelled: "@@cancelled@@",
   };
   const periods = {
-    0: "Однократно",
-    3600: "Каждый час",
-    86400: "Каждые сутки",
-    604800: "Каждую неделю",
+    0: "@@once@@",
+    3600: "@@hourly@@",
+    86400: "@@daily@@",
+    604800: "@@weekly@@",
   };
-  const form = row("Время местное. Оставьте дату пустой для запуска сейчас.");
+  const form = row("@@local_time@@. @@leave_date_blank_to_run_now@@.");
   form.insertAdjacentHTML(
     "beforeend",
     '<select id="jobKind"></select><input type="datetime-local" id="jobStart"><select id="jobPeriod"></select>',
@@ -27,7 +27,7 @@ async function jobTools(reload) {
     $("#jobKind").add(new Option(v, k));
   for (const [k, v] of Object.entries(periods))
     $("#jobPeriod").add(new Option(v, k));
-  button(form, "Поставить в очередь", async () => {
+  button(form, "@@queue@@", async () => {
     const when = $("#jobStart").value;
     await request({
       action: "schedule",
@@ -37,25 +37,25 @@ async function jobTools(reload) {
     });
     await reload();
   });
-  button(form, "Обновить", reload);
-  for(const entry of JSON.parse(await api("deliveries",{action:"summary"})))row("Доставка · "+states[entry.state]+" · "+entry.count);
+  button(form, "@@refresh@@", reload);
+  for(const entry of JSON.parse(await api("deliveries",{action:"summary"})))row("@@delivery@@ · "+states[entry.state]+" · "+entry.count);
   const notices = JSON.parse(await api("deliveries", { action: "list" }));
-  if (notices.length) row("Доставка · до 100 записей");
+  if (notices.length) row("@@delivery@@ · @@to_2@@ 100 @@records@@");
   for (const d of notices) {
     const r = row(
-      (d.recipient==="@form-mail"?"Почта формы":d.recipient+" · версия "+d.version) +
+      (d.recipient==="@form-mail"?"@@form_email@@":d.recipient+" · @@version@@ "+d.version) +
         (d.state==="queued"?" · "+new Date(d.due*1000).toLocaleString():"") +
         " · " +
         states[d.state] +
-        " · попыток: " +
+        " · @@attempts@@: " +
         d.attempts,
     );
     if (d.state === "failed")
       for (const action of ["retry", "discard"]) {
-        button(r, action === "retry" ? "Повторить" : "Удалить", async () => {
+        button(r, action === "retry" ? "@@retry@@" : "@@delete@@", async () => {
           if (
             action === "discard" &&
-            !confirm("Удалить недоставленное уведомление?")
+            !confirm("@@delete_undelivered_notification@@?")
           )
             return;
           await api("deliveries", { action, id: d.id });
@@ -82,7 +82,7 @@ async function jobTools(reload) {
       : job.state === "queued"
         ? ["cancel"]
         : []) {
-      button(r, action === "retry" ? "Повторить" : "Отменить", async () => {
+      button(r, action === "retry" ? "@@retry@@" : "@@cancel_2@@", async () => {
         await request({ action, id: job.id });
         await reload();
       });
@@ -92,26 +92,26 @@ async function jobTools(reload) {
 async function diagnosticsTools(reload) {
   const request = async (data) => JSON.parse(await api("diagnostics", data));
   const entries = await request({ action: "list" });
-  const header = row("Повторы одной ошибки в одной версии объединяются.");
+  const header = row("@@repeated_errors_in_the_same_version_are_gr@@.");
   const input = document.createElement("input");
   input.type = "search";
-  input.placeholder = "Поиск по ошибке, версии или #ID";
+  input.placeholder = "@@search_by_error@@, @@version_or@@ #ID";
   header.append(input);
-  button(header, "Обновить", reload);
+  button(header, "@@refresh@@", reload);
   const areas = {
-    jobs: "Задачи",
-    render: "Страница",
-    preview: "Предпросмотр",
-    storage: "Хранилище",
-    elements: "Файловые элементы",
-    packages: "Расширения",
+    jobs: "@@jobs@@",
+    render: "@@page@@",
+    preview: "@@preview@@",
+    storage: "@@storage@@",
+    elements: "@@file_elements@@",
+    packages: "@@extensions@@",
   };
   const format = (ts) => new Date(ts * 1000).toLocaleString("ru");
   for (const event of entries) {
     const r = row(
       (areas[event.area] || event.area) +
         (event.page ? " #" + event.page : "") +
-        " · версия " +
+        " · @@version@@ " +
         event.revision +
         " · " +
         event.message +
@@ -120,8 +120,8 @@ async function diagnosticsTools(reload) {
         " · " +
         format(event.last),
     );
-    r.title = "Впервые: " + format(event.first);
-    button(r, "Закрыть ошибку", async () => {
+    r.title = "@@first_seen@@: " + format(event.first);
+    button(r, "@@resolve_error_2@@", async () => {
       await request({ action: "resolve", id: event.id, hits: event.hits });
       await reload();
     });
@@ -133,10 +133,10 @@ async function diagnosticsTools(reload) {
           .toLowerCase()
           .includes(input.value.toLowerCase().trim());
   };
-  if (!entries.length) row("Нет зарегистрированных ошибок.");
+  if (!entries.length) row("@@no_recorded_errors@@.");
 }
 function dashboardRoles() {
-  const panel = row("Сводки сотрудников · только доступные им страницы");
+  const panel = row("@@staff_dashboards@@ · @@accessible_pages_only@@");
   const select = document.createElement("select");
   select.id = "dashboardRole";
   for (const name of ["editor", "viewer", ...Object.keys(site.policies || {})])
@@ -145,8 +145,8 @@ function dashboardRoles() {
   site.dashboards ??= {};
   const choices = new Map();
   for (const [key, title] of [
-    ["content", "Страницы"],
-    ["schedule", "Ближайшие события"],
+    ["content", "@@pages@@"],
+    ["schedule", "@@upcoming_events@@"],
   ]) {
     const label = document.createElement("label"),
       box = document.createElement("input");
@@ -161,32 +161,32 @@ function dashboardRoles() {
       box.checked = site.dashboards[select.value]?.includes(key) || false;
   };
   select.onchange();
-  button(panel, "Применить для роли", () => {
+  button(panel, "@@apply_to_role@@", () => {
     const selected = [...choices]
       .filter(([, box]) => box.checked)
       .map(([k]) => k);
     if (selected.length) site.dashboards[select.value] = selected;
     else delete site.dashboards[select.value];
     changed();
-    statusText("Сохраните всё, чтобы изменить сводку роли.");
+    statusText("@@save_all_2@@, @@to_update_role_dashboard@@.");
   });
 }
 async function dashboard(reload) {
   const stats = await action("dashboard");
   const head = row(
-    "Сохранённая версия №" +
+    "@@saved_version@@ №" +
       stats.version +
       " · " +
       new Date(stats.now * 1000).toLocaleString("ru"),
   );
-  button(head, "Обновить", reload);
+  button(head, "@@refresh@@", reload);
   if (role === "admin")
-    button(head, "Настроить роли", () => {
+    button(head, "@@configure_roles@@", () => {
       list.replaceChildren();
       dashboardRoles();
-      button(list, "Назад", reload);
+      button(list, "@@back@@", reload);
     });
-  const toggles = row("Виджеты"),
+  const toggles = row("@@widgets@@"),
     grid = document.createElement("div");
   grid.id = "summaryGrid";
   list.append(grid);
@@ -231,18 +231,18 @@ async function dashboard(reload) {
   const schedule = (stats.content.schedule || []).map(
     ([ts, start, id, title]) => ({
       ts,
-      text: (start ? "Начало" : "Конец") + " · #" + id + " " + title,
+      text: (start ? "@@start@@" : "@@end@@") + " · #" + id + " " + title,
     }),
   );
-  widget("content", "Страницы", [
-    "Вне корзины: " + active,
-    "С отметкой публикации: " + published,
-    "Черновики: " + (active - published),
-    "В корзине: " + (total - active),
+  widget("content", "@@pages@@", [
+    "@@outside_trash@@: " + active,
+    "@@marked_published@@: " + published,
+    "@@drafts@@: " + (active - published),
+    "@@in_trash@@: " + (total - active),
   ]);
   widget(
     "schedule",
-    "Ближайшие события",
+    "@@upcoming_events@@",
     schedule.length
       ? schedule
           .sort((a, b) => a.ts - b.ts)
@@ -250,35 +250,35 @@ async function dashboard(reload) {
           .map(
             (e) => new Date(e.ts * 1000).toLocaleString("ru") + " · " + e.text,
           )
-      : ["Нет запланированных публикаций"],
+      : ["@@no_scheduled_publications@@"],
   );
   if (stats.widgets) return;
   for (const card of stats.extensions || [])
-    widget("extension:" + card.name, "Расширение · " + card.name, card.lines);
-  widget("users", "Учётные записи", [
-    "Сотрудники: " + stats.accounts,
-    "Посетители: " + stats.visitors,
-    "Заявки: " + stats.pending,
+    widget("extension:" + card.name, "@@extension@@ · " + card.name, card.lines);
+  widget("users", "@@accounts@@", [
+    "@@staff@@: " + stats.accounts,
+    "@@visitors@@: " + stats.visitors,
+    "@@applications_2@@: " + stats.pending,
   ]);
-  widget("assets", "Файлы и пакеты", [
-    "Изображения: " + stats.images,
-    "Закрытые файлы: " + stats.downloads,
-    "Активные пакеты: " + stats.enabled + " из " + stats.packages,
+  widget("assets", "@@files_and_packages@@", [
+    "@@images_2@@: " + stats.images,
+    "@@protected_files@@: " + stats.downloads,
+    "@@active_packages@@: " + stats.enabled + " @@of@@ " + stats.packages,
   ]);
-  widget("traffic", "Страницы с запуска", [
-    "Запросы: " + stats.requests,
-    "Из кеша: " + stats.hits,
-    "Не найдено: " + stats.missing,
-    "Ошибки сервера: " + stats.errors,
-    "В кеше: " +
+  widget("traffic", "@@pages_since_startup@@", [
+    "@@requests@@: " + stats.requests,
+    "@@cache_hits@@: " + stats.hits,
+    "@@not_found@@: " + stats.missing,
+    "@@server_errors@@: " + stats.errors,
+    "@@cached@@: " +
       stats.cache_pages +
       " · " +
       Math.ceil(stats.cache_bytes / 1024) +
-      " КБ",
+      " @@kb@@",
   ]);
   widget(
     "history",
-    "Последние версии",
+    "@@recent_versions@@",
     stats.history.map(
       (h) => "№" + h.version + " · " + h.author + " · " + h.created,
     ),

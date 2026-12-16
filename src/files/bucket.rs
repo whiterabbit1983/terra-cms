@@ -2,7 +2,7 @@ use super::{Command, LIMIT, mime, valid};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::TryStreamExt;
 use object_store::{
-    ObjectStore, PutMode, PutOptions,
+    ObjectStore, ObjectStoreExt, PutMode, PutOptions,
     aws::{AmazonS3, AmazonS3Builder, S3CopyIfNotExists},
     path::Path,
 };

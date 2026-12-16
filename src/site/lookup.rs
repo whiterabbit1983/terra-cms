@@ -21,7 +21,8 @@ impl Routes {
 }
 #[derive(Default)]
 pub(super) struct Lookup {
-    pub sources: tokio::sync::OnceCell<Option<Vec<(u32, String)>>>,
+    pub sources: tokio::sync::OnceCell<Option<super::references::Index>>,
+    pub sources_saved: tokio::sync::OnceCell<()>,
     pub references: OnceLock<Option<super::table::References>>,
     pub(super) branches:
         std::sync::Mutex<HashMap<String, std::sync::Arc<super::management::BranchIndex>>>,

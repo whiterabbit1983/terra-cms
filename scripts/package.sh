@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Build a private candidate from an explicit allowlist, not the deployment directory.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cargo build --locked --release
+bin=target/release/terra-cms
+version=$(env -i PATH="$PATH" "$bin" --version | cut -d' ' -f2)
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+([-][a-z0-9.]+)?$ ]]
+name="terra-cms-$version-linux-$(uname -m)"
+mkdir -p target/dist
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+out="$tmp/$name"
+mkdir -p "$out"/{deploy,scripts}
+install -m 755 "$bin" "$out/"
+install -m 644 README{,.ru}.md CHANGELOG.md SECURITY.md Cargo.lock demo.json "$out/"
+install -m 755 setup.sh "$out/"
+install -d "$out/examples"
+install -m 644 examples/{walks,club,studio}.json "$out/examples/"
+install -m 644 scripts/{archive_check,backup,release}.py "$out/scripts/"
+install -m 644 deploy/{terra.service,terra-backup.service,terra-backup.timer,nginx.conf} "$out/deploy/"
+while IFS= read -r -d '' f; do
+    install -D -m 644 "$f" "$out/$f"
+done < <(find docs -type f \( -name '*.md' -o -name '*.json' \) -print0)
+(cd "$out" && find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS)
+tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@${SOURCE_DATE_EPOCH:-0}" -czf "$tmp/$name.tar.gz" -C "$tmp" "$name"
+mv "$tmp/$name.tar.gz" target/dist/
+(cd target/dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256" && sha256sum -c "$name.tar.gz.sha256")

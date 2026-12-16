@@ -494,14 +494,7 @@ pub async fn shared(s: Session, Json(req): Json<Shared>) -> Response {
         .pages
         .iter()
         .filter_map(|p| p.fields.get(&req.field))
-        .filter(|value| {
-            serde_json::from_str::<Vec<super::Fields>>(value).is_ok_and(|rows| {
-                rows.iter().any(|r| {
-                    r.get("type").is_some_and(|k| k == "@shared")
-                        && r.get("name") == Some(&req.name)
-                })
-            })
-        })
+        .filter(|value| super::Site::uses_shared(value, &req.name))
         .count();
     (
         [("cache-control", "no-store")],
@@ -775,6 +768,7 @@ pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
                 .insert(page.id, crate::store::digest(&page.content));
             next.indexed_mut(page.id).content = Default::default();
         }
+        next.update_sources(&crate::site());
         *crate::SITE.get().unwrap().write().unwrap() = std::sync::Arc::new(next);
         super::search::schedule();
         return Json(version).into_response();

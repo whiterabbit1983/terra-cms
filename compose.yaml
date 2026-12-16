@@ -1,0 +1,17 @@
+services:
+  cms:
+    build: .
+    ports:
+      - "127.0.0.1:${TERRA_PORT:-8000}:8000"
+    volumes:
+      - data:/var/lib/terra
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=64m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    stop_grace_period: 45s
+    restart: unless-stopped
+volumes:
+  data:

@@ -16,7 +16,7 @@ function workspaceBuilder() {
       .map((b) => [b.dataset.tool, b.textContent]),
   );
   const line = row(
-    "Быстрый доступ по ролям · до 10 инструментов. Недоступные действия не появятся.",
+    "@@quick_access_by_role@@ · @@to_2@@ 10 @@tools@@. @@unavailable_actions_will_not_appear@@.",
   );
   roles.id = "workspaceRole";
   pick.id = "workspaceTool";
@@ -33,11 +33,11 @@ function workspaceBuilder() {
       item.className = "row";
       item.textContent = names.get(key);
       area.append(item);
-      button(item, "Выше", () => {
+      button(item, "@@move_up@@", () => {
         [entries[i], entries[i - 1]] = [entries[i - 1], entries[i]];
         render();
       }).disabled = !i;
-      button(item, "Убрать", () => {
+      button(item, "@@remove@@", () => {
         entries.splice(i, 1);
         render();
       });
@@ -50,17 +50,17 @@ function workspaceBuilder() {
     render();
   };
   roles.onchange();
-  button(line, "Добавить", () => {
-    if (entries.length >= 10) throw Error("До 10 инструментов");
+  button(line, "@@add@@", () => {
+    if (entries.length >= 10) throw Error("@@up_to_2@@ 10 @@tools@@");
     if (pick.value) entries.push(pick.value);
     render();
   });
-  button(list, "Применить для роли", () => {
+  button(list, "@@apply_to_role@@", () => {
     if (entries.length) profiles[roles.value] = [...entries];
     else delete profiles[roles.value];
     changed();
     permissions();
-    statusText("Сохраните весь сайт для применения рабочего пространства.");
+    statusText("@@save_the_entire_site_to_apply_workspace_se@@.");
   });
 }
 
@@ -68,7 +68,7 @@ function sortableProfile(area, done) {
   let source = null;
   for (const line of area.children) {
     line.draggable = true;
-    line.title = "Перетащите на другую строку";
+    line.title = "@@drag_to_another_row@@";
     line.ondragstart = (e) => {
       source = line;
       e.dataTransfer.effectAllowed = "move";
@@ -93,19 +93,19 @@ function sortableProfile(area, done) {
 }
 function formTools() {
   site.forms ??= {};
-  list.innerHTML = `<p>Для какой команды настроить редактор? Сначала ищется форма действия для шаблона, затем для всей роли. Если их нет, используется общая форма шаблона или роли. Правила не складываются. Скрытые поля нельзя изменить при сохранении.</p>
- <div class="row"><label>Роль<select id="profileRole"></select></label>
- <label>Действие<select id="profileAction"><option value="">Оба действия</option><option value="create/">Создание</option><option value="update/">Редактирование</option></select></label>
- <label>Шаблон<select id="profileTemplate"><option value="">Все шаблоны</option></select></label></div>
- <div class="row"><label>Подпись заголовка<input id="titleLabel" placeholder="Заголовок" maxlength="80"></label><label>Подпись текста<input id="contentLabel" placeholder="Содержимое" maxlength="80"></label></div>
- <label>Начальный текст новых страниц<textarea id="initialContent"></textarea></label>
- <label><input id="initialMenu" type="checkbox"> Новые страницы показывать в меню</label>
- <h3>Порядок основных полей</h3><div id="coreOrder"></div>
- <h3>Скрыть и заблокировать</h3><div id="hiddenFields"></div>
- <h3>Дополнительные поля</h3><p>Поля без вкладки попадают в «Общие». Порядок внутри вкладки — от 0 до 65535. Подпись не меняет имя TV.</p><div id="tvRules"></div><div class="row" id="profileActions"></div><small id="profileNote"></small>`;
+  list.innerHTML = `<p>@@which_team_needs_a_custom_editor@@? @@first_checks_for_a_template_specific_actio@@, @@then_for_a_role_wide_form@@. @@if_neither_exists@@, @@falls_back_to_the_general_template_or_role@@. @@rules_do_not_stack@@. @@hidden_fields_cannot_be_changed_on_save@@.</p>
+ <div class="row"><label>@@role@@<select id="profileRole"></select></label>
+ <label>@@action@@<select id="profileAction"><option value="">@@both_actions@@</option><option value="create/">@@create_3@@</option><option value="update/">@@editing@@</option></select></label>
+ <label>@@template@@<select id="profileTemplate"><option value="">@@all_templates@@</option></select></label></div>
+ <div class="row"><label>@@title_label@@<input id="titleLabel" placeholder="@@title@@" maxlength="80"></label><label>@@body_label@@<input id="contentLabel" placeholder="@@content@@" maxlength="80"></label></div>
+ <label>@@default_text_for_new_pages@@<textarea id="initialContent"></textarea></label>
+ <label><input id="initialMenu" type="checkbox"> @@show_new_pages_in_menu@@</label>
+ <h3>@@main_field_order@@</h3><div id="coreOrder"></div>
+ <h3>@@hide_and_lock@@</h3><div id="hiddenFields"></div>
+ <h3>@@additional_fields@@</h3><p>@@fields_without_a_tab_go_to@@ «@@general@@». @@order_within_tab@@ — @@from_2@@ 0 @@to_2@@ 65535. @@label_does_not_change_name@@ TV.</p><div id="tvRules"></div><div class="row" id="profileActions"></div><small id="profileNote"></small>`;
   const roles = $("#profileRole"),
     templates = $("#profileTemplate");
-  roles.add(new Option("Редактор", "editor"));
+  roles.add(new Option("@@editor@@", "editor"));
   for (const [name, policy] of Object.entries(site.policies || {}))
     if (policy.grants.includes("edit")) roles.add(new Option(name, name));
   for (const template of Object.keys(site.templates))
@@ -135,7 +135,7 @@ function formTools() {
       line.textContent = coreFields[key];
       area.append(line);
       for (const delta of [-1, 1]) {
-        const direction = delta < 0 ? "Вверх" : "Вниз";
+        const direction = delta < 0 ? "@@up@@" : "@@down@@";
         const b = button(line, direction, () => {
           const next = i + delta;
           [orderFields[next], orderFields[i]] = [
@@ -174,7 +174,7 @@ function formTools() {
       const line = document.createElement("div");
       line.className = "row";
       line.innerHTML =
-        '<b></b><input placeholder="По умолчанию"><label><input type="checkbox"> Скрыть</label><label><input type="checkbox"> Обязательно</label>';
+        '<b></b><input placeholder="@@default@@"><label><input type="checkbox"> @@hide@@</label><label><input type="checkbox"> @@required@@</label>';
       line.querySelector("b").textContent = name;
       const [value, hidden, required] = line.querySelectorAll("input");
       value.value = form.defaults?.[name] || "";
@@ -192,7 +192,7 @@ function formTools() {
       const inputs = document.createElement("div");
       inputs.className = "row";
       inputs.innerHTML =
-        '<input placeholder="Подпись" maxlength="80"><input placeholder="Вкладка" maxlength="48"><input type="number" placeholder="Порядок" min="0" max="65535">';
+        '<input placeholder="@@caption@@" maxlength="80"><input placeholder="@@tab@@" maxlength="48"><input type="number" placeholder="@@order@@" min="0" max="65535">';
       const [label, tab, order] = inputs.children;
       label.value = place.label || "";
       tab.value = place.tab || "";
@@ -212,14 +212,14 @@ function formTools() {
       });
     });
     if (!tvRules.length)
-      $("#tvRules").textContent = "Нет полей TV для выбранного шаблона.";
+      $("#tvRules").textContent = "@@no_fields@@ TV @@for_selected_template@@.";
     $("#profileNote").textContent = site.forms[ref()]
-      ? "Открыта существующая форма"
-      : "Отдельная форма не задана";
+      ? "@@existing_form_loaded@@"
+      : "@@no_custom_form@@";
   }
   $("#profileAction").onchange = roles.onchange = templates.onchange = loadForm;
   loadForm();
-  button($("#profileActions"), "Применить", () => {
+  button($("#profileActions"), "@@apply@@", () => {
     const form = {
       labels: {
         title: $("#titleLabel").value.trim(),
@@ -243,7 +243,7 @@ function formTools() {
       order,
     } of tvRules) {
       if (!order.checkValidity())
-        throw Error("Порядок: целое число от 0 до 65535");
+        throw Error("@@order@@: @@integer_from@@ 0 @@to_2@@ 65535");
       if (label.value.trim() || tab.value.trim() || order.value)
         form.layout[name] = {
           label: label.value.trim(),
@@ -257,13 +257,13 @@ function formTools() {
     site.forms[ref()] = form;
     changed();
     $("#profileNote").textContent =
-      "Применено в редакторе. Нажмите «Сохранить всё».";
+      "@@applied_in_editor@@. @@click@@ «@@save_all@@».";
   });
-  button($("#profileActions"), "Сбросить", () => {
+  button($("#profileActions"), "@@reset_2@@", () => {
     delete site.forms[ref()];
     changed();
     loadForm();
     $("#profileNote").textContent =
-      "Для завершения сброса нажмите «Сохранить всё».";
+      "@@to_finish_resetting_click@@ «@@save_all@@».";
   });
 }

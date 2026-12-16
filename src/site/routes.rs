@@ -57,7 +57,7 @@ pub(super) struct Context {
 }
 
 impl Page {
-    fn valid_response(&self) -> bool {
+    pub(super) fn valid_response(&self) -> bool {
         if self.mime.is_empty() && self.suffix.is_empty() {
             return true;
         }

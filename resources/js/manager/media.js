@@ -24,11 +24,11 @@ function mediaMatch(file, text, path, tag, kind) {
   );
 }
 function mediaFilters(files, folders, selection) {
-  const bar = row("На этой странице"),
+  const bar = row("@@on_this_page@@"),
     input = document.createElement("input"),
     count = document.createElement("output");
   input.type = "search";
-  input.placeholder = "Название, #ID, alt или тег";
+  input.placeholder = "@@title_3@@, #ID, alt @@or_tag@@";
   input.id = "mediaQuery";
   bar.append(input);
   function filter(label, values) {
@@ -39,15 +39,15 @@ function mediaFilters(files, folders, selection) {
     bar.append(s);
     return s;
   }
-  const source = filter("Корень", folders);
-  source.add(new Option("Все папки", "/"), 0);
+  const source = filter("@@root@@", folders);
+  source.add(new Option("@@all_folders@@", "/"), 0);
   source.value = "/";
   const tag = filter(
-    "Все теги",
+    "@@all_tags@@",
     Array.from(new Set(files.flatMap((f) => f.tags))).sort(),
   );
   const kind = filter(
-    "Все форматы",
+    "@@all_formats@@",
     Array.from(new Set(files.map((f) => f.mime))),
   );
   bar.append(count);
@@ -79,9 +79,9 @@ async function copyEditor(file, reload) {
     H = image.naturalHeight;
   list.replaceChildren();
   const header = row(
-    "Выделите прямоугольник или введите координаты в пикселях. Сохраняется новый статичный файл, оригинал не меняется.",
+    "@@draw_a_rectangle_or_enter_pixel_coordinate@@. @@a_new_static_file_will_be_saved@@, @@original_is_unchanged@@.",
   );
-  button(header, "Назад", reload);
+  button(header, "@@back@@", reload);
   const frame = document.createElement("div"),
     outline = document.createElement("div"),
     canvas = document.createElement("canvas"),
@@ -98,7 +98,7 @@ async function copyEditor(file, reload) {
   canvas.id = "copyPreview";
   frame.append(image, outline);
   list.append(frame);
-  const controls = row("Кадр");
+  const controls = row("@@crop@@");
   function number(id, label, initial, max) {
     const input = document.createElement("input"),
       wrap = document.createElement("label");
@@ -114,28 +114,28 @@ async function copyEditor(file, reload) {
   }
   const left = number("X", "X", 0, W - 1),
     top = number("Y", "Y", 0, H - 1),
-    width = number("W", "Ширина", W, W),
-    height = number("H", "Высота", H, H);
-  const limit = number("Limit", "Длинная сторона, до", Math.max(W, H), 8192),
-    quality = number("Quality", "Качество JPEG", 85, 100),
+    width = number("W", "@@width@@", W, W),
+    height = number("H", "@@height@@", H, H);
+  const limit = number("Limit", "@@longest_side@@, @@to_2@@", Math.max(W, H), 8192),
+    quality = number("Quality", "@@quality@@ JPEG", 85, 100),
     format = document.createElement("select");
   limit.min = quality.min = 1;
   quality.disabled = true;
   format.id = "copyFormat";
   format.add(new Option("PNG", "png"));
-  format.add(new Option("JPEG · белый фон", "jpeg"));
+  format.add(new Option("JPEG · @@white_background@@", "jpeg"));
   format.onchange = () => {
     quality.disabled = format.value === "png";
     draw();
   };
   controls.append(format);
-  const save = button(header, "Сохранить копию", async () => {
+  const save = button(header, "@@save_copy@@", async () => {
     if (!draw()) return;
     const encoded = canvas
       .toDataURL("image/" + format.value, quality.valueAsNumber / 100)
       .split(",")[1];
     if (!encoded || encoded.length > 1333336)
-      throw Error("Уменьшите кадр: максимум 1 МБ");
+      throw Error("@@reduce_crop_size@@: @@maximum@@ 1 @@mb@@");
     save.disabled = true;
     try {
       await action("upload", {
@@ -155,15 +155,15 @@ async function copyEditor(file, reload) {
     turns = (turns + 1) % 4;
     draw();
   }).id = "rotateCopy";
-  button(controls, "Отразить по горизонтали", () => {
+  button(controls, "@@flip_horizontally@@", () => {
     flipX *= -1;
     draw();
   }).id = "flipX";
-  button(controls, "Отразить по вертикали", () => {
+  button(controls, "@@flip_vertically@@", () => {
     flipY *= -1;
     draw();
   }).id = "flipY";
-  button(controls, "Сбросить поворот и отражения", () => {
+  button(controls, "@@reset_rotation_and_flips@@", () => {
     turns = 0;
     flipX = flipY = 1;
     draw();
@@ -199,7 +199,7 @@ async function copyEditor(file, reload) {
         height: (h / H) * 100 + "%",
       });
     if (save.disabled) {
-      summary.textContent = "Проверьте границы и размер (до 4 Мп)";
+      summary.textContent = "@@check_bounds_and_size@@ (@@to_2@@ 4 @@mp@@)";
       return false;
     }
     canvas.width = turns % 2 ? outH : outW;
@@ -248,17 +248,17 @@ async function copyEditor(file, reload) {
 }
 function replaceMedia(file, reload) {
   list.replaceChildren();
-  button(list, "Назад", reload);
+  button(list, "@@back@@", reload);
   const old = new Image();
   old.src = "/media/" + file.id;
   old.alt = file.name;
   list.append(old);
   const review = document.createElement("section");
   selectFile(
-    "Заменить " + file.name + " · тот же формат",
+    "@@replace@@ " + file.name + " · @@same_format@@",
     async (source) => {
       review.replaceChildren();
-      if (source.size > 1000000) throw Error("До 1 МБ");
+      if (source.size > 1000000) throw Error("@@up_to_2@@ 1 @@mb@@");
       const data = await new Promise((ok, fail) => {
         const reader = new FileReader();
         reader.onload = () => ok(reader.result.split(",")[1]);
@@ -281,13 +281,13 @@ function replaceMedia(file, reload) {
             plan.height +
             " · " +
             plan.bytes +
-            " Б",
+            " @@b@@",
         ),
       );
-      button(review, "Подтвердить замену", async () => {
+      button(review, "@@confirm_replacement@@", async () => {
         if (
           !confirm(
-            "Изображение изменится везде. Старая версия не сохраняется. Продолжить?",
+            "@@image_will_change_everywhere@@. @@previous_version_will_not_be_kept@@. @@continue@@?",
           )
         )
           return;
@@ -303,24 +303,24 @@ function imageUsage(file, reload) {
   const { graph } = inventory(site, []);
   const { depth } = impact(graph, "media:" + file.id, true);
   list.replaceChildren();
-  button(list, "Назад", reload);
+  button(list, "@@back@@", reload);
   row(
     file.name +
-      " · найдено: " +
+      " · @@found_2@@: " +
       depth.size +
-      ". Рабочая область: прямые ссылки и возможные зависимости. Не учитываются внешние сайты и динамические ссылки.",
+      ". @@workspace@@: @@direct_links_and_possible_dependencies@@. @@external_sites_and_dynamic_links_excluded@@.",
   );
   const pages = new Map(site.pages.map((p) => ["pages:" + p.id, p]));
   const filter = document.createElement("input"),
     results = document.createElement("div");
-  filter.placeholder = "Поиск · первые 200";
+  filter.placeholder = "@@search@@ · @@first@@ 200";
   list.append(filter, results);
   filter.oninput = () => {
     results.replaceChildren();
     for (const [ref, d] of depth) {
       const page = pages.get(ref),
         label =
-          (d === 1 ? "Прямая ссылка" : "Зависимость " + d) +
+          (d === 1 ? "@@direct_link@@" : "@@dependency@@ " + d) +
           " · " +
           ref +
           " " +
@@ -345,23 +345,23 @@ function imageUsage(file, reload) {
 }
 async function mediaPanel(reload, cursors = [], q = "") {
   const folders = await library("folders");
-  const locationBar = row("Папки медиатеки"),
+  const locationBar = row("@@media_folders@@"),
     folder = document.createElement("select");
   folder.id = "libraryFolder";
-  folder.add(new Option("Корень", ""));
+  folder.add(new Option("@@root@@", ""));
   for (const path of folders) folder.add(new Option(path, path));
   locationBar.append(folder);
   if (role === "admin") {
-    button(locationBar, "Новая папка", async () => {
-      const name = prompt("Имя вложенной папки");
+    button(locationBar, "@@new_folder@@", async () => {
+      const name = prompt("@@subfolder_name@@");
       if (!name) return;
       await library("create", {
         path: [folder.value, name].filter(Boolean).join("/"),
       });
       await reload();
     }).id = "newMediaFolder";
-    button(locationBar, "Удалить пустую", async () => {
-      if (!folder.value || !confirm("Удалить " + folder.value + "?")) return;
+    button(locationBar, "@@delete_empty_folder@@", async () => {
+      if (!folder.value || !confirm("@@delete@@ " + folder.value + "?")) return;
       await library("remove", { path: folder.value });
       await reload();
     });
@@ -369,26 +369,26 @@ async function mediaPanel(reload, cursors = [], q = "") {
   if (role === "admin") {
     const presets = (site.crop_presets ??= {});
     const editor = row(
-      "Сохраните сайт. Для изображений с заданным фокусом пресеты обновятся в фоне.",
+      "@@save_the_site@@. @@presets_for_images_with_a_focal_point_will@@.",
     );
     editor.insertAdjacentHTML(
       "beforeend",
-      '<input id="presetName" placeholder="Ключ: banner"><input id="presetW" type="number" value="800" aria-label="Ширина"><input id="presetH" type="number" value="400" aria-label="Высота">',
+      '<input id="presetName" placeholder="@@key_2@@: banner"><input id="presetW" type="number" value="800" aria-label="@@width@@"><input id="presetH" type="number" value="400" aria-label="@@height@@">',
     );
-    button(editor, "Применить размер", () => {
+    button(editor, "@@apply_size@@", () => {
       const name = $("#presetName").value;
       if (
         !/^[a-z0-9-]{1,32}$/.test(name) ||
         ["square", "wide"].includes(name) ||
         name in Object.prototype
       )
-        throw Error("Проверьте ключ");
+        throw Error("@@check_key@@");
       presets[name] = [+$("#presetW").value, +$("#presetH").value];
       changed();
       reload();
     });
     for (const [name, size] of Object.entries(presets)) {
-      button(row(name + " · " + size.join("×")), "Удалить пресет", () => {
+      button(row(name + " · " + size.join("×")), "@@delete_preset@@", () => {
         delete presets[name];
         changed();
         reload();
@@ -401,12 +401,12 @@ async function mediaPanel(reload, cursors = [], q = "") {
     input.accept = "image/png,image/jpeg,image/gif,image/webp";
     input.multiple = true;
     const zone = row(
-      "Выберите или перетащите PNG, JPG, GIF, WebP · до 1 МБ каждый",
+      "@@choose_or_drop@@ PNG, JPG, GIF, WebP · @@to_2@@ 1 @@mb_each@@",
     );
     zone.append(input);
     const upload = guarded(async (files) => {
       if (input.disabled || !files.length) return;
-      if (files.length > 100) throw Error("До 100 файлов в очереди");
+      if (files.length > 100) throw Error("@@up_to_2@@ 100 @@files_queued@@");
       input.disabled = true;
       const queue = Array.from(files),
         progress = document.createElement("progress"),
@@ -418,21 +418,21 @@ async function mediaPanel(reload, cursors = [], q = "") {
       status.setAttribute("aria-live", "polite");
       zone.append(progress, status, report);
       let stop = false;
-      button(zone, "Остановить после файла", () => {
+      button(zone, "@@stop_after_file@@", () => {
         stop = true;
       }).id = "stopUpload";
       const items = queue.map((file) => {
         const el = document.createElement("li");
-        el.textContent = file.name + " · ожидает";
+        el.textContent = file.name + " · @@waiting@@";
         report.append(el);
         return el;
       });
       for (const [i, file] of queue.entries()) {
         if (stop || !zone.isConnected || !panel.open) break;
-        items[i].textContent = file.name + " · загрузка";
+        items[i].textContent = file.name + " · @@uploading@@";
         status.textContent = i + 1 + " / " + queue.length;
         try {
-          if (file.size > 1000000) throw Error("Максимум 1 МБ");
+          if (file.size > 1000000) throw Error("@@maximum_2@@ 1 @@mb@@");
           const data = await new Promise((ok, fail) => {
             const reader = new FileReader();
             reader.onload = () => ok(reader.result.split(",")[1]);
@@ -441,11 +441,11 @@ async function mediaPanel(reload, cursors = [], q = "") {
           });
           await action("upload", { name: file.name, data });
         } catch (e) {
-          items[i].textContent = file.name + " · ошибка: " + e.message;
+          items[i].textContent = file.name + " · @@error_2@@: " + e.message;
           progress.value++;
           continue;
         }
-        items[i].textContent = file.name + " · готово";
+        items[i].textContent = file.name + " · @@done_2@@";
         progress.value++;
       }
       if (zone.isConnected && panel.open) {
@@ -454,7 +454,7 @@ async function mediaPanel(reload, cursors = [], q = "") {
           const result = document.createElement("details"),
             title = document.createElement("summary");
           title.textContent =
-            "Обработано: " + progress.value + " / " + queue.length;
+            "@@processed@@: " + progress.value + " / " + queue.length;
           result.id = "uploadReport";
           result.append(title, report);
           list.prepend(result);
@@ -470,19 +470,19 @@ async function mediaPanel(reload, cursors = [], q = "") {
   }
   const selection = new Set();
   if (role === "admin") {
-    const bar = row("Группа · до 50 изображений");
-    button(bar, "Дубликаты", async () => {
+    const bar = row("@@group@@ · @@to_2@@ 50 @@images@@");
+    button(bar, "@@duplicates_2@@", async () => {
       let result;
       do {
         result = await library("duplicates");
         if (!bar.isConnected || !panel.open) return;
       } while (result.more);
       list.replaceChildren();
-      button(list, "Назад", reload);
+      button(list, "@@back@@", reload);
       const names = new Map(files.map((f) => [f.id, f.name]));
-      if (!result.groups.length) row("Одинаковых файлов нет");
+      if (!result.groups.length) row("@@no_identical_files@@");
       for (const ids of result.groups) {
-        const line = row("Одинаковое содержимое · " + ids.length);
+        const line = row("@@identical_content@@ · " + ids.length);
         for (const id of ids) {
           const link = document.createElement("a");
           link.textContent = "#" + id + " " + (names.get(id) || "");
@@ -495,20 +495,20 @@ async function mediaPanel(reload, cursors = [], q = "") {
     }).id = "mediaDuplicates";
     const batch = () => {
       if (!selection.size || selection.size > 50)
-        throw Error("Отметьте от 1 до 50 изображений");
+        throw Error("@@select_from_2@@ 1 @@to_2@@ 50 @@images@@");
       return [...selection];
     };
-    button(bar, "Переместить в выбранную папку", async () => {
+    button(bar, "@@move_to_selected_folder@@", async () => {
       await library("move", {
         folder: folder.value,
         ids: batch().map((f) => f.id),
       });
       await reload();
     }).id = "moveMedia";
-    button(bar, "Теги и категории", async () => {
+    button(bar, "@@tags_and_categories@@", async () => {
       const files = batch(),
         text = prompt(
-          "Заменить теги через запятую. Категории: цвет:красный. Пустая строка удалит все теги.",
+          "@@replace_tags_separated_by_commas@@. @@categories@@: @@color_2@@:@@red@@. @@an_empty_string_removes_all_tags@@.",
           files.length === 1 ? files[0].tags.join(", ") : "",
         );
       if (text === null) return;
@@ -521,26 +521,26 @@ async function mediaPanel(reload, cursors = [], q = "") {
       });
       await reload();
     }).id = "mediaTags";
-    button(bar, "Метаданные", () => {
+    button(bar, "@@metadata@@", () => {
       const files = batch(),
         args = { ids: files.map((f) => f.id) };
       list.replaceChildren();
       row(
-        "Изменить отмеченные поля для " +
+        "@@change_checked_fields_for@@ " +
           files.length +
-          " изображений. Пустое значение очищает поле.",
+          " @@images@@. @@leave_blank_to_clear_a_field@@.",
       );
       const fields = [];
       for (const [key, title] of [
-        ["alt", "Альтернативный текст"],
-        ["caption", "Подпись"],
-        ["credit", "Автор / источник"],
+        ["alt", "@@alternative_text@@"],
+        ["caption", "@@caption@@"],
+        ["credit", "@@author@@ / @@source_2@@"],
       ]) {
         const r = row(title),
           check = document.createElement("input"),
           value = document.createElement("input");
         check.type = "checkbox";
-        check.setAttribute("aria-label", "Изменить " + title);
+        check.setAttribute("aria-label", "@@edit_2@@ " + title);
         value.setAttribute("aria-label", title);
         if (files.length === 1) value.value = files[0][key];
         value.oninput = () => (check.checked = true);
@@ -548,34 +548,34 @@ async function mediaPanel(reload, cursors = [], q = "") {
         r.append(value);
         fields.push({ key, check, value });
       }
-      button(list, "Применить", async () => {
+      button(list, "@@apply@@", async () => {
         const patch = { ...args };
         for (const { key, check, value } of fields)
           if (check.checked) patch[key] = value.value;
-        if (Object.keys(patch).length === 1) throw Error("Отметьте поля");
+        if (Object.keys(patch).length === 1) throw Error("@@select_fields@@");
         await library("metadata", patch);
         await reload();
       }).id = "applyMetadata";
-      button(list, "Назад", reload);
+      button(list, "@@back@@", reload);
     }).id = "editMetadata";
-    button(bar, "Описание alt", async () => {
+    button(bar, "@@description_2@@ alt", async () => {
       const files = batch(),
         alt = prompt(
-          "Новый общий alt для следующих вставок (" + files.length + ")",
+          "@@new_shared@@ alt @@for_future_inserts@@ (" + files.length + ")",
         );
       if (alt === null) return;
       if (!(await action("describe", { ids: files.map((f) => f.id), alt })))
-        throw Error("Состав медиатеки изменился");
+        throw Error("@@media_library_changed@@");
       await reload();
     });
-    button(bar, "Обновить кадры", async () => {
+    button(bar, "@@refresh_crops@@", async () => {
       const files = batch(),
         errors = [];
       if (
         !confirm(
-          "Пересоздать варианты по сохранённому фокусу или центру для " +
+          "@@regenerate_variants_using_saved_focus_or_c@@ " +
             files.length +
-            " файлов? Каждый файл сохраняется отдельно.",
+            " @@files_2@@? @@each_file_is_saved_separately@@.",
         )
       )
         return;
@@ -596,7 +596,7 @@ async function mediaPanel(reload, cursors = [], q = "") {
         panel.inert = false;
       }
       await reload();
-      if (errors.length) throw Error("Не обработаны: " + errors.join(", "));
+      if (errors.length) throw Error("@@not_processed@@: " + errors.join(", "));
     });
   }
   const page = await action("media_page", {
@@ -604,19 +604,19 @@ async function mediaPanel(reload, cursors = [], q = "") {
     before: cursors.at(-1),
     q,
   });
-  const pager = row("Страница " + (cursors.length + 1));
+  const pager = row("@@page@@ " + (cursors.length + 1));
   const search = document.createElement("input");
-  search.placeholder = "Вся библиотека: имя, тег, папка, MIME";
+  search.placeholder = "@@entire_library@@: @@name_2@@, @@tag@@, @@folder@@, MIME";
   search.value = q;
   pager.append(search);
   async function go(stack, term) {
     list.replaceChildren();
     await mediaPanel(reload, stack, term);
   }
-  button(pager, "Найти во всех", () => go([], search.value.trim()));
-  if (cursors.length) button(pager, "Назад", () => go(cursors.slice(0, -1), q));
+  button(pager, "@@search_all@@", () => go([], search.value.trim()));
+  if (cursors.length) button(pager, "@@back@@", () => go(cursors.slice(0, -1), q));
   if (page.more)
-    button(pager, "Далее", () => go([...cursors, page.items.at(-1).id], q));
+    button(pager, "@@next@@", () => go([...cursors, page.items.at(-1).id], q));
   const files = page.items,
     rows = mediaFilters(files, folders, selection);
   for (const file of files) {
@@ -625,7 +625,7 @@ async function mediaPanel(reload, cursors = [], q = "") {
         file.name +
         " · " +
         Math.ceil(file.size / 1024) +
-        " КБ" +
+        " @@kb@@" +
         (file.alt ? " · " + file.alt : "") +
         [file.caption, file.credit]
           .filter(Boolean)
@@ -638,7 +638,7 @@ async function mediaPanel(reload, cursors = [], q = "") {
     if (role === "admin") {
       const pick = document.createElement("input");
       pick.type = "checkbox";
-      pick.setAttribute("aria-label", "Выбрать " + file.name);
+      pick.setAttribute("aria-label", "@@select@@ " + file.name);
       pick.onchange = () =>
         pick.checked ? selection.add(file) : selection.delete(file);
       r.prepend(pick);
@@ -649,27 +649,27 @@ async function mediaPanel(reload, cursors = [], q = "") {
     img.loading = "lazy";
     r.prepend(img);
     if (role === "admin")
-      button(r, "Обрезать копию", () =>
+      button(r, "@@crop_a_copy@@", () =>
         copyEditor(file, reload),
       ).dataset.copyImage = file.id;
     if (role === "admin")
-      button(r, "Где используется", () =>
+      button(r, "@@used_by@@", () =>
         imageUsage(file, reload),
       ).dataset.usage = file.id;
     if (role === "admin")
-      button(r, "Заменить файл", () =>
+      button(r, "@@replace_file@@", () =>
         replaceMedia(file, reload),
       ).dataset.replaceImage = file.id;
     if (role === "admin")
-      button(r, "Версии файла", async () => {
+      button(r, "@@file_versions@@", async () => {
         const items = await library("history", { id: file.id });
-        if (!items.length) return alert("Нет предыдущих версий");
+        if (!items.length) return alert("@@no_earlier_versions_2@@");
         list.replaceChildren();
-        button(list, "Назад", reload);
+        button(list, "@@back@@", reload);
         for (const item of items)
           button(
             list,
-            "Вернуть №" +
+            "@@restore@@ №" +
               item.revision +
               " · " +
               new Date(item.created * 1000).toLocaleString() +
@@ -680,13 +680,13 @@ async function mediaPanel(reload, cursors = [], q = "") {
               const plan = await library("restore", request);
               if (
                 !confirm(
-                  "Изменить файл во всех публикациях? " +
+                  "@@change_file_across_all_publications@@? " +
                     plan.width +
                     "×" +
                     plan.height +
                     " · " +
                     plan.bytes +
-                    " Б\n" +
+                    " @@b@@\n" +
                     plan.before +
                     " → " +
                     plan.after,
@@ -698,17 +698,17 @@ async function mediaPanel(reload, cursors = [], q = "") {
             },
           );
       });
-    button(r, "Адрес", () => prompt("Путь к файлу", url));
-    button(r, "Оптимизированный адрес", () =>
-      prompt("WebP, если меньше, иначе оригинал", url + "/optimized"),
+    button(r, "@@address_2@@", () => prompt("@@file_path@@", url));
+    button(r, "@@optimized_address@@", () =>
+      prompt("WebP, @@if_smaller@@, @@otherwise_original@@", url + "/optimized"),
     );
     if (file.webp?.length)
-      button(r, "Адаптивный HTML", () => {
+      button(r, "@@responsive@@ HTML", () => {
         const srcset = file.webp
           .map((w) => url + "/webp/" + w + " " + w + "w")
           .join(", ");
         prompt(
-          "Код для шаблона или чанка. Заполните alt и уточните sizes.",
+          "@@code_for_template_or_chunk@@. @@fill_in@@ alt @@and_refine@@ sizes.",
           '<picture><source type="image/webp" srcset="' +
             srcset +
             '" sizes="100vw"><img loading="lazy" src="' +
@@ -718,8 +718,8 @@ async function mediaPanel(reload, cursors = [], q = "") {
       });
     if (file.x >= 0)
       for (const [kind, title] of [
-        ["wide", "Широкий"],
-        ["square", "Квадрат"],
+        ["wide", "@@wide_2@@"],
+        ["square", "@@square@@"],
         ...Object.keys(baseline.crop_presets || {}).map((name) => [name, name]),
       ]) {
         const preview = new Image();
@@ -729,10 +729,10 @@ async function mediaPanel(reload, cursors = [], q = "") {
         button(r, title, () => prompt(title, preview.getAttribute("src")));
       }
     if (role === "admin")
-      button(r, "Кадрировать", () => {
+      button(r, "@@crop_2@@", () => {
         list.replaceChildren();
         const header = row(
-          "Щёлкните на главном объекте. Квадрат до 256×256 и широкий кадр до 960×540 заменят прежние варианты. Оригинал сохранится.",
+          "@@click_the_main_subject@@. @@square_up_to@@ 256×256 @@and_wide_crop_up_to@@ 960×540 @@will_replace_previous_variants@@. @@original_will_be_kept@@.",
         );
         const photo = new Image();
         photo.src = url;
@@ -744,7 +744,7 @@ async function mediaPanel(reload, cursors = [], q = "") {
         let x = file.x < 0 ? 50 : file.x,
           y = file.y < 0 ? 50 : file.y;
         function show() {
-          point.textContent = "Фокус: " + x + "% слева, " + y + "% сверху";
+          point.textContent = "@@focus@@: " + x + "% @@from_left@@, " + y + "% @@from_top@@";
         }
         show();
         photo.onclick = (e) => {
@@ -753,18 +753,18 @@ async function mediaPanel(reload, cursors = [], q = "") {
           y = Math.round(((e.clientY - box.top) * 100) / box.height);
           show();
         };
-        button(header, "Сохранить варианты", async () => {
+        button(header, "@@save_variants@@", async () => {
           await action("crop", { id: file.id, x, y });
           await reload();
         }).id = "saveCrop";
-        button(header, "Отмена", reload);
+        button(header, "@@cancel@@", reload);
       });
     if (
       tab === "pages" &&
       role !== "viewer" &&
       (!$("#resourceKind") || $("#resourceKind").value === "document")
     )
-      button(r, "Вставить", () => {
+      button(r, "@@insert@@", () => {
         const p = site.pages.find((x) => x.id === key);
         const insert = new Image();
         insert.setAttribute("src", url);
@@ -773,8 +773,8 @@ async function mediaPanel(reload, cursors = [], q = "") {
         openPage(key);
       });
     if (role === "admin")
-      button(r, "Удалить", async () => {
-        if (confirm("Удалить файл сразу? История не восстанавливает файлы.")) {
+      button(r, "@@delete@@", async () => {
+        if (confirm("@@delete_file_immediately@@? @@history_does_not_restore_files@@.")) {
           await action("delete", { id: file.id });
           await reload();
         }

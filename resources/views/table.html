@@ -3,55 +3,55 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Terra · Ресурсы</title>
+    <title>Terra · @@resources@@</title>
     <style>
       __STYLE__
     </style>
   </head>
   <body>
     <header>
-      <b>◩ TERRA</b><a href="/admin?tree">Дерево</a
-      ><a href="/admin?workspace">Полный редактор</a
-      ><a href="/admin?elements">Элементы</a>
+      <b>◩ TERRA</b><a href="/admin?tree">@@tree@@</a
+      ><a href="/admin?workspace">@@full_editor@@</a
+      ><a href="/admin?elements">@@elements@@</a>
     </header>
     <main>
-      <h1>Ресурсы</h1>
+      <h1>@@resources@@</h1>
       <form id="filters">
         <input
           id="parent"
           type="number"
           min="0"
-          placeholder="ID родителя"
-        /><input id="template" placeholder="Шаблон" /><select id="published">
-          <option value="">Публикация</option>
-          <option value="1">Опубликовано</option>
-          <option value="0">Черновик</option></select
-        ><select id="menu">
-          <option value="">Меню</option>
-          <option value="1">В меню</option>
-          <option value="0">Вне меню</option></select
-        ><select id="sort1" aria-label="Сортировка"></select
-        ><select id="sort2" aria-label="Затем"></select
-        ><input id="tv" placeholder="Имя TV" /><input
+          aria-label="ID @@of_parent@@" placeholder="ID @@of_parent@@"
+        /><input id="template" aria-label="@@template@@" placeholder="@@template@@" /><select id="published" aria-label="@@publication@@">
+          <option value="">@@publication@@</option>
+          <option value="1">@@published_2@@</option>
+          <option value="0">@@draft_2@@</option></select
+        ><select id="menu" aria-label="@@menu@@">
+          <option value="">@@menu@@</option>
+          <option value="1">@@in_menu@@</option>
+          <option value="0">@@not_in_menu@@</option></select
+        ><select id="sort1" aria-label="@@sort_by@@"></select
+        ><select id="sort2" aria-label="@@then_by@@"></select
+        ><input id="tv" aria-label="@@name@@ TV" placeholder="@@name@@ TV" /><input
           id="value"
-          placeholder="Точное значение TV"
+          aria-label="@@exact_value@@ TV" placeholder="@@exact_value@@ TV"
         /><input
           type="search"
           id="q"
-          placeholder="#ID, название, адрес"
-        /><label><input id="body" type="checkbox" />В тексте</label
-        ><button id="find">Показать</button>
+          aria-label="#ID, @@title_2@@, @@address@@" placeholder="#ID, @@title_2@@, @@address@@"
+        /><label><input id="body" type="checkbox" />@@in_body@@</label
+        ><button id="find">@@show@@</button>
       </form>
       <nav>
-        <select id="slot">
-          <option value="1">Выборка 1</option>
-          <option value="2">Выборка 2</option>
-          <option value="3">Выборка 3</option>
-          <option value="4">Выборка 4</option>
-          <option value="5">Выборка 5</option></select
-        ><button id="saveView">Запомнить</button
-        ><button id="loadView">Загрузить</button
-        ><button id="clearView">Удалить</button>
+        <select id="slot" aria-label="@@selection@@">
+          <option value="1">@@selection@@ 1</option>
+          <option value="2">@@selection@@ 2</option>
+          <option value="3">@@selection@@ 3</option>
+          <option value="4">@@selection@@ 4</option>
+          <option value="5">@@selection@@ 5</option></select
+        ><button id="saveView">@@remember@@</button
+        ><button id="loadView">@@load@@</button
+        ><button id="clearView">@@delete@@</button>
       </nav>
       <p id="status" role="status"></p>
       <div class="scroll">
@@ -59,124 +59,124 @@
           <thead>
             <tr>
               <th>ID</th>
-              <th>Название</th>
-              <th>Адрес</th>
-              <th>Шаблон</th>
-              <th>Публикация</th>
+              <th>@@title_3@@</th>
+              <th>@@address_2@@</th>
+              <th>@@template@@</th>
+              <th>@@publication@@</th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
       <nav>
-        <button id="prev">Назад</button><button id="next">Далее</button
-        ><button id="reload">Обновить</button>
+        <button id="prev">@@back@@</button><button id="next">@@next@@</button
+        ><button id="reload">@@refresh@@</button>
       </nav>
       <details id="bulk" hidden>
-        <summary>Изменить всю выдачу · не более 256 страниц</summary>
+        <summary>@@edit_all_results@@ · @@up_to@@ 256 @@pages_2@@</summary>
         <form id="review">
-          <select id="action">
-            <option value="replace">Заменить текст</option>
-            <option value="template">Назначить шаблон</option>
-            <option value="hide">Скрыть из поиска</option>
-            <option value="show">Вернуть в поиск</option>
-            <option value="undo">Вернуть предыдущую версию</option></select
-          ><input id="first" placeholder="Найти / шаблон" /><input
+          <select id="action" aria-label="@@action@@">
+            <option value="replace">@@replace_text@@</option>
+            <option value="template">@@assign_template@@</option>
+            <option value="hide">@@hide_from_search@@</option>
+            <option value="show">@@include_in_search@@</option>
+            <option value="undo">@@restore_previous_version@@</option></select
+          ><input id="first" aria-label="@@find@@ / @@template_2@@" placeholder="@@find@@ / @@template_2@@" /><input
             id="second"
-            placeholder="Заменить на"
-          /><button>Проверить</button>
+            aria-label="@@replace_with@@" placeholder="@@replace_with@@"
+          /><button>@@check@@</button>
         </form>
         <pre id="diff"></pre>
-        <button id="apply" hidden>Применить сразу</button
-        ><button id="enqueue" hidden>Выполнить в фоне</button>
+        <button id="apply" hidden>@@apply_now@@</button
+        ><button id="enqueue" hidden>@@run_in_background@@</button>
       </details>
-      <details id="trash" hidden><summary>Корзина</summary>
-      <form id="trashFilter"><input id="trashTerm" placeholder="Название, псевдоним или #ID"><input type="number" min="1" id="trashParent" placeholder="ID родителя"><button>Найти</button></form>
+      <details id="trash" hidden><summary>@@trash@@</summary>
+      <form id="trashFilter"><input id="trashTerm" aria-label="@@title_3@@, @@alias_or@@ #ID" placeholder="@@title_3@@, @@alias_or@@ #ID"><input type="number" min="1" id="trashParent" aria-label="ID @@of_parent@@" placeholder="ID @@of_parent@@"><button>@@find@@</button></form>
       <div id="trashRows"></div></details>
       <details id="tasks" hidden>
-        <summary>Мои фоновые операции</summary>
-        <p>После выполнения обновите список ресурсов.</p>
+        <summary>@@my_background_operations@@</summary>
+        <p>@@refresh_the_resource_list_after_completion@@.</p>
         <div id="jobs"></div>
       </details>
     </main>
-    <dialog id="editor">
+    <dialog id="editor" aria-labelledby="heading">
       <h2 id="heading"></h2>
       <p id="feedback" role="status"></p>
-      <button id="incoming" type="button">Входящие связи</button><output id="refs"></output>
+      <button id="incoming" type="button">@@incoming_links@@</button><output id="refs"></output>
       <form id="document">
-        <label>Название<input name="title" required /></label
-        ><label>Адрес<input name="slug" /></label>
+        <label>@@title_3@@<input name="title" required /></label
+        ><label>@@address_2@@<input name="slug" /></label>
         <label
-          >Родитель<input name="parent" type="number" min="0" required /></label
-        ><label>Шаблон<input name="template" required /></label>
-        <label>В меню<input name="menu" type="checkbox" /></label
-        ><label>Опубликовано<input name="published" type="checkbox" /></label>
+          >@@parent@@<input name="parent" type="number" min="0" required /></label
+        ><label>@@template@@<input name="template" required /></label>
+        <label>@@in_menu@@<input name="menu" type="checkbox" /></label
+        ><label>@@published_2@@<input name="published" type="checkbox" /></label>
         <label
-          >Начало (Unix)<input
+          >@@start@@ (Unix)<input
             name="start"
             type="number"
             min="0"
             required /></label
         ><label
-          >Конец (Unix)<input name="end" type="number" min="0" required
+          >@@end@@ (Unix)<input name="end" type="number" min="0" required
         /></label>
         <nav>
-          <button type="button" data-mark="**">Жирный</button
-          ><button type="button" data-mark="*">Курсив</button
-          ><button type="button" data-mark="`">Код</button
-          ><button type="button" id="proof">Предпросмотр текста</button>
+          <button type="button" data-mark="**">@@bold@@</button
+          ><button type="button" data-mark="*">@@italic@@</button
+          ><button type="button" data-mark="`">@@code@@</button
+          ><button type="button" id="proof">@@preview_text@@</button>
         </nav>
         <div id="proofArea"></div>
-        <label>Текст<textarea name="content" rows="10"></textarea></label
-        ><button class="primary">Сохранить документ</button>
+        <label>@@text@@<textarea name="content" rows="10"></textarea></label
+        ><button class="primary">@@save_document@@</button>
       </form>
       <details>
-        <summary>Дополнительные поля</summary>
+        <summary>@@additional_fields@@</summary>
         <pre id="local"></pre>
         <form id="tvEdit">
-          <button type="button" id="blockLoad">Поля с блоками</button>
+          <button type="button" id="blockLoad">@@block_fields@@</button>
           <div id="blockFields"></div>
           <div id="blockRows"></div>
-          <input id="tvKey" required placeholder="Имя TV" /><textarea
+          <input id="tvKey" required aria-label="@@name@@ TV" placeholder="@@name@@ TV" /><textarea
             id="tvValue"
-            placeholder="Локальное значение"
+            aria-label="@@local_value@@" placeholder="@@local_value@@"
           ></textarea
-          ><label><input id="resetTV" type="checkbox" />Сбросить</label
-          ><button>Сохранить TV</button>
+          ><label><input id="resetTV" type="checkbox" />@@reset_2@@</label
+          ><button>@@save@@ TV</button>
         </form>
       </details>
       <details>
-        <summary>SEO и свойства</summary>
+        <summary>SEO @@and_properties@@</summary>
         <form id="seo">
-          <label>SEO заголовок<textarea name="title"></textarea></label
-          ><label>SEO описание<textarea name="description"></textarea></label
-          ><label>Название в меню<textarea name="menutitle"></textarea></label
+          <label>SEO @@title_4@@<textarea name="title"></textarea></label
+          ><label>SEO @@description@@<textarea name="description"></textarea></label
+          ><label>@@menu_title@@<textarea name="menutitle"></textarea></label
           ><label
-            >Расширенный заголовок<textarea name="longtitle"></textarea></label
-          ><label>Введение<textarea name="introtext"></textarea></label
-          ><label>Описание страницы<textarea name="summary"></textarea></label
+            >@@long_title@@<textarea name="longtitle"></textarea></label
+          ><label>@@introduction@@<textarea name="introtext"></textarea></label
+          ><label>@@page_summary@@<textarea name="summary"></textarea></label
           ><label>Noindex<input type="checkbox" name="noindex" /></label
           ><label
-            >Скрыть из поиска<input type="checkbox" name="hide_search" /></label
+            >@@hide_from_search@@<input type="checkbox" name="hide_search" /></label
           ><label
-            >Скрыть из списков<input type="checkbox" name="hide_list" /></label
-          ><label>Раздел<input type="checkbox" name="container" /></label
-          ><button>Сохранить SEO</button>
+            >@@hide_from_lists@@<input type="checkbox" name="hide_list" /></label
+          ><label>@@container@@<input type="checkbox" name="container" /></label
+          ><button>@@save@@ SEO</button>
         </form>
       </details>
       <details id="sources">
-        <summary>Элементы и настройки</summary>
-        <input id="sourceQuery" placeholder="Например, settings:" /><button
+        <summary>@@elements_and_settings@@</summary>
+        <input id="sourceQuery" aria-label="@@example@@, settings:" placeholder="@@example@@, settings:" /><button
           id="sourceList"
         >
-          Искать</button
-        ><select id="keys"></select
-        ><button id="sourceMore">Ещё</button
-        ><button id="sourceRead">Открыть</button>
+          @@search_2@@</button
+        ><select id="keys" aria-label="@@elements_and_settings@@"></select
+        ><button id="sourceMore">@@more@@</button
+        ><button id="sourceRead">@@open@@</button>
         <pre id="sourceText"></pre>
       </details>
       <p>
-        <button id="close">Закрыть</button> <a id="full">Полный редактор</a>
+        <button id="close">@@close@@</button> <a id="full">@@full_editor@@</a>
       </p>
     </dialog>
     <script>

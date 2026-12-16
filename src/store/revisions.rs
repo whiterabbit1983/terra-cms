@@ -67,7 +67,7 @@ async fn hydrate(
             .collect::<Vec<_>>()
             .join(",");
         let sql = format!("SELECT hash,source FROM document_bodies WHERE hash IN ({slots})");
-        let mut query = query_as::<_, (String, String)>(&sql);
+        let mut query = query_as::<_, (String, String)>(sqlx::AssertSqlSafe(sql));
         for key in batch {
             query = query.bind(key)
         }
@@ -212,7 +212,7 @@ impl Store {
         let statement = format!(
             "INSERT INTO tree_parents(id,parent) VALUES {slots} ON CONFLICT(id) DO UPDATE SET parent=excluded.parent"
         );
-        let mut q = query(&statement);
+        let mut q = query(sqlx::AssertSqlSafe(statement));
         for &(id, parent) in pairs {
             q = q.bind(i64::from(id)).bind(i64::from(parent))
         }
@@ -484,7 +484,8 @@ impl Store {
             let sql = format!(
                 "SELECT r.resource_id,r.data FROM resource_versions r JOIN (SELECT resource_id,MAX(version) AS last_version FROM resource_versions WHERE version<=$1 AND resource_id IN ({slots}) GROUP BY resource_id) latest ON latest.resource_id=r.resource_id AND latest.last_version=r.version WHERE r.data<>''"
             );
-            let mut query = query_as::<_, (i64, String)>(&sql).bind(version as i64);
+            let mut query =
+                query_as::<_, (i64, String)>(sqlx::AssertSqlSafe(sql)).bind(version as i64);
             for id in included {
                 query = query.bind(i64::from(id))
             }

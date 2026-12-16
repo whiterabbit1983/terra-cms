@@ -4,7 +4,7 @@ async function renderSection(name, reload) {
     query = document.createElement("input"),
     view = document.createElement("div");
   query.maxLength = 256;
-  query.placeholder = "Запрос для расширения";
+  query.placeholder = "@@extension_request@@";
   head.append(query);
   list.append(view);
   const controls = document.createElement("form");
@@ -35,7 +35,7 @@ async function renderSection(name, reload) {
     token = data.token;
     if (!ready) {
       if (token)
-        button(head, "Сохранить данные", () => render(true)).id = "saveSection";
+        button(head, "@@save_data@@", () => render(true)).id = "saveSection";
       for (const [key, f] of Object.entries(data.form)) {
         const label = document.createElement("label"),
           control = document.createElement(
@@ -70,7 +70,7 @@ async function renderSection(name, reload) {
       for (const value of values) line.insertCell().textContent = value;
     }
   }
-  button(head, "Обновить", render);
-  button(head, "Назад", reload);
+  button(head, "@@refresh@@", render);
+  button(head, "@@back@@", reload);
   return render();
 }

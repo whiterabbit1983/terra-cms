@@ -17,6 +17,10 @@ with tempfile.TemporaryDirectory() as work:
     site = json.loads((ROOT / "demo.json").read_text())
     site["templates"]["Base"] = "[[Search? &mode=`stem`]]"
     site["pages"][1]["content"] = "turtles swimming"
+    for i in range(10, 1040):
+        site["pages"].append(
+            dict(site["pages"][1], id=i, slug=f"p{i}", content="other")
+        )
     (folder / "demo.json").write_text(json.dumps(site))
     shutil.copy(ROOT / "setup.sh", folder)
     subprocess.run(["sh", "setup.sh"], cwd=work, check=True)
@@ -61,9 +65,14 @@ with tempfile.TemporaryDirectory() as work:
         wait(2)
     with sqlite3.connect(folder / "storage/terra.sqlite") as db:
         assert db.execute(
-            "SELECT slot FROM search_checkpoint WHERE slot>100 AND revision=2"
+            "SELECT slot FROM search_checkpoint WHERE slot BETWEEN 101 AND 132 AND revision=2"
         ).fetchall() == [(103,)]
-        db.execute("UPDATE search_checkpoint SET payload='broken' WHERE slot=103")
+        assert db.execute(
+            "SELECT slot,revision FROM search_checkpoint WHERE slot>=201 ORDER BY slot"
+        ).fetchall() == [(201, 2), (202, 1)]
+        db.execute(
+            "UPDATE search_checkpoint SET payload='broken' WHERE slot IN (103,201)"
+        )
     db.close()
     with serve(folder, extra=env) as base:
         assert "/about" in requests.get(base + "/?q=whale", timeout=10).text

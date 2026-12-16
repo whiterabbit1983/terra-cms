@@ -1,6 +1,7 @@
 """Check the documentation split and embedded JavaScript locations."""
 
 import json
+import re
 from pathlib import Path
 from unicodedata import name
 
@@ -34,7 +35,25 @@ for pattern in ("views/*.html", "css/*.css", "js/*/*.js"):
     for path in (root / "resources").glob(pattern):
         assert str(path.relative_to(root)) in embedded, path
 dictionary = json.loads((root / "resources/en.json").read_text())
+ru = json.loads((root / "resources/ru.json").read_text())
+assert ru.keys() == dictionary.keys()
+for f in [
+    *(root / "resources/js/manager").glob("*.js"),
+    *(
+        root / f"resources/views/{view}.html"
+        for view in ("login", "admin", "table", "tree", "sections", "elements")
+    ),
+]:
+    asset = f.read_text()
+    assert not re.search(
+        "[а-яА-ЯёЁ]", asset.replace("абвгдеёжзийклмнопрстуфхцчшщъыьэюяіїєґ", "")
+    ), f
+    assert asset.count("@@") % 2 == 0
+    for key in asset.split("@@")[1::2]:
+        assert key in ru, (f, key)
 for source, label in dictionary.items():
+    for value in (label, ru[source]):
+        assert value and not re.search(r"""[<>@&`'"/\\$\r\n]""", value), source
     assert source and label and not any("CYRILLIC" in name(c, "") for c in label), (
         source
     )

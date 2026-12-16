@@ -1,0 +1,32 @@
+[Unit]
+Description=Terra CMS writer
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=terra
+Group=terra
+UMask=0077
+WorkingDirectory=/srv/terra
+EnvironmentFile=-/etc/terra/writer.env
+Environment=TERRA_SCHEMA_MODE=check
+ExecStartPre=/srv/terra/terra-cms doctor --production
+ExecStart=/srv/terra/terra-cms serve --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=45
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+ReadWritePaths=/srv/terra/storage
+
+[Install]
+WantedBy=multi-user.target

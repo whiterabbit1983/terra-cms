@@ -120,7 +120,10 @@ try {
     "Chapter",
   );
   await click('#blockRows [data-shared="Promo"]');
-  await p.type("#sharedDialog textarea:not([hidden])", " updated");
+  // Opening the dialog waits for a separate composition request.
+  const sharedText = "#sharedDialog textarea:not([hidden])";
+  await p.waitForSelector(sharedText, { visible: true });
+  await p.type(sharedText, " updated");
   sharedReview = true;
   await p.evaluate(() =>
     document.querySelector("#sharedDialog > button").click(),

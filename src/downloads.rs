@@ -14,7 +14,7 @@ use sqlx::{AnyPool, Result, query, query_as, query_scalar};
 
 pub async fn init(pool: &AnyPool, sqlite: bool) -> Result<()> {
     let binary = if sqlite { "BLOB" } else { "BYTEA" };
-    query(&format!("CREATE TABLE IF NOT EXISTS downloads(id TEXT PRIMARY KEY,name TEXT NOT NULL,audience TEXT NOT NULL,bytes {binary} NOT NULL)")).execute(pool).await?;
+    query(sqlx::AssertSqlSafe(format!("CREATE TABLE IF NOT EXISTS downloads(id TEXT PRIMARY KEY,name TEXT NOT NULL,audience TEXT NOT NULL,bytes {binary} NOT NULL)"))).execute(pool).await?;
     Ok(())
 }
 

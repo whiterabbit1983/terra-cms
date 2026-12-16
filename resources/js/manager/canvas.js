@@ -8,7 +8,7 @@ async function editCanvas(page) {
   const staged = structuredClone(page);
   const raw = preview.templates[page.template];
   if (preview.element_files?.["templates:" + page.template])
-    throw Error("Для файлового шаблона используйте обычный редактор");
+    throw Error("@@use_the_standard_editor_for_file_templates@@");
   preview.templates[page.template] = raw.replace(
     /\[\[\*([a-zA-Z0-9_-]+)\]\]/g,
     (tag, k) => {
@@ -47,7 +47,7 @@ async function editCanvas(page) {
     apply = $("#canvasApply"),
     status = $("#canvasStatus");
   apply.disabled = true;
-  status.textContent = "Загрузка…";
+  status.textContent = "@@loading@@…";
   const edits = new Map();
   frame.onload = () => {
     const doc = frame.contentDocument;
@@ -94,8 +94,8 @@ async function editCanvas(page) {
       };
     }
     status.textContent = doc.body.querySelector("[data-" + marker + "]")
-      ? "Редактируйте выделенные области. Изменённый текст станет HTML."
-      : "Нет доступных полей в теле шаблона";
+      ? "@@edit_the_highlighted_regions@@. @@edited_text_will_become@@ HTML."
+      : "@@no_editable_fields_in_the_template_body@@";
   };
   apply.onclick = guarded(async () => {
     if (
@@ -103,9 +103,9 @@ async function editCanvas(page) {
       !site.pages.includes(page) ||
       JSON.stringify(page) !== original
     )
-      throw Error("Страница изменилась");
+      throw Error("@@page_changed@@");
     if (edits.has("title") && !edits.get("title").trim())
-      throw Error("Укажите заголовок");
+      throw Error("@@enter_a_title_2@@");
     if (edits.has("content")) page.content = edits.get("content");
     if (edits.has("title")) page.title = edits.get("title");
     for (const [k, v] of edits)
@@ -113,7 +113,7 @@ async function editCanvas(page) {
     view.close();
     changed();
     draw();
-    statusText("Макет перенесён в редактор. Проверьте и сохраните страницу.");
+    statusText("@@layout_copied_to_editor@@. @@review_and_save_the_page@@.");
   });
   view.onclose = () => {
     frame.onload = null;

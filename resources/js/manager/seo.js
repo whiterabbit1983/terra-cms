@@ -10,7 +10,7 @@ function orphanCandidates(snapshot, report) {
   function scan(source, host, id, markup) {
     if (typeof source !== "string") return;
     budget -= source.length;
-    if (budget < 0) throw Error("Слишком большой объём проверки ссылок");
+    if (budget < 0) throw Error("@@too_many_links_to_check@@");
     for (const m of source.matchAll(
       /\bhref\s*=\s*["'](\/(?!\/)[^"'\s]*)["']|(?<!!)\[[^\[\]\n]*\]\((\/(?!\/)[^\s)]*)/gi,
     )) {
@@ -55,7 +55,7 @@ function orphanCandidates(snapshot, report) {
 }
 function seoDocuments(snapshot, report) {
   if (report.version !== snapshot.version)
-    throw Error("Версия изменилась. Обновите страницу.");
+    throw Error("@@version_changed@@. @@reload_the_page@@.");
   const paths = new Map(
     report.routes
       .filter(([, path, seen]) => path && seen)
@@ -109,29 +109,29 @@ function inspectSeo(id) {
   $("#seoFields").scrollIntoView();
 }
 async function discoveryPanel(mode) {
-  if (dirty) throw Error("Сохраните изменения перед проверкой");
+  if (dirty) throw Error("@@save_changes_before_checking@@");
   const report = await action("link_audit");
   if (dirty || !panel.open || !$("#seoDuplicates")) return;
   if (mode === "orphans") {
     const candidates = orphanCandidates(site, report);
-    workspacePanel("Без входящих ссылок");
+    workspacePanel("@@no_incoming_links@@");
     row(
-      "Кандидатов: " +
+      "@@candidates_2@@: " +
         candidates.length +
-        " · первые 250. Проверяются явные ссылки и меню. Динамические списки, внешние источники и условия могут изменить результат.",
+        " · @@first@@ 250. @@explicit_links_and_menu_are_checked@@. @@dynamic_lists@@, @@external_sources_and_conditions_may_change@@.",
     );
     for (const { p, path } of candidates.slice(0, 250))
-      button(row("#" + p.id + " · " + p.title + " · " + path), "Открыть", () =>
+      button(row("#" + p.id + " · " + p.title + " · " + path), "@@open@@", () =>
         inspectSeo(p.id),
       );
     return;
   }
   const groups = seoDuplicates(site, report);
-  workspacePanel("Повторы SEO");
+  workspacePanel("@@duplicates@@ SEO");
   row(
-    "Групп: " +
+    "@@groups@@: " +
       groups.length +
-      " · до 100 групп и 20 адресов в каждой. Публичные HTML-документы без noindex; сравниваются поля, не вывод шаблонов.",
+      " · @@to_2@@ 100 @@groups_and@@ 20 @@addresses_each@@. @@public@@ HTML-@@documents_without@@ noindex; @@fields_are_compared@@, @@not_template_output@@.",
   );
   for (const g of groups.slice(0, 100)) {
     const r = row(
@@ -183,10 +183,10 @@ function snippetPreview(seo, p) {
       [...v].length > n ? [...v].slice(0, n).join("") + "…" : v;
     title.textContent = clip(s.title, 60);
     url.textContent = s.url;
-    copy.textContent = clip(s.description, 160) || "Нет SEO-описания";
+    copy.textContent = clip(s.description, 160) || "@@no@@ SEO-@@description_3@@";
     note.textContent =
       (p.seo?.noindex ? "noindex · " : "") +
-      "Пример выдачи · символов: " +
+      "@@search_preview@@ · @@characters@@: " +
       [...s.title].length +
       " / " +
       [...s.description].length;
@@ -200,7 +200,7 @@ function seoPlan(snapshot, changes) {
   const next = structuredClone(snapshot),
     byId = new Map(next.pages.map((p) => [p.id, p]));
   if (!changes.size || changes.size > 100)
-    throw Error("Измените от 1 до 100 страниц");
+    throw Error("@@edit_from@@ 1 @@to_2@@ 100 @@pages_2@@");
   for (const [id, { title, description }] of changes) {
     const p = byId.get(id);
     if (
@@ -211,26 +211,26 @@ function seoPlan(snapshot, changes) {
       [...title].length > 180 ||
       [...description].length > 500
     )
-      throw Error("Проверьте страницу #" + id);
+      throw Error("@@check_page@@ #" + id);
     p.seo = { ...p.seo, title, description };
   }
   return next;
 }
 function seoPanel() {
-  if (dirty) throw Error("Сначала сохраните все изменения");
-  workspacePanel("SEO · пакетное изменение");
+  if (dirty) throw Error("@@save_all_changes_first@@");
+  workspacePanel("SEO · @@bulk_edit@@");
   const pages = site.pages.filter((p) => !p.deleted),
     edits = new Map(),
     original = site,
     version = site.version;
-  const bar = row("До 100 изменений · пустое поле удаляет значение"),
+  const bar = row("@@up_to_2@@ 100 @@changes@@ · @@blank_field_clears_value@@"),
     term = document.createElement("input"),
     missing = document.createElement("input"),
     count = document.createElement("span"),
     box = document.createElement("div");
   missing.type = "checkbox";
-  term.placeholder = "Заголовок или #ID";
-  bar.append(term, missing, "Без описания", count);
+  term.placeholder = "@@title_or_2@@ #ID";
+  bar.append(term, missing, "@@no_description@@", count);
   let offset = 0;
   button(bar, "←", () => {
     offset = Math.max(0, offset - 20);
@@ -240,7 +240,7 @@ function seoPanel() {
     offset += 20;
     render();
   });
-  const review = button(list, "Проверить изменения", async () => {
+  const review = button(list, "@@review_changes@@", async () => {
     const next = seoPlan(original, edits);
     const summary = next.pages
       .filter((p) => edits.has(p.id))
@@ -256,7 +256,7 @@ function seoPanel() {
           (p.seo.description || "—"),
       )
       .join("\n");
-    if (!confirm("Поместить изменения в редактор без публикации?\n" + summary))
+    if (!confirm("@@load_changes_into_editor_without_publishin@@?\n" + summary))
       return;
     list.inert = true;
     try {
@@ -273,7 +273,7 @@ function seoPanel() {
       changed();
       panel.close();
       draw();
-      statusText("SEO подготовлено. Сохраните всё.");
+      statusText("SEO @@prepared@@. @@save_all_2@@.");
     } finally {
       list.inert = false;
     }
@@ -291,12 +291,12 @@ function seoPanel() {
       offset = Math.max(0, Math.floor((found.length - 1) / 20) * 20);
     const totals = () =>
       (count.textContent =
-        "Найдено: " + found.length + " · изменено: " + edits.size);
+        "@@found@@: " + found.length + " · @@changed@@: " + edits.size);
     totals();
     box.replaceChildren();
     for (const p of found.slice(offset, offset + 20)) {
       const r = row(
-        "#" + p.id + " · " + p.title + (p.published ? "" : " · черновик"),
+        "#" + p.id + " · " + p.title + (p.published ? "" : " · @@draft@@"),
       );
       box.append(r);
       const values = edits.get(p.id) || {
@@ -309,7 +309,7 @@ function seoPanel() {
         );
         input.value = values[k];
         input.dataset.seoEdit = k + "-" + p.id;
-        input.placeholder = k === "title" ? "SEO-заголовок" : "SEO-описание";
+        input.placeholder = k === "title" ? "SEO-@@title_4@@" : "SEO-@@description@@";
         input.oninput = () => {
           values[k] = input.value;
           if (
@@ -338,21 +338,21 @@ function slugControls() {
     length: 72,
     append_id: false,
   };
-  const r = row("Новые страницы · адрес по заголовку");
+  const r = row("@@new_pages@@ · @@address_from_title@@");
   r.insertAdjacentHTML(
     "beforeend",
-    '<label><input id="autoSlug" type="checkbox"> Включить</label><select aria-label="Разделитель" id="slugSeparator"><option>-</option><option>_</option></select><label>Основа<input id="slugLength" type="number" min="12" max="96"></label><label><input type="checkbox" id="slugId"> Добавить ID</label>',
+    '<label><input id="autoSlug" type="checkbox"> @@enable@@</label><select aria-label="@@separator@@" id="slugSeparator"><option>-</option><option>_</option></select><label>@@base@@<input id="slugLength" type="number" min="12" max="96"></label><label><input type="checkbox" id="slugId"> @@add@@ ID</label>',
   );
   r.insertAdjacentHTML(
     "beforeend",
-    '<label><input id="rememberUrls" type="checkbox"> 301 для прежних адресов основного сайта</label>',
+    '<label><input id="rememberUrls" type="checkbox"> 301 @@for_previous_main_site_addresses@@</label>',
   );
   $("#rememberUrls").checked = !!rules.remember;
   $("#autoSlug").checked = rules.enabled;
   $("#slugSeparator").value = rules.separator;
   $("#slugLength").value = rules.length;
   $("#slugId").checked = rules.append_id;
-  button(r, "Применить правила URL", () => {
+  button(r, "@@apply_rules@@ URL", () => {
     site.slug_rules = {
       remember: $("#rememberUrls").checked,
       enabled: $("#autoSlug").checked,
@@ -361,7 +361,7 @@ function slugControls() {
       append_id: $("#slugId").checked,
     };
     changed();
-    statusText("Правила изменены. Сохраните всё.");
+    statusText("@@rules_changed@@. @@save_all_2@@.");
   });
 }
 function proposedSlug(

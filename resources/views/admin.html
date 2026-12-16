@@ -3,113 +3,114 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Terra · Управление сайтом</title>
+    <title>Terra · @@site_manager@@</title>
     <style>__STYLE__</style>
   </head>
   <body>
+    <a class="skip" href="#editor">@@skip_to_editor@@</a>
     <header>
-      <b>◩ TERRA</b><span>Управление сайтом</span><span class="spacer"></span
-      ><button id="searchSite" title="Поиск по всему сайту">
-        Поиск · Ctrl K</button
-      ><a href="/" target="_blank" rel="noopener">Открыть сайт ↗</a
-      ><button id="myProfile">Профиль</button><button id="recent">Недавние</button><button id="favorites">★ Избранное</button><button id="theme"></button><select id="layout" aria-label="Layout / Панели"></select><button id="sidebar" aria-controls="navigation"></button><button id="language">EN / RU</button><button id="logout">Выйти</button>
+      <b>◩ TERRA</b><span>@@site_manager@@</span><span class="spacer"></span
+      ><button id="searchSite" title="@@search_the_whole_site@@">
+        @@search@@ · Ctrl K</button
+      ><a href="/" target="_blank" rel="noopener">@@open_site@@ ↗</a
+      ><button id="myProfile">@@profile@@</button><button id="recent">@@recent@@</button><button id="favorites">★ @@favorites@@</button><button id="theme"></button><select id="layout" aria-label="Layout / @@panels@@"></select><button id="sidebar" aria-controls="navigation"></button><button id="language">EN / RU</button><button id="logout">@@sign_out@@</button>
     </header>
     <main>
       <aside>
         <nav>
-          <button data-tab="pages">Страницы</button
-          ><button data-tab="templates">Шаблоны</button
-          ><button data-tab="chunks">Чанки</button>
-          <button data-tab="snippets">Сниппеты</button
-          ><button data-tab="plugins">Плагины</button
-          ><button data-tab="settings">Настройки</button>
+          <button data-tab="pages">@@pages@@</button
+          ><button data-tab="templates">@@templates@@</button
+          ><button data-tab="chunks">@@chunks@@</button>
+          <button data-tab="snippets">@@snippets@@</button
+          ><button data-tab="plugins">@@plugins@@</button
+          ><button data-tab="settings">@@settings@@</button>
         </nav>
         <div id="quickTools" class="row" hidden></div>
-        <a href="/admin?elements">Редактор элементов</a>
-        <a href="/admin?table">Серверная таблица</a>
-        <a href="/admin?tree">Облегчённое дерево</a>
-        <input id="filter" type="search" placeholder="Поиск по дереву" />
+        <a href="/admin?elements">@@element_editor@@</a>
+        <a href="/admin?table">@@server_table@@</a>
+        <a href="/admin?tree">@@compact_tree@@</a>
+        <input aria-label="@@filter_tree@@" id="filter" type="search" placeholder="@@filter_tree@@" />
         <div id="tree"></div>
-        <button id="add">＋ Создать</button>
-        <button id="resourceGrid" hidden>Таблица ресурсов</button>
-        <button id="batch">Групповые действия</button>
-        <small>● Зелёный — опубликовано<br />● Жёлтый — черновик</small>
+        <button id="add">＋ @@create@@</button>
+        <button id="resourceGrid" hidden>@@resource_grid@@</button>
+        <button id="batch">@@bulk_actions@@</button>
+        <small>● @@green@@ — @@published@@<br />● @@yellow@@ — @@draft@@</small>
         <div id="tools">
-          <button data-tool="workspaces">Рабочие пространства</button>
-          <button data-tool="diagnostics">Ошибки</button>
-          <button data-tool="jobs">Задачи</button>
-          <button data-tool="dashboard">Сводка</button>
-          <button data-tool="replace">Поиск и замена</button>
-          <button data-tool="branches">Перенос веток</button>
-          <button data-tool="notices">Уведомления</button>
-          <button data-tool="preflight">Перед публикацией</button>
-          <button data-tool="links">Проверка ссылок</button>
-          <button data-tool="impact">Зависимости</button>
-          <button data-tool="unused">Неиспользуемые элементы</button>
-          <button data-tool="csv">Обмен CSV</button>
-          <button data-tool="downloads">Закрытые файлы</button>
+          <button data-tool="workspaces">@@workspaces@@</button>
+          <button data-tool="diagnostics">@@diagnostics@@</button>
+          <button data-tool="jobs">@@jobs@@</button>
+          <button data-tool="dashboard">@@dashboard@@</button>
+          <button data-tool="replace">@@find_and_replace@@</button>
+          <button data-tool="branches">@@branch_transfer@@</button>
+          <button data-tool="notices">@@notifications@@</button>
+          <button data-tool="preflight">@@preflight@@</button>
+          <button data-tool="links">@@check_links@@</button>
+          <button data-tool="impact">@@dependencies@@</button>
+          <button data-tool="unused">@@unused_elements@@</button>
+          <button data-tool="csv">@@exchange@@ CSV</button>
+          <button data-tool="downloads">@@protected_files@@</button>
           __MFA__
-          <button data-tool="password">Мой пароль</button>
-          <button data-tool="drafts">Автокопии</button>
-          <button data-tool="calendar">Календарь публикаций</button>
+          <button data-tool="password">@@my_password@@</button>
+          <button data-tool="drafts">@@autosaves@@</button>
+          <button data-tool="calendar">@@publication_calendar@@</button>
           <small id="draftState" aria-live="polite"></small>
-          <button data-tool="sessions">Сессии</button>
-          <button data-tool="audit">Журнал</button>
-          <button data-tool="sources">Исходники</button>
-          <button data-tool="catalogFilter">Фильтры каталога</button>
-          <button data-tool="models">Типы документов</button>
-          <button data-tool="preferences">Параметры сайта</button>
-          <button data-tool="contexts">Контексты</button>
-          <button data-tool="routes">Адреса и ошибки</button>
-          <button data-tool="dictionary">Словари</button>
-          <button data-tool="categories">Категории</button>
-          <button data-tool="sections">Разделы расширений</button>
-          <button data-tool="comments">Комментарии</button>
-          <button data-tool="inbox">Заявки сайта</button>
-          <button data-tool="webforms">Формы сайта</button>
-          <button data-tool="forms">Формы</button
-          ><button data-tool="visitors">Посетители</button>
-          <button data-tool="packages">Расширения</button>
-          <button data-tool="files">Файлы</button>
-          <button data-tool="access">Политики</button>
-          <button data-tool="transfer">Перенос конфигурации</button>
-          <button data-tool="import">Импорт</button>
-          <button data-tool="media">Медиатека</button
-          ><button data-tool="trash">Корзина</button>
-          <button data-tool="history">История</button
-          ><button data-tool="users">Пользователи</button>
-          <button data-tool="variables">Поля TV</button
-          ><button data-tool="clear">Сброс кеша</button>
+          <button data-tool="sessions">@@sessions@@</button>
+          <button data-tool="audit">@@audit_log@@</button>
+          <button data-tool="sources">@@sources@@</button>
+          <button data-tool="catalogFilter">@@catalog_filters@@</button>
+          <button data-tool="models">@@document_types@@</button>
+          <button data-tool="preferences">@@site_preferences@@</button>
+          <button data-tool="contexts">@@contexts@@</button>
+          <button data-tool="routes">@@routes_and_errors@@</button>
+          <button data-tool="dictionary">@@dictionaries@@</button>
+          <button data-tool="categories">@@categories@@</button>
+          <button data-tool="sections">@@extension_sections@@</button>
+          <button data-tool="comments">@@comments@@</button>
+          <button data-tool="inbox">@@submissions@@</button>
+          <button data-tool="webforms">@@website_forms@@</button>
+          <button data-tool="forms">@@forms@@</button
+          ><button data-tool="visitors">@@visitors@@</button>
+          <button data-tool="packages">@@extensions@@</button>
+          <button data-tool="files">@@files@@</button>
+          <button data-tool="access">@@policies@@</button>
+          <button data-tool="transfer">@@configuration_transfer@@</button>
+          <button data-tool="import">@@import@@</button>
+          <button data-tool="media">@@media_library@@</button
+          ><button data-tool="trash">@@trash@@</button>
+          <button data-tool="history">@@history@@</button
+          ><button data-tool="users">@@users@@</button>
+          <button data-tool="variables">@@fields@@ TV</button
+          ><button data-tool="clear">@@clear_cache@@</button>
         </div>
       </aside>
       <section>
         <div class="actions">
           <h1 id="title"></h1>
-          <span class="spacer"></span><button id="preview">Предпросмотр</button
+          <span class="spacer"></span><button id="preview">@@preview@@</button
           ><button
             class="primary"
             id="savePage"
-            title="Сохранить только открытую страницу · Ctrl S"
+            title="@@save_only_the_current_page@@ · Ctrl S"
           >
-            Сохранить страницу
+            @@save_page@@
           </button>
-          <button id="save">Сохранить всё</button>
+          <button id="save">@@save_all@@</button>
         </div>
-        <div id="openTabs" aria-label="Открытые вкладки"></div>
+        <div id="openTabs" aria-label="@@open_tabs@@"></div>
         <span id="status" role="status"></span>
-        <article id="editor"></article>
+        <article id="editor" tabindex="-1" aria-labelledby="title"></article>
       </section>
     </main>
-    <dialog>
-      <button onclick="this.parentNode.close()">Закрыть ×</button
-      ><iframe sandbox title="Предпросмотр"></iframe>
+    <dialog aria-label="@@preview@@">
+      <button onclick="this.parentNode.close()">@@close@@ ×</button
+      ><iframe sandbox title="@@preview@@"></iframe>
     </dialog>
-    <dialog id="canvas"><div class="row"><span id="canvasStatus" class="spacer"></span><button id="canvasApply">В редактор</button><button onclick="this.closest('dialog').close()">Отмена</button></div><iframe sandbox="allow-same-origin" id="canvasFrame" title="Редактирование макета"></iframe></dialog>
-    <dialog id="panel">
+    <dialog id="canvas" aria-label="@@layout_editor@@"><div class="row"><span id="canvasStatus" class="spacer"></span><button id="canvasApply">@@apply_to_editor@@</button><button onclick="this.closest('dialog').close()">@@cancel@@</button></div><iframe sandbox="allow-same-origin" id="canvasFrame" title="@@layout_editor@@"></iframe></dialog>
+    <dialog id="panel" aria-labelledby="panelTitle">
       <div class="actions">
-        <h2></h2>
+        <h2 id="panelTitle"></h2>
         <span class="spacer"></span
-        ><button onclick="this.closest('dialog').close()">Закрыть ×</button>
+        ><button onclick="this.closest('dialog').close()">@@close@@ ×</button>
       </div>
       <div id="list"></div>
     </dialog>
@@ -132,7 +133,7 @@
       function changed() {
         dirty = true;
         scheduleDraft();
-        statusText("Есть несохранённые изменения");
+        statusText("@@unsaved_changes@@");
       }
       window.onbeforeunload = (e) => {
         if (dirty) {
@@ -157,7 +158,7 @@
         if (!res.ok) {
           const error = Error(
             [401, 419].includes(res.status)
-              ? "Сессия истекла. Войдите заново."
+              ? "@@session_expired@@. @@sign_in_again@@."
               : (await res.text()).slice(0, 200),
           );
           error.status = res.status;
@@ -196,12 +197,18 @@
           button.className =
             "item" + (id === key ? " active" : "") + (draft ? " draft" : "");
           button.style.paddingLeft = 10 + Math.min(level, 8) * 15 + "px";
-          button.append(document.createElement("i"), name || "Без названия");
+          button.append(document.createElement("i"), name || "@@untitled@@");
           button.onclick = () => {
             key = id;
             draw();
           };
-          if (tab === "pages") treeDrag(button, id);
+          if (tab === "pages") {
+            treeDrag(button, id);
+            button.oncontextmenu = (event) => {
+              event.preventDefault();
+              guarded(treeActions)(id, button);
+            };
+          }
           root.append(button);
         }
         if (tab !== "pages") return elementTree(root, item);
@@ -231,15 +238,15 @@
         $("#add").textContent =
           "＋ " +
           {
-            pages: "Новая страница",
-            templates: "Новый шаблон",
-            chunks: "Новый чанк",
-            snippets: "Новый сниппет",
-            plugins: "Новый плагин",
-            settings: "Новая настройка",
+            pages: "@@new_page@@",
+            templates: "@@new_template@@",
+            chunks: "@@new_chunk@@",
+            snippets: "@@new_snippet@@",
+            plugins: "@@new_plugin@@",
+            settings: "@@new_setting@@",
           }[tab];
         const p = site.pages.find((x) => x.id === key);
-        $("#title").textContent = page ? p.title : key || "Нет элементов";
+        $("#title").textContent = page ? p.title : key || "@@no_elements@@";
         $("#add").disabled = Boolean(p?.restricted);
         $("#savePage").hidden =
           !page || $("#save").hidden || Boolean(p?.restricted);
@@ -247,29 +254,29 @@
         $("#save").classList.toggle("primary", !page);
         if (p?.restricted) {
           el.textContent =
-            "Эта страница вне доступной группы. Выберите страницу своей группы в дереве.";
+            "@@page_outside_your_group@@. @@choose_a_page_in_your_group@@.";
           $("#preview").hidden = true;
           return;
         }
         if (!page) {
           if (!key) {
-            el.textContent = "Создайте первый элемент";
+            el.textContent = "@@create_the_first_element@@";
             return;
           }
           el.innerHTML =
-            '<label>HTML и теги<textarea spellcheck="false" class="code"></textarea></label><p><small>[[*pagetitle]] · [[*content]] · [[*url]] · [[*field]] · [[$Chunk]] · [[Menu]]</small></p><button class="danger">Удалить элемент</button>';
+            '<label>HTML @@and_tags@@<textarea spellcheck="false" class="code"></textarea></label><p><small>[[*pagetitle]] · [[*content]] · [[*url]] · [[*field]] · [[$Chunk]] · [[Menu]]</small></p><button class="danger">@@delete_element@@</button>';
           const help = {
             snippets:
-              "Rhai → строка. Доступны title, lang, url, id. Вызов: [[" +
+              "Rhai → @@line@@. @@available@@ title, lang, url, id. @@usage@@: [[" +
               key +
               "]]",
             plugins:
-              "Rhai → итоговая разметка. Переменные: html, title, lang, url, id.",
-            settings: "Текст настройки. Вызов: [[++" + key + "]]",
+              "Rhai → @@final_markup@@. @@variables@@: html, title, lang, url, id.",
+            settings: "@@setting_text@@. @@usage@@: [[++" + key + "]]",
           }[tab];
           if (help) {
             el.querySelector("label").firstChild.textContent =
-              tab === "settings" ? "Значение" : "Код Rhai";
+              tab === "settings" ? "@@value@@" : "@@code@@ Rhai";
             el.querySelector("small").textContent = help;
           }
           categoryField(el);
@@ -285,8 +292,8 @@
               tab === "templates" &&
               site.pages.some((x) => x.template === key)
             )
-              return statusText("Шаблон используется на сайте", true);
-            if (confirm("Удалить " + key + "?")) {
+              return statusText("@@template_is_in_use@@", true);
+            if (confirm("@@delete@@ " + key + "?")) {
               delete site[tab][key];
               delete site.categories[tab + ":" + key];
               delete site.element_files?.[tab + ":" + key];
@@ -308,17 +315,17 @@
           )
           .join("");
         el.innerHTML = `
- <div class="row"><label>Заголовок<input id="name"></label><label>Шаблон<select id="template">${Object.keys(
+ <div class="row"><label>@@title@@<input id="name"></label><label>@@template@@<select id="template">${Object.keys(
    site.templates,
  )
    .map((k) => "<option>" + esc(k) + "</option>")
    .join("")}</select></label></div>
- ${key === 1 ? "" : '<div class="row"><label>Родитель<select id="parent">' + options + '</select></label><label>Псевдоним URL<input id="slug" placeholder="about"></label></div>'}
- <div class="row"><label><input id="published" type="checkbox"> Опубликовано</label><label><input id="menu" type="checkbox"> Показывать в меню</label></div>
- <label>Содержимое · Markdown / HTML<textarea id="content"></textarea></label>
- <div class="row"><b>Дополнительные поля</b><small>[[*field]]</small><span class="spacer"></span><button id="field">＋ Поле</button></div>
+ ${key === 1 ? "" : '<div class="row"><label>@@parent@@<select id="parent">' + options + '</select></label><label>@@alias@@ URL<input id="slug" placeholder="about"></label></div>'}
+ <div class="row"><label><input id="published" type="checkbox"> @@published_2@@</label><label><input id="menu" type="checkbox"> @@show_in_menu@@</label></div>
+ <label>@@content@@ · Markdown / HTML<textarea id="content"></textarea></label>
+ <div class="row"><b>@@additional_fields@@</b><small>[[*field]]</small><span class="spacer"></span><button id="field">＋ @@field@@</button></div>
  <div id="fields"></div>
- ${key === 1 ? "" : '<br><button class="danger" id="remove">Удалить страницу</button>'}`;
+ ${key === 1 ? "" : '<br><button class="danger" id="remove">@@delete_page@@</button>'}`;
         for (const k of [
           "title",
           "template",
@@ -356,7 +363,9 @@
           row.className = "field";
           row.innerHTML = "<input readonly><input><button>×</button>";
           row.children[0].value = k;
-          if (tv) row.children[2].textContent = "Сброс";
+          row.children[0].setAttribute("aria-label", "@@field@@: " + k);
+          row.children[2].setAttribute("aria-label", "@@reset@@: " + k);
+          if (tv) row.children[2].textContent = "@@reset@@";
           row.children[1].replaceWith(tvControl(p, k, tv));
           row.children[2].onclick = () => {
             delete p.fields[k];
@@ -365,9 +374,9 @@
           };
           if (tv?.binding) {
             const reset = row.children[2], actions = document.createElement("div");
-            reset.textContent = tv.binding === "inherit" ? "Наследовать" : "Авто";
+            reset.textContent = tv.binding === "inherit" ? "@@inherit@@" : "@@auto@@";
             const clear = document.createElement("button");
-            clear.textContent = "Очистить";
+            clear.textContent = "@@clear@@";
             clear.onclick = () => {
               p.fields[k] = "";
               changed();
@@ -390,8 +399,8 @@
         if (key !== 1)
           $("#remove").onclick = () => {
             if (site.pages.some((x) => x.parent === key && !x.deleted))
-              return statusText("Сначала переместите дочерние страницы", true);
-            if (confirm("Удалить страницу?")) {
+              return statusText("@@move_child_pages_first@@", true);
+            if (confirm("@@delete_page@@?")) {
               p.deleted = true;
               key = 1;
               changed();
@@ -400,10 +409,10 @@
           };
       }
       function ask(dict) {
-        const name = prompt("Имя: латиница, цифры, дефис или подчёркивание");
+        const name = prompt("@@name@@: @@latin_letters@@, @@digits@@, @@hyphen_or_underscore@@");
         if (!name) return;
         if (!/^[a-zA-Z0-9_-]+$/.test(name) || name in dict) {
-          statusText("Некорректное или занятое имя", true);
+          statusText("@@invalid_or_duplicate_name@@", true);
           return;
         }
         return name;
@@ -420,14 +429,18 @@
       $("#add").onclick = () => {
         if (tab === "pages") {
           const parent = key;
-          key = Math.max(...site.pages.map((x) => x.id)) + 1;
+          const source = site.pages.find((x) => x.id === parent);
+          const kind = source.resource?.type || "document";
+          const template = (source.model && site.settings?.["tree_child_model_" + source.model])
+            || site.settings?.["tree_child_" + kind] || source.template;
+          key = site.pages.reduce((max, p) => Math.max(max, p.id), 0) + 1;
           site.pages.push({
             id: key,
             parent,
             slug: "page-" + key,
-            title: "Новая страница",
+            title: "@@new_page@@",
             content: "",
-            template: site.pages.find((x) => x.id === parent).template,
+            template,
             fields: {},
             published: false,
             menu: false,
@@ -441,7 +454,7 @@
           key = name;
           site[tab][key] =
             tab === "snippets"
-              ? '"Привет, " + title'
+              ? '"@@hello@@, " + title'
               : tab === "plugins"
                 ? "html"
                 : tab === "templates"
@@ -457,13 +470,13 @@
           const savedVersion = Number(await api("site", site));
           if(site.slug_rules?.remember){
             const saved=JSON.parse(await api("site"));
-            if(saved.version!==savedVersion)throw Error("Сохранено, но появилась новая версия. Обновите страницу.");
+            if(saved.version!==savedVersion)throw Error("@@saved@@, @@but_a_newer_version_is_available@@. @@reload_the_page@@.");
             site.redirects=saved.redirects;
           }
           site.version = savedVersion;
           clearSavedDrafts();
           acknowledge();
-          statusText("Сохранено · версия " + site.version);
+          statusText("@@saved@@ · @@version@@ " + site.version);
         } catch (e) {
           statusText(e.message, true);
         } finally {
@@ -472,14 +485,14 @@
       };
       $("#preview").onclick = async () => {
         try {
-          $("dialog iframe[title='Предпросмотр']").srcdoc = await api("preview", { id: key, site });
+          $("dialog iframe[title='@@preview@@']").srcdoc = await api("preview", { id: key, site });
           $("dialog").showModal();
         } catch (e) {
           statusText(e.message, true);
         }
       };
       $("#logout").onclick = async () => {
-        if (dirty && !confirm("Выйти без сохранения?")) return;
+        if (dirty && !confirm("@@sign_out_without_saving@@?")) return;
         await api("logout", {});
         dirty = false;
         location.reload();

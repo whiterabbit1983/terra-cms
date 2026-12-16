@@ -1,5 +1,7 @@
 # Operations
 
+[User guide](guide/README.md) · [Руководство пользователя](guide/README.ru.md) · [Upgrade checklist](guide/operations.md) · [Current tree limits](tree-next.md)
+
 **Upgrade from 345:** stop all nodes, verify the backup and apply tree-parents and tree-children on the writer. Start the writer first: it verifies or populates the derived parent table before serving requests. Budget extra startup time for large sites. Drain reviewed jobs before switching binaries. Old search checkpoints rebuild automatically. [Tree and index details](tree.md).
 
 **Upgrading from stage 330:** stop all nodes and verify backups. Apply media-blobs and archive-digest-index on the writer before restarting replicas. Use the matching backup tool: empty inline archive bytes can now refer to shared objects. Keep TERRA_MEDIA_KEEP unset for unlimited retention. See [offline PostgreSQL checks and optional destructive retention](scaling.md).
@@ -64,7 +66,7 @@ Use the Dark theme toggle in the full workspace. Theme choices affect manager co
 
 POST /admin/desk prefer stores one allowlisted preference for the signed-in manager. The language switch reloads a clean workspace. Explicit lang=en or lang=ru overrides the stored setting. Revoking the account removes preferences.
 
-Append &lang=en to workspace, elements or tree mode. English covers sign-in, navigation and core editing labels. Advanced panels, validation errors and prompts can still be Russian. The dictionary is applied to embedded assets, not stored pages.
+Append &lang=en to workspace, elements, tree, sections or table mode. The manager and sign-in assets use explicit @@key@@ placeholders from resources/ru.json and resources/en.json. Add the same key to both catalogs, use literal plain text safe for embedded HTML and JavaScript, and run tests/layout.py and tests/browser.py --engines. Never translate stored data. Server validation, guest pages and extension-provided text may still be Russian. See [production staging and data retention](guide/release.md).
 
 src/interface.rs assembles manager views; src/public.rs handles public responses, caching and error pages. Route registration and the writer commit path remain in main.
 
@@ -118,7 +120,7 @@ Use a dedicated **public** directory for `TERRA_MEDIA_MOUNT` if enabling an exte
 
 - Form profiles belong to the site snapshot and are configured by administrators. The template-specific profile takes precedence. Existing pages retain their values. Field locks are enforced on page saves, full saves and bulk actions; template changes respect both profiles. Required TV checks apply to changed, published, non-trashed pages. Administrators bypass form rules. Use policies for access control, not hidden controls.
 - Reserve `/account` at each domain root. Before upgrading a site that uses this address, rename that resource. The visitor login and manager login use distinct credentials and session entries. Signing in or out rotates the session and CSRF token; reload forms in other tabs after preserving any edits.
-- Visitors are administrator-created accounts, separate from manager users. Membership names are case-sensitive. An empty audience inherits the parent rule. A single `*` requires any signed-in visitor. Within a list of groups, any match suffices; across multiple restricted ancestors every rule must pass. Managers do not automatically have visitor access.
+- Visitors use separate accounts created by administrators or through [optional registration](community.md). Membership names are case-sensitive. An empty audience inherits the parent rule. A single `*` requires any signed-in visitor. Within a list of groups, any match suffices; across multiple restricted ancestors every rule must pass. Managers do not automatically have visitor access.
 - Anonymous requests for a protected page receive a sign-in form (401). Signed-in visitors without the right membership receive 403. The server checks membership on every request. Signed-in responses bypass the shared cache. Never configure a proxy to cache authenticated pages. Navigation, translation links, ID references and mirrors honor the publication view. Handwritten links and public files are not filtered.
 - Private attachments are stored in the database, outside public sources and snapshot exports. Only administrators manage them. Use the same extensions as public files, with a single filename (no spaces or directories), up to 1,000,000 bytes. Each file requires one or more explicit visitor groups, not a wildcard. The URL `/account/download/{id}` checks visitor membership on every request and returns 404 for missing or unauthorized downloads, including manager-only sessions. Do not cache this route. Downloads are attachments, not inline previews. Revocation cannot recall copies already downloaded.
 - Membership changes are independent of site history; restoring or importing a site can replace its page restrictions. Review access before saving a restored snapshot. Treat storage/public, mounted files and the media library as public, including source files for file-backed pages.
@@ -260,7 +262,7 @@ For a new catalog package use **С зависимостями**. The resolver tr
 
 ## Lightweight manager tree
 
-Use `/admin?tree` to browse and `/admin?workspace` for the full editor. The lightweight view is the default above 250 resources. GET `/admin/v1/tree` takes parent (0 for accessible roots), offset, version and optional title or #ID query q. It returns up to 50 entries (ID, title and child indicator) and next offset. Readable children of hidden parents appear at the virtual root. Opening a resource fetches just that record. Editing still loads the complete workspace; the server retains the site in memory and scans for accessible pages.
+Use `/admin?tree` to browse and `/admin?workspace` for the full editor. The lightweight view is the default above 250 resources. GET `/admin/v1/tree` takes parent (0 for accessible roots), offset, version and optional title or #ID query q. It returns up to 50 entries (ID, title and child indicator) and next offset. Readable children of hidden parents appear at the virtual root. Opening a resource fetches just that record. Quick edit saves the title and, for documents, body without downloading the workspace. Opening the full editor loads the working snapshot. The server retains the site in memory and builds role-specific branch indexes.
 
 ## Mirror presentation
 
@@ -296,7 +298,7 @@ See [template examples](tags.md) for public search. Substring search without ste
 
 ## Public form builder
 
-See [template examples](tags.md) for public form builder. Global public intake, not a private portal. No uploads or CAPTCHA.
+See [template examples](tags.md) for public form builder. Intake is public by default even if the form is placed on a private page. See [verified access, small attachments and retention](community.md). There is no built-in CAPTCHA.
 
 ## Asynchronous intake
 
@@ -316,7 +318,7 @@ Choose **Дочерние страницы** in a parent editor. The table shows
 
 ## Page blocks
 
-See [template examples](tags.md) for page blocks. Four fixed block types; no nested layouts or arbitrary HTML.
+See [template examples](tags.md) for page blocks. The four basic types can be combined with custom sections, nested groups, columns and shared placements. See [layout and library instructions](guide/design.md).
 
 ## Walks showcase
 
@@ -336,7 +338,7 @@ See [template examples](tags.md) for nested column layouts. At most two layout l
 
 ## Shared block library
 
-Administrators can add, replace or remove sets in a blocks TV. Save the **entire site** to commit library edits. Other staff can insert copies. Sets are shared with all manager roles, not restricted to the source page: never save private material. Up to 64 named sets and 2 MB combined. Migrate or remove affected sets before changing a field schema.
+Administrators can add, replace or remove sets in a blocks TV. In the full workspace use **Save all** for library edits. The server table can also review and commit a replacement of an existing shared set independently. Other staff can insert copies. Sets are shared with all manager roles, not restricted to the source page: never save private material. Up to 64 named sets and 2 MB combined. Migrate or remove affected sets before changing a field schema.
 
 ## Named crop presets
 
@@ -756,7 +758,7 @@ The nearest explicit category rule for a manager role overrides its ancestors. D
 
 ## Moderated visitor registration
 
-Registration is disabled on upgrade. The switch and pending applications are independent of site history. Only administrators can approve, reject or assign memberships. Approval grants access to all signed-in-only sections even with no groups. Names are self-asserted; verify applicants through a separate trusted channel. There is no email verification or notification. The global intake interval is five seconds and the queue holds 100 applications. Review pending entries manually; configure upstream request limits and abuse protection before opening registration publicly.
+Registration is closed by default. [Automatic admission](community.md) is a separate opt-in alternative to moderation. The switch and pending applications are independent of site history. Only administrators can approve, reject or assign memberships. Approval grants access to all signed-in-only sections even with no groups. Names are self-asserted; verify applicants through a separate trusted channel. Registration itself does not verify the applicant’s identity; a signed-in visitor can separately verify a recovery address when mail is configured. The global intake interval is five seconds and the queue holds 100 applications. Review pending entries manually; configure upstream request limits and abuse protection before opening registration publicly.
 
 ## Tree placement
 
@@ -792,7 +794,7 @@ Database mutations and their audit records commit together. Local filesystem wri
 - Configure DNS and proxy routing separately. Set bare lower-case domains without port or scheme. The Host header selects a domain root, not an access boundary. Unmapped hosts use the default tree unless the home page has an explicit domain. Restrict allowed hosts upstream.
 - Rotate the owner's key with the server stopped: `openssl rand -hex 24 > storage/admin.key`. A restart clears in-memory sessions. New users receive a generated key displayed once; revoking their account prevents use on later requests.
 - Built-in editor and viewer roles can read drafts. Custom roles see tree metadata, site elements and media; page bodies and fields outside their group are masked unless granted read_all. Policies are for manager editing, not private public-facing pages. Do not put credentials in the site snapshot.
-- Policy grants: edit is required to save, create adds pages, publish controls publication state, schedule, moves, slug and language, trash controls soft deletion and restoration, upload controls library uploads. Editing an already published page changes the live text on save; there is no separate approval queue. Only administrators change domains, permanently delete pages, create or delete elements, manage packages and modify the default local file tree.
+- Policy grants: edit is required to save, create adds pages, publish controls publication state, schedule, moves, slug and language, trash controls soft deletion and restoration, upload controls library uploads. By default, directly editing a published page changes the live text on save. [Working copies](#shared-working-copies) support approval, and [mandatory review](#mandatory-review) can block direct changes for selected roles. Only administrators change domains, permanently delete pages, create or delete elements, manage packages and modify the default local file tree.
 - Trust administrators and imported code. Audit scripts and templates before enabling them. Restoring a snapshot also restores policies and element code. Deleting and recreating a policy under the same name can restore grants to existing accounts.
 - Back up the database, private configuration, owner key, public files and external storage. Stop the process before copying a local database; use a consistent backup for a remote database. Protect snapshots and backups like private site data.
 - There is no fixed page count or snapshot-size cap in storage. The full workspace still loads the entire working site and whole-site saves and previews must fit a 16 MiB request. Use the lightweight tree or element editor for individual edits. The import converter checks the same limit. A package subscribed to the save event still has its 4 MB input budget. Tree depth is 32, site history retains 50 commits, and page cache capacity is 32 MB. The single writer coordinates snapshots and cache invalidation with anonymous public nodes. Multiple writers are unsupported.

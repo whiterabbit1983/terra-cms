@@ -119,6 +119,19 @@ try {
   }
   await p.setViewport({ width: 1150, height: 840 });
   await p.waitForSelector("aside:not([hidden])");
+  await p.evaluate(() => {
+    site.settings ??= {};
+    site.settings.tree_child_document = "Child";
+    site.templates.Child = "[[*content]]";
+  });
+  await p.click("#tree button", { button: "right" });
+  await p.waitForSelector("#treeActions[open]");
+  assert.equal(await p.$$eval("#treeActions button", (all) => all.length), 4);
+  await p.click("#treeActions button:nth-child(3)");
+  assert.deepEqual(
+    await p.evaluate(() => [site.pages.at(-1).parent, site.pages.at(-1).template]),
+    [1, "Child"],
+  );
   console.log("Workspace OK");
 } finally {
   await b.close();
