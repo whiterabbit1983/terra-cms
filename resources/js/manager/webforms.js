@@ -116,7 +116,9 @@ const choices=document.createElement("textarea");choices.placeholder="По од�
         fields.insertBefore(line, line.previousElementSibling);
     });
     button(line, "×", () => line.remove());
+    const dependency=document.createElement("input"),expected=document.createElement("input");dependency.placeholder="Зависит от ключа";expected.placeholder="Равно";dependency.value=f.when?.[0]||"";expected.value=f.when?.[1]||"";line.append(dependency,expected);
     line.value = () => ({
+...(dependency.value?{when:[dependency.value,expected.value]}:{}),
       key: key.value.trim(),
       label: label.value.trim(),
       kind: kind.value,

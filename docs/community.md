@@ -60,4 +60,8 @@ Optional community.after_login and after_logout are numeric resource IDs. Only p
 
 Select offers 1–32 distinct nonempty options. The server checks exact membership, finite numbers, calendar dates and 24-hour HH:MM. Existing forms omit the optional schema keys.
 
+## 296 · Validate and progressively reveal dependent form fields
+
+Optional when:["key","value"] targets an earlier unconditional select choice or checkbox value 1. Inactive controls are hidden and disabled, nonempty forged values rejected. Requiredness applies only when active. Without scripts labels explain the condition. Schema changes invalidate stale submissions.
+
 <!-- next -->

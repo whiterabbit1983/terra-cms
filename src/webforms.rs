@@ -29,6 +29,8 @@ struct Field {
     required: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     options: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    when: Option<(String, String)>,
 }
 
 type Values = BTreeMap<String, String>;
@@ -49,6 +51,16 @@ impl Definition {
             && (1..=16).contains(&self.fields.len())
             && self.fields.iter().all(|f| {
                 valid(&f.key)
+                    && f.when.as_ref().is_none_or(|(key, value)| {
+                        keys.contains(key)
+                            && self.fields.iter().any(|other| {
+                                &other.key == key
+                                    && other.when.is_none()
+                                    && ((other.kind == "checkbox" && value == "1")
+                                        || (other.kind == "select"
+                                            && other.options.contains(value)))
+                            })
+                    })
                     && keys.insert(&f.key)
                     && !f.label.trim().is_empty()
                     && f.label.len() <= 240
@@ -85,6 +97,12 @@ impl Definition {
         }
         self.fields.iter().all(|f| {
             let v = values.get(&f.key).map(String::as_str).unwrap_or_default();
+            if f.when
+                .as_ref()
+                .is_some_and(|(key, expected)| values.get(key) != Some(expected))
+            {
+                return v.is_empty();
+            }
             if v.trim().is_empty() {
                 return !f.required && v.len() <= 256;
             }
@@ -124,9 +142,25 @@ impl Definition {
             rand::random::<u128>()
         );
         for f in &self.fields {
-            let required = if f.required { " required" } else { "" };
+            let required = if f.required && f.when.is_none() {
+                " required"
+            } else {
+                ""
+            };
             let key = escape(&f.key);
-            html.push_str(&format!("<label>{}", escape(&f.label)));
+            if let Some((field, value)) = &f.when {
+                html.push_str(&format!(
+                    r#"<label data-if="{}" data-equals="{}" data-needed="{}">{} ({} = {})"#,
+                    escape(field),
+                    escape(value),
+                    f.required,
+                    escape(&f.label),
+                    escape(field),
+                    escape(value)
+                ));
+            } else {
+                html.push_str(&format!("<label>{}", escape(&f.label)));
+            }
             if f.kind == "select" {
                 html.push_str(&format!(
                     r#"<select name="{key}"{required}><option value="">—</option>"#
@@ -158,6 +192,13 @@ impl Definition {
         html.push_str(
             r#"<button type="submit">Отправить</button><p role="status"></p></fieldset>"#,
         );
+        if self.fields.iter().any(|f| f.when.is_some()) {
+            html.push_str(concat!(
+                "<script>",
+                include_str!("../resources/js/public/conditions.js"),
+                "</script>"
+            ))
+        }
         if asynchronous {
             html.push_str(concat!(
                 "<script>",

@@ -252,6 +252,27 @@ with tempfile.TemporaryDirectory() as work:
         ]:
             submit(entry | {k: v}, 422)
         submit(entry, 201)
+        definition["fields"].append(
+            {
+                "key": "extra",
+                "label": "Detail",
+                "kind": "text",
+                "required": True,
+                "when": ["select", "First"],
+            }
+        )
+
+        def save_form():
+            snapshot = site()
+            snapshot["webforms"]["book"] = definition
+            post(owner, "/admin/site", **snapshot)
+
+        save_form()
+        submit(entry, 409)
+        entry = receipt() | values
+        submit(entry, 422)
+        submit(entry | {"select": "Second & <more>", "extra": "hidden"}, 422)
+        submit(entry | {"extra": "visible"}, 201)
         # next
         post(owner, "/admin/visitors", action="revoke", name="alice")
         post(alice, "/account/profile", 401, action="read")
