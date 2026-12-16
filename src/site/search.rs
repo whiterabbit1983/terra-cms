@@ -3,7 +3,7 @@ use super::{Page, Resource, Site};
 use rust_stemmers::{Algorithm, Stemmer};
 use std::collections::HashMap;
 
-#[derive(Clone, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Index {
     counts: HashMap<u32, usize>,
     terms: HashMap<String, HashMap<u32, u16>>,
@@ -55,14 +55,53 @@ pub(crate) fn schedule() {
     DIRTY.notify_one()
 }
 
+fn checksum(version: u64, payload: &str) -> String {
+    crate::store::digest(&format!("stem-v1:{version}:{payload}"))
+}
+pub(crate) async fn restore(site: &Site) {
+    if !site.deferred.is_empty() {
+        return;
+    }
+    let Ok(Some((hash,raw)))=sqlx::query_as::<_,(String,String)>("SELECT checksum,payload FROM search_checkpoint WHERE slot=1 AND revision=$1 AND length(payload)<=16000000").bind(site.version as i64).fetch_optional(&crate::db().0).await else{return};
+    if raw.len() <= 16_000_000
+        && checksum(site.version, &raw) == hash
+        && let Ok(index) = serde_json::from_str::<Index>(&raw)
+    {
+        let _ = site.search_index.set(Some(index));
+    }
+}
+async fn checkpoint(snapshot: &Site) {
+    if crate::replica::enabled() {
+        return;
+    }
+    let Some(Some(index)) = snapshot.search_index.get() else {
+        return;
+    };
+    let Ok(raw) = serde_json::to_string(index) else {
+        return;
+    };
+    if raw.len() > 16_000_000 {
+        return;
+    }
+    let result=sqlx::query("INSERT INTO search_checkpoint(slot,revision,checksum,payload) VALUES(1,$1,$2,$3) ON CONFLICT(slot) DO UPDATE SET revision=excluded.revision,checksum=excluded.checksum,payload=excluded.payload WHERE search_checkpoint.revision<excluded.revision")
+.bind(snapshot.version as i64).bind(checksum(snapshot.version,&raw)).bind(raw).execute(&crate::db().0).await;
+    if result.is_err() {
+        eprintln!("Search checkpoint unavailable")
+    }
+}
 pub(crate) async fn worker() {
     schedule();
     loop {
         DIRTY.notified().await;
         let snapshot = crate::site();
-        if !snapshot.deferred.is_empty() || snapshot.search_index.get().is_some() {
+        if !snapshot.deferred.is_empty() {
             continue;
         }
+        if snapshot.search_index.get().is_some() {
+            checkpoint(&snapshot).await;
+            continue;
+        }
+        let built = snapshot.clone();
         if tokio::task::spawn_blocking(move || {
             // Don't hold the OnceLock during a background build. A racing
             // foreground query may finish first and publish its own result.
@@ -73,6 +112,8 @@ pub(crate) async fn worker() {
         .is_err()
         {
             eprintln!("Search warm-up failed")
+        } else {
+            checkpoint(&built).await
         }
     }
 }

@@ -95,6 +95,10 @@ const STEPS: &[(&str, &str)] = &[
         "document-bodies",
         "CREATE TABLE IF NOT EXISTS document_bodies(hash TEXT PRIMARY KEY, source TEXT NOT NULL)",
     ),
+    (
+        "search-checkpoint",
+        "CREATE TABLE IF NOT EXISTS search_checkpoint(slot BIGINT PRIMARY KEY,revision BIGINT NOT NULL,checksum TEXT NOT NULL,payload TEXT NOT NULL)",
+    ),
 ];
 
 pub async fn migrate(pool: &AnyPool, sqlite: bool, mode: &str) -> Result<Vec<&'static str>> {

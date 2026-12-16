@@ -12,4 +12,8 @@ Set TERRA_LAZY_WRITER=1 for eligible sites. A restarted writer can serve public 
 
 Eligible lazy writers reuse the per-store 16 MiB / 1024-entry FIFO for public and individual editor reads. After a successful commit drop large encoded values in the published snapshot, retaining approved digest references. Unchanged legacy inline rows are not assumed external. This limits the idle source cache, not peak memory during validation, imports, full snapshots or concurrent reads.
 
+## 319 · Checkpoint warm stem indexes by revision and format
+
+With TERRA_SEARCH_WARM=1, the writer persists one bounded (16 MB serialized) derived index. Matching nodes verify the revision, format-specific checksum and JSON before reuse. Partial snapshots skip recovery. Cold, invalid or over-budget data falls back to existing search behavior. The cache includes excerpts: protect backups like content.
+
 <!-- next -->

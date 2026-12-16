@@ -527,6 +527,9 @@ fn main() -> ExitCode {
     initial.validate().expect("Ошибка в структуре сайта");
     initial.prepare_routes();
     DB.set(store).ok().unwrap();
+    if std::env::var("TERRA_SEARCH_WARM").as_deref() == Ok("1") {
+        runtime.block_on(site::search::restore(&initial));
+    }
     if !replica::enabled() {
         runtime
             .block_on(packages::load())
