@@ -37,6 +37,7 @@ from . import pages  # noqa: E402,F401
 from . import tree  # noqa: E402,F401
 from . import trash  # noqa: E402,F401
 from . import bulk  # noqa: E402,F401
+from . import maps  # noqa: E402,F401
 # feature modules
 
 

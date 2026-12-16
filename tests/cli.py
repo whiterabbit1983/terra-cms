@@ -103,5 +103,7 @@ with tempfile.TemporaryDirectory() as tmp:
             body={k: review[k] for k in ("request", "approval")},
         )
         assert run("trash", "list", v)["total"] == 0
+        assert run("context", "list")["version"] == v
+        v = run("translation", "link", pid, v, "en", "sample")
         # feature checks
 print("Terra CLI OK")
