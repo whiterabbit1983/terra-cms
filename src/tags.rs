@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+mod format;
+
 pub type Params = BTreeMap<String, String>;
 
 // Track nested scalar tokens before splitting parameters. Never parse field values as source.
@@ -79,6 +81,12 @@ pub fn filter(mut value: String, filters: &[&str]) -> Result<String, &'static st
         match op.trim() {
             "upper" | "uppercase" => value = value.to_uppercase(),
             "lower" | "lowercase" => value = value.to_lowercase(),
+            "ucfirst" => value = format::first(&value),
+            "collapse" => value = format::collapse(&value),
+            "words" => value = value.split_whitespace().count().to_string(),
+            "slice" => value = format::slice(&value, arg)?,
+            "startswith" => condition = Some(value.starts_with(arg)),
+            "endswith" => condition = Some(value.ends_with(arg)),
             "trim" => value = value.trim().into(),
             "strlen" | "length" => value = value.chars().count().to_string(),
             "limit" | "ellipsis" => {
