@@ -357,15 +357,13 @@ async fn commit_with_draft(
     }
     next.update_index(old);
     next.update_routes(old);
+    let full = return_site.then(|| next.manager_view(&u.role));
+    next.release_sources(old, &site());
     let next = Arc::new(next);
     *SITE.get().unwrap().write().unwrap() = next.clone();
     site::search::schedule();
-    if return_site {
-        (
-            [("cache-control", "no-store")],
-            Json(next.manager_view(&u.role)),
-        )
-            .into_response()
+    if let Some(full) = full {
+        ([("cache-control", "no-store")], Json(full)).into_response()
     } else {
         Json(next.version).into_response()
     }

@@ -442,6 +442,7 @@ pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
             return Code::INTERNAL_SERVER_ERROR.into_response();
         }
         let version = next.version;
+        next.release_sources(&old, &crate::site());
         *crate::SITE.get().unwrap().write().unwrap() = std::sync::Arc::new(next);
         super::search::schedule();
         return Json(version).into_response();

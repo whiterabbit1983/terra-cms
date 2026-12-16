@@ -818,6 +818,25 @@ impl Site {
                 .chain(self.chunks.values())
                 .any(|s| s.contains("Search"))
     }
+    /// Only externalize a changed (just encoded) page or one already known
+    /// to be external. Legacy unchanged rows might still be entirely inline.
+    pub(crate) fn release_sources(&mut self, old: &Self, origin: &Self) {
+        if std::env::var("TERRA_LAZY_WRITER").as_deref() != Ok("1") || !self.can_defer() {
+            return;
+        }
+        let mut keys = std::collections::HashMap::new();
+        for p in &mut self.pages {
+            if p.content.len() < 4096 || p.content.contains('\0') {
+                continue;
+            }
+            let key = crate::store::digest(&p.content);
+            if origin.deferred.get(&p.id) == Some(&key) || old.by_id(p.id) != Some(p) {
+                keys.insert(p.id, key);
+                p.content = Default::default()
+            }
+        }
+        self.deferred = std::sync::Arc::new(keys);
+    }
     pub async fn output(&self, p: &Page, preview: bool) -> Result<Output, &'static str> {
         self.output_query(p, preview, &lists::PublicQuery::default())
             .await

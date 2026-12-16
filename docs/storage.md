@@ -8,4 +8,8 @@ Reconstruction of a full or selected revision groups references by digest, strea
 
 Set TERRA_LAZY_WRITER=1 for eligible sites. A restarted writer can serve public documents and authorized single-page reads from immutable body keys without keeping all large sources. Full workspace, body searches and mutations materialize a private complete snapshot before access. Commit preparation rejects unresolved bodies. Bound files and Search templates or chunks stay eager; default off.
 
+## 318 · Release verified writer sources after publication
+
+Eligible lazy writers reuse the per-store 16 MiB / 1024-entry FIFO for public and individual editor reads. After a successful commit drop large encoded values in the published snapshot, retaining approved digest references. Unchanged legacy inline rows are not assumed external. This limits the idle source cache, not peak memory during validation, imports, full snapshots or concurrent reads.
+
 <!-- next -->
