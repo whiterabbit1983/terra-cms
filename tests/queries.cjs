@@ -11,4 +11,8 @@ assert.equal(
 );
 assert.throws(() => listingTag({ ...base, depth: "33" }));
 assert.throws(() => listingTag({ ...base, field: "x", equals: "[[Menu]]" }));
+assert.match(
+  listingTag({ ...base, sort: "tv.price", sort2: "-title" }),
+  /sort=`tv.price,-title`/,
+);
 console.log("Query builder OK");

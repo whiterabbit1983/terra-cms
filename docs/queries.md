@@ -38,4 +38,8 @@ Store ``[[Properties? &amount=`10` &label=`Standard`]]`` as a dedicated chunk na
 
 Open Catalog filters → Query builder. Select a parent, row chunk, optional template/model/folder, TV comparison and output fields. Generate a copyable tag or preview with the parent document and a temporary stored-template replacement in a sandbox. No changes are saved. The preview uses manager visibility and may load external assets.
 
+## 250 · Order resource lists by multiple fields and numeric TVs
+
+``&sort=`tv.price,-title,id``` accepts up to four keys: title, slug, id and tv.NAME for simple fields. Prefix minus for descending. Stable passes use effective raw values, numeric fields as finite f64 (missing first ascending); order=desc reverses the complete result, including ties as before. Tree order is standalone.
+
 <!-- next -->

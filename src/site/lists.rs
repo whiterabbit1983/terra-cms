@@ -1,4 +1,5 @@
 //! Resource projections use the same publication view and URL set as link tags.
+mod ordering;
 use super::{Page, Site};
 use crate::tags::Params;
 use std::collections::HashMap;
@@ -378,15 +379,7 @@ impl<'a> Listing<'a> {
                 false
             })
             .collect();
-        match args.get("sort").map(String::as_str).unwrap_or("tree") {
-            "id" => pages.sort_by_key(|p| p.id),
-            "title" => pages.sort_by(|a, b| a.title.cmp(&b.title)),
-            "tree" => {}
-            _ => return Err("Проверьте сортировку выборки."),
-        }
-        if args.get("order").is_some_and(|o| o == "desc") {
-            pages.reverse()
-        }
+        self.order(&mut pages, args)?;
         let mut pager = String::new();
         let mut start = offset;
         if args.get("paginate").is_some_and(|p| p == "1") && limit > 0 {

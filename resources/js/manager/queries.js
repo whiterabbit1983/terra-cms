@@ -7,6 +7,14 @@ function listingTag(values) {
   ])
     if (!/^[1-9]\d*$/.test(args[key]) || Number(args[key]) > max)
       throw Error("Проверьте " + key);
+  const sort = [args.sort];
+  for (let i = 2; i <= 4; i++) {
+    if (args["sort" + i]) sort.push(args["sort" + i]);
+    delete args["sort" + i];
+  }
+  if (sort.length > 1 && sort[0] === "tree")
+    throw Error("Выберите основное поле сортировки");
+  if (args.sort) args.sort = sort.join(",");
   if (!args.field) delete args.equals;
   const parts = [];
   for (const [key, value] of Object.entries(args)) {
@@ -64,7 +72,28 @@ function queryBuilder() {
   }
   select("field", "Поле для сравнения", fields);
   add("equals", "Равно", document.createElement("input"));
-  select("sort", "Сортировка", ["tree", "title", "id"], false);
+  const sortKeys = [
+    "title",
+    "id",
+    "slug",
+    ...fields
+      .filter((k) =>
+        [
+          "text",
+          "number",
+          "date",
+          "time",
+          "select",
+          "radio",
+          "checkbox",
+          "multiselect",
+        ].includes(site.variables[k].kind),
+      )
+      .map((k) => "tv." + k),
+  ];
+  const choices = sortKeys.flatMap((k) => [k, "-" + k]);
+  select("sort", "Сортировка", ["tree", ...choices], false);
+  for (let i = 2; i <= 4; i++) select("sort" + i, "Затем " + i, choices);
   select("order", "Порядок", ["asc", "desc"], false);
   const include = select("include", "Вывести TV · до 16", fields, false);
   include.multiple = true;

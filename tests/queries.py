@@ -112,4 +112,19 @@ with tempfile.TemporaryDirectory() as work:
         )
         assert preview() == "ID2;ID3;ID4;"
         assert html() == "ID2;"
+        site["variables"]["price"] = {
+            "template": "",
+            "kind": "number",
+            "fallback": "0",
+            "options": [],
+        }
+        for p, price in zip(pages[1:4], ["10", "2", "2"], strict=True):
+            p["fields"]["price"] = price
+        templates["Base"] = (
+            "[[Resources? &parent=`1` &depth=`2` &tpl=`Result` &sort=`tv.price,-id`]]"
+        )
+        save()
+        assert html() == "ID4;ID3;ID2;"
+        templates["Base"] = templates["Base"].replace("tv.price", "tv.missing")
+        preview(422)
 print("Queries OK")
