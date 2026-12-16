@@ -46,4 +46,8 @@ Social titles and descriptions fall back to SEO values. Choose website/article/p
 
 Select WebPage, AboutPage, ContactPage, Article, NewsArticle or BlogPosting. [[Seo]] emits JSON-LD from the SEO title or page title, plus supplied canonical, image and meta description. Article types include headline. This is a minimal vocabulary, not a guarantee of search engine rich results.
 
+## 237 · Configure sitemap inclusion, modification dates and crawler hints
+
+For a configured host, omit individual URLs or provide a real last modification date, optional change frequency and priority in 0.1 steps. Noindex, inherited visitor restrictions, publication and domain checks still take precedence. These hints do not determine ranking.
+
 <!-- next -->

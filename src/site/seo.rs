@@ -97,7 +97,8 @@ impl Site {
                 format!("//{host}")
             };
             for p in &view.pages {
-                if p.seo.noindex || matches!(p.resource, Resource::Weblink(_)) {
+                if p.seo.omit_sitemap || p.seo.noindex || matches!(p.resource, Resource::Weblink(_))
+                {
                     continue;
                 }
                 let Some(url) = view.visible_url(p) else {
@@ -110,15 +111,25 @@ impl Site {
                     continue;
                 };
                 count += 1;
-                if count > 50000 || xml.len() + local.len() + config.origin.len() + 64 > 50_000_000
-                {
-                    return Some(axum::http::StatusCode::INSUFFICIENT_STORAGE.into_response());
-                }
-                xml.push_str(&format!(
-                    "<url><loc>{}{}</loc></url>",
+                let mut entry = format!(
+                    "<url><loc>{}{}</loc>",
                     escape(&config.origin),
                     escape(local)
-                ));
+                );
+                for (key, value) in [
+                    ("lastmod", &p.seo.lastmod),
+                    ("changefreq", &p.seo.changefreq),
+                    ("priority", &p.seo.priority),
+                ] {
+                    if !value.is_empty() {
+                        entry.push_str(&format!("<{key}>{}</{key}>", escape(value)))
+                    }
+                }
+                entry.push_str("</url>");
+                if count > 50000 || xml.len() + entry.len() + 9 > 50_000_000 {
+                    return Some(axum::http::StatusCode::INSUFFICIENT_STORAGE.into_response());
+                }
+                xml.push_str(&entry);
             }
             xml.push_str("</urlset>");
             ("application/xml; charset=utf-8", xml)
@@ -142,6 +153,14 @@ use serde::{Deserialize, Serialize};
 #[derive(Default, Serialize, Deserialize, PartialEq, Clone)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct Seo {
+    #[serde(skip_serializing_if = "String::is_empty")]
+    lastmod: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    changefreq: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    priority: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    omit_sitemap: bool,
     #[serde(skip_serializing_if = "String::is_empty")]
     schema_type: String,
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -207,6 +226,18 @@ impl Page {
                 | "ContactPage"
         ) {
             return Err("Проверьте тип Schema.org.");
+        }
+        if !matches!(
+            s.changefreq.as_str(),
+            "" | "always" | "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "never"
+        ) || !s.priority.is_empty()
+            && !matches!(
+                s.priority.as_bytes(),
+                [b'0', b'.', b'0'..=b'9'] | [b'1', b'.', b'0']
+            )
+            || !s.lastmod.is_empty() && !super::valid_date(&s.lastmod)
+        {
+            return Err("Проверьте параметры карты сайта.");
         }
         if s.menutitle.chars().count() > 128 {
             return Err("Подпись меню до 128 символов.");

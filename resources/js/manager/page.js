@@ -260,6 +260,8 @@ function pageTools(p) {
     ["social_description", "Описание для соцсетей", "textarea", 500],
     ["image_alt", "Описание изображения", "text", 420],
     ["image", "Адрес изображения", "url", 2048],
+    ["omit_sitemap", "Не включать в sitemap.xml", "checkbox"],
+    ["lastmod", "Карта сайта · дата изменения", "date"],
     ["hide_search", "Скрыть из поиска по сайту", "checkbox"],
     ["hide_list", "Скрыть из списков и каталогов", "checkbox"],
     ["noindex", "Не индексировать", "checkbox"],
@@ -283,6 +285,8 @@ function pageTools(p) {
   }
   for(const [key,label,values] of [
     ["og_type","Open Graph",["website","article","profile"]],
+    ["changefreq","Карта сайта · частота",["always","hourly","daily","weekly","monthly","yearly","never"]],
+    ["priority","Карта сайта · приоритет",Array.from({length:11},(_,i)=>(i/10).toFixed(1))],
     ["schema_type","Schema.org",["WebPage","Article","NewsArticle","BlogPosting","AboutPage","ContactPage"]],
     ["card","Twitter Card",["summary","summary_large_image"]],
   ]){

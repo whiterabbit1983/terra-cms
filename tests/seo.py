@@ -155,4 +155,26 @@ with tempfile.TemporaryDirectory() as work:
         )
         assert "<" not in data and json.loads(data)["headline"] == meta["title"]
         assert json.loads(data)["@type"] == "Article"
+        site["crawlers"] = {
+            "1": {"origin": "https://demo.test", "robots": "User-agent: *"}
+        }
+        meta.update(lastmod="2025-02-29", changefreq="weekly", priority="0.8")
+        save(422)
+        meta["lastmod"] = "2024-02-29"
+        save()
+
+        def sitemap():
+            r = requests.get(
+                base + "/sitemap.xml", headers={"Host": "demo.test"}, timeout=10
+            )
+            r.raise_for_status()
+            return r.text
+
+        assert (
+            "<lastmod>2024-02-29</lastmod><changefreq>weekly</changefreq><priority>0.8</priority>"
+            in sitemap()
+        )
+        meta["omit_sitemap"] = True
+        save()
+        assert "/about" not in sitemap() and "/forest" in sitemap()
 print("SEO OK")
