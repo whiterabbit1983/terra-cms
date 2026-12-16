@@ -23,9 +23,77 @@ pub(super) fn slice(value: &str, arg: &str) -> Result<String, &'static str> {
         .take(count.parse().map_err(|_| "Invalid count")?)
         .collect())
 }
+pub(super) fn date(value: &str, pattern: &str) -> Result<String, &'static str> {
+    use time::{Date, Month, OffsetDateTime};
+    if value.is_empty() {
+        return Ok(String::new());
+    }
+    if pattern.len() > 128 {
+        return Err("Date pattern too long");
+    }
+    let invalid = "Expected Unix seconds or YYYY-MM-DD";
+    let dt = if value.len() == 10
+        && value.is_ascii()
+        && value.as_bytes()[4] == b'-'
+        && value.as_bytes()[7] == b'-'
+    {
+        let year = value[..4].parse::<i32>().map_err(|_| invalid)?;
+        if year < 1
+            || !value
+                .bytes()
+                .enumerate()
+                .all(|(i, b)| matches!(i, 4 | 7) || b.is_ascii_digit())
+        {
+            return Err(invalid);
+        }
+        let month = Month::try_from(value[5..7].parse::<u8>().map_err(|_| invalid)?)
+            .map_err(|_| invalid)?;
+        Date::from_calendar_date(year, month, value[8..].parse().map_err(|_| invalid)?)
+            .map_err(|_| invalid)?
+            .midnight()
+            .assume_utc()
+    } else {
+        OffsetDateTime::from_unix_timestamp(value.parse().map_err(|_| invalid)?)
+            .map_err(|_| invalid)?
+    };
+    let mut out = String::new();
+    let mut chars = if pattern.is_empty() {
+        "%Y-%m-%d"
+    } else {
+        pattern
+    }
+    .chars();
+    while let Some(c) = chars.next() {
+        if c != '%' {
+            out.push(c);
+            continue;
+        }
+        out.push_str(&match chars.next().ok_or("Incomplete date format")? {
+            'Y' => format!("{:04}", dt.year()),
+            'm' => format!("{:02}", dt.month() as u8),
+            'd' => format!("{:02}", dt.day()),
+            'H' => format!("{:02}", dt.hour()),
+            'M' => format!("{:02}", dt.minute()),
+            'S' => format!("{:02}", dt.second()),
+            '%' => "%".into(),
+            _ => return Err("Unknown date token"),
+        });
+    }
+    Ok(out)
+}
 #[cfg(test)]
 mod tests {
     use crate::tags::filter;
+    #[test]
+    fn date_filters() {
+        assert_eq!(
+            filter("3661".into(), &["date=`%d.%m.%Y %H:%M:%S`"]).unwrap(),
+            "01.01.1970 01:01:01"
+        );
+        assert_eq!(super::date("2024-02-29", "").unwrap(), "2024-02-29");
+        assert!(super::date("2023-02-29", "").is_err());
+        assert!(super::date("0", "%Z").is_err());
+    }
     #[test]
     fn text_filters() {
         assert_eq!(

@@ -81,6 +81,7 @@ pub fn filter(mut value: String, filters: &[&str]) -> Result<String, &'static st
         match op.trim() {
             "upper" | "uppercase" => value = value.to_uppercase(),
             "lower" | "lowercase" => value = value.to_lowercase(),
+            "date" => value = format::date(&value, arg)?,
             "ucfirst" => value = format::first(&value),
             "collapse" => value = format::collapse(&value),
             "words" => value = value.split_whitespace().count().to_string(),
