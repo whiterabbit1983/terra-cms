@@ -228,5 +228,8 @@ with tempfile.TemporaryDirectory() as tmp:
         assert fresh["chunks"]["Card"] == "<b>Updated</b>"
         assert fresh["pages"][-1]["content"] == "Article body"
         assert not fresh["pages"][-1]["published"]
+        assert run("agent", "init", cwd=second)["schemas"] > 100
+        assert owner not in (second / "AGENTS.md").read_text()
+        assert (second / ".terra/schema/page.create.json").exists()
         # feature checks
 print("Terra CLI OK")
