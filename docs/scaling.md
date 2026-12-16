@@ -52,4 +52,8 @@ Default retention is unlimited. Set TERRA_MEDIA_KEEP=1..10000 before startup to 
 
 Stop all nodes and back up first. From the installation directory run `target/release/terra-cms archive` with TERRA_DATABASE_URL set privately. This checks the schema, obtains NOWAIT table locks, verifies bodies, archived images and checksummed originals, then proposes up to 100 orphan document/image blobs. Repeat `archive TOKEN` for the same verified selection. All resource versions and image history count as references. No old revisions are removed. A failed check aborts the transaction. Run `bash tests/archive_pg.sh` with Docker after a debug build to exercise isolated PostgreSQL 17 databases.
 
+## 344 · Exercise concurrent edits, search and protected routes under load
+
+[Release results](contention-344.json) from `python3 tests/contention.py --output /tmp/report.json`: 120 s, fresh SQLite, 12,000 pages (1,200 padded bodies), warm search. Four paced readers checked 2,598 uncached documents, 2,598 stem searches excluding private and future results, 2,659 private responses (401) and 2,664 future responses (404). Two independent administrator sessions raced on the same revision every five seconds: 24 successful updates (median 14.26 ms), 24 expected conflicts. Verified every winner and the final text and lookup after strict restart. Peak writer VmHWM 96,584 KiB. No saturation or MODX performance comparison; different size and authorization workload than stage 329.
+
 <!-- next -->

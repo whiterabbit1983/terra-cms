@@ -1,0 +1,44 @@
+{
+  "sha256": "0d965dcfa929c5e327ac337f89c48a9bdde1230983e376a35630309c645ac6cb",
+  "seconds": 120,
+  "pages": 12000,
+  "ms": {
+    "render": {
+      "n": 2598,
+      "median": 19.83,
+      "p95": 30.25,
+      "p99": 39.33,
+      "maximum": 70.89
+    },
+    "search": {
+      "n": 2598,
+      "median": 19.51,
+      "p95": 30.31,
+      "p99": 40.59,
+      "maximum": 61.37
+    },
+    "private": {
+      "n": 2659,
+      "median": 19.12,
+      "p95": 29.86,
+      "p99": 39.84,
+      "maximum": 51.92
+    },
+    "future": {
+      "n": 2664,
+      "median": 19.13,
+      "p95": 29.19,
+      "p99": 40.33,
+      "maximum": 59.82
+    }
+  },
+  "commits_ms": {
+    "n": 24,
+    "median": 14.26,
+    "p95": 40.98,
+    "p99": 47.3,
+    "maximum": 47.3
+  },
+  "expected_conflicts": 24,
+  "peak_kib": 96584
+}

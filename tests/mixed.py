@@ -176,12 +176,13 @@ def run(n, folder, seconds):
         }
 
 
-parser = argparse.ArgumentParser()
-parser.add_argument("--output", type=Path, required=True)
-parser.add_argument("--seconds", type=int, choices=[10, 120, 300], default=120)
-args = parser.parse_args()
-with tempfile.TemporaryDirectory() as work:
-    report = run(20000, Path(work), args.seconds)
-report["binary_sha256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
-print(report)
-args.output.write_text(json.dumps(report, indent=2) + "\n")
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--seconds", type=int, choices=[10, 120, 300], default=120)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as work:
+        report = run(20000, Path(work), args.seconds)
+    report["binary_sha256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
+    print(report)
+    args.output.write_text(json.dumps(report, indent=2) + "\n")
