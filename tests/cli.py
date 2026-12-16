@@ -193,5 +193,11 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not run(
             "media", "sync", mid, "media/" + assets["items"][0]["file"], "--confirm"
         )["changed"]
+        project = home / "project"
+        run("pull", "--directory", project)
+        assert not run("status", cwd=project)["changes"]
+        page = project / f"pages/{pid}.md"
+        page.write_text(page.read_text() + "\nLocal edit")
+        assert "Local edit" in run("diff", cwd=project)
         # feature checks
 print("Terra CLI OK")
