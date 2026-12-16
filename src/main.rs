@@ -127,6 +127,7 @@ use interface::admin;
 #[derive(Deserialize)]
 struct Login {
     password: String,
+    client_command: Option<String>,
     #[serde(default)]
     code: String,
 }
@@ -156,6 +157,19 @@ async fn login(s: Session, Json(input): Json<Login>) -> laravel::Result<StatusCo
 
     if mfa::required(&u.role) && !factor {
         return Ok(StatusCode::ACCEPTED);
+    }
+    // A client-supplied label, not evidence that the actual operation succeeded.
+    if let Some(label) = input.client_command.filter(|s| {
+        !s.is_empty()
+            && s.len() <= 80
+            && s.bytes()
+                .all(|c| c.is_ascii_lowercase() || matches!(c, b'.' | b'_'))
+    }) && audit::event(&u.name, "manager.cli_intent", &label)
+        .await
+        .is_err()
+    {
+        let _ = sessions::end(&s, sessions::MANAGER).await;
+        return Ok(StatusCode::SERVICE_UNAVAILABLE);
     }
     Ok(StatusCode::NO_CONTENT)
 }

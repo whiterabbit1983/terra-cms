@@ -91,7 +91,7 @@ class Client:
     def login(self):
         if self.user:
             return self.user
-        dest = self.target()
+        dest = self.bound or self.target()
         token = os.getenv("TERRA_TOKEN")
         if (
             not token
@@ -111,7 +111,12 @@ class Client:
 
         session()
         self.request(
-            "v1/login", {"password": token, "code": os.getenv("TERRA_MFA_CODE", "")}
+            "v1/login",
+            {
+                "password": token,
+                "code": os.getenv("TERRA_MFA_CODE", ""),
+                "client_command": getattr(self, "operation", None),
+            },
         )
         self.user = session()
         if not self.user:
