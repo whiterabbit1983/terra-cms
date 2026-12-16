@@ -40,4 +40,8 @@ Configured SMTP enables an inline password and one-time code flow. The confirmed
 
 community.signup is an ordered list of required schema keys, e.g. ["birthday"]. Required checkboxes must be checked. Applicant values stay outside visitors until accepted and are deleted on rejection. Changing the schema does not revise old applications. Do not collect sensitive information or use self-asserted fields as permissions.
 
+## 291 · Offer explicit automatic admission alongside moderated signup
+
+Registration is still closed by default. Administrators may separately enable automatic approval (no group grants). This grants immediate access to branches for all signed-in visitors; moderation remains the default. Changing the mode does not approve the pending queue. Both modes keep the admission throttle.
+
 <!-- next -->

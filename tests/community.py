@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import mailbox_fixture
@@ -160,6 +161,19 @@ with tempfile.TemporaryDirectory() as work:
             read(visitor("applicant", applied["key"]))["profile"]["custom"]["birthday"]
             == "2000-03-15"
         )
+        post(owner, "/admin/registration", action="mode", automatic=True)
+        time.sleep(5.1)
+        auto = post(
+            guest,
+            "/account/register",
+            201,
+            name="auto",
+            fields={"birthday": "2000-03-15"},
+        )
+        assert auto["automatic"]
+        assert read(visitor("auto", auto["key"]))["name"] == "auto"
+        assert not post(owner, "/admin/registration", action="list")["items"]
+        post(owner, "/admin/registration", action="mode", automatic=False)
         # next
         post(owner, "/admin/visitors", action="revoke", name="alice")
         post(alice, "/account/profile", 401, action="read")

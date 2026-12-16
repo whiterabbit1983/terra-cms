@@ -84,7 +84,24 @@ async fn apply(name: &str, profile: String) -> Result<Response> {
     .execute(&mut *tx)
     .await?
     .rows_affected();
-    if n == 1 {
+    let automatic = query_scalar::<_, i64>("SELECT COUNT(*) FROM signup_mode WHERE id=1")
+        .fetch_one(&mut *tx)
+        .await?
+        == 1;
+    if n == 1 && automatic {
+        query("INSERT INTO visitors(name,memberships,token) SELECT name,'[]',token FROM applicants WHERE id=$1").bind(&id).execute(&mut *tx).await?;
+        query("DELETE FROM applicants WHERE id=$1")
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+        query("INSERT INTO visitor_profile(owner,token,data) VALUES($1,$2,$3)")
+            .bind(name)
+            .bind(format!("{:032x}", rand::random::<u128>()))
+            .bind(&profile)
+            .execute(&mut *tx)
+            .await?;
+        audit::record(&mut tx, "system.signup", "visitor.automatic", name, 0).await?;
+    } else if n == 1 {
         query("INSERT INTO signup_data(id,data) VALUES($1,$2)")
             .bind(&id)
             .bind(&profile)
@@ -98,7 +115,7 @@ async fn apply(name: &str, profile: String) -> Result<Response> {
     Ok((
         StatusCode::CREATED,
         [("cache-control", "private, no-store")],
-        Json(json!({"key":key})),
+        Json(json!({"key":key,"automatic":automatic})),
     )
         .into_response())
 }
@@ -126,6 +143,7 @@ async fn submit(Json(input): Json<Application>) -> Response {
 enum Command {
     List,
     Configure { enabled: bool },
+    Mode { automatic: bool },
     Approve { id: String, groups: Vec<String> },
     Reject { id: String },
 }
@@ -141,12 +159,26 @@ async fn execute(actor: &str, cmd: Command) -> Result<Value> {
             .into_iter()
             .map(|(id, name, created)| json!({"id":id,"name":name,"created":created}))
             .collect();
-        return Ok(json!({"enabled":enabled().await?,"items":items}));
+        let automatic = query_scalar::<_, i64>("SELECT COUNT(*) FROM signup_mode WHERE id=1")
+            .fetch_one(&db().0)
+            .await?
+            == 1;
+        return Ok(json!({"enabled":enabled().await?,"items":items,"automatic":automatic}));
     }
     let _guard = crate::recovery::LOCK.lock().await;
     let mut tx = db().0.begin().await?;
     let (action, target) = match cmd {
         Command::List => unreachable!(),
+        Command::Mode { automatic } => {
+            query(if automatic {
+                "INSERT INTO signup_mode VALUES(1) ON CONFLICT(id) DO NOTHING"
+            } else {
+                "DELETE FROM signup_mode WHERE id=1"
+            })
+            .execute(&mut *tx)
+            .await?;
+            ("visitor.signup_mode", automatic.to_string())
+        }
         Command::Configure { enabled } => {
             query("UPDATE registration SET enabled=$1 WHERE id=1")
                 .bind(i64::from(enabled))

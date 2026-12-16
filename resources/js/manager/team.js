@@ -191,7 +191,7 @@ function pageAudience(page, anchor) {
 async function registrationTools(reload) {
   const request = async (action, args = {}) =>
     JSON.parse(await api("registration", { action, ...args }));
-  const { enabled, items } = await request("list");
+  const { enabled, items,automatic } = await request("list");
   const header = row(
     "Заявки через /account: " +
       (enabled ? "открыты" : "закрыты") +
@@ -206,6 +206,10 @@ async function registrationTools(reload) {
       await reload();
     },
   ).id = "registrationToggle";
+  button(header,automatic?"Включить модерацию":"Разрешить автоматическую регистрацию",async()=>{
+if(!automatic&&!confirm("Любой новый посетитель сразу получит доступ к разделам для всех вошедших. Продолжить?"))return;
+await request("mode",{automatic:!automatic});await reload()
+}).id="signupMode";
   if (items.length)
     row(
       "Проверьте личность заявителя до одобрения. Даже без групп посетитель получит доступ к разделам для всех вошедших.",

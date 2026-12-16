@@ -46,9 +46,9 @@
                   429: "Повторите через пять секунд",
                 }[res.status] || "Не удалось отправить заявку",
               );
-            const { key } = await res.json();
+            const { key,automatic } = await res.json();
             signup.innerHTML =
-              '<p>Вход станет доступен после одобрения. Сохраните пароль сейчас: он больше не будет показан.</p><input readonly aria-label="Пароль">';
+              '<p>'+(automatic?"Теперь можно войти.":"Вход станет доступен после одобрения.")+' Сохраните пароль сейчас: он больше не будет показан.</p><input readonly aria-label="Пароль">';
             signup.querySelector("input").value = key;
             signup.querySelector("input").select();
             document.querySelector("[name=name]").value = name;
