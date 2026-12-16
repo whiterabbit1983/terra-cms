@@ -292,7 +292,7 @@ See [template examples](tags.md) for asynchronous intake. No background retries 
 
 ## Submission inbox
 
-With SMTP configured, set `TERRA_FORM_NOTIFY` to one operator-controlled email address. Notifications contain a form key and receipt only. Invalid addresses or absent configuration disable delivery. The sender is the configured SMTP identity, never a visitor. Alerts run in process after insertion without retries. Inbox reads and deletions are audited by receipt. Protect the database, use TLS and remove stale entries manually or set [retention_days](community.md) and schedule prune; deletion does not erase backups.
+With SMTP configured, set `TERRA_FORM_NOTIFY` to one operator-controlled email address. Notifications contain a form key and receipt only. Invalid addresses or absent configuration disable delivery. The sender is the configured SMTP identity, never a visitor. Configured alerts enter the durable delivery queue with the submission. Delivery is at least once on success; retries may produce duplicates. Recovery codes remain transient. Inbox reads and deletions are audited by receipt. Protect the database, use TLS and remove stale entries manually or set [retention_days](community.md) and schedule prune; deletion does not erase backups.
 
 ## Collection views
 

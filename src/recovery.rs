@@ -94,21 +94,26 @@ pub async fn invalidate(
     Ok(())
 }
 
-pub fn notify_form(name: &str, id: &str) {
+pub const FORM_MAIL: &str = "@form-mail";
+fn recipient() -> Option<Address> {
     if !configured() {
-        return;
+        return None;
     }
-    let Ok(recipient) = env::var("TERRA_FORM_NOTIFY") else {
-        return;
+    env::var("TERRA_FORM_NOTIFY").ok()?.parse().ok()
+}
+pub async fn queue_form(conn: &mut sqlx::AnyConnection, name: &str, id: &str) -> sqlx::Result<()> {
+    let Some(to) = recipient() else { return Ok(()) };
+    let body =
+        format!("Form: {name}\nReceipt: {id}\nOpen the Terra inbox to review this submission.");
+    sqlx::query("INSERT INTO deliveries(id,revision,recipient,pin,body,due,attempts,state) VALUES($1,0,$2,$3,$4,$5,0,'queued')")
+.bind(format!("{:032x}",rand::random::<u128>())).bind(FORM_MAIL).bind(crate::store::digest(&to.to_string())).bind(body).bind(crate::site::now() as i64).execute(conn).await?;
+    Ok(())
+}
+pub async fn deliver_form(pin: &str, body: String) -> bool {
+    let Some(to) = recipient().filter(|to| crate::store::digest(&to.to_string()) == pin) else {
+        return false;
     };
-    let Ok(to) = recipient.parse::<Address>() else {
-        return;
-    };
-    send(
-        to,
-        "Terra: new submission",
-        format!("Form: {name}\nReceipt: {id}\nOpen the Terra inbox to review this submission."),
-    );
+    transmit(to, "Terra: new submission", body).await
 }
 
 fn enqueue(to: Address, code: String, verify: bool) {
@@ -128,25 +133,28 @@ fn enqueue(to: Address, code: String, verify: bool) {
 
 fn send(to: Address, subject: &'static str, body: String) {
     tokio::spawn(async move {
-        let Ok(permit) = SEND.acquire().await else {
-            return;
-        };
-        let result = tokio::task::spawn_blocking(move || {
-            let _permit = permit;
-            let mail = MAIL.get()?;
-            let msg = Message::builder()
-                .from(mail.from.clone().into())
-                .to(to.into())
-                .subject(subject)
-                .body(body)
-                .ok()?;
-            mail.transport.send(&msg).ok()
-        })
-        .await;
-        if !matches!(result, Ok(Some(_))) {
+        if !transmit(to, subject, body).await {
             diagnostics::report("mail", 0, site().version, "Не удалось отправить письмо").await;
         }
     });
+}
+async fn transmit(to: Address, subject: &'static str, body: String) -> bool {
+    let Ok(permit) = SEND.acquire().await else {
+        return false;
+    };
+    let result = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        let mail = MAIL.get()?;
+        let msg = Message::builder()
+            .from(mail.from.clone().into())
+            .to(to.into())
+            .subject(subject)
+            .body(body)
+            .ok()?;
+        mail.transport.send(&msg).ok()
+    })
+    .await;
+    matches!(result, Ok(Some(_)))
 }
 
 #[derive(Deserialize)]

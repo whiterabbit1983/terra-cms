@@ -40,4 +40,8 @@ Choose a compatible block field under the table editor's additional fields. Add 
 
 A lazy per-document 256-bit mask indexes lowercase UTF-8 byte trigrams in titles and Markdown text. A miss skips extraction; potential hits still pass current link, context and exact substring checks before scoring. A 64 MB source budget and one million rows bound construction; larger installations fall back to scanning. Stemmed search remains separate.
 
+## 311 · Queue form mail transactionally with pinned recipients
+
+Configured form alerts use the existing delivery outbox. Only the form key and receipt enter the message. An address digest prevents replay to a newly configured recipient. Three attempts before manual retry or discard. No guarantee of receipt or exactly-once processing. Recovery codes are never persisted as outgoing messages.
+
 <!-- next -->

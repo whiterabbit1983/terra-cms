@@ -70,7 +70,7 @@ Enable attachment to accept a single small TXT, PNG or JPEG with JavaScript (95,
 
 ## 298 · Chain form processing with verified access and transactional notices
 
-Optional handlers, in this order: trim (text/email/tel/textarea), verified (require a visitor with a confirmed recovery address), notice (root inbox), audit (receipt identifier), email (operator-configured SMTP). Choose any ordered subset. Omission retains legacy email alerts, [] disables them. The manager accepts comma-separated names or - for none. Notice and audit commit with intake; mail is best effort after commit. This does not certify any address typed in a form.
+Optional handlers, in this order: trim (text/email/tel/textarea), verified (require a visitor with a confirmed recovery address), notice (root inbox), audit (receipt identifier), email (operator-configured SMTP). Choose any ordered subset. Omission retains legacy email alerts, [] disables them. The manager accepts comma-separated names or - for none. Notice and audit commit with intake; configured form mail uses the durable delivery queue (stage 311). This does not certify any address typed in a form.
 
 ## 299 · Export filtered inbox pages and expire submissions on schedule
 

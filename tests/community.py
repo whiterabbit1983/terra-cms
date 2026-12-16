@@ -41,6 +41,7 @@ with tempfile.TemporaryDirectory() as work:
     if url := os.environ.get("TERRA_TEST_DATABASE_URL"):
         extra["TERRA_DATABASE_URL"] = url
     sink = mailbox_fixture.start(extra)
+    extra["TERRA_FORM_NOTIFY"] = "desk@example.test"
     atexit.register(sink.server_close)
     atexit.register(sink.shutdown)
     with serve(folder, extra=extra) as base:
@@ -253,6 +254,12 @@ with tempfile.TemporaryDirectory() as work:
         ]:
             submit(entry | {k: v}, 422)
         submit(entry, 201)
+        address, message = sink.messages.get(timeout=6)
+        assert (
+            address == "desk@example.test"
+            and entry["_receipt"] in message
+            and "First" not in message
+        )
         definition["fields"].append(
             {
                 "key": "extra",

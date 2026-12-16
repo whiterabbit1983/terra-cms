@@ -273,6 +273,9 @@ async fn store(
     let n=query("INSERT INTO form_entries(id,form_name,created,sender,payload,state) VALUES($1,$2,$3,$4,$5,'new') ON CONFLICT(id) DO NOTHING")
         .bind(receipt).bind(name).bind(now).bind(sender).bind(serde_json::to_string(values).unwrap()).execute(&mut *tx).await?.rows_affected();
     if n == 1 {
+        if form.handles("email") {
+            crate::recovery::queue_form(&mut tx, name, receipt).await?
+        }
         if form.handles("notice") {
             crate::notices::push(
                 &mut tx,
@@ -385,9 +388,6 @@ async fn submit(
         values.insert("_attachment".into(), raw);
     }
     let result = store(form, &name, &receipt, &digest(&s.token()), &values).await;
-    if form.handles("email") && matches!(result, Ok(StatusCode::CREATED)) {
-        crate::recovery::notify_form(&name, &receipt);
-    }
     match result {
         Ok(StatusCode::CREATED)
             if headers
