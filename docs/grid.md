@@ -30,4 +30,8 @@ Enter a destination parent ID. Selected descendants remain under their selected 
 
 Use the same destination plus an optional root slug suffix (lowercase Latin, digits, hyphens and underscores). Copy up to 32 disjoint branches and 256 pages under branch-transfer rules. No domain roots, visitor-restricted content, external resource IDs or static pages. Internal resource IDs are remapped; menu, schedule, publication and translation links reset. Review embedded URLs, SEO and manager policies manually: these copies do not duplicate access policies.
 
+## 263 · Review batch publication windows and clear both bounds
+
+Both local browser date/time fields replace the current window; blanks clear bounds. Check the Unix seconds in the preview, especially near daylight-saving changes. The published flag stays unchanged. End is exclusive. This does not schedule an editorial draft.
+
 <!-- next -->

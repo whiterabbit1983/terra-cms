@@ -23,6 +23,7 @@ enum Change {
     Template { name: String },
     Move { parent: u32 },
     Copy { parent: u32, suffix: String },
+    Schedule { start: u64, end: u64 },
     // variants
 }
 fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
@@ -63,7 +64,16 @@ fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
         Change::Copy { parent, suffix } => {
             return super::branches::duplicate(old, req.ids.clone(), *parent, suffix);
         }
-        // actions
+
+        Change::Schedule { start, end } => {
+            if *start > 253402300799 || *end > 253402300799 || (*end != 0 && start >= end) {
+                return Err("Проверьте границы расписания");
+            }
+            for p in next.pages.iter_mut().filter(chosen) {
+                p.start = *start;
+                p.end = *end;
+            }
+        } // actions
     }
     Ok(next)
 }

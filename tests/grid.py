@@ -97,5 +97,12 @@ with tempfile.TemporaryDirectory() as work:
         assert all(
             not page(i)["published"] and not page(i)["menu"] for i in range(6, 10)
         )
+        dates = {"action": "schedule", "start": 2100000000, "end": 2200000000}
+        send(dict(dates, end=200), status=422)
+        apply(dates)
+        assert page(2)["published"] and page(3)["start"] == dates["start"]
+        assert requests.get(base + "/about", timeout=10).status_code == 404
+        apply(dict(dates, start=0, end=0))
+        assert requests.get(base + "/about", timeout=10).status_code == 200
         # next
 print("Grid OK")

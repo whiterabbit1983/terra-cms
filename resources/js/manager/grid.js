@@ -267,6 +267,24 @@ function resourceGrid() {
       suffix: suffix.value,
     }),
   ).id = "checkCopy";
+  function gridInput(parent, label, type = "text") {
+    const el = document.createElement("input"),
+      wrap = document.createElement("label");
+    el.type = type;
+    wrap.append(label, el);
+    parent.append(wrap);
+    return el;
+  }
+  const schedule = operation("Расписание · местное время, пусто = сброс"),
+    from = gridInput(schedule, "С", "datetime-local"),
+    until = gridInput(schedule, "До", "datetime-local");
+  function stamp(el) {
+    if (!el.checkValidity()) throw Error("Проверьте дату");
+    return el.value ? Math.floor(new Date(el.value).getTime() / 1000) : 0;
+  }
+  button(schedule, "Проверить даты", () =>
+    preview({ action: "schedule", start: stamp(from), end: stamp(until) }),
+  ).id = "checkDates";
   // next
   refresh();
 }
