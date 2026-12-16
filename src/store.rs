@@ -166,6 +166,50 @@ impl Store {
         Ok(n)
     }
 
+    pub async fn media_page(&self, before: i64, limit: usize, q: &str) -> Result<Value> {
+        use futures_util::TryStreamExt;
+        let mut items = Vec::new();
+        let query = q.to_lowercase();
+        let mut rows=query_as::<_, (i64,String,i64,i64,i64,String,String,String,String,String,String)>("SELECT m.id,m.name,CAST(length(m.bytes) AS BIGINT),COALESCE(c.x,-1),COALESCE(c.y,-1),COALESCE(d.alt,''),COALESCE(meta.folder,''),COALESCE(meta.tags,'[]'),m.mime,COALESCE(meta.caption,''),COALESCE(meta.credit,'') FROM media m LEFT JOIN media_meta meta ON meta.id=m.id LEFT JOIN media_descriptions d ON d.id=m.id LEFT JOIN image_crops c ON c.id=m.id WHERE m.id<$1 ORDER BY m.id DESC").bind(before).fetch(&self.0);
+        while let Some((id, name, size, x, y, alt, folder, tags, mime, caption, credit)) =
+            rows.try_next().await?
+        {
+            if !query.is_empty() {
+                let text = format!("#{id} {name} {folder} {tags} {alt} {caption} {credit} {mime}")
+                    .to_lowercase();
+                if !query.split_whitespace().all(|word| text.contains(word)) {
+                    continue;
+                }
+            }
+            items.push((id,json!({"caption":caption,"credit":credit,"mime":mime,"tags":serde_json::from_str::<Vec<String>>(&tags).unwrap_or_default(),"folder":folder,"alt":alt,"id":id,"name":name,"size":size,"x":x,"y":y})));
+            if items.len() > limit {
+                break;
+            }
+        }
+        drop(rows);
+        let more = items.len() > limit;
+        items.truncate(limit);
+        if !items.is_empty() {
+            let ids = items
+                .iter()
+                .map(|(id, _)| id.to_string())
+                .collect::<Vec<_>>()
+                .join(",");
+            let mut widths = std::collections::HashMap::<i64, Vec<i64>>::new();
+            for (id, width) in query_as::<_, (i64, i64)>(&format!(
+                "SELECT id,width FROM media_webp WHERE id IN ({ids}) ORDER BY width"
+            ))
+            .fetch_all(&self.0)
+            .await?
+            {
+                widths.entry(id).or_default().push(width)
+            }
+            for (id, item) in &mut items {
+                item["webp"] = json!(widths.get(id))
+            }
+        }
+        Ok(json!({"more":more,"items":items.into_iter().map(|(_,v)|v).collect::<Vec<_>>()}))
+    }
     pub async fn media(&self) -> Result<Vec<Value>> {
         let mut widths = std::collections::HashMap::<i64, Vec<i64>>::new();
         for (id, width) in

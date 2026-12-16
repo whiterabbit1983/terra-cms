@@ -75,6 +75,11 @@ with tempfile.TemporaryDirectory() as work:
 
         data = png("red")
         ids = [action("upload", name=f"test{i}.png", data=data) for i in range(2)]
+        first = action("media_page", limit=1)
+        assert first["more"] and first["items"][0]["id"] == ids[1]
+        assert action("media_page", limit=1, before=ids[1])["items"][0]["id"] == ids[0]
+        assert action("media_page", limit=10, q="TEST0")["items"][0]["id"] == ids[0]
+        post({"action": "media_page", "limit": 101}, 400, route="action")
         url = base + "/media/" + str(ids[0])
         command("move", 409, ids=[ids[0], 9999], folder="Studio")
         assert not any(m["folder"] for m in action("media"))

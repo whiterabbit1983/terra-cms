@@ -46,6 +46,12 @@ enum Action {
         version: i64,
     },
     Media,
+    MediaPage {
+        before: Option<i64>,
+        limit: usize,
+        #[serde(default)]
+        q: String,
+    },
     LinkAudit,
     Describe {
         ids: Vec<i64>,
@@ -94,7 +100,7 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
         };
     }
     let allowed = match op {
-        Action::Media => u.allows("media"),
+        Action::Media | Action::MediaPage { .. } => u.allows("media"),
         Action::Format { .. } => true,
         Action::Upload { .. } => {
             u.allows("upload")
@@ -192,6 +198,12 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
                 tx.commit().await?;
                 Ok(json!(true))
             }.await
+        }
+        Action::MediaPage { before, limit, q } => {
+            if !(1..=100).contains(&limit) || q.len() > 256 {
+                return StatusCode::BAD_REQUEST.into_response();
+            }
+            db().media_page(before.unwrap_or(i64::MAX), limit, &q).await
         }
         Action::Media => db().media().await.map(|list| json!(list)),
         Action::Delete { id } => {

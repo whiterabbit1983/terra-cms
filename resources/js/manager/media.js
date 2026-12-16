@@ -24,7 +24,7 @@ function mediaMatch(file, text, path, tag, kind) {
   );
 }
 function mediaFilters(files, folders, selection) {
-  const bar = row("Фильтры"),
+  const bar = row("На этой странице"),
     input = document.createElement("input"),
     count = document.createElement("output");
   input.type = "search";
@@ -343,7 +343,7 @@ function imageUsage(file, reload) {
   };
   filter.oninput();
 }
-async function mediaPanel(reload) {
+async function mediaPanel(reload, cursors = [], q = "") {
   const folders = await library("folders");
   const locationBar = row("Папки медиатеки"),
     folder = document.createElement("select");
@@ -599,7 +599,25 @@ async function mediaPanel(reload) {
       if (errors.length) throw Error("Не обработаны: " + errors.join(", "));
     });
   }
-  const files = await action("media"),
+  const page = await action("media_page", {
+    limit: 50,
+    before: cursors.at(-1),
+    q,
+  });
+  const pager = row("Страница " + (cursors.length + 1));
+  const search = document.createElement("input");
+  search.placeholder = "Вся библиотека: имя, тег, папка, MIME";
+  search.value = q;
+  pager.append(search);
+  async function go(stack, term) {
+    list.replaceChildren();
+    await mediaPanel(reload, stack, term);
+  }
+  button(pager, "Найти во всех", () => go([], search.value.trim()));
+  if (cursors.length) button(pager, "Назад", () => go(cursors.slice(0, -1), q));
+  if (page.more)
+    button(pager, "Далее", () => go([...cursors, page.items.at(-1).id], q));
+  const files = page.items,
     rows = mediaFilters(files, folders, selection);
   for (const file of files) {
     const r = row(

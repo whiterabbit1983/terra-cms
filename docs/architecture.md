@@ -24,4 +24,8 @@ An isolated leaf rename records a retired path plus replacement without copying 
 
 Under the writer lock the table endpoint reconstructs a title/body replacement from the authorized page, checks equality of all remaining fields, leases, bindings, direct eligibility and update/save hooks. It reuses page order in SQL, writes one version plus audit/outbox in one transaction, shares routes and invalidates search. Delegated roles and other edits retain the full commit pipeline. Snapshot reference copying and optional save hooks remain proportional to site size.
 
+## 307 · Page the media library with descending ID cursors
+
+The workspace requests media_page with limit 50 (API 1–100), optional exclusive before and q. Global lowercased terms match metadata; narrow searches may scan. Widths are loaded only for returned IDs. Current-page filters, selections and bulk actions reset on navigation. Legacy media lists remain available.
+
 <!-- next -->
