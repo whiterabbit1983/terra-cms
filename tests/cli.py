@@ -140,5 +140,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 {"kind": "blocks", "options": [], "template": "", "fallback": ""}
             ),
         )
+        block = {"type": "paragraph", "text": "Block one"}
+        v = run("block", "add", pid, "story", v, json.dumps(block))
+        assert run("block", "list", pid, "story")["blocks"] == [block]
         # feature checks
 print("Terra CLI OK")
