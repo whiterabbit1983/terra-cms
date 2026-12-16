@@ -1,5 +1,7 @@
 # Product parity: acceptance scenarios
 
+[Live manager processor review](review-345.md) covers draft creation, publication, duplicate visibility, trash and restore. See [incremental operations](scaling.md) for role checks, search and archival limits.
+
 [Live check 330](review-330.md) compares a document with a chunk and text TV before and after an edit, unpublication and republication. [Stages 316–329](storage.md) describe independent writes, nested editing, image recovery and load-test boundaries.
 
 The reference is the workflow in MODX Revolution, not its storage layout. A feature counts when a person can complete the task in the manager and see the expected result on the site. Matching table names, package formats and implementation details are not acceptance criteria. This is a working checklist, not a certification of full parity.

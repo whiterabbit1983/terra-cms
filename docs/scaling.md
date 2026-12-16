@@ -42,7 +42,7 @@ The composition response includes compatible set names only. Link at the root or
 
 ## 341 · Deduplicate immutable image archives by verified SHA-256
 
-New media_history rows hold empty inline bytes and point to media_blobs by checksum. Reuse verifies byte equality; restore verifies the digest. Old nonempty inline rows retain precedence. SQLite backup and archive checks follow both formats. Three outgoing revisions in the fixture share two binaries. Upgrade every node and backup tool together.
+New media_history rows hold empty inline bytes and point to media_blobs by checksum. Reuse verifies byte equality; restore verifies the digest. Old nonempty inline rows retain precedence. SQLite backup and archive checks follow both formats. Three outgoing revisions in the fixture share two binaries. Upgrade every node and backup tool together. `TERRA_TEST_MEDIA_PREVIOUS=target/pre331 python3 tests/media.py` rehearsed a stage-330 SQLite upgrade using the earlier release to replace an original, then the new build to restore that inline revision, verify deduplication and exercise retention. This does not establish general downgrade compatibility.
 
 ## 342 · Apply optional per-image retention on replacement
 
@@ -56,4 +56,6 @@ Stop all nodes and back up first. From the installation directory run `target/re
 
 [Release results](contention-344.json) from `python3 tests/contention.py --output /tmp/report.json`: 120 s, fresh SQLite, 12,000 pages (1,200 padded bodies), warm search. Four paced readers checked 2,598 uncached documents, 2,598 stem searches excluding private and future results, 2,659 private responses (401) and 2,664 future responses (404). Two independent administrator sessions raced on the same revision every five seconds: 24 successful updates (median 14.26 ms), 24 expected conflicts. Verified every winner and the final text and lookup after strict restart. Peak writer VmHWM 96,584 KiB. No saturation or MODX performance comparison; different size and authorization workload than stage 329.
 
-<!-- next -->
+## 345 · Verify manager operations against a fresh installation
+
+[Processor and API comparison](review-345.md) records the observed publication flags, including the deliberate draft-only behavior of Terra copies.

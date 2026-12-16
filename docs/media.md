@@ -1,5 +1,7 @@
 # Image library
 
+[Archive storage and retention](scaling.md): new archived originals share verified binary data, while older inline versions remain readable. By default all versions are retained. The optional TERRA_MEDIA_KEEP policy removes older versions on the next confirmed replacement or restore. The history view's 50-row limit is independent of retention.
+
 Images under /media are public. Organization and metadata are manager features, not visitor access controls. Use protected attachments for private material.
 
 ## 196 · Organize library navigation into nested virtual folders

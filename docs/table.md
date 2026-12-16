@@ -14,7 +14,7 @@ Include the response version on subsequent pages. Dates in the document editor u
 
 ## Lightweight block editing
 
-Open a document, expand **Дополнительные поля**, request **Поля с блоками** and choose a field. Edit the local sequence using the row controls and **Сохранить TV**. The saved template determines compatible types. After changing templates, reopen the page to reload its schema. Edit nested sections, containers and columns inline. Linked sets remain references. Use the full workspace for shared content and advanced styles. Administrator block proof uses unsaved text and one field against the saved template. See [storage and validation paths](storage.md).
+Open a document, expand **Дополнительные поля**, request **Поля с блоками** and choose a field. Edit the local sequence using the row controls and **Сохранить TV**. The saved template determines compatible types. After changing templates, reopen the page to reload its schema. Edit nested sections, containers and columns inline. Choose a compatible shared set by name to link it. Detach to copy its rows locally. Use section controls for spacing, alignment, width, background and device visibility. Editing the shared definition itself requires the full workspace. Administrators can inspect the first 100 incoming structural and typed resource references. [Limits](scaling.md). Administrator block proof uses unsaved text and one field against the saved template. See [storage and validation paths](storage.md).
 
 ## 271 · Page resource summaries without loading the full workspace
 

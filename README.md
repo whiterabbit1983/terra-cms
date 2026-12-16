@@ -1,5 +1,7 @@
 # Terra CMS
 
+[Independent editing, search and archive management](docs/scaling.md) · [Live administrative comparison](docs/review-345.md)
+
 Edit nested layouts in the server workspace and recover previous image originals from the library. See [editing and recovery](docs/storage.md) and the [live publishing comparison](docs/review-330.md).
 
 [Read in Russian](README.ru.md) · [Installation](docs/operations.md) · [Extensions](docs/extensions.md) · [Migration](docs/migration.md) · [Product coverage](docs/product-parity.md) · [Live MODX comparison](docs/modx-live.md)

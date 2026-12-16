@@ -41,7 +41,13 @@ with tempfile.TemporaryDirectory() as work:
     extra = {}
     if url := os.environ.get("TERRA_TEST_DATABASE_URL"):
         extra["TERRA_DATABASE_URL"] = url
-    with serve(folder, extra=extra) as base:
+    previous = os.environ.get("TERRA_TEST_MEDIA_PREVIOUS")
+    if previous and extra:
+        raise ValueError("Upgrade test requires disposable SQLite")
+    first_binary = (
+        Path(previous).resolve() if previous else ROOT / "target/debug/terra-cms"
+    )
+    with serve(folder, extra=extra, binary=first_binary) as base:
         owner = login(password)
 
         def post(data, status=200, client=None, route="media"):
@@ -219,7 +225,7 @@ with tempfile.TemporaryDirectory() as work:
                 assert db.execute("SELECT COUNT(*) FROM media_blobs").fetchone() == (2,)
                 assert db.execute(
                     "SELECT COUNT(*),SUM(length(bytes)) FROM media_history"
-                ).fetchone() == (3, 0)
+                ).fetchone() == (3, len(base64.b64decode(data)) if previous else 0)
         action("delete", id=ids[1])
         command("move", ids=[image_id], folder="")
         command("remove", path="Studio/Кружки")

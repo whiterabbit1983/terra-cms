@@ -1,5 +1,7 @@
 # Operations
 
+**Upgrading from stage 330:** stop all nodes and verify backups. Apply media-blobs and archive-digest-index on the writer before restarting replicas. Use the matching backup tool: empty inline archive bytes can now refer to shared objects. Keep TERRA_MEDIA_KEEP unset for unlimited retention. See [offline PostgreSQL checks and optional destructive retention](scaling.md).
+
 **Upgrade from stage 315:** stop writer and replicas and verify a matching backup. Apply the additive search-checkpoint and media-history migrations on the writer before restarting replicas. Restore a matching database backup for rollback. See [storage](storage.md) for optional lazy sources, warm search and offline SQLite verification. Archived images and search excerpts may contain non-public data; restrict database and backup access.
 
 [English](../README.md) · [Русский](../README.ru.md)
