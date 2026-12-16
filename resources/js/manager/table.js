@@ -258,7 +258,9 @@ window.onbeforeunload = (e) => {
 function showLocal() {
   $("#local").textContent = JSON.stringify(current.fields, null, 2);
 }
+let compositionSeq = 0;
 function clearRows() {
+  compositionSeq++;
   $("#blockRows").replaceChildren();
 }
 $("#tvKey").oninput =
@@ -366,13 +368,28 @@ $("#blockLoad").onclick = async () => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = key;
-      btn.onclick = () => {
+      btn.onclick = async () => {
         if (pending.has($("#tvEdit")) && !confirm("Заменить изменения TV?"))
           return;
-        $("#tvKey").value = key;
-        $("#tvKey").onchange();
-        pending.delete($("#tvEdit"));
+        const seq = ++compositionSeq;
         try {
+          const data = await api("composition", {
+            version,
+            id: page.id,
+            field: key,
+          });
+          if (
+            !editor.open ||
+            current !== page ||
+            seq !== compositionSeq ||
+            busy ||
+            data.version !== version
+          )
+            return;
+          $("#tvKey").value = key;
+          $("#tvKey").onchange();
+          pending.delete($("#tvEdit"));
+          $("#tvValue").value = JSON.stringify(data.rows);
           editRows(kinds);
         } catch (e) {
           $("#feedback").textContent = e.message;

@@ -285,6 +285,53 @@ pub async fn preview(s: Session, Json(req): Json<Preview>) -> Response {
     )
         .into_response()
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Composition {
+    version: u64,
+    id: u32,
+    field: String,
+}
+pub async fn composition(s: Session, Json(req): Json<Composition>) -> Response {
+    let Some(u) = crate::user(&s)
+        .await
+        .filter(|u| u.editor() && u.allows("direct"))
+    else {
+        return Code::FORBIDDEN.into_response();
+    };
+    let site = crate::site();
+    if req.version != site.version {
+        return Code::CONFLICT.into_response();
+    }
+    let Some(page) = site
+        .by_id(req.id)
+        .filter(|p| site.readable(&u.role, p) && site.can_draft(&u.role, p.id))
+    else {
+        return Code::NOT_FOUND.into_response();
+    };
+    let Some(tv) = site.variables.get(&req.field).filter(|tv| {
+        tv.kind == "blocks"
+            && (tv.template.is_empty() || tv.template == page.template)
+            && (u.admin() || site.mode(&format!("variables:{}", req.field), &u.role) != "deny")
+    }) else {
+        return Code::NOT_FOUND.into_response();
+    };
+    let value = page
+        .fields
+        .get(&req.field)
+        .map(String::as_str)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("[]");
+    let Some(expanded) = site.resolved_rows(&req.field, tv, value) else {
+        return Code::UNPROCESSABLE_ENTITY.into_response();
+    };
+    let rows = serde_json::from_str::<Vec<super::Fields>>(value).unwrap_or_default();
+    (
+        [("cache-control", "no-store")],
+        Json(json!({"rows":rows,"expanded":expanded.len(),"version":site.version})),
+    )
+        .into_response()
+}
 pub async fn blocks(s: Session, axum::extract::Path(id): axum::extract::Path<u32>) -> Response {
     let Some(u) = crate::user(&s)
         .await

@@ -109,6 +109,10 @@ with tempfile.TemporaryDirectory() as work:
         save(site)
         schema = owner.get(base + "/admin/v1/blocks/2", timeout=10).json()
         assert schema["fields"] == {"story": []} and "chunks" not in schema
+        request = {"id": 2, "version": schema["version"], "field": "story"}
+        assert post("composition", request)["rows"] == []
+        post("composition", request | {"field": "cost"}, 404)
+        post("composition", request | {"version": 0}, 409)
         assert ids(tv="cost", value="10") == [2]
         assert ids(tv="cost", value="5") == []
         site = snapshot()

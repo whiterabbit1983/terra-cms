@@ -32,4 +32,8 @@ A server-constructed administrator SEO patch with no other differences can use s
 
 After normal access and tree checks, an order-preserving single-root move or rename can reuse the immutable route base. Collect descendants, retire old keys before installing new ones, invalidate link tables. A temporary children map can still scan the site. More than 256 accumulated keys, reordering, multiple roots and visibility changes use full reconstruction.
 
+## 324 · Fetch validated per-document block compositions on demand
+
+POST /admin/v1/composition with version, id and field checks direct access, read/edit permissions and block TV compatibility, then validates the nested tree and linked data. It returns local rows and an expanded row count, not the entire shared library. The table discards stale asynchronous selections.
+
 <!-- next -->
