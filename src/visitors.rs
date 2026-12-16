@@ -243,6 +243,7 @@ async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
 pub fn routes(r: &mut Router) {
     r.get("/account", account);
     r.post("/account/profile", profile::manage);
+    r.post("/account/sessions", profile::sessions);
     r.post("/account/login", login);
     r.post("/account/logout", logout);
     r.post("/admin/visitors", manage);

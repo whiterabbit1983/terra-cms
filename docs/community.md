@@ -44,4 +44,8 @@ community.signup is an ordered list of required schema keys, e.g. ["birthday"]. 
 
 Registration is still closed by default. Administrators may separately enable automatic approval (no group grants). This grants immediate access to branches for all signed-in visitors; moderation remains the default. Changing the mode does not approve the pending queue. Both modes keep the admission throttle.
 
+## 292 · Inspect visitor sessions and disconnect other devices
+
+/account/sessions lists up to 100 active sessions belonging to the caller, including start and approximate activity times. Revoke a single other session or all other sessions. Revoked sessions cannot be restored; regain access via verified recovery and a fresh login.
+
 <!-- next -->

@@ -174,6 +174,16 @@ with tempfile.TemporaryDirectory() as work:
         assert read(visitor("auto", auto["key"]))["name"] == "auto"
         assert not post(owner, "/admin/registration", action="list")["items"]
         post(owner, "/admin/registration", action="mode", automatic=False)
+        other = visitor("alice", key)
+        sessions = "/account/sessions"
+        logins = post(alice, sessions, action="list")
+        old = next(v["id"] for v in logins if not v["current"])
+        post(bob, sessions, 404, action="revoke", id=old)
+        post(alice, sessions, action="revoke", id=old)
+        post(other, "/account/profile", 401, action="read")
+        other = visitor("alice", key)
+        assert len(post(alice, sessions, action="others")) == 1
+        post(other, "/account/profile", 401, action="read")
         # next
         post(owner, "/admin/visitors", action="revoke", name="alice")
         post(alice, "/account/profile", 401, action="read")

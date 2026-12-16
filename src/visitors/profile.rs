@@ -137,6 +137,43 @@ async fn run(s: Session, cmd: Command) -> Result<Response> {
     let data = json!({"name":name,"token":token,"profile":profile,"schema":site.community.fields,"verified_email":mail,"mail_enabled":crate::recovery::configured()});
     Ok(([("cache-control", "private, no-store")], Json(data)).into_response())
 }
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Logins {
+    List,
+    Revoke { id: String },
+    Others,
+}
+async fn personal(s: Session, cmd: Logins) -> Result<Response> {
+    let _guard = crate::recovery::LOCK.lock().await;
+    let Some(visitor) = super::current(&s).await? else {
+        return Ok(Code::UNAUTHORIZED.into_response());
+    };
+    let id = crate::sessions::handle(&s, "visitor").ok_or(sqlx::Error::RowNotFound)?;
+    let mut tx = db().0.begin().await?;
+    let name = visitor.name;
+    if !matches!(cmd, Logins::List) {
+        let all = matches!(cmd, Logins::Others);
+        let target = if let Logins::Revoke { id } = cmd {
+            id
+        } else {
+            String::new()
+        };
+        let n=query("DELETE FROM active_logins WHERE kind='visitor' AND account=$1 AND id<>$2 AND (id=$3 OR $4=1)").bind(&name).bind(&id).bind(target).bind(i64::from(all)).execute(&mut *tx).await?.rows_affected();
+        if !all && n == 0 {
+            return Ok(Code::NOT_FOUND.into_response());
+        }
+        crate::audit::record(&mut tx, "visitor", "visitor.sessions", &name, 0).await?;
+    }
+    let rows=query_as::<_,(String,i64,i64)>("SELECT id,started,seen FROM active_logins WHERE kind='visitor' AND account=$1 AND started>$2 ORDER BY seen DESC,id LIMIT 100").bind(name).bind(crate::site::now() as i64-crate::sessions::TTL).fetch_all(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(([("cache-control","private, no-store")],Json(rows.into_iter().map(|(key,start,seen)|json!({"id":key,"current":id==key,"start":start,"seen":seen})).collect::<Vec<_>>())).into_response())
+}
+pub async fn sessions(s: Session, Json(cmd): Json<Logins>) -> Response {
+    personal(s, cmd)
+        .await
+        .unwrap_or_else(|_| Code::SERVICE_UNAVAILABLE.into_response())
+}
 pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
     run(s, cmd)
         .await

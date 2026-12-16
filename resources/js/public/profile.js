@@ -95,6 +95,17 @@ verify=true;secret.value="";secret.type="text";secret.autocomplete="one-time-cod
 secret.parentElement.firstChild.textContent="Код из письма";submit.textContent="Подтвердить";secret.focus()
 }catch(e){check.querySelector("p").textContent=e.message}finally{submit.disabled=false}}
 }
+const logins=document.createElement("details");
+logins.innerHTML="<summary>Мои сеансы</summary><section></section>";area.append(logins);
+async function sessions(action="list",id){
+try{const rows=await request("sessions",{action,id});
+const list=logins.querySelector("section");list.replaceChildren();
+function control(title,action,id){const b=document.createElement("button");b.textContent=title;b.onclick=()=>sessions(action,id);list.append(b)}
+for(const row of rows){const p=document.createElement("p");p.textContent=(row.current?"Этот сеанс · ":"")+new Date(row.start*1000).toLocaleString()+" · активность "+new Date(row.seen*1000).toLocaleString();list.append(p);if(!row.current)control("Завершить","revoke",row.id)}
+control("Завершить остальные","others")
+}catch(e){note.textContent=e.message}
+}
+logins.ontoggle=()=>{if(logins.open)sessions()};
 // extras
   } catch (e) {
     note.textContent = e.message;
