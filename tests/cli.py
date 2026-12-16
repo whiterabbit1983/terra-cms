@@ -1,0 +1,78 @@
+"""Acceptance harness: no inherited CMS configuration, database or credentials."""
+
+import json
+import os
+import sqlite3
+import subprocess
+import tempfile
+from pathlib import Path
+from replica import ROOT, serve
+
+
+def run(*args, token=None, error=None, body=None, cwd=None):
+    result = subprocess.run(
+        [ROOT / "terra", *map(str, args), "--json"],
+        env=env | {"TERRA_TOKEN": token or owner},
+        cwd=cwd or home,
+        input=json.dumps(body) if body is not None else None,
+        text=True,
+        capture_output=True,
+        timeout=40,
+        check=False,
+    )
+    assert result.stdout, (args[:2], result.stderr)
+    parsed = json.loads(result.stdout)
+    assert parsed["ok"] == (result.returncode == 0)
+    if error:
+        assert parsed["error"]["code"] == error, parsed
+        return
+    assert parsed["ok"], (args[:2], parsed.get("error"))
+    return parsed["data"]
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    home = Path(tmp)
+    env = {"PATH": os.environ["PATH"], "HOME": tmp, "LANG": "C.UTF-8"}
+    subprocess.run(
+        [ROOT / "target/debug/terra-cms", "init"], cwd=home, env=env, check=True
+    )
+    owner = (home / "storage/admin.key").read_text().strip()
+    with serve(home) as url:
+        env["TERRA_URL"] = url
+        assert run("whoami")["name"] == "root"
+        run("agent", "create", "a", error="CONFIRM_REQUIRED")
+        run(
+            "agent",
+            "create",
+            "a",
+            "--role",
+            "admin",
+            "--confirm",
+            error="VALIDATION_FAILED",
+        )
+        guest = run("agent", "create", "a", "--confirm")["token"]
+        assert run("whoami", token=guest)["role"] == "viewer"
+        run("agent", "access", token=guest, error="FORBIDDEN")
+        directory = run("agent", "access")
+        run(
+            "agent",
+            "restrict",
+            "agent:a",
+            '["direct"]',
+            directory["token"],
+            "--confirm",
+        )
+        with sqlite3.connect(home / "storage/terra.sqlite") as db:
+            assert (
+                db.execute(
+                    "SELECT COUNT(*) FROM admin_audit WHERE action='manager.cli_intent' AND target='whoami'"
+                ).fetchone()[0]
+                >= 2
+            )
+            db.execute("UPDATE agent_expiry SET expires=0")
+        db.close()
+        run("whoami", token=guest, error="UNAUTHENTICATED")
+        assert run("agent", "revoke", "agent:a", "--confirm") == 1
+        run("whoami", token=guest, error="UNAUTHENTICATED")
+        # feature checks
+print("Terra CLI OK")
