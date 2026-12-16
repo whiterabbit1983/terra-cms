@@ -86,7 +86,12 @@ with tempfile.TemporaryDirectory() as work:
             )
             == 3
         )
-        # more
+        password = post(
+            "action", {"action": "create", "name": "writer", "role": "editor"}
+        )["key"]
+        client = login(base, password)
+        patch["title"] = "Editor change"
+        assert post("v1/document", {"version": 3, "id": 2, "patch": patch}) == 4
         db.execute(
             "UPDATE document_bodies SET source=? WHERE source='bad'", ("1" * 5000,)
         )
@@ -94,6 +99,7 @@ with tempfile.TemporaryDirectory() as work:
     with serve(folder) as base:
         client = login(base, (folder / "storage/admin.key").read_text().strip())
         pages = client.get(base + "/admin/site", timeout=10).json()["pages"]
+        assert pages[1]["title"] == "Editor change"
         assert pages[1]["fields"]["story"] == story
         assert [p["content"] for p in pages[:2]] == ["1" * 5000, "3" * 5000]
 print("Independent source isolation OK")

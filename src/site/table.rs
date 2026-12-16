@@ -479,10 +479,17 @@ pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
         }
     }
     // This handler holds SAVE and has authenticated direct edit and page
-    // access. Delegated roles still need full policy and form comparisons.
-    if u.admin()
-        && let Some(mut next) = old.replace_text(&page)
-    {
+    // access. Reuse delegated policy and form checks on the two snapshots;
+    // all deferred sources outside the edited page are identical.
+    if let Some(mut next) = old.replace_text(&page) {
+        if !u.admin() {
+            if !old.permits(&next, &u.role) {
+                return Code::FORBIDDEN.into_response();
+            }
+            if let Err(message) = old.check_forms(&next, &u.role) {
+                return (Code::UNPROCESSABLE_ENTITY, message).into_response();
+            }
+        }
         if super::team::conflict(&old, &next, &u.name) {
             return Code::LOCKED.into_response();
         }

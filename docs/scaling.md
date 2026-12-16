@@ -12,4 +12,8 @@ Calendar queries read headers. Draft work resolves only the eligible page before
 
 Local replacements use the same recursive block resolver and gallery/repeater constraints as full saves. Linked sets are expanded for validation, not copied into the page. Models, custom validators and unsupported fields retain the full path.
 
+## 334 · Preserve delegated policy checks on independent document saves
+
+Eligible editor and custom-role patches use single-record persistence after normal scope, form, lease and mandatory-review comparisons. Authorization still examines page metadata. An editor credential updates one title while a different external source is unavailable.
+
 <!-- next -->
