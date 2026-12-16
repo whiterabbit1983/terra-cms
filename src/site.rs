@@ -290,7 +290,7 @@ pub struct PageData {
     parent: u32,
     slug: String,
     title: String,
-    content: String,
+    pub(crate) content: std::sync::Arc<str>,
     template: String,
     fields: Fields,
     published: bool,

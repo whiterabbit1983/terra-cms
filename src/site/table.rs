@@ -266,7 +266,7 @@ pub async fn preview(s: Session, Json(req): Json<Preview>) -> Response {
         let mut draft = (*site).clone();
         let p = draft.pages.iter_mut().find(|p| p.id == req.id).unwrap();
         p.title = req.title;
-        p.content = req.content;
+        p.content = req.content.into();
         if let Err(msg) = draft.validate_change(&site) {
             return (Code::UNPROCESSABLE_ENTITY, msg).into_response();
         }
@@ -322,7 +322,7 @@ pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
                 return Code::FORBIDDEN.into_response();
             }
             page.title = title;
-            page.content = content;
+            page.content = content.into();
             page.slug = slug;
             page.parent = parent;
             page.template = template;

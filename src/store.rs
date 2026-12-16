@@ -340,6 +340,45 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn shared_bodies() {
+        let body = "лес".repeat(1500);
+        let (db, mut site) = Store::init("sqlite::memory:", || {
+            let mut s: Site = serde_json::from_str(include_str!("../demo.json")).unwrap();
+            s.pages[1].content = body.as_str().into();
+            s
+        })
+        .await
+        .unwrap();
+        let old = site.clone();
+        site.pages[1].content = body.as_str().into();
+        site.pages[2].content = body.as_str().into();
+        site.version += 1;
+        db.save(&old, &mut site, "test", None).await.unwrap();
+        assert_eq!(
+            query_scalar::<_, i64>("SELECT COUNT(*) FROM document_bodies")
+                .fetch_one(&db.0)
+                .await
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            db.page_revision(2, old.version as i64).await.unwrap()["content"],
+            body
+        );
+        assert_eq!(
+            db.revision_subset(site.version, &[3]).await.unwrap().pages[0]
+                .content
+                .as_ref(),
+            body
+        );
+        assert_eq!(json!(db.revision(site.version).await.unwrap()), json!(site));
+        query("UPDATE document_bodies SET source='bad'")
+            .execute(&db.0)
+            .await
+            .unwrap();
+        assert!(db.revision(site.version).await.is_err());
+    }
+    #[tokio::test]
     async fn revisions_and_revocation() {
         let (db, mut site) = Store::init("sqlite::memory:", || {
             serde_json::from_str(include_str!("../demo.json")).unwrap()

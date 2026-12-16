@@ -20,6 +20,48 @@ fn metadata(site: &mut Site) -> Result<String> {
     data.map_err(|e| Error::Encode(Box::new(e)))
 }
 
+// Externalization is a storage detail. Only persisted rows may reference a body;
+// never interpret an editor-provided field as a database key.
+async fn encode_page(tx: &mut Transaction<'_, Any>, p: &Page) -> Result<String> {
+    if p.content.len() < 4096 || p.content.contains('\0') {
+        return serde_json::to_string(p).map_err(|e| Error::Encode(Box::new(e)));
+    }
+    let key = super::digest(&p.content);
+    query("INSERT INTO document_bodies(hash,source) VALUES($1,$2) ON CONFLICT(hash) DO NOTHING")
+        .bind(&key)
+        .bind(p.content.as_ref())
+        .execute(&mut **tx)
+        .await?;
+    let mut header = p.clone();
+    header.content = Default::default();
+    let mut data = json!(header);
+    data["body_hash"] = json!(key);
+    Ok(data.to_string())
+}
+fn header(raw: &str) -> Result<(Page, Option<String>)> {
+    #[derive(serde::Deserialize)]
+    struct Ref {
+        body_hash: Option<String>,
+    }
+    let p: Page = decode(raw)?;
+    let hash = if p.content.is_empty() && raw.contains("\"body_hash\"") {
+        decode::<Ref>(raw)?.body_hash
+    } else {
+        None
+    };
+    Ok((p, hash))
+}
+async fn load(tx: &mut Transaction<'_, Any>, key: &str) -> Result<std::sync::Arc<str>> {
+    let value: String = query_scalar("SELECT source FROM document_bodies WHERE hash=$1")
+        .bind(key)
+        .fetch_one(&mut **tx)
+        .await?;
+    if super::digest(&value) != key {
+        return Err(Error::Protocol("Document digest mismatch".into()));
+    }
+    Ok(value.into())
+}
+
 impl Store {
     pub(super) async fn bootstrap(&self, seed: impl FnOnce() -> Site) -> Result<Site> {
         let mut tx = self.0.begin().await?;
@@ -130,7 +172,7 @@ impl Store {
             if previous.remove(&p.id) == Some(p) {
                 continue;
             }
-            let raw = serde_json::to_string(p).map_err(|e| Error::Encode(Box::new(e)))?;
+            let raw = encode_page(tx, p).await?;
             query("INSERT INTO resource_versions(resource_id,version,created,author,data) VALUES($1,$2,$3,$4,$5)")
                 .bind(i64::from(p.id)).bind(version).bind(created).bind(author).bind(raw).execute(&mut **tx).await?;
         }
@@ -191,12 +233,20 @@ impl Store {
             .map(|(i, id)| (id, i))
             .collect();
         let mut pages = Vec::with_capacity(ids.len());
+        let mut deferred = Vec::new();
         while let Some((id, raw)) = rows.try_next().await? {
-            let page: Page = decode(&raw)?;
+            let (page, key) = header(&raw)?;
+            if let Some(key) = key {
+                deferred.push((pages.len(), key))
+            }
             if i64::from(page.id) != id || !positions.contains_key(&page.id) {
                 return Err(Error::Protocol("Resource identity mismatch".into()));
             }
             pages.push(page);
+        }
+        drop(rows);
+        for (i, key) in deferred {
+            pages[i].content = load(tx, &key).await?
         }
         if pages.len() != ids.len() || positions.len() != ids.len() {
             return Err(Error::Protocol(format!(
@@ -301,7 +351,10 @@ impl Store {
                 query = query.bind(i64::from(id))
             }
             for (id, data) in query.fetch_all(&mut *tx).await? {
-                let p: Page = decode(&data)?;
+                let (mut p, key) = header(&data)?;
+                if let Some(key) = key {
+                    p.content = load(&mut tx, &key).await?
+                }
                 if i64::from(p.id) != id || !expected.remove(&p.id) {
                     return Err(Error::Protocol("History ID mismatch".into()));
                 }
@@ -329,13 +382,22 @@ impl Store {
     }
 
     pub async fn page_revision(&self, id: u32, version: i64) -> Result<Value> {
+        let mut tx = self.0.begin().await?;
         let raw: String =
             query_scalar("SELECT data FROM resource_versions WHERE resource_id=$1 AND version=$2 AND version>COALESCE((SELECT MAX(version) FROM resource_versions WHERE resource_id=$1 AND data=''),-1)")
                 .bind(i64::from(id))
                 .bind(version)
-                .fetch_one(&self.0)
+                .fetch_one(&mut *tx)
                 .await?;
-        decode(&raw)
+        let (mut p, key) = header(&raw)?;
+        if p.id != id {
+            return Err(Error::Protocol("Wrong historical page".into()));
+        }
+        if let Some(key) = key {
+            p.content = load(&mut tx, &key).await?
+        }
+        tx.commit().await?;
+        Ok(json!(p))
     }
 }
 

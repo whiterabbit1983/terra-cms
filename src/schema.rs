@@ -91,6 +91,10 @@ const STEPS: &[(&str, &str)] = &[
         "signup-mode",
         "CREATE TABLE IF NOT EXISTS signup_mode(id BIGINT PRIMARY KEY)",
     ),
+    (
+        "document-bodies",
+        "CREATE TABLE IF NOT EXISTS document_bodies(hash TEXT PRIMARY KEY, source TEXT NOT NULL)",
+    ),
 ];
 
 pub async fn migrate(pool: &AnyPool, sqlite: bool, mode: &str) -> Result<Vec<&'static str>> {

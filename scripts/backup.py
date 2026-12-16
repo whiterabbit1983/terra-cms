@@ -1,5 +1,6 @@
 """Offline Terra backup, verification and isolated restore. See docs/operations.md."""
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -185,7 +186,14 @@ def inspect_revisions(conn):
                 JOIN (SELECT resource_id,MAX(version) v FROM resource_versions
                       WHERE version<=? GROUP BY resource_id) last
                 ON last.resource_id=r.resource_id AND last.v=r.version WHERE r.data<>''""", (version,)):
-            require(key in remaining and json.loads(data)["id"] == key,
+            page = json.loads(data)
+            if "body_hash" in page:
+                digest = page["body_hash"]
+                row = conn.execute("SELECT source FROM document_bodies WHERE hash=?", (digest,)).fetchone()
+                require(row and not page["content"] and
+                        base64.b64encode(hashlib.sha256(row[0].encode()).digest()).decode() == digest,
+                        f"Invalid document body at version {version}")
+            require(key in remaining and page["id"] == key,
                     f"Resource identity mismatch at version {version}")
             remaining.remove(key)
         require(not remaining, f"Missing resource at version {version}")

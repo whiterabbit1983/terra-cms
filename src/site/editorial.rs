@@ -185,7 +185,7 @@ fn allowed(action: &str, role: &str) -> bool {
 impl Draft {
     fn apply(self, page: &mut Page) {
         page.title = self.title;
-        page.content = self.content;
+        page.content = self.content.into();
         if let Some(fields) = self.fields {
             page.fields = fields
         }
@@ -472,7 +472,7 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
                 ts: now(),
                 base,
                 title: old.title.clone(),
-                content: old.content.clone(),
+                content: old.content.to_string(),
                 route: vec![],
                 approvers: vec![],
                 origin: Some(req.revision),
@@ -494,7 +494,7 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
             let mut next = site.as_ref().clone();
             let page = next.pages.iter_mut().find(|q| q.id == id).unwrap();
             page.title.clone_from(&req.title);
-            page.content.clone_from(&req.content);
+            page.content = req.content.as_str().into();
             let fields = req
                 .fields
                 .or_else(|| draft.as_ref().and_then(|d| d.fields.clone()));

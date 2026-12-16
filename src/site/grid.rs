@@ -172,7 +172,7 @@ async fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
                 let len = (p.content.len() - find.len() * count)
                     .saturating_add(replace.len().saturating_mul(count));
                 left = left.checked_sub(len).ok_or("Сократите объём замены")?;
-                p.content = p.content.replace(find, replace);
+                p.content = p.content.replace(find, replace).into();
             }
         }
         Change::Undo => {

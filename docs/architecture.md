@@ -1,0 +1,7 @@
+# Storage, read paths and operations
+
+## 301 · Separate immutable document bodies from revision headers
+
+New writes externalize UTF-8 content from 4096 bytes (except NUL-containing strings) by SHA-256 inside the existing transaction. Smaller and older rows stay inline. Pages share text across metadata edits. Reads verify hashes; history, subset restoration and SQLite rehearsal resolve the new format. No garbage collection: immutable versions may still refer to older bodies. Stop all nodes and back up before the document-bodies ledger step. Do not mix binaries.
+
+<!-- next -->

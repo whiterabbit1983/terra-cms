@@ -117,7 +117,7 @@ mod tests {
         let mut old: Site = serde_json::from_str(include_str!("../../demo.json")).unwrap();
         old.prepare_routes();
         let mut next = old.clone();
-        next.pages[1].content.push('a');
+        next.pages[1].content = "different".into();
         next.update_routes(&old);
         assert!(std::ptr::eq(
             old.link_table().as_ref(),
