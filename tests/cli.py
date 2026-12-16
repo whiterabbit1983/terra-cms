@@ -131,5 +131,14 @@ with tempfile.TemporaryDirectory() as tmp:
         assert "templates:Landing" in run("template", "list")["keys"]
         run("plugin", "list")
         run("snippet", "list")
+        v = run(
+            "tv",
+            "set",
+            "story",
+            v,
+            json.dumps(
+                {"kind": "blocks", "options": [], "template": "", "fallback": ""}
+            ),
+        )
         # feature checks
 print("Terra CLI OK")

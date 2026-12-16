@@ -44,6 +44,7 @@ from . import review  # noqa: E402,F401
 from . import schedule  # noqa: E402,F401
 from . import elements  # noqa: E402,F401
 from . import scripts  # noqa: E402,F401
+from . import fields  # noqa: E402,F401
 # feature modules
 
 
