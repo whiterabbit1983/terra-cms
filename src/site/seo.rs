@@ -142,6 +142,16 @@ use serde::{Deserialize, Serialize};
 #[derive(Default, Serialize, Deserialize, PartialEq, Clone)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct Seo {
+    #[serde(skip_serializing_if = "String::is_empty")]
+    social_title: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    social_description: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    og_type: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    card: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    image_alt: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(super) hide_search: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -194,6 +204,14 @@ impl Page {
         {
             return Err("Проверьте длину полного заголовка, описания и аннотации.");
         }
+        if !matches!(s.og_type.as_str(), "" | "article" | "website" | "profile")
+            || !matches!(s.card.as_str(), "" | "summary" | "summary_large_image")
+            || s.social_title.chars().count() > 180
+            || s.social_description.chars().count() > 500
+            || s.image_alt.chars().count() > 420
+        {
+            return Err("Проверьте параметры соцсетей.");
+        }
         if !url(&s.image)
             || !url(&s.canonical)
             || s.title.chars().count() > 180
@@ -212,11 +230,56 @@ impl Page {
         } else {
             &s.title
         });
+        let social = if s.social_title.is_empty() {
+            title.clone()
+        } else {
+            escape(&s.social_title)
+        };
+        let desc = if s.social_description.is_empty() {
+            &s.description
+        } else {
+            &s.social_description
+        };
         let mut html =
-            format!(r#"<title>{title}</title><meta property="og:title" content="{title}">"#);
+            format!(r#"<title>{title}</title><meta property="og:title" content="{social}">"#);
         if !s.description.is_empty() {
             let description = escape(&s.description);
-            html.push_str(&format!(r#"<meta name="description" content="{description}"><meta property="og:description" content="{description}">"#))
+            html.push_str(&format!(
+                r#"<meta name="description" content="{description}">"#
+            ))
+        }
+        if !desc.is_empty() {
+            html.push_str(&format!(
+                r#"<meta property="og:description" content="{}">"#,
+                escape(desc)
+            ))
+        }
+        if !s.og_type.is_empty() {
+            html.push_str(&format!(
+                r#"<meta property="og:type" content="{}">"#,
+                escape(&s.og_type)
+            ))
+        }
+        if !s.image.is_empty() && !s.image_alt.is_empty() {
+            html.push_str(&format!(
+                r#"<meta property="og:image:alt" content="{}">"#,
+                escape(&s.image_alt)
+            ))
+        }
+        if !s.card.is_empty() {
+            html.push_str(&format!(r#"<meta name="twitter:card" content="{}"><meta name="twitter:title" content="{social}">"#,escape(&s.card)));
+            for (k, v) in [
+                ("description", desc),
+                ("image", &s.image),
+                ("image:alt", &s.image_alt),
+            ] {
+                if !v.is_empty() && (k != "image:alt" || !s.image.is_empty()) {
+                    html.push_str(&format!(
+                        r#"<meta name="twitter:{k}" content="{}">"#,
+                        escape(v)
+                    ))
+                }
+            }
         }
         if !s.canonical.is_empty() {
             let canonical = escape(&s.canonical);

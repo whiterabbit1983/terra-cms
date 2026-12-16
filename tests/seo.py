@@ -129,4 +129,18 @@ with tempfile.TemporaryDirectory() as work:
             == 422
         )
         assert snapshot()["version"] == site["version"]
+        assert "twitter:card" not in html()
+        meta.update(
+            social_title='Social & "A"',
+            social_description="Card",
+            og_type="article",
+            card="invalid",
+            image="https://example.test/image.jpg",
+            image_alt="A > B",
+        )
+        save(422)
+        meta["card"] = "summary_large_image"
+        save()
+        assert 'property="og:title" content="Social &amp; &quot;A&quot;"' in html()
+        assert 'name="twitter:image:alt" content="A &gt; B"' in html()
 print("SEO OK")

@@ -38,4 +38,8 @@ Addresses and errors → SEO: filter by title, #ID or missing description. Edit 
 
 The page SEO panel shows an approximate address, title, description and character counts, including noindex and canonical overrides. Visual clipping at 60/160 characters never changes the stored fields. Search engines may rewrite these values; the template must use [[Seo]] for automatic output.
 
+## 235 · Customize Open Graph and Twitter Card metadata
+
+Social titles and descriptions fall back to SEO values. Choose website/article/profile for og:type and optionally summary or summary_large_image for Twitter. Both use the same validated image URL and optional alternative text. No external API or automatic image fetch.
+
 <!-- next -->

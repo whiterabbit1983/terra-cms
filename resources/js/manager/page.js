@@ -256,6 +256,9 @@ function pageTools(p) {
     ["title", "SEO-заголовок", "text", 180],
     ["description", "SEO-описание", "text", 500],
     ["canonical", "Основной адрес", "url", 2048],
+    ["social_title", "Заголовок для соцсетей", "text", 180],
+    ["social_description", "Описание для соцсетей", "textarea", 500],
+    ["image_alt", "Описание изображения", "text", 420],
     ["image", "Адрес изображения", "url", 2048],
     ["hide_search", "Скрыть из поиска по сайту", "checkbox"],
     ["hide_list", "Скрыть из списков и каталогов", "checkbox"],
@@ -277,6 +280,17 @@ function pageTools(p) {
     };
     label.append(title, input);
     seo.append(label);
+  }
+  for(const [key,label,values] of [
+    ["og_type","Open Graph",["website","article","profile"]],
+    ["card","Twitter Card",["summary","summary_large_image"]],
+  ]){
+    const l=document.createElement("label"),select=document.createElement("select");
+    select.id="seo-"+key;select.add(new Option("—",""));
+    for(const v of values)select.add(new Option(v,v));
+    select.value=p.seo?.[key]||"";
+    select.onchange=()=>{(p.seo??={})[key]=select.value;changed()};
+    l.append(label,select);seo.append(l);
   }
   snippetPreview(seo,p);
   meta.after(seo);
