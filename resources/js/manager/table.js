@@ -384,6 +384,44 @@ function editRows(kinds) {
               ? ["children"]
               : [];
         if (nested.length && depth < 2) {
+          if (row.type !== "columns") {
+            for (const [key, name, values] of [
+              ["padding", "Отступ", ["small", "medium", "large"]],
+              ["width", "Ширина", ["article", "wide"]],
+              ["align", "Выравнивание", ["left", "center", "right"]],
+              ["phone", "Телефон", ["hide"]],
+              ["tablet", "Планшет", ["hide"]],
+              ["desktop", "Компьютер", ["hide"]],
+            ]) {
+              const label = document.createElement("label"),
+                select = document.createElement("select");
+              label.textContent = name;
+              select.dataset.style = key;
+              select.add(new Option("По умолчанию", ""));
+              for (const value of values)
+                select.add(
+                  new Option(value === "hide" ? "Скрыть" : value, value),
+                );
+              select.value = row[key] || "";
+              select.onchange = () => {
+                if (select.value) row[key] = select.value;
+                else delete row[key];
+                changed();
+              };
+              label.append(select);
+              group.append(label);
+            }
+            const color = document.createElement("input");
+            color.type = "color";
+            color.value = row.background || "#ffffff";
+            color.setAttribute("aria-label", "Фон");
+            color.oninput = () => {
+              row.background = color.value;
+              changed();
+            };
+            group.append(color);
+            control(group, "Без фона", () => delete row.background);
+          }
           for (const key of nested) {
             const section = document.createElement("details"),
               title = document.createElement("summary");

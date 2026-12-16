@@ -32,4 +32,8 @@ A validated move can patch up to 4,096 affected pages within an 8,192-key overla
 
 Administrator POST /admin/v1/incoming accepts id, version and optional offset. A lazy ordered per-snapshot index returns 100 source ID/type pairs at a time; the table shows the first page and total. Includes direct parents, numeric mirror and redirect targets and local resource TVs on nondeleted pages. Two million edge budget. This is not a crawl or proof that a page is unused.
 
+## 339 · Edit responsive section styles in the lightweight workspace
+
+Nested containers and sections have enumerated padding, width, alignment, device visibility and optional color controls. The normal server style validator applies to proof and persistence. Firefox checks the rendered padding in an isolated proof.
+
 <!-- next -->

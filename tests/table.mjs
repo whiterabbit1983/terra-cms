@@ -82,9 +82,17 @@ try {
   );
   await click("#blockRows details button");
   await p.type("#blockRows details textarea", "Nested");
+  await p.select('#blockRows [data-style="padding"]', "medium");
   await click("#blockProof");
   await p.waitForFunction(() =>
     document.querySelector("#proofArea iframe")?.srcdoc.includes("Nested"),
+  );
+  assert.ok(
+    await p.evaluate(() =>
+      document
+        .querySelector("#proofArea iframe")
+        .srcdoc.includes("padding:1.5rem"),
+    ),
   );
   assert.ok(!(await (await fetch(base + "/about")).text()).includes("Nested"));
   await p.evaluate(() => document.querySelector("#tvEdit").requestSubmit());
