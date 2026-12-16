@@ -28,4 +28,8 @@ Click the title to load GET /admin/v1/pages/{id}. POST /admin/v1/document with v
 
 The TV section shows local raw values. Enter a defined compatible TV name and a stored string. Explicit reset removes the key; validation still applies. Independent forms do not submit each other's pending edits.
 
+## 278 · Save SEO and presentation independently of document text
+
+The SEO section updates title, description, menu label, long title, summary, introduction, noindex, hide-from-search, hide-from-list and container. Other SEO properties stay on the server. All fields in this section are required in the patch; conflicts leave browser input in place.
+
 <!-- next -->

@@ -189,7 +189,18 @@ enum Patch {
         name: String,
         value: Option<String>,
     },
-    // sections
+    Seo {
+        title: String,
+        description: String,
+        menutitle: String,
+        longtitle: String,
+        introtext: String,
+        summary: String,
+        noindex: bool,
+        hide_search: bool,
+        hide_list: bool,
+        container: bool,
+    },
 }
 pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
     let _guard = crate::SAVE.lock().await;
@@ -250,7 +261,30 @@ pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
                 return (Code::UNPROCESSABLE_ENTITY, msg).into_response();
             }
             return crate::commit(&u, &old, next, false).await;
-        } // patches
+        }
+        Patch::Seo {
+            title,
+            description,
+            menutitle,
+            longtitle,
+            introtext,
+            summary,
+            noindex,
+            hide_search,
+            hide_list,
+            container,
+        } => {
+            page.seo.title = title;
+            page.seo.description = description;
+            page.seo.menutitle = menutitle;
+            page.seo.longtitle = longtitle;
+            page.seo.introtext = introtext;
+            page.seo.summary = summary;
+            page.seo.noindex = noindex;
+            page.seo.hide_search = hide_search;
+            page.seo.hide_list = hide_list;
+            page.seo.container = container;
+        }
     }
     let mut next = (*old).clone();
     if let Err(msg) = next.apply_resources(super::resources::Operation::Save {

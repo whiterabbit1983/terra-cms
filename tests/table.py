@@ -145,5 +145,23 @@ with tempfile.TemporaryDirectory() as work:
         patch("tv", name="cost", value=None)
         assert "cost" not in detail()["page"]["fields"]
         assert detail()["page"]["content"] == "Inline content"
+        seo = {
+            "title": "",
+            "description": "",
+            "menutitle": "",
+            "longtitle": "",
+            "introtext": "",
+            "summary": "",
+            "noindex": False,
+            "hide_search": False,
+            "hide_list": False,
+            "container": False,
+        }
+        seo["title"] = "T" * 181
+        patch("seo", 422, **seo)
+        seo.update(title="Search", menutitle="Short", hide_search=True)
+        patch("seo", **seo)
+        assert detail()["page"]["seo"]["menutitle"] == "Short"
+        assert detail()["page"]["title"] == "Table page"
         # next
 print("Server table OK")

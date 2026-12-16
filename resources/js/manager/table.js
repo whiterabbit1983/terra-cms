@@ -127,6 +127,11 @@ async function openDocument(id) {
     }
   $("#tvEdit").reset();
   showLocal();
+  for (const el of $("#seo").elements)
+    if (el.name) {
+      if (el.type === "checkbox") el.checked = !!current.seo[el.name];
+      else el.value = current.seo[el.name] ?? "";
+    }
   // populate
   for (const el of editor.querySelectorAll(
     "form input,form textarea,form button",
