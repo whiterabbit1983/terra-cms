@@ -158,5 +158,7 @@ with tempfile.TemporaryDirectory() as tmp:
         mid = run("media", "upload", "sample.png")
         assert run("media", "list")["items"][0]["id"] == mid
         assert "items" in run("files", "list", "public")
+        assert "keys" in run("form", "list")
+        assert "pages" not in run("config", "export")
         # feature checks
 print("Terra CLI OK")
