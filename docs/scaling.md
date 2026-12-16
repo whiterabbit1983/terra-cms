@@ -24,4 +24,8 @@ Warm search stores the ordered trigram masks separately from stem postings. Both
 
 Partition by document ID into 32 immutable shards. A local change detaches one shard, not every posting or excerpt. Query results merge disjoint IDs. Multi-document updates clone only touched shards; checkpoint v2 rejects old layouts. Total token counts still scan the count maps; background persistence still serializes the whole derived index. Unit tests compare rebuilds and verify sharing.
 
+## 337 · Cover larger subtrees with bounded route overlays
+
+A validated move can patch up to 4,096 affected pages within an 8,192-key overlay. Child lists cap unrelated wide groups; any overflowing affected group forces a full rebuild. Structural planning still scans metadata. Tests check one thousand descendants, old paths and route-base identity.
+
 <!-- next -->

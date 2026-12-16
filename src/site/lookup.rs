@@ -202,14 +202,20 @@ impl Site {
             self.lookup.menu = Default::default();
             self.lookup.routes.clone_from(&old.lookup.routes);
             if let Some((new, _)) = renamed {
+                // Bound both the overlay and temporary child storage. Wide,
+                // unrelated sibling groups need at most one overflow marker.
+                const LIMIT: usize = 4096;
                 let mut branch = vec![new.id];
                 if old.pages.iter().any(|p| p.parent == new.id) {
                     let mut children = HashMap::<u32, Vec<u32>>::new();
                     for p in &old.pages {
-                        children.entry(p.parent).or_default().push(p.id)
+                        let siblings = children.entry(p.parent).or_default();
+                        if siblings.len() < LIMIT {
+                            siblings.push(p.id)
+                        }
                     }
                     let mut i = 0;
-                    while i < branch.len() && branch.len() <= 128 {
+                    while i < branch.len() && branch.len() <= LIMIT {
                         if let Some(ids) = children.remove(&branch[i]) {
                             branch.extend(ids)
                         }
@@ -220,7 +226,7 @@ impl Site {
                     .lookup
                     .routes
                     .as_ref()
-                    .is_some_and(|r| r.delta.len() + 2 * branch.len() <= 256)
+                    .is_some_and(|r| r.delta.len() + 2 * branch.len() <= LIMIT * 2)
                 {
                     let paths = branch
                         .into_iter()
@@ -384,6 +390,12 @@ mod tests {
     #[test]
     fn branch_move_reuses_base_and_replaces_descendant_paths() {
         let mut old: Site = serde_json::from_str(include_str!("../../demo.json")).unwrap();
+        for id in 6..=1005 {
+            let mut child = old.pages[3].clone();
+            child.id = id;
+            child.slug = format!("leaf{id}");
+            old.pages.push(child);
+        }
         old.prepare_routes();
         let mut next = old.clone();
         next.pages[2].parent = 2;
@@ -394,6 +406,13 @@ mod tests {
             &next.lookup.routes.as_ref().unwrap().base
         ));
         assert!(next.find("/routes/pines").is_none());
+        for id in 6..=1005 {
+            assert!(next.find(&format!("/routes/leaf{id}")).is_none());
+            assert_eq!(
+                next.find(&format!("/about/routes/leaf{id}")).unwrap().id,
+                id
+            );
+        }
         assert_eq!(next.find("/about/routes/pines").unwrap().id, 4);
         assert_eq!(old.find("/routes/pines").unwrap().id, 4);
     }
