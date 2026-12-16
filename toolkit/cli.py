@@ -51,6 +51,7 @@ from . import themes  # noqa: E402,F401
 from . import media  # noqa: E402,F401
 from . import files  # noqa: E402,F401
 from . import forms  # noqa: E402,F401
+from . import preview  # noqa: E402,F401
 # feature modules
 
 

@@ -1,0 +1,29 @@
+from .pages import get
+from .registry import command
+
+
+@command("page.preview")
+def preview(
+    client, id: int, title: str = None, content: str = None, output: str = None
+):
+    """Render a proof without publishing. Optionally create a new local HTML file."""
+    data = get(client, id)
+    page = data["page"]
+    result = client.post(
+        "v1/proof",
+        id=id,
+        version=data["version"],
+        title=title if title is not None else page["title"],
+        content=content if content is not None else page["content"],
+    )
+    if output is not None:
+        with open(output, "x", encoding="utf-8") as file:
+            file.write(result["html"])
+        return {"output": output, "version": data["version"]}
+    return result
+
+
+@command("site.validate")
+def validate(client):
+    """Run server preflight against the current saved snapshot."""
+    return client.post("preflight", **client.get("site"))
