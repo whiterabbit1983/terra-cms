@@ -1,0 +1,67 @@
+import json
+import sys
+from .registry import commands, execute, command
+
+# feature modules
+
+
+@command("commands")
+def inventory(client):
+    """List command names."""
+    return sorted(commands)
+
+
+def take(args, flag):
+    if flag in args:
+        idx = args.index(flag)
+        if idx + 1 >= len(args):
+            raise ValueError("Missing value for " + flag)
+        value = args[idx + 1]
+        del args[idx : idx + 2]
+        return value
+
+
+def parse(args):
+    raw = take(args, "--input")
+    values = json.loads(sys.stdin.read() if raw == "-" else raw) if raw else {}
+    if not isinstance(values, dict):
+        raise ValueError("Expected an object")
+    if not args or args[0] in ("--help", "-h"):
+        return "commands", {}
+    name = args.pop(0)
+    if name not in commands and args and not args[0].startswith("--"):
+        name += "." + args.pop(0)
+    if name not in commands:
+        raise ValueError("Unknown command: " + name)
+    op = commands[name]
+    while args:
+        arg = args.pop(0)
+        if arg.startswith("--"):
+            key = arg[2:].replace("-", "_")
+            if key not in op.fields or key in values:
+                raise ValueError("Unknown or duplicate argument: " + arg)
+            if op.fields[key]["type"] == "boolean" and (
+                not args or args[0].startswith("--")
+            ):
+                values[key] = True
+                continue
+            if not args:
+                raise ValueError("Missing value for " + arg)
+            arg = args.pop(0)
+        else:
+            key = next((k for k in op.required if k not in values), None)
+            if key is None:
+                raise ValueError("Unexpected positional argument")
+        values[key] = arg if op.fields[key]["type"] == "string" else json.loads(arg)
+    return name, values
+
+
+def main():
+    args = sys.argv[1:]
+    machine = "--json" in args
+    if machine:
+        args.remove("--json")
+    client = None
+    name, values = parse(args)
+    data = execute(client, name, values)
+    print(json.dumps(data, ensure_ascii=False, indent=None if machine else 2))
