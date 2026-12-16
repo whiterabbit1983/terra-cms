@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import requests
@@ -157,5 +158,64 @@ with tempfile.TemporaryDirectory() as work:
         send(undo, [10], 422)
         apply(undo, [10, 11])
         assert page(10)["deleted"] and page(11)["deleted"] and not page(3)["deleted"]
-        # next
+        limited = owner.post(
+            base + "/admin/action",
+            json={"action": "create", "name": "writer", "role": "editor"},
+            timeout=10,
+        ).json()
+        writer = login(limited["key"])
+        data = {
+            "ids": [2, 3],
+            "change": replace,
+            "version": site["version"],
+            "compact": True,
+        }
+        url = base + "/admin/v1/grid"
+        assert writer.post(url, json=data, timeout=10).status_code == 403
+        pref = {"action": "prefer", "attribute": "grid1", "choice": "%7B%7D"}
+        assert owner.post(base + "/admin/desk", json=pref, timeout=10).ok
+        assert (
+            owner.post(
+                base + "/admin/desk", json=dict(pref, choice="</script>"), timeout=10
+            ).status_code
+            == 422
+        )
+        assert pref["choice"] in owner.get(base + "/admin?workspace", timeout=10).text
+        assert (
+            pref["choice"] not in writer.get(base + "/admin?workspace", timeout=10).text
+        )
+        another = login(password)
+        token = send(replace)["approval"]
+        data["approval"] = token
+        assert writer.post(url, json=data, timeout=10).status_code == 403
+        assert owner.post(url, json=data | {"ids": [2]}, timeout=10).status_code == 409
+
+        def race(client):
+            return client.post(url, json=data, timeout=15)
+
+        with ThreadPoolExecutor(2) as pool:
+            responses = list(pool.map(race, [owner, another]))
+        assert sorted(r.status_code for r in responses) == [200, 409]
+        assert next(r.json() for r in responses if r.ok) == site["version"] + 1
+        site = snapshot()
+        assert all(page(i)["content"] == "$& Зима · $& Зима" for i in [2, 3])
+        print("Grid access, preferences and competing commits OK")
+    with serve(folder, extra={**extra, "TERRA_SCHEMA_MODE": "check"}) as base:
+        owner = login(password)
+        assert site["version"] == snapshot()["version"]
+        apply(undo)
+        assert all(page(i)["content"] == "Лето · Лето" for i in [2, 3])
+        print("Grid recovery after restart OK")
+        page(2)["audience"] = ["*"]
+        page(5)["published"] = True
+        owner.post(base + "/admin/site", json=site, timeout=10).raise_for_status()
+        site = snapshot()
+        private_version = site["version"]
+        send(dict(move, parent=1), [3], 422)
+        send(dict(move, parent=2), [5], 422)
+        send(copy, [3], 422)
+        assert private_version == snapshot()["version"]
+        assert requests.get(base + "/about/routes", timeout=10).status_code == 401
+        assert requests.get(base + "/notes", timeout=10).status_code == 200
+        print("Grid inherited visitor boundaries OK")
 print("Grid OK")

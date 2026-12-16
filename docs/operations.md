@@ -2,6 +2,10 @@
 
 [English](../README.md) · [Русский](../README.ru.md)
 
+## Resource table operations
+
+The [administrator table](grid.md) reuses the site write lock, existing immutable page versions and account preferences. No schema change. Back up before large moves and inspect visitor boundaries, manager policies, links, automatic redirects and publication windows. A review is not a reservation. Repeating the request with its approval performs a new validation; after an ambiguous failure check the current version and audit records rather than retrying blindly. Large reviews and historical reads hold the single writer lock. Use the compact response for scripted confirmations and refresh the full workspace before making other edits.
+
 ## Template and query deployment
 
 Review stored sources for the new leading Extends and Params declarations, Slot tags and :use modifiers before deployment. No schema change is needed. Deploy the same binary on all nodes. Check representative pages and public access before enabling new layouts: argument validation occurs at render time and malformed values can make a page fail to render. Select all referenced chunks and templates explicitly during component transfer. See [query syntax and limits](queries.md).

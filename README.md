@@ -10,6 +10,10 @@ Open **Extensions** in the full manager to browse three website themes. Install 
 
 Use component exchange to share selected templates, chunks, fields, models and preferences. Review any imported code first. [Component guide and examples](docs/components.md)
 
+## Review pages in bulk
+
+In the full administrator workspace, open **Resource table** to compare pages across branches, choose columns, save a personal view and export filtered results. Select records and inspect the proposed values before committing. A separate recovery command restores selected pages from the preceding site revision. [Limits and examples](docs/grid.md)
+
 ## Reusable layouts and lists
 
 Build a shared layout with named slots, override selected sections, and reuse row templates with typed inputs. In **Catalog filters**, open the query builder to preview a filtered list, group it by a field, or rank similar documents. Copy the generated tag into a template or chunk. [Worked example and formatting reference](docs/queries.md)

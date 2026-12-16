@@ -400,6 +400,5 @@ function resourceGrid() {
   );
   button(undo, "Проверить возврат", () => preview({ action: "undo" })).id =
     "checkUndo";
-  // next
   refresh();
 }

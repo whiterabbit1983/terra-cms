@@ -71,5 +71,4 @@ assert.equal(
   `"'title","'tv:cost"\r\n"'=A1,""X""\ny","'-2"\r\n`,
 );
 assert.throws(() => csv(Array(10001), ["id"]));
-// next
 console.log("Resource table OK");

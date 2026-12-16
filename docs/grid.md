@@ -58,4 +58,59 @@ Exports all filtered rows in current order, not just checked items or the curren
 
 Undo is a new reviewed commit from exactly version N−1, not necessarily your last operation. Select affected pages again. Restores entire selected page records, not ordering, settings or files. New pages go to trash; select all new descendants as well. Cannot cross visitor boundaries or a simultaneous settings change (including automatic redirects). Not for purged or deleted pages. For older states use history or restore backups.
 
-<!-- next -->
+### Example: review a cost change
+
+1. In a clean workspace select the TV column for cost, choose a template filter and mark the pages to update. Check the selection count: filtering does not deselect hidden rows.
+2. Expand **Проверить и применить изменения** and click **Добавить TV**. Choose cost and enter a compatible raw number. Click **Проверить поля**. Verify the IDs and both sides of the diff. Changing the selection or operation inputs discards the pending confirmation.
+3. **Применить сразу** writes a single revision. Check the public result. To reverse it immediately, reopen the table, select the same IDs and use **Проверить возврат**. Verify the target version before confirming; even an unrelated intervening save changes which version is available.
+
+### Request contract
+
+Administrator session and CSRF are required for both passes. Example with two compatible pages on version 17:
+
+```json
+{"version":17,"ids":[2,3],"change":{"action":"fields","values":[["cost","250"],["badge",null]]},"compact":true}
+```
+
+POST to `/admin/v1/grid`. The first response contains `changes` and `approval`. Add the returned approval string at the top level and repeat to persist. The default confirmation response is the full manager site; `compact:true` returns the new version number. Stale versions or mismatched digests return 409. This is a consistency check, not an alternative to authentication. A direct manager API client with site write access can also use existing write routes. Standard audit and revision history apply.
+
+| change.action | Other properties of change |
+| --- | --- |
+| template | name: existing template key |
+| move | parent: destination ID |
+| copy | parent: destination ID, suffix: string (may be empty) |
+| schedule | start, end: nonnegative integer Unix seconds; zero clears |
+| visibility | Optional menu, noindex, hide_search, hide_list, omit_sitemap booleans and title, description strings |
+| fields | values: list of [name, string or null] pairs |
+| replace | find, replace: strings |
+| undo | none; restores selected records from the preceding site commit |
+
+The request limit is 2 MiB. The review includes affected page records and structural paths where applicable, not generated redirect changes, public HTML, asset modifications or computed permission changes. For URL changes check redirect settings before confirming. The older **Групповые действия** button opens a different direct-write dialog, not the review flow above.
+
+## 270 · Verify reviewed grid operations on two site sizes
+
+Use a fresh build and disposable installations:
+
+```sh
+cargo build --locked
+node tests/grid.cjs
+python3 tests/grid.py
+python3 tests/browser.py --grid
+cargo build --release --locked -j 4
+python3 tests/grid_scale.py --output /tmp/grid.json
+```
+
+The HTTP fixture uses temporary SQLite by default. To check PostgreSQL supply TERRA_TEST_DATABASE_URL pointing to an empty disposable database only. It tests stale approvals, changed selections, a denied editor, account isolation, two competing confirmations (one 200, one 409) and recovery after a strict-schema restart. The browser case requires Firefox and puppeteer-core. It checks toggling a column, saving and reloading a filtered view, invalidating a review on selection change, replacing text and undoing it on the public page.
+
+### Local timings
+
+[Raw samples and executable SHA-256](grid-270.json). Optimized build, fresh SQLite databases on a shared Linux host, one loopback administrator client. Each installation contains a homepage, 100 sections and short synthetic documents. Three consecutive cycles per size: replace a literal in the last 256 bodies and restore all 256 from the preceding revision. No warm-up discarded. The test checks all IDs, before/after text and recovery paths in the review, version increments and public responses for both ends of each batch and one unselected neighbor after every write. It does not time the public probes.
+
+Median elapsed milliseconds for individual HTTP requests including JSON decoding:
+
+| Resources | Review replacement | Commit replacement | Review recovery | Commit recovery |
+| ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 24.69 | 67.25 | 77.96 | 120.39 |
+| 100,000 | 238.71 | 441.49 | 1,045.77 | 1,438.16 |
+
+Confirmation re-plans the operation and does not include the earlier review request. Recovery reads a full previous snapshot and checks the resulting tree. Both operations still depend on total site size. These measurements use compact confirmations, not the browser's full site response or table rendering. They cover neither concurrent throughput nor long-term production load; they are not a MODX comparison.

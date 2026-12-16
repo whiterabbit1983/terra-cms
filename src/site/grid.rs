@@ -16,6 +16,8 @@ pub struct Request {
     ids: Vec<u32>,
     change: Change,
     approval: Option<String>,
+    #[serde(default)]
+    compact: bool,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
@@ -51,7 +53,6 @@ enum Change {
         replace: String,
     },
     Undo,
-    // variants
 }
 async fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
     let selected: HashSet<_> = req.ids.iter().copied().collect();
@@ -197,7 +198,7 @@ async fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
             {
                 return Err("Проверьте потомков и границы доступа");
             }
-        } // actions
+        }
     }
     Ok(next)
 }
@@ -271,7 +272,7 @@ pub async fn manage(s: Session, Json(req): Json<Request>) -> Response {
         if approval != token {
             return (Code::CONFLICT, "Проверьте изменения заново").into_response();
         }
-        return crate::commit(&user, &old, next, true).await;
+        return crate::commit(&user, &old, next, !req.compact).await;
     }
     if let Err(response) = crate::prepare_commit(&user, &old, &mut next).await {
         return response;
