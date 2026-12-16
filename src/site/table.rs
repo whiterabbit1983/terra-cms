@@ -14,6 +14,7 @@ pub struct Filter {
     template: String,
     published: Option<bool>,
     menu: Option<bool>,
+    sort: Vec<String>,
     // fields
 }
 #[derive(Deserialize)]
@@ -49,7 +50,42 @@ impl Filter {
                     && (self.template.is_empty() || p.template == self.template)
             })
         }
-        // order
+        // search
+        if !self.sort.is_empty() {
+            if self.sort.len() > 2 {
+                return Err(Code::BAD_REQUEST);
+            }
+            let mut keys = Vec::new();
+            for spec in &self.sort {
+                let key = spec.strip_prefix('-').unwrap_or(spec);
+                if !matches!(
+                    key,
+                    "id" | "title" | "slug" | "template" | "published" | "parent"
+                ) || keys.iter().any(|(k, _)| *k == key)
+                {
+                    return Err(Code::BAD_REQUEST);
+                }
+                keys.push((key, spec.starts_with('-')));
+            }
+            rows.to_mut().sort_unstable_by(|a, b| {
+                let a = &site.pages[*a];
+                let b = &site.pages[*b];
+                for &(k, desc) in &keys {
+                    let cmp = match k {
+                        "id" => a.id.cmp(&b.id),
+                        "slug" => a.slug.cmp(&b.slug),
+                        "template" => a.template.cmp(&b.template),
+                        "parent" => a.parent.cmp(&b.parent),
+                        "published" => a.published.cmp(&b.published),
+                        _ => a.title.cmp(&b.title),
+                    };
+                    if !cmp.is_eq() {
+                        return if desc { cmp.reverse() } else { cmp };
+                    }
+                }
+                a.id.cmp(&b.id)
+            })
+        }
         Ok(rows)
     }
 }

@@ -62,5 +62,8 @@ with tempfile.TemporaryDirectory() as work:
         assert ids(parent=3) == [4]
         assert ids(published=False) == [5]
         assert ids(template="Missing") == []
+        assert ids(sort=["published", "-id"]) == [5, 4, 3, 2, 1]
+        assert ids(sort=["parent", "id"]) == [1, 2, 3, 5, 4]
+        post("table", {"filter": {"sort": ["id", "-id"]}}, 400)
         # next
 print("Server table OK")

@@ -31,6 +31,7 @@ function message(e) {
 function criteria() {
   const flag = (id) => ($(id).value === "" ? undefined : $(id).value === "1");
   return {
+    sort: [$("#sort1").value, $("#sort2").value].filter(Boolean),
     parent: $("#parent").valueAsNumber,
     template: $("#template").value,
     published: flag("#published"),
@@ -86,5 +87,19 @@ $("#filters").onsubmit = (e) => {
   filter = criteria();
   load();
 };
+for (const el of [$("#sort1"), $("#sort2")]) {
+  el.add(new Option("Порядок дерева", ""));
+  for (const [k, v] of Object.entries({
+    id: "ID",
+    title: "Название",
+    slug: "Адрес",
+    template: "Шаблон",
+    parent: "Родитель",
+    published: "Публикация",
+  })) {
+    el.add(new Option(v + " ↑", k));
+    el.add(new Option(v + " ↓", "-" + k));
+  }
+}
 // next
 load();

@@ -8,4 +8,8 @@ Open /admin?table from the tree or full manager. POST /admin/v1/table accepts op
 
 filter.parent is a direct parent (0 for root). filter.template matches exactly. Optional menu and published booleans test stored flags, not effective public visibility. The default listing borrows the cached positions without copying them.
 
+## 273 · Sort server rows by two ordered columns before pagination
+
+filter.sort accepts up to two distinct keys: id, title, slug, template, parent and published. Prefix minus for descending order. Binary string ordering, then ascending ID for ties. Omit keys to retain tree order.
+
 <!-- next -->
