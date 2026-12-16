@@ -147,6 +147,8 @@ with tempfile.TemporaryDirectory() as work:
         command(
             "replace", 422, id=image_id, data=base64.b64encode(gif.getvalue()).decode()
         )
+        post({"action": "history", "id": image_id}, 403, editor)
+        assert not command("history", id=image_id)
         plan = command("replace", **args)
         assert requests.get(url, timeout=10).content == base64.b64decode(data)
         command(
@@ -191,6 +193,12 @@ with tempfile.TemporaryDirectory() as work:
             m["caption"] == "New" and m["tags"]
             for m in action("media")
             if m["id"] in ids
+        )
+        history = command("history", id=image_id)
+        assert (
+            len(history) == 1
+            and history[0]["checksum"] == plan["before"]
+            and "bytes" not in history[0]
         )
         assert "Studio/Кружки" in command("folders")
         action("delete", id=ids[1])

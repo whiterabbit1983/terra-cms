@@ -19,6 +19,9 @@ pub enum Command {
         data: String,
         approval: Option<String>,
     },
+    History {
+        id: i64,
+    },
     Duplicates,
     Metadata {
         ids: Vec<i64>,
@@ -136,8 +139,15 @@ async fn replace(
     let presets = &crate::site().crop_presets;
     let before = crate::store::checksum(&old);
     let after = crate::store::checksum(&upload.bytes);
+    let revision =
+        query_scalar::<_, i64>("SELECT COALESCE(MAX(revision),0) FROM media_history WHERE id=$1")
+            .bind(id)
+            .fetch_one(&db().0)
+            .await?
+            + 1;
     let token = crate::store::digest(
-        &serde_json::to_string(&("replace", id, &before, &after, focus, presets)).unwrap(),
+        &serde_json::to_string(&("replace", id, revision, &before, &after, focus, presets))
+            .unwrap(),
     );
     let Some(approval) = approval else {
         return Ok(reply(
@@ -162,6 +172,7 @@ async fn replace(
         None
     };
     let mut tx = db().0.begin().await?;
+    query("INSERT INTO media_history(id,revision,actor,created,mime,checksum,bytes) VALUES($1,$2,$3,$4,$5,$6,$7)").bind(id).bind(revision).bind(actor).bind(crate::site::now() as i64).bind(mime).bind(before).bind(old).execute(&mut *tx).await?;
     query("UPDATE media SET bytes=$1 WHERE id=$2")
         .bind(upload.bytes.as_slice())
         .bind(id)
@@ -203,6 +214,10 @@ async fn execute(actor: &str, cmd: Command) -> sqlx::Result<Response> {
         .fetch_all(&mut *tx)
         .await?;
     let (event, target) = match cmd {
+        Command::History { id } => {
+            let revisions=sqlx::query_as::<_,(i64,String,i64,String,String)>("SELECT revision,actor,created,mime,checksum FROM media_history WHERE id=$1 ORDER BY revision DESC LIMIT 50").bind(id).fetch_all(&mut *tx).await?;
+            return Ok(reply(json!(revisions.into_iter().map(|(revision,actor,created,mime,checksum)|json!({"revision":revision,"actor":actor,"created":created,"mime":mime,"checksum":checksum})).collect::<Vec<_>>())));
+        }
         Command::Duplicates => {
             let ids=query_scalar::<_,i64>("SELECT m.id FROM media m LEFT JOIN media_info i ON i.id=m.id WHERE i.checksum IS NULL OR i.checksum='' ORDER BY m.id LIMIT 17").fetch_all(&mut *tx).await?;
             for id in ids.iter().take(16) {

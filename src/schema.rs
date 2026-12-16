@@ -99,6 +99,10 @@ const STEPS: &[(&str, &str)] = &[
         "search-checkpoint",
         "CREATE TABLE IF NOT EXISTS search_checkpoint(slot BIGINT PRIMARY KEY,revision BIGINT NOT NULL,checksum TEXT NOT NULL,payload TEXT NOT NULL)",
     ),
+    (
+        "media-history",
+        "CREATE TABLE IF NOT EXISTS media_history(id BIGINT NOT NULL,revision BIGINT NOT NULL,actor TEXT NOT NULL,created BIGINT NOT NULL,mime TEXT NOT NULL,checksum TEXT NOT NULL,bytes BYTEA NOT NULL,PRIMARY KEY(id,revision))",
+    ),
 ];
 
 pub async fn migrate(pool: &AnyPool, sqlite: bool, mode: &str) -> Result<Vec<&'static str>> {

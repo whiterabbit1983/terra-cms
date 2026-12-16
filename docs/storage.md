@@ -40,4 +40,8 @@ POST /admin/v1/composition with version, id and field checks direct access, read
 
 Compose, reorder, duplicate and delete nested sections, containers and two-column layouts. Editors keep linked sets as references. Administrators can proof one changed blocks field against the document template in a sandbox without persisting it. Advanced styles and shared-library authoring stay in the full workspace. Firefox checks nested proof, independent save and absence of /admin/site.
 
+## 326 · Archive previous media originals atomically with replacements
+
+Each confirmed replacement archives the exact outgoing bytes, MIME, digest, actor and timestamp under a per-image sequence in media_history. The approval includes the sequence to distinguish repeated content. Administrator history lists the newest 50 metadata entries; binary history is not served publicly. Deleting the public image does not erase the archive. Plan for database and backup growth.
+
 <!-- next -->
