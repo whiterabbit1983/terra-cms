@@ -103,6 +103,10 @@ const STEPS: &[(&str, &str)] = &[
         "media-history",
         "CREATE TABLE IF NOT EXISTS media_history(id BIGINT NOT NULL,revision BIGINT NOT NULL,actor TEXT NOT NULL,created BIGINT NOT NULL,mime TEXT NOT NULL,checksum TEXT NOT NULL,bytes BYTEA NOT NULL,PRIMARY KEY(id,revision))",
     ),
+    (
+        "media-blobs",
+        "CREATE TABLE IF NOT EXISTS media_blobs(checksum TEXT PRIMARY KEY,bytes BYTEA NOT NULL)",
+    ),
 ];
 
 pub async fn migrate(pool: &AnyPool, sqlite: bool, mode: &str) -> Result<Vec<&'static str>> {

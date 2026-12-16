@@ -32,9 +32,12 @@ def inspect(db, approval=None):
             if digest(text.encode()) != key:
                 raise ValueError("Document checksum")
         for key, data in conn.execute(
-            "SELECT checksum,bytes FROM media_history UNION ALL SELECT i.checksum,m.bytes FROM media_info i JOIN media m ON m.id=i.id WHERE i.checksum<>''"
+            "SELECT h.checksum,CASE WHEN length(h.bytes)>0 THEN h.bytes ELSE b.bytes END "
+            "FROM media_history h LEFT JOIN media_blobs b ON b.checksum=h.checksum "
+            "UNION ALL SELECT checksum,bytes FROM media_blobs "
+            "UNION ALL SELECT i.checksum,m.bytes FROM media_info i JOIN media m ON m.id=i.id WHERE i.checksum<>''"
         ):
-            if digest(data) != key:
+            if not data or digest(data) != key:
                 raise ValueError("Image checksum")
         keys = [
             key

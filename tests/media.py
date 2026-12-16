@@ -5,6 +5,7 @@ import io
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import tempfile
 from pathlib import Path
@@ -211,6 +212,14 @@ with tempfile.TemporaryDirectory() as work:
         ).content == base64.b64decode(data)
         assert len(command("history", id=image_id)) == 2
         command("replace", 409, **args, approval=plan["approval"])
+        repeat = command("replace", **args)
+        command("replace", **args, approval=repeat["approval"])
+        if not os.environ.get("TERRA_TEST_DATABASE_URL"):
+            with sqlite3.connect(folder / "storage/terra.sqlite") as db:
+                assert db.execute("SELECT COUNT(*) FROM media_blobs").fetchone() == (2,)
+                assert db.execute(
+                    "SELECT COUNT(*),SUM(length(bytes)) FROM media_history"
+                ).fetchone() == (3, 0)
         action("delete", id=ids[1])
         command("move", ids=[image_id], folder="")
         command("remove", path="Studio/Кружки")

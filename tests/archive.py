@@ -15,7 +15,7 @@ with tempfile.TemporaryDirectory() as work:
     db = Path(work) / "test.sqlite"
     with sqlite3.connect(db) as c:
         c.executescript("""CREATE TABLE resource_versions(data TEXT); CREATE TABLE document_bodies(hash TEXT PRIMARY KEY,source TEXT);
-        CREATE TABLE media_history(checksum TEXT,bytes BLOB);CREATE TABLE media(id INTEGER,bytes BLOB);CREATE TABLE media_info(id INTEGER,checksum TEXT);""")
+        CREATE TABLE media_blobs(checksum TEXT PRIMARY KEY,bytes BLOB); CREATE TABLE media_history(checksum TEXT,bytes BLOB);CREATE TABLE media(id INTEGER,bytes BLOB);CREATE TABLE media_info(id INTEGER,checksum TEXT);""")
         for value in ("old", "new", "unused"):
             key = digest(value.encode())
             c.execute("INSERT INTO document_bodies VALUES(?,?)", (key, value))

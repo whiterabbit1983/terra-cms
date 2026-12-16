@@ -40,4 +40,8 @@ Nested containers and sections have enumerated padding, width, alignment, device
 
 The composition response includes compatible set names only. Link at the root or detach by fetching the selected validated set with the same page, version and TV checks. Stale or disconnected controls cannot apply the result. Editing the shared definition itself stays in the full workspace.
 
+## 341 · Deduplicate immutable image archives by verified SHA-256
+
+New media_history rows hold empty inline bytes and point to media_blobs by checksum. Reuse verifies byte equality; restore verifies the digest. Old nonempty inline rows retain precedence. SQLite backup and archive checks follow both formats. Three outgoing revisions in the fixture share two binaries. Upgrade every node and backup tool together.
+
 <!-- next -->

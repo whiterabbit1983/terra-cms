@@ -58,7 +58,12 @@ def check_db(conn):
             "No Terra commit")
     conn.execute("SELECT resource_id FROM resource_versions LIMIT 1")
     if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='media_history'").fetchone():
-        for key, data in conn.execute("SELECT checksum,bytes FROM media_history"):
+        history = "SELECT checksum,bytes FROM media_history"
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='media_blobs'").fetchone():
+            history = ("SELECT h.checksum,CASE WHEN length(h.bytes)>0 THEN h.bytes ELSE b.bytes END "
+                       "FROM media_history h LEFT JOIN media_blobs b ON b.checksum=h.checksum")
+        for key, data in conn.execute(history):
+            require(bool(data), "Missing media archive")
             require(base64.b64encode(hashlib.sha256(data).digest()).decode() == key,
                     "Media archive checksum mismatch")
 

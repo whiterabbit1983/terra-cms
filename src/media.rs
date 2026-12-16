@@ -180,7 +180,20 @@ async fn replace(
         None
     };
     let mut tx = db().0.begin().await?;
-    query("INSERT INTO media_history(id,revision,actor,created,mime,checksum,bytes) VALUES($1,$2,$3,$4,$5,$6,$7)").bind(id).bind(revision).bind(actor).bind(crate::site::now() as i64).bind(mime).bind(before).bind(old).execute(&mut *tx).await?;
+    query("INSERT INTO media_blobs(checksum,bytes) VALUES($1,$2) ON CONFLICT(checksum) DO NOTHING")
+        .bind(&before)
+        .bind(&old)
+        .execute(&mut *tx)
+        .await?;
+    if query_scalar::<_, Vec<u8>>("SELECT bytes FROM media_blobs WHERE checksum=$1")
+        .bind(&before)
+        .fetch_one(&mut *tx)
+        .await?
+        != old
+    {
+        return Ok(Code::CONFLICT.into_response());
+    }
+    query("INSERT INTO media_history(id,revision,actor,created,mime,checksum,bytes) VALUES($1,$2,$3,$4,$5,$6,$7)").bind(id).bind(revision).bind(actor).bind(crate::site::now() as i64).bind(mime).bind(before).bind(Vec::<u8>::new()).execute(&mut *tx).await?;
     query("UPDATE media SET bytes=$1 WHERE id=$2")
         .bind(upload.bytes.as_slice())
         .bind(id)
@@ -240,7 +253,7 @@ async fn execute(actor: &str, cmd: Command) -> sqlx::Result<Response> {
         } => {
             use base64::Engine;
             let Some((hash, bytes)) = sqlx::query_as::<_, (String, Vec<u8>)>(
-                "SELECT checksum,bytes FROM media_history WHERE id=$1 AND revision=$2",
+                "SELECT h.checksum,CASE WHEN length(h.bytes)>0 THEN h.bytes ELSE COALESCE(b.bytes,h.bytes) END FROM media_history h LEFT JOIN media_blobs b ON b.checksum=h.checksum WHERE h.id=$1 AND h.revision=$2",
             )
             .bind(id)
             .bind(revision)
