@@ -208,5 +208,8 @@ with tempfile.TemporaryDirectory() as tmp:
         v = run("apply", "changes.plan", "--confirm", cwd=project)["version"]
         run("apply", "changes.plan", "--confirm", cwd=project, error="VERSION_CONFLICT")
         assert run("page", "get", pid)["page"]["content"].endswith("Local edit")
+        page.write_text(original + " competing text")
+        run("rebase", home / "conflict", cwd=project, error="MERGE_CONFLICT")
+        assert not (home / "conflict").exists()
         # feature checks
 print("Terra CLI OK")
