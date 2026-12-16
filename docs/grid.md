@@ -50,4 +50,8 @@ Case-sensitive literal source replacement, including markup and links. No regula
 
 Duplicates link later matches to the first nonblank body after NFC, lowercase and whitespace folding. Similarity compares one selected document to filtered rows using distinct words from the first 16,000 UTF-16 units of normalized source (including markup), at least three common words and Jaccard ≥ 50%. Up to 100 pairs, 12 million input units. Advisory only; no automatic deletion.
 
+## 268 · Export filtered rows and visible columns as a CSV report
+
+Exports all filtered rows in current order, not just checked items or the current page. Full local values including unabridged TV strings. Limit 10,000 rows, 64 columns, 8 MB UTF-8. Quoted cells including headers carry a literal apostrophe prefix. Import as text with formulas disabled. Not a round-trip editing file; protect exports containing unpublished data.
+
 <!-- next -->

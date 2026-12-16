@@ -119,4 +119,23 @@ function gridSimilar(rows, reference) {
   }
   return groups.sort((a, b) => b[2] - a[2]).slice(0, 100);
 }
+function gridCSV(rows, columns) {
+  if (!rows.length || rows.length > 10000 || columns.length > 64)
+    throw Error("Нужно 1–10000 строк и до 64 колонок");
+  const encoder = new TextEncoder(),
+    lines = [];
+  let left = 8000000;
+  function line(values) {
+    const data =
+      values
+        .map((value) => "\"'" + value.replaceAll('"', '""') + '"')
+        .join(",") + "\r\n";
+    left -= encoder.encode(data).length;
+    if (left < 0) throw Error("Сузьте выборку до 8 МБ");
+    lines.push(data);
+  }
+  line(columns);
+  for (const p of rows) line(columns.map((k) => gridValue(p, k)));
+  return lines.join("");
+}
 // next

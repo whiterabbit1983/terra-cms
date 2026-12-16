@@ -383,6 +383,16 @@ function resourceGrid() {
     if (selected.size !== 1) throw Error("Выберите одну страницу");
     compare(site.pages.find((p) => selected.has(p.id)));
   }).id = "gridSimilar";
+  button(actions, "CSV · вся выдача", () => {
+    const blob = new Blob([gridCSV(rows, [...visible])], {
+      type: "text/csv;charset=utf-8",
+    });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "resources-" + site.version + ".csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  }).id = "gridCSV";
   // next
   refresh();
 }

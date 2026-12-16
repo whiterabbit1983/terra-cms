@@ -65,5 +65,11 @@ assert.deepEqual(
   [1, 0.6],
 );
 assert.throws(() => similar(docs, { resource: { type: "static" } }));
+const csv = new Function(grid + ";return gridCSV")();
+assert.equal(
+  csv([{ title: '=A1,"X"\ny', fields: { cost: "-2" } }], ["title", "tv:cost"]),
+  `"'title","'tv:cost"\r\n"'=A1,""X""\ny","'-2"\r\n`,
+);
+assert.throws(() => csv(Array(10001), ["id"]));
 // next
 console.log("Resource table OK");
