@@ -22,6 +22,8 @@ pub struct Definition {
     attachment: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     handlers: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    retention_days: Option<u32>,
 }
 
 #[derive(Serialize, Deserialize, PartialEq, Clone)]
@@ -61,6 +63,7 @@ impl Definition {
         let mut keys = HashSet::new();
         valid(name)
             && self.valid_chain()
+            && self.retention_days.is_none_or(|d| (1..=36500).contains(&d))
             && !self.title.trim().is_empty()
             && self.title.len() <= 240
             && !self.message.trim().is_empty()
@@ -414,6 +417,13 @@ async fn submit(
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum Command {
+    Export {
+        offset: u32,
+        #[serde(default)]
+        form: String,
+        #[serde(default)]
+        unread: bool,
+    },
     List {
         offset: u32,
         #[serde(default)]
@@ -448,6 +458,25 @@ async fn inbox(command: Command, actor: &str) -> sqlx::Result<serde_json::Value>
     }
     let mut tx = pool.begin().await?;
     let (id, action, result) = match command {
+        Command::Export {
+            offset,
+            form,
+            unread,
+        } => {
+            let rows=query("SELECT id,form_name,created,state,payload FROM form_entries WHERE ($1='' OR form_name=$1) AND ($2='' OR state=$2) ORDER BY created DESC,id DESC LIMIT 25 OFFSET $3").bind(form).bind(if unread{"new"}else{""}).bind(i64::from(offset)).fetch_all(&mut *tx).await?;
+            let mut entries = Vec::new();
+            for row in rows {
+                let mut values: Values = serde_json::from_str(row.get::<&str, _>(4))
+                    .map_err(|_| sqlx::Error::RowNotFound)?;
+                let attached = values.remove("_attachment").is_some();
+                entries.push(json!({"id":row.get::<String,_>(0),"form":row.get::<String,_>(1),"created":row.get::<i64,_>(2),"state":row.get::<String,_>(3),"values":values,"attached":attached}));
+            }
+            (
+                format!("{offset}:{}", entries.len()),
+                "inbox.export",
+                json!({"entries":entries}),
+            )
+        }
         Command::Read { id } => {
             let payload: String =
                 query_scalar("UPDATE form_entries SET state='read' WHERE id=$1 RETURNING payload")
@@ -481,6 +510,55 @@ async fn manage(s: Session, axum::Json(command): axum::Json<Command>) -> Respons
         Err(sqlx::Error::RowNotFound) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
+}
+async fn remove_old(
+    conn: &mut sqlx::AnyConnection,
+    name: &str,
+    days: u32,
+    time: i64,
+) -> sqlx::Result<u64> {
+    Ok(
+        query("DELETE FROM form_entries WHERE form_name=$1 AND created<=$2")
+            .bind(name)
+            .bind(time - 86400 * i64::from(days))
+            .execute(conn)
+            .await?
+            .rows_affected(),
+    )
+}
+pub(crate) async fn expire(conn: &mut sqlx::AnyConnection, time: i64) -> sqlx::Result<u64> {
+    let mut total = 0;
+    for (name, form) in &site().webforms {
+        if let Some(days) = form.retention_days {
+            let n = remove_old(conn, name, days, time).await?;
+            if n > 0 {
+                crate::audit::record(conn, "system", "inbox.expire", &format!("{name}:{n}"), 0)
+                    .await?;
+                total += n
+            }
+        }
+    }
+    Ok(total)
+}
+#[tokio::test]
+async fn expiry_is_scoped_and_inclusive() {
+    sqlx::any::install_default_drivers();
+    let pool = sqlx::any::AnyPoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .unwrap();
+    init(&pool).await.unwrap();
+    let mut tx = pool.begin().await.unwrap();
+    query("INSERT INTO form_entries VALUES('a','book',10,'','','new'),('b','book',11,'','','read'),('c','other',1,'','','new')").execute(&mut *tx).await.unwrap();
+    assert_eq!(remove_old(&mut tx, "book", 1, 86410).await.unwrap(), 1);
+    assert_eq!(
+        query_scalar::<_, String>("SELECT id FROM form_entries WHERE form_name='book'")
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap(),
+        "b"
+    );
 }
 pub fn routes(r: &mut Router) {
     r.post("/admin/inbox", manage);

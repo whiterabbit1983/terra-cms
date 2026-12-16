@@ -302,6 +302,15 @@ with tempfile.TemporaryDirectory() as work:
         notices = post(owner, "/admin/notices", action="list")
         assert sum(entry["_receipt"] in n["message"] for n in notices) == 1
         assert "Private note" not in str(notices)
+        post(alice, inbox, 403, action="export", offset=0)
+        exported = post(owner, inbox, action="export", offset=0, form="book")
+        assert any(
+            e["values"].get("extra") == "Private note" for e in exported["entries"]
+        )
+        assert "sender" not in str(exported)
+        definition["retention_days"] = 30
+        save_form()
+        assert site()["webforms"]["book"]["retention_days"] == 30
         # next
         post(owner, "/admin/visitors", action="revoke", name="alice")
         post(alice, "/account/profile", 401, action="read")

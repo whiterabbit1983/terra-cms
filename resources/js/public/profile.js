@@ -72,47 +72,107 @@
           profile,
           token: data.token,
         });
-        drawSections();note.textContent = "Профиль сохранён";
+        drawSections();
+        note.textContent = "Профиль сохранён";
       } catch (e) {
         note.textContent = e.message;
       } finally {
         save.disabled = false;
       }
     };
-    const mail=document.createElement("p");
-mail.id="verifiedEmail";mail.textContent=data.verified_email?"Подтверждённая почта: "+data.verified_email:"Почта не подтверждена";
-area.prepend(mail);
-if(data.mail_enabled){
-const check=document.createElement("form");
-check.id="verifyMail";
-check.innerHTML='<label>Почта<input type="email" required></label><label>Текущий пароль<input type="password" autocomplete="current-password" required></label><button>Отправить код</button><p role="status"></p>';
-area.append(check);const [email,secret,submit]=check.elements;
-let verify=false;
-check.onsubmit=async e=>{e.preventDefault();submit.disabled=true;
-try{await request("recovery",{kind:"visitor",name:data.name,email:email.value,action:verify?"verify":"bind",[verify?"code":"password"]:secret.value});
-if(verify){location.assign("/account");return}
-verify=true;secret.value="";secret.type="text";secret.autocomplete="one-time-code";email.readOnly=true;
-secret.parentElement.firstChild.textContent="Код из письма";submit.textContent="Подтвердить";secret.focus()
-}catch(e){check.querySelector("p").textContent=e.message}finally{submit.disabled=false}}
-}
-const logins=document.createElement("details");
-logins.innerHTML="<summary>Мои сеансы</summary><section></section>";area.append(logins);
-async function sessions(action="list",id){
-try{const rows=await request("sessions",{action,id});
-const list=logins.querySelector("section");list.replaceChildren();
-function control(title,action,id){const b=document.createElement("button");b.textContent=title;b.onclick=()=>sessions(action,id);list.append(b)}
-for(const row of rows){const p=document.createElement("p");p.textContent=(row.current?"Этот сеанс · ":"")+new Date(row.start*1000).toLocaleString()+" · активность "+new Date(row.seen*1000).toLocaleString();list.append(p);if(!row.current)control("Завершить","revoke",row.id)}
-control("Завершить остальные","others")
-}catch(e){note.textContent=e.message}
-}
-logins.ontoggle=()=>{if(logins.open)sessions()};
-const sections=document.createElement("section");area.prepend(sections);
-function drawSections(){sections.replaceChildren();
-for(const [title,body] of Object.entries(data.sections)){
-const d=document.createElement("details"),s=document.createElement("summary"),p=document.createElement("p");s.textContent=title;p.textContent=body;p.style.whiteSpace="pre-wrap";d.append(s,p);sections.append(d)
-}}
-drawSections();
-// extras
+    const mail = document.createElement("p");
+    mail.id = "verifiedEmail";
+    mail.textContent = data.verified_email
+      ? "Подтверждённая почта: " + data.verified_email
+      : "Почта не подтверждена";
+    area.prepend(mail);
+    if (data.mail_enabled) {
+      const check = document.createElement("form");
+      check.id = "verifyMail";
+      check.innerHTML =
+        '<label>Почта<input type="email" required></label><label>Текущий пароль<input type="password" autocomplete="current-password" required></label><button>Отправить код</button><p role="status"></p>';
+      area.append(check);
+      const [email, secret, submit] = check.elements;
+      let verify = false;
+      check.onsubmit = async (e) => {
+        e.preventDefault();
+        submit.disabled = true;
+        try {
+          await request("recovery", {
+            kind: "visitor",
+            name: data.name,
+            email: email.value,
+            action: verify ? "verify" : "bind",
+            [verify ? "code" : "password"]: secret.value,
+          });
+          if (verify) {
+            location.assign("/account");
+            return;
+          }
+          verify = true;
+          secret.value = "";
+          secret.type = "text";
+          secret.autocomplete = "one-time-code";
+          email.readOnly = true;
+          secret.parentElement.firstChild.textContent = "Код из письма";
+          submit.textContent = "Подтвердить";
+          secret.focus();
+        } catch (e) {
+          check.querySelector("p").textContent = e.message;
+        } finally {
+          submit.disabled = false;
+        }
+      };
+    }
+    const logins = document.createElement("details");
+    logins.innerHTML = "<summary>Мои сеансы</summary><section></section>";
+    area.append(logins);
+    async function sessions(action = "list", id) {
+      try {
+        const rows = await request("sessions", { action, id });
+        const list = logins.querySelector("section");
+        list.replaceChildren();
+        function control(title, action, id) {
+          const b = document.createElement("button");
+          b.textContent = title;
+          b.onclick = () => sessions(action, id);
+          list.append(b);
+        }
+        for (const row of rows) {
+          const p = document.createElement("p");
+          p.textContent =
+            (row.current ? "Этот сеанс · " : "") +
+            new Date(row.start * 1000).toLocaleString() +
+            " · активность " +
+            new Date(row.seen * 1000).toLocaleString();
+          list.append(p);
+          if (!row.current) control("Завершить", "revoke", row.id);
+        }
+        control("Завершить остальные", "others");
+      } catch (e) {
+        note.textContent = e.message;
+      }
+    }
+    logins.ontoggle = () => {
+      if (logins.open) sessions();
+    };
+    const sections = document.createElement("section");
+    area.prepend(sections);
+    function drawSections() {
+      sections.replaceChildren();
+      for (const [title, body] of Object.entries(data.sections)) {
+        const d = document.createElement("details"),
+          s = document.createElement("summary"),
+          p = document.createElement("p");
+        s.textContent = title;
+        p.textContent = body;
+        p.style.whiteSpace = "pre-wrap";
+        d.append(s, p);
+        sections.append(d);
+      }
+    }
+    drawSections();
+    // extras
   } catch (e) {
     note.textContent = e.message;
   }

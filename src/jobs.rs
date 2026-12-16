@@ -108,6 +108,7 @@ async fn prune() -> Result<String> {
         .execute(&mut *tx)
         .await?
         .rows_affected();
+    let entries = crate::webforms::expire(&mut tx, now).await?;
     let events = if let Some(value) = std::env::var_os("TERRA_AUDIT_DAYS") {
         audit::expire(&mut tx, value.to_string_lossy().parse().unwrap_or_default()).await?
     } else {
@@ -115,7 +116,7 @@ async fn prune() -> Result<String> {
     };
     tx.commit().await?;
     Ok(format!(
-        "Удалено сессий: {sessions}, автокопий: {drafts}, событий: {events}"
+        "Удалено сессий: {sessions}, автокопий: {drafts}, событий: {events}, заявок: {entries}"
     ))
 }
 

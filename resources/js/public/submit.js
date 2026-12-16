@@ -11,14 +11,28 @@
     button.disabled = true;
     status.textContent = "Отправка…";
     try {
-      const file=form.querySelector("[data-private]")?.files[0];
-      if(file){
-const ext=file.name.split(".").pop().toLowerCase().replace(/^jpeg$/,"jpg");
-if(!file.size||file.size>95990||!["txt","jpg","png"].includes(ext)){status.textContent="Проверьте размер и формат вложения";button.disabled=false;return}
-const bytes=new Uint8Array(await file.arrayBuffer());let raw="";
-for(let i=0;i<bytes.length;i+=4096)raw+=String.fromCharCode(...bytes.slice(i,i+4096));
-body.set("_attachment",ext+":"+btoa(raw));
-}
+      const file = form.querySelector("[data-private]")?.files[0];
+      if (file) {
+        const ext = file.name
+          .split(".")
+          .pop()
+          .toLowerCase()
+          .replace(/^jpeg$/, "jpg");
+        if (
+          !file.size ||
+          file.size > 95990 ||
+          !["txt", "jpg", "png"].includes(ext)
+        ) {
+          status.textContent = "Проверьте размер и формат вложения";
+          button.disabled = false;
+          return;
+        }
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let raw = "";
+        for (let i = 0; i < bytes.length; i += 4096)
+          raw += String.fromCharCode(...bytes.slice(i, i + 4096));
+        body.set("_attachment", ext + ":" + btoa(raw));
+      }
       const response = await fetch(form.action, {
         method: "POST",
         body,

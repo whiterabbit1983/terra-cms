@@ -72,4 +72,8 @@ Enable attachment to accept a single small TXT, PNG or JPEG with JavaScript (95,
 
 Optional handlers, in this order: trim (text/email/tel/textarea), verified (require a visitor with a confirmed recovery address), notice (root inbox), audit (receipt identifier), email (operator-configured SMTP). Choose any ordered subset. Omission retains legacy email alerts, [] disables them. The manager accepts comma-separated names or - for none. Notice and audit commit with intake; mail is best effort after commit. This does not certify any address typed in a form.
 
+## 299 · Export filtered inbox pages and expire submissions on schedule
+
+Administrator inbox exports one filtered page of 25 as JSON, excluding sender identifiers and attachment bytes. Export does not mark entries read. Optional retention_days 1–36500 per form, unlimited by default. Schedule the existing prune job. Cutoff uses UTC elapsed seconds and includes unread entries and files. Deleted definitions no longer supply retention rules. Backups and prior downloads are separate.
+
 <!-- next -->
