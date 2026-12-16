@@ -10,6 +10,10 @@ Open **Extensions** in the full manager to browse three website themes. Install 
 
 Use component exchange to share selected templates, chunks, fields, models and preferences. Review any imported code first. [Component guide and examples](docs/components.md)
 
+## Work on a large site
+
+Open **Table** from the lightweight tree or visit `/admin?table`. Filter pages, save a query and open one document without downloading the full workspace. Content, custom fields and SEO have separate save controls. Administrators can review up to 256 matching pages and confirm a change immediately or queue it. [Server workspace guide](docs/table.md)
+
 ## Review pages in bulk
 
 In the full administrator workspace, open **Resource table** to compare pages across branches, choose columns, save a personal view and export filtered results. Select records and inspect the proposed values before committing. A separate recovery command restores selected pages from the preceding site revision. [Limits and examples](docs/grid.md)

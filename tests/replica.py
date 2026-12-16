@@ -16,7 +16,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @contextmanager
-def serve(folder, replica=False, extra=None, binary=ROOT / "target/debug/terra-cms"):
+def serve(
+    folder,
+    replica=False,
+    extra=None,
+    binary=ROOT / "target/debug/terra-cms",
+    startup_attempts=120,
+):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -35,7 +41,7 @@ def serve(folder, replica=False, extra=None, binary=ROOT / "target/debug/terra-c
         env=env,
     )
     try:
-        for _ in range(120):
+        for _ in range(startup_attempts):
             try:
                 requests.get(base + "/", timeout=5).raise_for_status()
                 break

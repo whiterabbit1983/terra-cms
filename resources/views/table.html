@@ -1,18 +1,173 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terra · Ресурсы</title><style>__STYLE__</style></head>
-<body><header><b>◩ TERRA</b><a href="/admin?tree">Дерево</a><a href="/admin?workspace">Полный редактор</a><a href="/admin?elements">Элементы</a></header>
-<main><h1>Ресурсы</h1>
-<form id="filters"><input id="parent" type="number" min="0" placeholder="ID родителя"><input id="template" placeholder="Шаблон"><select id="published"><option value="">Публикация</option><option value="1">Опубликовано</option><option value="0">Черновик</option></select><select id="menu"><option value="">Меню</option><option value="1">В меню</option><option value="0">Вне меню</option></select><select id="sort1" aria-label="Сортировка"></select><select id="sort2" aria-label="Затем"></select><input id="tv" placeholder="Имя TV"><input id="value" placeholder="Точное значение TV"><input type="search" id="q" placeholder="#ID, название, адрес"><label><input id="body" type="checkbox">В тексте</label><button id="find">Показать</button></form>
-<nav><select id="slot"><option value="1">Выборка 1</option><option value="2">Выборка 2</option><option value="3">Выборка 3</option><option value="4">Выборка 4</option><option value="5">Выборка 5</option></select><button id="saveView">Запомнить</button><button id="loadView">Загрузить</button><button id="clearView">Удалить</button></nav>
-<p id="status" role="status"></p><div class="scroll"><table><thead><tr><th>ID</th><th>Название</th><th>Адрес</th><th>Шаблон</th><th>Публикация</th></tr></thead><tbody id="rows"></tbody></table></div>
-<nav><button id="prev">Назад</button><button id="next">Далее</button><button id="reload">Обновить</button></nav>
-<details id="bulk" hidden><summary>Изменить всю выдачу · не более 256 страниц</summary><form id="review"><select id="action"><option value="replace">Заменить текст</option><option value="template">Назначить шаблон</option><option value="hide">Скрыть из поиска</option><option value="show">Вернуть в поиск</option><option value="undo">Вернуть предыдущую версию</option></select><input id="first" placeholder="Найти / шаблон"><input id="second" placeholder="Заменить на"><button>Проверить</button></form><pre id="diff"></pre><button id="apply" hidden>Применить сразу</button><button id="enqueue" hidden>Выполнить в фоне</button></details><details id="tasks" hidden><summary>Мои фоновые операции</summary><p>После выполнения обновите список ресурсов.</p><div id="jobs"></div></details></main><dialog id="editor"><h2 id="heading"></h2><p id="feedback" role="status"></p><form id="document">
-<label>Название<input name="title" required></label><label>Адрес<input name="slug"></label>
-<label>Родитель<input name="parent" type="number" min="0" required></label><label>Шаблон<input name="template" required></label>
-<label>В меню<input name="menu" type="checkbox"></label><label>Опубликовано<input name="published" type="checkbox"></label>
-<label>Начало (Unix)<input name="start" type="number" min="0" required></label><label>Конец (Unix)<input name="end" type="number" min="0" required></label>
-<label>Текст<textarea name="content" rows="10"></textarea></label><button class="primary">Сохранить документ</button></form>
-<details><summary>Дополнительные поля</summary><pre id="local"></pre><form id="tvEdit"><input id="tvKey" required placeholder="Имя TV"><textarea id="tvValue" placeholder="Локальное значение"></textarea><label><input id="resetTV" type="checkbox">Сбросить</label><button>Сохранить TV</button></form></details>
-<details><summary>SEO и свойства</summary><form id="seo"><label>SEO заголовок<textarea name="title"></textarea></label><label>SEO описание<textarea name="description"></textarea></label><label>Название в меню<textarea name="menutitle"></textarea></label><label>Расширенный заголовок<textarea name="longtitle"></textarea></label><label>Введение<textarea name="introtext"></textarea></label><label>Описание страницы<textarea name="summary"></textarea></label><label>Noindex<input type="checkbox" name="noindex"></label><label>Скрыть из поиска<input type="checkbox" name="hide_search"></label><label>Скрыть из списков<input type="checkbox" name="hide_list"></label><label>Раздел<input type="checkbox" name="container"></label><button>Сохранить SEO</button></form></details>
-<details id="sources"><summary>Элементы и настройки</summary>
-<input id="sourceQuery" placeholder="Например, settings:"><button id="sourceList">Искать</button><select id="keys"></select><button id="sourceMore">Ещё</button><button id="sourceRead">Открыть</button><pre id="sourceText"></pre></details>
-<p><button id="close">Закрыть</button> <a id="full">Полный редактор</a></p></dialog><script>const token="__TOKEN__";__TABLE__</script></body></html>
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Terra · Ресурсы</title>
+    <style>
+      __STYLE__
+    </style>
+  </head>
+  <body>
+    <header>
+      <b>◩ TERRA</b><a href="/admin?tree">Дерево</a
+      ><a href="/admin?workspace">Полный редактор</a
+      ><a href="/admin?elements">Элементы</a>
+    </header>
+    <main>
+      <h1>Ресурсы</h1>
+      <form id="filters">
+        <input
+          id="parent"
+          type="number"
+          min="0"
+          placeholder="ID родителя"
+        /><input id="template" placeholder="Шаблон" /><select id="published">
+          <option value="">Публикация</option>
+          <option value="1">Опубликовано</option>
+          <option value="0">Черновик</option></select
+        ><select id="menu">
+          <option value="">Меню</option>
+          <option value="1">В меню</option>
+          <option value="0">Вне меню</option></select
+        ><select id="sort1" aria-label="Сортировка"></select
+        ><select id="sort2" aria-label="Затем"></select
+        ><input id="tv" placeholder="Имя TV" /><input
+          id="value"
+          placeholder="Точное значение TV"
+        /><input
+          type="search"
+          id="q"
+          placeholder="#ID, название, адрес"
+        /><label><input id="body" type="checkbox" />В тексте</label
+        ><button id="find">Показать</button>
+      </form>
+      <nav>
+        <select id="slot">
+          <option value="1">Выборка 1</option>
+          <option value="2">Выборка 2</option>
+          <option value="3">Выборка 3</option>
+          <option value="4">Выборка 4</option>
+          <option value="5">Выборка 5</option></select
+        ><button id="saveView">Запомнить</button
+        ><button id="loadView">Загрузить</button
+        ><button id="clearView">Удалить</button>
+      </nav>
+      <p id="status" role="status"></p>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Название</th>
+              <th>Адрес</th>
+              <th>Шаблон</th>
+              <th>Публикация</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <nav>
+        <button id="prev">Назад</button><button id="next">Далее</button
+        ><button id="reload">Обновить</button>
+      </nav>
+      <details id="bulk" hidden>
+        <summary>Изменить всю выдачу · не более 256 страниц</summary>
+        <form id="review">
+          <select id="action">
+            <option value="replace">Заменить текст</option>
+            <option value="template">Назначить шаблон</option>
+            <option value="hide">Скрыть из поиска</option>
+            <option value="show">Вернуть в поиск</option>
+            <option value="undo">Вернуть предыдущую версию</option></select
+          ><input id="first" placeholder="Найти / шаблон" /><input
+            id="second"
+            placeholder="Заменить на"
+          /><button>Проверить</button>
+        </form>
+        <pre id="diff"></pre>
+        <button id="apply" hidden>Применить сразу</button
+        ><button id="enqueue" hidden>Выполнить в фоне</button>
+      </details>
+      <details id="tasks" hidden>
+        <summary>Мои фоновые операции</summary>
+        <p>После выполнения обновите список ресурсов.</p>
+        <div id="jobs"></div>
+      </details>
+    </main>
+    <dialog id="editor">
+      <h2 id="heading"></h2>
+      <p id="feedback" role="status"></p>
+      <form id="document">
+        <label>Название<input name="title" required /></label
+        ><label>Адрес<input name="slug" /></label>
+        <label
+          >Родитель<input name="parent" type="number" min="0" required /></label
+        ><label>Шаблон<input name="template" required /></label>
+        <label>В меню<input name="menu" type="checkbox" /></label
+        ><label>Опубликовано<input name="published" type="checkbox" /></label>
+        <label
+          >Начало (Unix)<input
+            name="start"
+            type="number"
+            min="0"
+            required /></label
+        ><label
+          >Конец (Unix)<input name="end" type="number" min="0" required
+        /></label>
+        <label>Текст<textarea name="content" rows="10"></textarea></label
+        ><button class="primary">Сохранить документ</button>
+      </form>
+      <details>
+        <summary>Дополнительные поля</summary>
+        <pre id="local"></pre>
+        <form id="tvEdit">
+          <input id="tvKey" required placeholder="Имя TV" /><textarea
+            id="tvValue"
+            placeholder="Локальное значение"
+          ></textarea
+          ><label><input id="resetTV" type="checkbox" />Сбросить</label
+          ><button>Сохранить TV</button>
+        </form>
+      </details>
+      <details>
+        <summary>SEO и свойства</summary>
+        <form id="seo">
+          <label>SEO заголовок<textarea name="title"></textarea></label
+          ><label>SEO описание<textarea name="description"></textarea></label
+          ><label>Название в меню<textarea name="menutitle"></textarea></label
+          ><label
+            >Расширенный заголовок<textarea name="longtitle"></textarea></label
+          ><label>Введение<textarea name="introtext"></textarea></label
+          ><label>Описание страницы<textarea name="summary"></textarea></label
+          ><label>Noindex<input type="checkbox" name="noindex" /></label
+          ><label
+            >Скрыть из поиска<input type="checkbox" name="hide_search" /></label
+          ><label
+            >Скрыть из списков<input type="checkbox" name="hide_list" /></label
+          ><label>Раздел<input type="checkbox" name="container" /></label
+          ><button>Сохранить SEO</button>
+        </form>
+      </details>
+      <details id="sources">
+        <summary>Элементы и настройки</summary>
+        <input id="sourceQuery" placeholder="Например, settings:" /><button
+          id="sourceList"
+        >
+          Искать</button
+        ><select id="keys"></select
+        ><button id="sourceMore">Ещё</button
+        ><button id="sourceRead">Открыть</button>
+        <pre id="sourceText"></pre>
+      </details>
+      <p>
+        <button id="close">Закрыть</button> <a id="full">Полный редактор</a>
+      </p>
+    </dialog>
+    <script>
+      const token = "__TOKEN__";
+      __TABLE__;
+    </script>
+  </body>
+</html>

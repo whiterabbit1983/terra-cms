@@ -187,6 +187,7 @@ enum Patch {
     },
     Tv {
         name: String,
+        #[serde(deserialize_with = "Deserialize::deserialize")]
         value: Option<String>,
     },
     Seo {
@@ -368,9 +369,18 @@ pub async fn list(s: Session, Json(req): Json<Query>) -> Response {
         Ok(v) => v,
         Err(e) => return e.into_response(),
     };
-    let pages=rows.iter().skip(offset).take(limit).map(|i|{
-let p=&site.pages[*i];json!({"id":p.id,"title":p.title,"slug":p.slug,"template":p.template,"published":p.published})
-}).collect::<Vec<_>>();
+    let pages = rows
+        .iter()
+        .skip(offset)
+        .take(limit)
+        .map(|i| {
+            let p = &site.pages[*i];
+            json!({
+                "id":p.id, "title":p.title, "slug":p.slug,
+                "template":p.template, "published":p.published
+            })
+        })
+        .collect::<Vec<_>>();
     (
         [("cache-control", "no-store")],
         Json(json!({"version":site.version,"pages":pages,"total":rows.len(),"admin":u.admin()})),

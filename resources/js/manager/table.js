@@ -1,4 +1,5 @@
 const $ = (s) => document.querySelector(s);
+let filtersCurrent = true;
 let version,
   offset = 0,
   serial = 0,
@@ -56,7 +57,8 @@ async function load(start = 0) {
     if (seq !== serial) return;
     version = result.version;
     $("#tasks").hidden = !result.admin;
-    $("#bulk").hidden = !result.admin || !result.total || result.total > 256;
+    $("#bulk").hidden =
+      !result.admin || !result.total || result.total > 256 || !filtersCurrent;
     offset = start;
     $("#rows").replaceChildren();
     for (const p of result.pages) {
@@ -97,6 +99,7 @@ $("#reload").onclick = () => {
 $("#filters").onsubmit = (e) => {
   e.preventDefault();
   filter = criteria();
+  filtersCurrent = true;
   load();
 };
 for (const el of [$("#sort1"), $("#sort2")]) {
@@ -186,7 +189,6 @@ for (const form of editor.querySelectorAll("form")) {
         patch.name = $("#tvKey").value;
         patch.value = $("#resetTV").checked ? null : $("#tvValue").value;
       }
-      // serialize
       await submit(form, patch);
     } catch (e) {
       $("#feedback").textContent = e.message;
@@ -268,7 +270,7 @@ for (const [id, op] of [
   $("#" + id).onclick = async () => {
     try {
       const data = await api("views", {
-        slot: Number($("#slot").value, 10),
+        slot: Number($("#slot").value),
         filter: op === "save" ? criteria() : undefined,
         clear: op === "clear",
       });
@@ -285,6 +287,7 @@ for (const [id, op] of [
       $("#sort1").value = data.sort[0] || "";
       $("#sort2").value = data.sort[1] || "";
       filter = data;
+      filtersCurrent = true;
       version = undefined;
       await load();
     } catch (e) {
@@ -301,6 +304,7 @@ function discard() {
   $("#diff").textContent = "";
 }
 $("#filters").oninput = () => {
+  filtersCurrent = false;
   discard();
   $("#bulk").hidden = true;
 };
@@ -410,5 +414,4 @@ $("#enqueue").onclick = async () => {
     message(e);
   }
 };
-// next
 load();

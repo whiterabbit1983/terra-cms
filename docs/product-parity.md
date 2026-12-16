@@ -2,6 +2,8 @@
 
 The reference is the workflow in MODX Revolution, not its storage layout. A feature counts when a person can complete the task in the manager and see the expected result on the site. Matching table names, package formats and implementation details are not acceptance criteria. This is a working checklist, not a certification of full parity.
 
+[The server workspace](table.md) delivers a separate paged listing, scoped saved filters, deferred source reads, section-level saves and cancellable queued confirmations. It does not replace the full visual editor. The writer still maintains an in-memory site snapshot and serializes commits.
+
 [Cross-branch administration](grid.md) provides personal column/filter layouts, selection, reviewed batch changes, duplicate suggestions, CSV reporting and one-revision recovery. The table still loads a full administrator snapshot, not an indexed server-side workspace. Similarity here compares body words, unlike the public listing tag that ranks by TV overlap.
 
 [Template and query workflows](queries.md) cover named layout slots, chunk argument checks, reusable defaults, visual construction and bounded public listings. They do not execute arbitrary query code, implement a general expression language or import MODX property sets. Performance measurements cover only Terra.

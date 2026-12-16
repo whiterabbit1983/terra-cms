@@ -2,6 +2,10 @@
 
 [English](../README.md) · [Русский](../README.ru.md)
 
+## Server workspace and queue
+
+See [server table and jobs](table.md). Apply the append-only grid-jobs schema step on the single writer before bringing up replicas. Do not mix binaries. Pending jobs contain proposed edits and the initiating login's public handle. Protect database exports. Check the queue before upgrades and backups; cancel outstanding actions or wait for completion. Restored backups without active sessions cannot authorize their old queued writes. On interruption inspect the version and audit trail before scheduling any replacement. A running operation cannot be cancelled. Review approvals created before the filter-aware digest change must be regenerated.
+
 ## Resource table operations
 
 The [administrator table](grid.md) reuses the site write lock, existing immutable page versions and account preferences. No schema change. Back up before large moves and inspect visitor boundaries, manager policies, links, automatic redirects and publication windows. A review is not a reservation. Repeating the request with its approval performs a new validation; after an ambiguous failure check the current version and audit records rather than retrying blindly. Large reviews and historical reads hold the single writer lock. Use the compact response for scripted confirmations and refresh the full workspace before making other edits.

@@ -1,1 +1,87 @@
-body{background:#f4f6f5;color:#172e2a;font:16px/1.5 system-ui;margin:0}header,form,nav,.line{display:flex;flex-wrap:wrap;gap:12px;align-items:center}header{background:#103831;color:white;padding:16px 5%}header a{color:white}main{max-width:1180px;margin:auto;padding:2vw}button,input,textarea,select{font:inherit;border:1px solid #9eb4ad;border-radius:6px;padding:7px;max-width:100%;box-sizing:border-box}button{background:white;color:#165e50;cursor:pointer}button:disabled{opacity:.45}#find,.primary{background:#165e50;color:white}table{width:100%;text-align:left;background:white;border-collapse:collapse}th,td{border-bottom:1px solid #dde5e1;padding:10px;overflow-wrap:anywhere;min-width:60px}a{color:#10614f}.scroll{overflow:auto;margin:15px 0}textarea{width:100%}dialog{border:0;border-radius:12px;width:min(760px,88vw)}dialog::backdrop{background:#13282280}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+body {
+  background: #f4f6f5;
+  color: #172e2a;
+  font: 16px/1.5 system-ui;
+  margin: 0;
+}
+header,
+form,
+nav,
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+header {
+  background: #103831;
+  color: white;
+  padding: 16px 5%;
+}
+header a {
+  color: white;
+}
+main {
+  max-width: 1180px;
+  margin: auto;
+  padding: 2vw;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  border: 1px solid #9eb4ad;
+  border-radius: 6px;
+  padding: 7px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+button {
+  background: white;
+  color: #165e50;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.45;
+}
+#find,
+.primary {
+  background: #165e50;
+  color: white;
+}
+table {
+  width: 100%;
+  text-align: left;
+  background: white;
+  border-collapse: collapse;
+}
+th,
+td {
+  border-bottom: 1px solid #dde5e1;
+  padding: 10px;
+  overflow-wrap: anywhere;
+  min-width: 60px;
+}
+a {
+  color: #10614f;
+}
+.scroll {
+  overflow: auto;
+  margin: 15px 0;
+}
+textarea {
+  width: 100%;
+}
+dialog {
+  border: 0;
+  border-radius: 12px;
+  width: min(760px, 88vw);
+}
+dialog::backdrop {
+  background: #13282280;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

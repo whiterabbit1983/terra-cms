@@ -12,13 +12,10 @@ from pathlib import Path
 import requests
 from replica import ROOT, serve
 
-parser = argparse.ArgumentParser()
-parser.add_argument("--output", type=Path, required=True)
-args = parser.parse_args()
 binary = ROOT / "target/release/terra-cms"
 
 
-def seed(folder, count):
+def seed(folder, count, table=False):
     pages = []
     for i in range(1, count + 1):
         parent = 0 if i == 1 else 1 if i <= 101 else 2 + (i - 102) % 100
@@ -28,7 +25,7 @@ def seed(folder, count):
                 "parent": parent,
                 "slug": f"p{i}" if parent else "",
                 "title": f"Resource {i}",
-                "fields": {},
+                "fields": {"price": str(i % 100)} if table else {},
                 "menu": i <= 101,
                 "published": True,
                 "template": "Base",
@@ -43,6 +40,10 @@ def seed(folder, count):
             "Base": "[[$Label]] [[*title]] [[*content]] [[Breadcrumbs]] [[Search? &mode=`stem`]]"
         },
     }
+    if table:
+        data["variables"] = {
+            "price": {"template": "", "fallback": "", "kind": "number", "options": []}
+        }
     (folder / "demo.json").write_text(json.dumps(data))
     shutil.copy(ROOT / "setup.sh", folder)
     subprocess.run(
@@ -116,16 +117,20 @@ def measure(base, client, count):
     return timings
 
 
-report = {
-    "sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
-    "batch": 256,
-    "results": {},
-}
-for count in (10000, 100000):
-    with tempfile.TemporaryDirectory() as work:
-        folder = Path(work)
-        seed(folder, count)
-        with serve(folder, binary=binary) as base:
-            client = login(base, (folder / "storage/admin.key").read_text().strip())
-            report["results"][str(count)] = measure(base, client, count)
-args.output.write_text(json.dumps(report, indent=2) + "\n")
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    report = {
+        "sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
+        "batch": 256,
+        "results": {},
+    }
+    for count in (10000, 100000):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            seed(folder, count)
+            with serve(folder, binary=binary) as base:
+                client = login(base, (folder / "storage/admin.key").read_text().strip())
+                report["results"][str(count)] = measure(base, client, count)
+    args.output.write_text(json.dumps(report, indent=2) + "\n")

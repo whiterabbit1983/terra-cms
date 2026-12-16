@@ -36,7 +36,20 @@ with tempfile.TemporaryDirectory() as work:
     extra = {}
     if url := os.environ.get("TERRA_TEST_DATABASE_URL"):
         extra["TERRA_DATABASE_URL"] = url
+    previous = os.environ.get("TERRA_TEST_PREVIOUS_BINARY")
+    if previous:
+        assert not extra
+        with serve(folder, binary=Path(previous).resolve()) as base:
+            old = login(password)
+            original = old.get(base + "/admin/site", timeout=10).json()
+            original["pages"][1]["content"] = "Previous binary body"
+            old.post(base + "/admin/site", json=original, timeout=10).raise_for_status()
+            expected = requests.get(base + "/about", timeout=10).content
+            assert b"Previous binary body" in expected
     with serve(folder, extra=extra) as base:
+        if previous:
+            assert requests.get(base + "/about", timeout=10).content == expected
+            print("Pre-table SQLite upgrade OK")
         owner = login(password)
 
         def post(path, data, status=200, client=None):
@@ -245,5 +258,51 @@ with tempfile.TemporaryDirectory() as work:
         post("grid", payload)
         assert detail()["page"]["content"] == "Inline content"
         assert detail()["page"]["seo"]["noindex"]
-        # next
+        patch("tv", 422, name="cost")
+        site = snapshot()
+        site["object_denials"] = {"3": {"viewer": ["read"]}}
+        site["pages"][3]["fields"]["cost"] = "222"
+        save(site)
+        limited = post("table", {}, client=reader)
+        assert [p["id"] for p in limited["pages"]] == [1, 2, 5]
+        for criteria in [
+            {"q": "BODY_MARKER", "body": True},
+            {"tv": "cost", "value": "222"},
+            {"parent": 3},
+        ]:
+            assert post("table", {"filter": criteria}, client=reader)["total"] == 0
+        post(
+            "document",
+            {
+                "id": 2,
+                "version": limited["version"],
+                "patch": {"section": "tv", "name": "cost", "value": "90"},
+            },
+            403,
+            reader,
+        )
+        assert reader.get(base + "/admin/v1/pages/4", timeout=10).status_code == 404
+        post("views", {"slot": 4, "filter": {"q": "#2"}})
+        extra_user = login(password)
+        pending = {
+            "version": detail()["version"],
+            "ids": [2],
+            "change": {"action": "visibility", "noindex": False},
+        }
+        pending["approval"] = post("grid", pending)["approval"]
+        expired = post("queue", pending, client=extra_user)["id"]
+        extra_user.post(
+            base + "/admin/v1/logout", json={}, timeout=10
+        ).raise_for_status()
+        for _ in range(25):
+            if states().get(expired) == "expired":
+                break
+            time.sleep(0.4)
+        assert states()[expired] == "expired"
+        assert detail()["page"]["seo"]["noindex"]
+        print("Scope, queue revocation and TV index isolation OK")
+    with serve(folder, extra={**extra, "TERRA_SCHEMA_MODE": "check"}) as base:
+        owner = login(password)
+        assert ids(**post("views", {"slot": 4})) == [2]
+        assert states()[cancel_id] == "cancelled" and states()[job_id] == "done"
 print("Server table OK")

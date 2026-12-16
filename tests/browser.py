@@ -19,7 +19,9 @@ with tempfile.TemporaryDirectory() as work:
                 "node",
                 ROOT
                 / (
-                    "tests/grid.mjs"
+                    "tests/table.mjs"
+                    if "--table" in sys.argv
+                    else "tests/grid.mjs"
                     if "--grid" in sys.argv
                     else "tests/queries.mjs"
                     if "--queries" in sys.argv
