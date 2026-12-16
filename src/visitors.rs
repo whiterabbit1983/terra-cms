@@ -102,37 +102,46 @@ struct Credentials {
     password: String,
 }
 
-async fn login(s: Session, Json(credentials): Json<Credentials>) -> laravel::Result<StatusCode> {
+fn completed(login: bool) -> Response {
+    let mut res = StatusCode::NO_CONTENT.into_response();
+    if let Some(path) = crate::site().account_path(login)
+        && let Ok(value) = path.parse()
+    {
+        res.headers_mut().insert("x-terra-next", value);
+    }
+    res
+}
+async fn login(s: Session, Json(credentials): Json<Credentials>) -> laravel::Result<Response> {
     let hash = digest(&credentials.password);
     let Ok(result) = lookup(&hash).await else {
-        return Ok(StatusCode::SERVICE_UNAVAILABLE);
+        return Ok(StatusCode::SERVICE_UNAVAILABLE.into_response());
     };
     if !result.is_some_and(|v| v.name == credentials.name.trim()) {
         tokio::time::sleep(std::time::Duration::from_millis(650)).await;
-        return Ok(StatusCode::UNAUTHORIZED);
+        return Ok(StatusCode::UNAUTHORIZED.into_response());
     }
     let _guard = crate::recovery::LOCK.lock().await;
     if lookup(&hash).await.ok().flatten().is_none()
         || !crate::mfa::login(VISITOR, credentials.name.trim(), &credentials.code).await
     {
-        return Ok(StatusCode::UNAUTHORIZED);
+        return Ok(StatusCode::UNAUTHORIZED.into_response());
     }
     s.regenerate()?;
     if sessions::start(&s, VISITOR, credentials.name.trim(), hash)
         .await
         .is_err()
     {
-        return Ok(StatusCode::SERVICE_UNAVAILABLE);
+        return Ok(StatusCode::SERVICE_UNAVAILABLE.into_response());
     }
-    Ok(StatusCode::NO_CONTENT)
+    Ok(completed(true))
 }
 
-async fn logout(s: Session) -> laravel::Result<StatusCode> {
+async fn logout(s: Session) -> laravel::Result<Response> {
     if sessions::end(&s, VISITOR).await.is_err() {
         eprintln!("Session registry unavailable")
     }
     s.regenerate()?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(completed(false))
 }
 
 #[derive(Deserialize)]

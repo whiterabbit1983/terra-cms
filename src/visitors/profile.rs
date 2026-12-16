@@ -9,7 +9,8 @@ pub struct Community {
     pub(crate) fields: BTreeMap<String, String>,
     pub(crate) signup: Vec<String>,
     pub(crate) sections: BTreeMap<String, String>,
-    // options
+    pub(crate) after_login: Option<u32>,
+    pub(crate) after_logout: Option<u32>,
 }
 impl Community {
     pub(crate) fn registration(&self, custom: BTreeMap<String, String>) -> Option<String> {

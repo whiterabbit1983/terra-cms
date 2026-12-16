@@ -190,6 +190,28 @@ with tempfile.TemporaryDirectory() as work:
         post(owner, "/admin/site", **snapshot)
         assert read(alice)["sections"]["Данные"] == "Анна <A>: 5 · [[Menu]]"
         assert "Анна" not in str(read(bob)["sections"])
+        configure(after_login=2, after_logout=1)
+
+        def destination():
+            client = requests.Session()
+            account(client)
+            r = client.post(
+                base + "/account/login",
+                json={"name": "alice", "password": key},
+                timeout=10,
+            )
+            account(client)
+            assert (
+                client.post(base + "/account/logout", json={}, timeout=10).headers[
+                    "X-Terra-Next"
+                ]
+                == "/"
+            )
+            return r.headers.get("X-Terra-Next")
+
+        assert destination() == "/about"
+        configure(after_login=5)
+        assert destination() is None
         # next
         post(owner, "/admin/visitors", action="revoke", name="alice")
         post(alice, "/account/profile", 401, action="read")

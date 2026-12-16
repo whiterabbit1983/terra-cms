@@ -52,4 +52,8 @@ Registration is still closed by default. Administrators may separately enable au
 
 community.sections maps up to eight labels to unbound stored text chunks (8192 bytes each). Single-pass placeholders [[+name]], [[+display]], [[+first]], [[+last]], [[+city]], [[+bio]] and [[+custom.key]] insert personal data as text only. No nested evaluation or HTML. Output over 32 KiB is suppressed. Assign only sources intended for all visitors.
 
+## 294 · Route sign-in and logout to available local documents
+
+Optional community.after_login and after_logout are numeric resource IDs. Only published local documents without visitor or domain boundaries produce X-Terra-Next. The browser checks same origin. Unavailable targets and absent preferences preserve reload behavior; no external or request-supplied redirect.
+
 <!-- next -->

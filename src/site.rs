@@ -757,6 +757,28 @@ impl Site {
         }
     }
 
+    pub(crate) fn account_path(&self, login: bool) -> Option<String> {
+        let id = if login {
+            self.community.after_login
+        } else {
+            self.community.after_logout
+        }?;
+        let mut p = self.by_id(id)?;
+        if !matches!(p.resource, Resource::Document) {
+            return None;
+        }
+        let path = self.path(p, false)?;
+        loop {
+            if !p.audience.is_empty() || !p.domain.is_empty() {
+                return None;
+            }
+            if p.id == 1 {
+                break;
+            }
+            p = self.by_id(p.parent)?
+        }
+        (!path.starts_with("//") && !path.contains('\\')).then_some(path)
+    }
     pub(crate) fn account_chunk(&self, key: &str) -> Option<&str> {
         self.chunks
             .get(key)

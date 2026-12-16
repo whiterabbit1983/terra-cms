@@ -108,7 +108,9 @@
             body: JSON.stringify(data),
           });
           if (response.ok) {
-            location.reload();
+            const next=response.headers.get("X-Terra-Next");
+            if(next&&next.startsWith("/")&&new URL(next,location.origin).origin===location.origin)location.assign(next);
+            else location.reload();
             return;
           }
           form.querySelector("p").textContent =
