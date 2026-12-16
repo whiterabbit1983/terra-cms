@@ -87,5 +87,8 @@ with tempfile.TemporaryDirectory() as tmp:
             error="VERSION_CONFLICT",
         )
         assert run("page", "list", "--limit", 1)["next"] == 1
+        assert run("tree", "show", "--depth", 2)["pages"]
+        copy = run("tree", "copy", pid, 1, v)
+        assert copy["approval"]
         # feature checks
 print("Terra CLI OK")
