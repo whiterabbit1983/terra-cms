@@ -248,6 +248,7 @@ function pageTools(p) {
   seo.innerHTML =
     "<summary>Поиск и соцсети · SEO</summary><small>Для вывода замените title в шаблоне на [[Seo]].</small>";
   for (const [k, title, type, limit] of [
+    ["container", "Логический раздел", "checkbox"],
     ["menutitle", "Подпись в меню", "text", 128],
     ["longtitle", "Полный заголовок", "text", 256],
     ["summary", "Описание ресурса", "text", 500],
@@ -269,6 +270,7 @@ function pageTools(p) {
     input.oninput = () => {
       p.seo ??= {};
       p.seo[k] = input[attr];
+      if (k === "container") tree();
       changed();
     };
     label.append(title, input);

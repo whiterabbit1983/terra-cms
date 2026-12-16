@@ -66,6 +66,7 @@ impl<'a> Listing<'a> {
         Params::from([
             ("id".into(), p.id.to_string()),
             ("parent".into(), p.parent.to_string()),
+            ("isfolder".into(), u8::from(p.seo.container).to_string()),
             ("title".into(), p.title.clone()),
             ("url".into(), url.into()),
             ("idx".into(), index.to_string()),
@@ -304,6 +305,12 @@ impl<'a> Listing<'a> {
         let depth = number(args, "depth", 1, 32)?;
         let limit = number(args, "limit", 10, 100)?;
         let offset = number(args, "offset", 0, usize::MAX)?;
+        let folder = match args.get("isfolder").map(String::as_str) {
+            Some("1") => Some(true),
+            Some("0") => Some(false),
+            None => None,
+            _ => return Err("isfolder: 0 или 1"),
+        };
         let ctx = self.site.context(self.current).id;
         let index: HashMap<_, _> = self.site.pages.iter().map(|p| (p.id, p)).collect();
         let mut pages: Vec<_> = self
@@ -312,6 +319,9 @@ impl<'a> Listing<'a> {
             .iter()
             .filter(|p| {
                 if !links[p.id.to_string()].is_string() || self.site.context(p).id != ctx {
+                    return false;
+                }
+                if folder.is_some_and(|v| v != p.seo.container) {
                     return false;
                 }
                 if args.get("template").is_some_and(|t| t != &p.template) {

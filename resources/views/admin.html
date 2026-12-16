@@ -211,7 +211,7 @@
         }
         function branch(parent, level) {
           for (const p of children.get(parent) || []) {
-            item(p.id, p.title, level, !p.published);
+            item(p.id, (p.seo?.container ? "📁 " : "") + p.title, level, !p.published);
             branch(p.id, level + 1);
           }
         }

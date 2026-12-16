@@ -74,4 +74,12 @@ with tempfile.TemporaryDirectory() as work:
         save()
         assert html().count(">A &amp; B</a>") == 2
         assert "<title>" + about["title"] + "</title>" in html()
+        routes["seo"]["container"] = True
+        site["chunks"]["Folder"] = "FOLDER[[+id]]:[[+isfolder]]"
+        site["templates"]["Base"] += (
+            " [[Resources? &parent=`1` &isfolder=`1` &tpl=`Folder`]]"
+        )
+        save()
+        assert "FOLDER3:1" in html() and "FOLDER2:" not in html()
+        assert "FOLDER3:1" in html("/routes/pines")
 print("SEO OK")

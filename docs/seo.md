@@ -10,4 +10,8 @@ Use [[*longtitle]], [[*description]] and [[*introtext]] (256/500/2000 characters
 
 Optional seo.menutitle (128 characters) replaces the label in flat and nested Menu, falling back to the page title. Nested menu chunks can read [[+pagetitle]] separately. This changes neither breadcrumbs nor the page title.
 
+## 228 · Mark logical resource folders and filter listings by container status
+
+An explicit logical folder can be empty, keeps its own URL and renders normally. Full workspace tree shows the marker. Resources and Catalog accept isfolder=1 or 0 and expose [[+isfolder]]. Unmarked pages can still have children.
+
 <!-- next -->
