@@ -160,7 +160,7 @@ pub(super) struct Seo {
     #[serde(skip_serializing_if = "String::is_empty")]
     priority: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
-    omit_sitemap: bool,
+    pub(super) omit_sitemap: bool,
     #[serde(skip_serializing_if = "String::is_empty")]
     schema_type: String,
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -187,8 +187,8 @@ pub(super) struct Seo {
     pub(super) summary: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub(super) introtext: String,
-    title: String,
-    description: String,
+    pub(super) title: String,
+    pub(super) description: String,
     canonical: String,
     image: String,
     pub(super) noindex: bool,

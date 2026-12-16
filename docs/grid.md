@@ -34,4 +34,8 @@ Use the same destination plus an optional root slug suffix (lowercase Latin, dig
 
 Both local browser date/time fields replace the current window; blanks clear bounds. Check the Unix seconds in the preview, especially near daylight-saving changes. The published flag stays unchanged. End is exclusive. This does not schedule an editorial draft.
 
+## 264 · Patch SEO metadata and visibility flags independently
+
+Leave individual controls unchanged or set menu, noindex, hide-from-list, hide-from-search and sitemap omission. Opt in separately to writing a common SEO title or description (empty clears it). This does not change public access or publication. Use the existing SEO panel for per-document text.
+
 <!-- next -->

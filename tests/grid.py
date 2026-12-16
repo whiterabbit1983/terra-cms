@@ -104,5 +104,24 @@ with tempfile.TemporaryDirectory() as work:
         assert requests.get(base + "/about", timeout=10).status_code == 404
         apply(dict(dates, start=0, end=0))
         assert requests.get(base + "/about", timeout=10).status_code == 200
+        vis = {
+            "action": "visibility",
+            "menu": False,
+            "noindex": True,
+            "hide_list": True,
+            "title": "Title",
+        }
+        send(dict(vis, title="a" * 181), status=422)
+        apply(vis)
+        assert not page(2)["menu"] and page(3)["seo"]["noindex"]
+        apply(
+            {
+                "action": "visibility",
+                "hide_search": True,
+                "omit_sitemap": True,
+                "description": "Desc",
+            }
+        )
+        assert page(2)["seo"]["title"] == "Title" and page(3)["seo"]["hide_list"]
         # next
 print("Grid OK")

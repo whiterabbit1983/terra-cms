@@ -285,6 +285,33 @@ function resourceGrid() {
   button(schedule, "Проверить даты", () =>
     preview({ action: "schedule", start: stamp(from), end: stamp(until) }),
   ).id = "checkDates";
+  const vis = operation("SEO и видимость");
+  const flags = Object.entries({
+    menu: "Меню",
+    noindex: "Noindex",
+    hide_list: "Скрыть из списков",
+    hide_search: "Скрыть из поиска",
+    omit_sitemap: "Скрыть из sitemap",
+  }).map(([k, label]) => {
+    const el = pick(vis, [
+      ["", label + " · оставить"],
+      ["yes", label + " · да"],
+      ["no", label + " · нет"],
+    ]);
+    return [k, el];
+  });
+  const seoText = ["title", "description"].map((k) => [
+    k,
+    gridInput(vis, "Изменить SEO " + k, "checkbox"),
+    gridInput(vis, "Значение"),
+  ]);
+  button(vis, "Проверить видимость", () => {
+    const change = { action: "visibility" };
+    for (const [k, el] of flags) if (el.value) change[k] = el.value === "yes";
+    for (const [k, cb, input] of seoText)
+      if (cb.checked) change[k] = input.value;
+    return preview(change);
+  }).id = "checkVisibility";
   // next
   refresh();
 }

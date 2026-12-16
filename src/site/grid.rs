@@ -20,10 +20,29 @@ pub struct Request {
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum Change {
-    Template { name: String },
-    Move { parent: u32 },
-    Copy { parent: u32, suffix: String },
-    Schedule { start: u64, end: u64 },
+    Template {
+        name: String,
+    },
+    Move {
+        parent: u32,
+    },
+    Copy {
+        parent: u32,
+        suffix: String,
+    },
+    Schedule {
+        start: u64,
+        end: u64,
+    },
+    Visibility {
+        menu: Option<bool>,
+        noindex: Option<bool>,
+        hide_list: Option<bool>,
+        hide_search: Option<bool>,
+        omit_sitemap: Option<bool>,
+        title: Option<String>,
+        description: Option<String>,
+    },
     // variants
 }
 fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
@@ -72,6 +91,34 @@ fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
             for p in next.pages.iter_mut().filter(chosen) {
                 p.start = *start;
                 p.end = *end;
+            }
+        }
+        Change::Visibility {
+            menu,
+            noindex,
+            hide_list,
+            hide_search,
+            omit_sitemap,
+            title,
+            description,
+        } => {
+            if title.as_ref().is_some_and(|s| s.len() > 720)
+                || description.as_ref().is_some_and(|s| s.len() > 2000)
+            {
+                return Err("Проверьте длину SEO");
+            }
+            for p in next.pages.iter_mut().filter(chosen) {
+                p.menu = menu.unwrap_or(p.menu);
+                p.seo.noindex = noindex.unwrap_or(p.seo.noindex);
+                p.seo.hide_list = hide_list.unwrap_or(p.seo.hide_list);
+                p.seo.hide_search = hide_search.unwrap_or(p.seo.hide_search);
+                p.seo.omit_sitemap = omit_sitemap.unwrap_or(p.seo.omit_sitemap);
+                if let Some(v) = title {
+                    p.seo.title.clone_from(v)
+                }
+                if let Some(v) = description {
+                    p.seo.description.clone_from(v)
+                }
             }
         } // actions
     }
