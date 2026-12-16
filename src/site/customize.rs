@@ -117,7 +117,15 @@ impl Site {
     }
 
     pub fn check_forms(&self, next: &Site, role: &str) -> Result<(), &'static str> {
-        for q in &next.pages {
+        self.check_form_rows(next, role, &next.pages)
+    }
+    pub(super) fn check_form_rows<'a>(
+        &self,
+        next: &Site,
+        role: &str,
+        rows: impl IntoIterator<Item = &'a Page>,
+    ) -> Result<(), &'static str> {
+        for q in rows {
             let prev = self.by_id(q.id);
             if prev == Some(q) {
                 continue;

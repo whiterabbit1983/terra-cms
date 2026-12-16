@@ -40,4 +40,8 @@ Pages are stored in copy-on-write groups of 256 references. Cloning a site copie
 
 Slot 1 is a versioned manifest of 32 ordered digests. The single warm worker writes changed posting slots and the manifest atomically. Weak allocation identities detect unchanged segments even when notifications coalesce. Initial process warm-up writes all slots. Restore streams at most 16 MB of aggregate payload before accepting all hashes; invalid and legacy caches rebuild. The separate substring mask checkpoint is still monolithic. SQLite test verifies just one posting slot changes for page 2 and corrupts it before restart.
 
+## 356 · Check delegated access and form locks on the changed page
+
+Only the server-built local edit path uses the narrow checks. It proves unchanged order, boundaries and configuration, then checks edit grants, both page scopes, applicable form locks and required values, lease and mandatory review. Debug builds compare policy and form decisions with full evaluation. The locality fixture verifies a locked blocks TV cannot be reset while an allowed title edit succeeds.
+
 <!-- next -->

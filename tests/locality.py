@@ -13,6 +13,7 @@ from replica import serve
 with tempfile.TemporaryDirectory() as work:
     folder = Path(work)
     site = json.loads((ROOT / "demo.json").read_text())
+    site["forms"] = {"editor:Base": {"hidden": ["tv:story"]}}
     site["variables"] = {
         "story": {"kind": "blocks", "template": "", "fallback": "", "options": []}
     }
@@ -90,6 +91,16 @@ with tempfile.TemporaryDirectory() as work:
             "action", {"action": "create", "name": "writer", "role": "editor"}
         )["key"]
         client = login(base, password)
+        denied = client.post(
+            api + "document",
+            json={
+                "version": 3,
+                "id": 2,
+                "patch": {"section": "tv", "name": "story", "value": None},
+            },
+            timeout=10,
+        )
+        assert denied.status_code == 422
         patch["title"] = "Editor change"
         assert post("v1/document", {"version": 3, "id": 2, "patch": patch}) == 4
         db.execute(

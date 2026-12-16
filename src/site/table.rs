@@ -637,17 +637,25 @@ pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
     // all deferred sources outside the edited page are identical.
     if let Some(mut next) = old.replace_text(&page) {
         if !u.admin() {
-            if !old.permits(&next, &u.role) {
+            // replace_text reconstructs a single page and proves every other
+            // field unchanged. No order, ancestry, group or configuration delta.
+            let permitted = (u.role == "editor" || old.policy(&u.role, "edit"))
+                && old.can_draft(&u.role, page.id)
+                && next.can_draft(&u.role, page.id);
+            debug_assert_eq!(permitted, old.permits(&next, &u.role));
+            if !permitted {
                 return Code::FORBIDDEN.into_response();
             }
-            if let Err(message) = old.check_forms(&next, &u.role) {
+            let checked = old.check_form_rows(&next, &u.role, std::iter::once(&page));
+            debug_assert_eq!(checked, old.check_forms(&next, &u.role));
+            if let Err(message) = checked {
                 return (Code::UNPROCESSABLE_ENTITY, message).into_response();
             }
         }
-        if super::team::conflict(&old, &next, &u.name) {
+        if super::team::blocked(page.id, &u.name) {
             return Code::LOCKED.into_response();
         }
-        if !super::editorial::direct_allowed(&old, &next, &u.role) {
+        if super::editorial::needs_review(&u.role) && page.published {
             return Code::FORBIDDEN.into_response();
         }
         if let Err(msg) = next.bindings(None).await {
