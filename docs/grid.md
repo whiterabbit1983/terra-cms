@@ -42,4 +42,8 @@ Leave individual controls unchanged or set menu, noindex, hide-from-list, hide-f
 
 Add up to 16 different TVs. Enter stored strings or select reset to remove a local key and resume fallback/inheritance. The two-million-byte expanded patch limit includes names. Incompatible templates and invalid values abort the entire operation.
 
+## 266 · Review bounded literal replacements in document bodies
+
+Case-sensitive literal source replacement, including markup and links. No regular expressions or interpolation. Find 1–512 bytes, replacement 0–4096 bytes; changed bodies up to 2 MB combined, subject to the review budget. No matching changes produces an error.
+
 <!-- next -->

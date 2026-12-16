@@ -338,6 +338,21 @@ function resourceGrid() {
       values: [...patches.values()].map((read) => read()),
     }),
   ).id = "checkFields";
+  const substitute = operation(
+    "Замена в исходном тексте документов, включая разметку",
+  );
+  const needle = document.createElement("textarea"),
+    replacement = document.createElement("textarea");
+  needle.placeholder = "Найти";
+  replacement.placeholder = "Заменить на";
+  substitute.append(needle, replacement);
+  button(substitute, "Проверить замену", () =>
+    preview({
+      action: "replace",
+      find: needle.value,
+      replace: replacement.value,
+    }),
+  ).id = "checkReplace";
   // next
   refresh();
 }

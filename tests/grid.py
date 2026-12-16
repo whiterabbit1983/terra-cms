@@ -73,6 +73,8 @@ with tempfile.TemporaryDirectory() as work:
                 "template": "",
             },
         )
+        for item in site["pages"][1:3]:
+            item["content"] = "Лето · Лето"
         site["templates"]["Grid"] = "Grid [[*title]]"
         owner.post(base + "/admin/site", json=site, timeout=10).raise_for_status()
         site = snapshot()
@@ -141,5 +143,12 @@ with tempfile.TemporaryDirectory() as work:
         assert page(3)["fields"]["badge"] == ""
         apply(dict(fields, values=[["badge", None], ["cost", "250"]]))
         assert "badge" not in page(3)["fields"] and page(2)["fields"]["cost"] == "250"
+        replace = {"action": "replace", "find": "Лето", "replace": "$& Зима"}
+        send(dict(replace, find=""), status=422)
+        send(dict(replace, find="лето"), status=422)
+        send(dict(replace, replace="a" * 4097), status=422)
+        apply(replace)
+        assert page(2)["content"] == page(3)["content"] == "$& Зима · $& Зима"
+        assert page(6)["content"] == "Лето · Лето"
         # next
 print("Grid OK")

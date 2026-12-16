@@ -46,6 +46,10 @@ enum Change {
     Fields {
         values: Vec<(String, Option<String>)>,
     },
+    Replace {
+        find: String,
+        replace: String,
+    },
     // variants
 }
 fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
@@ -145,6 +149,25 @@ fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
                     value: value.clone(),
                     reset: value.is_none(),
                 })?
+            }
+        }
+        Change::Replace { find, replace } => {
+            if find.is_empty() || find.len() > 512 || replace.len() > 4096 {
+                return Err("Проверьте длину строк");
+            }
+            let mut left = 2_000_000usize;
+            for p in next.pages.iter_mut().filter(chosen) {
+                if !matches!(p.resource, Resource::Document) {
+                    return Err("Замена только в документах");
+                }
+                let count = p.content.matches(find).count();
+                if count == 0 {
+                    continue;
+                }
+                let len = (p.content.len() - find.len() * count)
+                    .saturating_add(replace.len().saturating_mul(count));
+                left = left.checked_sub(len).ok_or("Сократите объём замены")?;
+                p.content = p.content.replace(find, replace);
             }
         } // actions
     }
