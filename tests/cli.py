@@ -151,5 +151,6 @@ with tempfile.TemporaryDirectory() as tmp:
             json.dumps({"field": "story", "data": json.dumps([block])}),
         )
         assert "Promo" in run("section", "list")["keys"]
+        assert run("theme", "gallery", v)
         # feature checks
 print("Terra CLI OK")
