@@ -185,6 +185,10 @@ enum Patch {
         start: u64,
         end: u64,
     },
+    Tv {
+        name: String,
+        value: Option<String>,
+    },
     // sections
 }
 pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
@@ -234,6 +238,18 @@ pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
             page.published = published;
             page.start = start;
             page.end = end;
+        }
+        Patch::Tv { name, value } => {
+            let mut next = (*old).clone();
+            if let Err(msg) = next.apply_resources(super::resources::Operation::Tv {
+                ids: vec![page.id],
+                name,
+                reset: value.is_none(),
+                value,
+            }) {
+                return (Code::UNPROCESSABLE_ENTITY, msg).into_response();
+            }
+            return crate::commit(&u, &old, next, false).await;
         } // patches
     }
     let mut next = (*old).clone();

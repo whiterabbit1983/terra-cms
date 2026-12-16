@@ -139,5 +139,11 @@ with tempfile.TemporaryDirectory() as work:
             },
             409,
         )
+        patch("tv", 422, name="cost", value="bad")
+        patch("tv", name="cost", value="30")
+        assert detail()["page"]["fields"]["cost"] == "30"
+        patch("tv", name="cost", value=None)
+        assert "cost" not in detail()["page"]["fields"]
+        assert detail()["page"]["content"] == "Inline content"
         # next
 print("Server table OK")

@@ -24,4 +24,8 @@ Use #123 or a case-insensitive substring (filter.q, 256 bytes). Normalized title
 
 Click the title to load GET /admin/v1/pages/{id}. POST /admin/v1/document with version, id and patch.section=document edits title, source, slug, parent, template, menu, publication and Unix bounds. No silent rebase. The server reconstructs other data and runs role, form, lease and direct publication checks. Specialized controls remain in the full editor.
 
+## 277 · Save or reset an individual TV without posting the page
+
+The TV section shows local raw values. Enter a defined compatible TV name and a stored string. Explicit reset removes the key; validation still applies. Independent forms do not submit each other's pending edits.
+
 <!-- next -->

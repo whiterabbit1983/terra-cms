@@ -125,6 +125,8 @@ async function openDocument(id) {
       if (el.type === "checkbox") el.checked = current[el.name];
       else el.value = current[el.name] ?? "";
     }
+  $("#tvEdit").reset();
+  showLocal();
   // populate
   for (const el of editor.querySelectorAll(
     "form input,form textarea,form button",
@@ -136,13 +138,20 @@ async function openDocument(id) {
 async function submit(form, patch) {
   if (busy) return;
   busy = true;
+  for (const el of form.elements) el.disabled = true;
   try {
     const v = await api("document", { version, id: current.id, patch });
     version = v;
     pending.delete(form);
+    if (patch.section === "tv") {
+      if (patch.value === null) delete current.fields[patch.name];
+      else current.fields = { ...current.fields, [patch.name]: patch.value };
+      showLocal();
+    }
     $("#feedback").textContent = "Сохранено · v" + v;
     await load(offset);
   } finally {
+    for (const el of form.elements) el.disabled = false;
     busy = false;
   }
 }
@@ -160,6 +169,11 @@ for (const form of editor.querySelectorAll("form")) {
               : el.type === "number"
                 ? el.valueAsNumber
                 : el.value;
+      if (form.id === "tvEdit") {
+        patch.section = "tv";
+        patch.name = $("#tvKey").value;
+        patch.value = $("#resetTV").checked ? null : $("#tvValue").value;
+      }
       // serialize
       await submit(form, patch);
     } catch (e) {
@@ -181,6 +195,16 @@ window.onbeforeunload = (e) => {
     e.preventDefault();
     e.returnValue = true;
   }
+};
+function showLocal() {
+  $("#local").textContent = JSON.stringify(current.fields, null, 2);
+}
+$("#tvKey").onchange = () => {
+  const name = $("#tvKey").value;
+  $("#tvValue").value = Object.hasOwn(current.fields, name)
+    ? current.fields[name]
+    : "";
+  $("#resetTV").checked = false;
 };
 // next
 load();
