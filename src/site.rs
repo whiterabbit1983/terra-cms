@@ -234,8 +234,38 @@ fn temporary() -> u16 {
     302
 }
 
+/// Committed pages are immutable. Drafts copy only records they actually mutate.
+#[derive(Clone)]
+pub struct Page(std::sync::Arc<PageData>);
+impl std::ops::Deref for Page {
+    type Target = PageData;
+    fn deref(&self) -> &PageData {
+        &self.0
+    }
+}
+impl std::ops::DerefMut for Page {
+    fn deref_mut(&mut self) -> &mut PageData {
+        std::sync::Arc::make_mut(&mut self.0)
+    }
+}
+impl PartialEq for Page {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &other.0) || self.0 == other.0
+    }
+}
+impl Serialize for Page {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.0.as_ref().serialize(s)
+    }
+}
+impl<'de> Deserialize<'de> for Page {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        PageData::deserialize(d).map(|p| Self(std::sync::Arc::new(p)))
+    }
+}
+
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
-pub struct Page {
+pub struct PageData {
     #[serde(default)]
     pub(crate) format: routes::Format,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -1578,6 +1608,17 @@ impl Site {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn shared_page_snapshots_detach_only_on_write() {
+        let site: super::Site = serde_json::from_str(include_str!("../demo.json")).unwrap();
+        let mut next = site.clone();
+        assert!(std::sync::Arc::ptr_eq(&site.pages[1].0, &next.pages[1].0));
+        next.pages[1].title.push('!');
+        assert!(std::sync::Arc::ptr_eq(&site.pages[0].0, &next.pages[0].0));
+        assert_ne!(site.pages[1].title, next.pages[1].title);
+        let encoded = serde_json::to_value(&next.pages[1]).unwrap();
+        assert_eq!(encoded["title"], next.pages[1].title);
+    }
     use super::*;
     fn demo() -> Site {
         serde_json::from_str(include_str!("../demo.json")).unwrap()

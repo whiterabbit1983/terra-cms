@@ -175,10 +175,11 @@ fn plan(
             super::Resource::Symlink(v) | super::Resource::Weblink(v) => remap(v)?,
             _ => {}
         }
-        for (key, value) in &mut p.fields {
+        let record = &mut *p;
+        for (key, value) in &mut record.fields {
             let target = site.variables.get(key);
             if target.map(|v| &v.kind) != bundle.types.get(key)
-                || target.is_some_and(|v| !v.template.is_empty() && v.template != p.template)
+                || target.is_some_and(|v| !v.template.is_empty() && v.template != record.template)
             {
                 return Err("Несовместимая привязка TV");
             }

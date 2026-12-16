@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import resource
 import tempfile
 import time
 from pathlib import Path
@@ -62,7 +63,9 @@ def reads(client, base, count):
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--output", type=Path, required=True)
+parser.add_argument("--binary", type=Path, default=binary)
 args = parser.parse_args()
+binary = args.binary.resolve()
 report = {"sha256": hashlib.sha256(binary.read_bytes()).hexdigest(), "results": {}}
 for size in [100000, 250000]:
     with tempfile.TemporaryDirectory() as work:
@@ -74,5 +77,8 @@ for size in [100000, 250000]:
                 "reads": reads(client, base, size),
                 "batch": measure(base, client, size),
             }
-            report["results"][str(size)] = sample
-            args.output.write_text(json.dumps(report, indent=2) + "\n")
+        sample["peak_child_kib"] = resource.getrusage(
+            resource.RUSAGE_CHILDREN
+        ).ru_maxrss
+        report["results"][str(size)] = sample
+        args.output.write_text(json.dumps(report, indent=2) + "\n")
