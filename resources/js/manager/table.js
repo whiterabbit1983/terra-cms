@@ -29,7 +29,13 @@ function message(e) {
   $("#status").textContent = e.message;
 }
 function criteria() {
-  return {};
+  const flag = (id) => ($(id).value === "" ? undefined : $(id).value === "1");
+  return {
+    parent: $("#parent").valueAsNumber,
+    template: $("#template").value,
+    published: flag("#published"),
+    menu: flag("#menu"),
+  };
 }
 async function load(start = 0) {
   const seq = ++serial;

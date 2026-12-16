@@ -10,6 +10,10 @@ use serde_json::json;
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Filter {
+    parent: Option<u32>,
+    template: String,
+    published: Option<bool>,
+    menu: Option<bool>,
     // fields
 }
 #[derive(Deserialize)]
@@ -22,9 +26,31 @@ pub struct Query {
     filter: Filter,
 }
 impl Filter {
-    fn rows<'a>(&self, site: &'a Site, role: &str) -> Result<std::borrow::Cow<'a, [usize]>, Code> {
-        let index = site.branch_index(role);
-        Ok(std::borrow::Cow::Owned(index.visible.clone()))
+    fn rows<'a>(
+        &self,
+        site: &Site,
+        visible: &'a [usize],
+    ) -> Result<std::borrow::Cow<'a, [usize]>, Code> {
+        use std::borrow::Cow;
+        if self.template.len() > 256 {
+            return Err(Code::BAD_REQUEST);
+        }
+        let mut rows = Cow::Borrowed(visible);
+        if self.parent.is_some()
+            || self.published.is_some()
+            || self.menu.is_some()
+            || !self.template.is_empty()
+        {
+            rows.to_mut().retain(|i| {
+                let p = &site.pages[*i];
+                self.parent.is_none_or(|v| p.parent == v)
+                    && self.published.is_none_or(|v| p.published == v)
+                    && self.menu.is_none_or(|v| p.menu == v)
+                    && (self.template.is_empty() || p.template == self.template)
+            })
+        }
+        // order
+        Ok(rows)
     }
 }
 pub async fn list(s: Session, Json(req): Json<Query>) -> Response {
@@ -40,7 +66,8 @@ pub async fn list(s: Session, Json(req): Json<Query>) -> Response {
         return Code::BAD_REQUEST.into_response();
     }
     let offset = req.offset.unwrap_or_default();
-    let rows = match req.filter.rows(&site, &u.role) {
+    let index = site.branch_index(&u.role);
+    let rows = match req.filter.rows(&site, &index.visible) {
         Ok(v) => v,
         Err(e) => return e.into_response(),
     };

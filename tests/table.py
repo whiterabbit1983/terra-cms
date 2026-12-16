@@ -58,5 +58,9 @@ with tempfile.TemporaryDirectory() as work:
         assert "content" not in data["pages"][0]
         post("table", {"limit": 101}, 400)
         post("table", {"version": 0}, 409)
+        assert ids(parent=1, published=True, template="Base") == [2, 3]
+        assert ids(parent=3) == [4]
+        assert ids(published=False) == [5]
+        assert ids(template="Missing") == []
         # next
 print("Server table OK")
