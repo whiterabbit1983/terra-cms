@@ -188,5 +188,10 @@ with tempfile.TemporaryDirectory() as tmp:
         run("backup", "create", "never", error="CONFIRM_REQUIRED")
         (home / "slots").mkdir(mode=0o700)
         assert run("upgrade", "status", "slots", "--confirm")["active"] == "none"
+        assets = run("media", "pull")
+        assert assets["items"][0]["id"] == mid
+        assert not run(
+            "media", "sync", mid, "media/" + assets["items"][0]["file"], "--confirm"
+        )["changed"]
         # feature checks
 print("Terra CLI OK")

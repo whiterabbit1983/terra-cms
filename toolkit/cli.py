@@ -63,6 +63,7 @@ from . import monitor  # noqa: E402,F401
 from . import offline  # noqa: E402,F401
 from . import project  # noqa: E402,F401
 from . import pull  # noqa: E402,F401
+from . import assets  # noqa: E402,F401
 # feature modules
 
 
