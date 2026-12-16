@@ -131,6 +131,17 @@ with tempfile.TemporaryDirectory() as work:
                 status,
             )
 
+        proof = post(
+            "proof",
+            {
+                "version": detail()["version"],
+                "id": 2,
+                "title": "Preview title",
+                "content": "**Proof only**",
+            },
+        )
+        assert "<strong>Proof only</strong>" in proof["html"]
+        assert "Proof only" not in detail()["page"]["content"]
         before = detail()
         core = {
             k: before["page"][k]

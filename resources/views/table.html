@@ -116,6 +116,13 @@
         ><label
           >Конец (Unix)<input name="end" type="number" min="0" required
         /></label>
+        <nav>
+          <button type="button" data-mark="**">Жирный</button
+          ><button type="button" data-mark="*">Курсив</button
+          ><button type="button" data-mark="`">Код</button
+          ><button type="button" id="proof">Предпросмотр текста</button>
+        </nav>
+        <div id="proofArea"></div>
         <label>Текст<textarea name="content" rows="10"></textarea></label
         ><button class="primary">Сохранить документ</button>
       </form>

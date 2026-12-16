@@ -16,4 +16,8 @@ Server table queries select the requested rank boundaries and sort only the retu
 
 Two bounded planners may prepare diffs against immutable snapshots while reads and other writes continue. The final validation and write remain serialized. Snapshot identity, initiating login and administrator authority are checked again after acquiring the lock. A concurrent change rejects the plan rather than silently rebasing it.
 
+## A5 · Preview individual documents without loading the full workspace
+
+The server editor now offers Markdown shortcuts and sandboxed text preview. Administrators preview HTML documents with the saved template and a local title/body overlay. Other roles see sanitized Markdown only. The full block canvas still uses /admin?workspace. Non-structural undo can reuse incremental text validation.
+
 <!-- next -->

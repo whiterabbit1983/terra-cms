@@ -192,7 +192,7 @@ async fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
                     None => p.deleted = true,
                 }
             }
-            next.validate()?;
+            next.validate_change(old)?;
             if next
                 .pages
                 .iter()

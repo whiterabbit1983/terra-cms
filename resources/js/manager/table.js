@@ -147,6 +147,7 @@ async function openDocument(id) {
     "form input,form textarea,form button",
   ))
     el.disabled = !data.editable;
+  clearProof();
   pending.clear();
   editor.showModal();
 }
@@ -195,6 +196,48 @@ for (const form of editor.querySelectorAll("form")) {
     }
   };
 }
+let proofSeq = 0;
+function clearProof() {
+  proofSeq++;
+  $("#proofArea").replaceChildren();
+}
+$("#document").addEventListener("input", clearProof);
+for (const button of document.querySelectorAll("[data-mark]"))
+  button.onclick = () => {
+    const field = $("#document").elements.content,
+      mark = button.dataset.mark;
+    field.setRangeText(
+      mark + field.value.slice(field.selectionStart, field.selectionEnd) + mark,
+      field.selectionStart,
+      field.selectionEnd,
+      "select",
+    );
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    field.focus();
+  };
+$("#proof").onclick = async () => {
+  clearProof();
+  const seq = proofSeq,
+    fields = $("#document").elements;
+  try {
+    const result = await api("proof", {
+      version,
+      id: current.id,
+      title: fields.title.value,
+      content: fields.content.value,
+    });
+    if (seq !== proofSeq || !editor.open) return;
+    const frame = document.createElement("iframe");
+    frame.title = "Предпросмотр";
+    frame.setAttribute("sandbox", "");
+    frame.width = "100%";
+    frame.height = "320";
+    frame.srcdoc = result.html;
+    $("#proofArea").append(frame);
+  } catch (e) {
+    $("#feedback").textContent = e.message;
+  }
+};
 function closeEditor() {
   if (!busy && (!pending.size || confirm("Отменить несохранённые изменения?")))
     editor.close();

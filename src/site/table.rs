@@ -227,6 +227,54 @@ enum Patch {
         container: bool,
     },
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Preview {
+    version: u64,
+    id: u32,
+    title: String,
+    content: String,
+}
+pub async fn preview(s: Session, Json(req): Json<Preview>) -> Response {
+    let Some(u) = crate::user(&s).await else {
+        return Code::UNAUTHORIZED.into_response();
+    };
+    let site = crate::site();
+    if req.version != site.version {
+        return Code::CONFLICT.into_response();
+    }
+    let Some(page) = site
+        .by_id(req.id)
+        .filter(|p| !p.deleted && site.readable(&u.role, p))
+    else {
+        return Code::NOT_FOUND.into_response();
+    };
+    let html = if u.admin()
+        && matches!(page.resource, super::Resource::Document)
+        && matches!(
+            page.format,
+            super::routes::Format::Default | super::routes::Format::Html
+        ) {
+        let mut draft = (*site).clone();
+        let p = draft.pages.iter_mut().find(|p| p.id == req.id).unwrap();
+        p.title = req.title;
+        p.content = req.content;
+        if let Err(msg) = draft.validate_change(&site) {
+            return (Code::UNPROCESSABLE_ENTITY, msg).into_response();
+        }
+        match draft.output(draft.by_id(req.id).unwrap(), true).await {
+            Ok(super::Output::Html { body, .. }) => body,
+            _ => return Code::UNPROCESSABLE_ENTITY.into_response(),
+        }
+    } else {
+        super::markdown(&req.content)
+    };
+    (
+        [("cache-control", "private, no-store")],
+        Json(json!({"html":html})),
+    )
+        .into_response()
+}
 pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
     let _guard = crate::SAVE.lock().await;
     let Some(u) = crate::user(&s)
