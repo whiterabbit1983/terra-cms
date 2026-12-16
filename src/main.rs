@@ -431,6 +431,7 @@ fn web(r: &mut Router) {
     r.post("/admin/diagnostics", diagnostics::manage);
     r.get("/admin/site", data);
     site::management::routes(r);
+    r.post("/admin/v1/incoming", site::table::incoming);
     r.post("/admin/v1/composition", site::table::composition);
     r.get("/admin/v1/blocks/{id}", site::table::blocks);
     r.post("/admin/v1/proof", site::table::preview)

@@ -28,4 +28,8 @@ Partition by document ID into 32 immutable shards. A local change detaches one s
 
 A validated move can patch up to 4,096 affected pages within an 8,192-key overlay. Child lists cap unrelated wide groups; any overflowing affected group forces a full rebuild. Structural planning still scans metadata. Tests check one thousand descendants, old paths and route-base identity.
 
+## 338 · Index incoming structural and typed resource references
+
+Administrator POST /admin/v1/incoming accepts id, version and optional offset. A lazy ordered per-snapshot index returns 100 source ID/type pairs at a time; the table shows the first page and total. Includes direct parents, numeric mirror and redirect targets and local resource TVs on nondeleted pages. Two million edge budget. This is not a crawl or proof that a page is unused.
+
 <!-- next -->

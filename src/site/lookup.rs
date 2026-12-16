@@ -21,6 +21,7 @@ impl Routes {
 }
 #[derive(Default)]
 pub(super) struct Lookup {
+    pub references: OnceLock<Option<super::table::References>>,
     pub(super) branches:
         std::sync::Mutex<HashMap<String, std::sync::Arc<super::management::BranchIndex>>>,
     pub(super) tv_index: std::sync::Mutex<super::table::TvIndex>,

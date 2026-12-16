@@ -303,6 +303,72 @@ pub struct Composition {
     id: u32,
     field: String,
 }
+pub(super) type References = Vec<(u32, u32, &'static str)>;
+fn references(site: &Site) -> Option<References> {
+    let mut edges = Vec::new();
+    for p in &site.pages {
+        if p.deleted {
+            continue;
+        }
+        if p.parent != 0 {
+            edges.push((p.parent, p.id, "parent"))
+        }
+        if let super::Resource::Symlink(key) | super::Resource::Weblink(key) = &p.resource
+            && let Ok(id) = key.parse()
+        {
+            edges.push((id, p.id, "target"))
+        }
+        for (name, value) in &p.fields {
+            if site.variables.get(name).is_some_and(|tv| {
+                tv.kind == "resource" && (tv.template.is_empty() || tv.template == p.template)
+            }) && let Ok(id) = value.parse()
+            {
+                edges.push((id, p.id, "tv"))
+            }
+        }
+        if edges.len() > 2_000_000 {
+            return None;
+        }
+    }
+    edges.sort_unstable();
+    edges.dedup();
+    Some(edges)
+}
+#[derive(Deserialize)]
+pub struct ReferenceQuery {
+    version: u64,
+    id: u32,
+    #[serde(default)]
+    offset: usize,
+}
+pub async fn incoming(s: Session, Json(req): Json<ReferenceQuery>) -> Response {
+    if !crate::user(&s).await.is_some_and(|u| u.admin()) {
+        return Code::FORBIDDEN.into_response();
+    }
+    let site = crate::site();
+    if site.version != req.version {
+        return Code::CONFLICT.into_response();
+    }
+    if site.by_id(req.id).is_none() {
+        return Code::NOT_FOUND.into_response();
+    }
+    let Some(edges) = site.lookup.references.get_or_init(|| references(&site)) else {
+        return Code::PAYLOAD_TOO_LARGE.into_response();
+    };
+    let range =
+        &edges[edges.partition_point(|e| e.0 < req.id)..edges.partition_point(|e| e.0 <= req.id)];
+    let rows = range
+        .iter()
+        .skip(req.offset)
+        .take(100)
+        .map(|(_, id, kind)| (id, kind))
+        .collect::<Vec<_>>();
+    (
+        [("cache-control", "no-store")],
+        Json(json!({"version":site.version,"rows":rows,"total":range.len()})),
+    )
+        .into_response()
+}
 pub async fn composition(s: Session, Json(req): Json<Composition>) -> Response {
     let Some(u) = crate::user(&s)
         .await

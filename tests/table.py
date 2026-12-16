@@ -74,6 +74,10 @@ with tempfile.TemporaryDirectory() as work:
         post("table", {"version": 0}, 409)
         assert ids(parent=1, published=True, template="Base") == [2, 3]
         assert ids(parent=3) == [4]
+        assert post("incoming", {"id": 3, "version": data["version"]})["rows"] == [
+            [4, "parent"]
+        ]
+        post("incoming", {"id": 3, "version": 0}, 409)
         assert ids(published=False) == [5]
         assert ids(template="Missing") == []
         assert ids(sort=["published", "-id"]) == [5, 4, 3, 2, 1]

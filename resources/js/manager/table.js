@@ -120,7 +120,25 @@ const editor = $("#editor"),
   pending = new Set();
 let current,
   busy = false;
+$("#incoming").onclick = async () => {
+  const page = current;
+  try {
+    const result = await api("incoming", { version, id: page.id });
+    if (page === current && version === result.version)
+      $("#refs").textContent =
+        "Всего: " +
+        result.total +
+        " · " +
+        result.rows
+          .map(([id, type]) => "#" + id + " (" + type + ")")
+          .join(", ");
+  } catch (e) {
+    $("#feedback").textContent = e.message;
+  }
+};
 async function openDocument(id) {
+  $("#incoming").hidden = $("#tasks").hidden;
+  $("#refs").textContent = "";
   const data = await api("pages/" + id);
   if (data.version !== version || editor.open) throw Error("Обновите список");
   current = data.page;
