@@ -101,6 +101,8 @@ impl<'a> Listing<'a> {
                 };
                 let mut row =
                     self.row(p, links[id.to_string()].as_str().unwrap(), result.len() + 1);
+                row.insert("pagetitle".into(), p.title.clone());
+                row.insert("title".into(), p.menu_title().into());
                 row.insert("level".into(), level.to_string());
                 row.insert(
                     "children".into(),

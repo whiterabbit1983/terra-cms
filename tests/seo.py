@@ -69,4 +69,9 @@ with tempfile.TemporaryDirectory() as work:
         about["fields"]["description"] = "Legacy"
         save()
         assert "Extended · Legacy" in html()
+        site["templates"]["Base"] += " [[Menu]] [[Menu? &depth=`2`]]"
+        meta["menutitle"] = "A & B"
+        save()
+        assert html().count(">A &amp; B</a>") == 2
+        assert "<title>" + about["title"] + "</title>" in html()
 print("SEO OK")

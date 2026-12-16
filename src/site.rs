@@ -1468,6 +1468,7 @@ impl Site {
             .entry("heading".into())
             .or_insert_with(|| p.title.clone());
         for (name, value) in [
+            ("menutitle", &p.seo.menutitle),
             ("longtitle", &p.seo.longtitle),
             ("description", &p.seo.summary),
             ("introtext", &p.seo.introtext),
@@ -1493,7 +1494,7 @@ impl Site {
             .filter(|x| x.menu && self.context(x).id == context.id)
             .filter_map(|x| {
                 self.visible_url(x)
-                    .map(|url| json!({"title":x.title,"url":url}))
+                    .map(|url| json!({"title":x.menu_title(),"url":url}))
             })
             .collect();
         let mut languages = Vec::new();

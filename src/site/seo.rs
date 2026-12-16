@@ -143,6 +143,8 @@ use serde::{Deserialize, Serialize};
 #[serde(default, deny_unknown_fields)]
 pub(super) struct Seo {
     #[serde(skip_serializing_if = "String::is_empty")]
+    pub(super) menutitle: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub(super) longtitle: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub(super) summary: String,
@@ -157,6 +159,13 @@ pub(super) struct Seo {
 }
 
 impl Page {
+    pub(super) fn menu_title(&self) -> &str {
+        if self.seo.menutitle.trim().is_empty() {
+            &self.title
+        } else {
+            &self.seo.menutitle
+        }
+    }
     pub(super) fn validate_seo(&self) -> Result<(), &'static str> {
         let s = &self.seo;
         let url = |value: &str| {
@@ -170,6 +179,9 @@ impl Page {
                             && u.fragment().is_none()
                     }))
         };
+        if s.menutitle.chars().count() > 128 {
+            return Err("Подпись меню до 128 символов.");
+        }
         if s.longtitle.chars().count() > 256
             || s.summary.chars().count() > 500
             || s.introtext.chars().count() > 2000
