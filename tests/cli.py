@@ -107,5 +107,6 @@ with tempfile.TemporaryDirectory() as tmp:
         v = run("translation", "link", pid, v, "en", "sample")
         v = run("seo", "update", pid, v, "--title", "SEO")
         assert run("page", "get", pid)["page"]["seo"]["title"] == "SEO"
+        assert run("revision", "list", pid)
         # feature checks
 print("Terra CLI OK")
