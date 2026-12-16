@@ -1,0 +1,32 @@
+{
+  "sha256": "ebe96cd7d7428f57db0a4d06f865008fec76cfb8db248db62534349f1fca3abe",
+  "items": 10000,
+  "samples": 30,
+  "results": {
+    "tree": {
+      "matches": 10000,
+      "median_ms": 6.13,
+      "p95_ms": 10.7
+    },
+    "numeric": {
+      "matches": 10000,
+      "median_ms": 7.45,
+      "p95_ms": 8.64
+    },
+    "groups": {
+      "matches": 10000,
+      "median_ms": 9.12,
+      "p95_ms": 10.52
+    },
+    "similar": {
+      "matches": 2286,
+      "median_ms": 8.44,
+      "p95_ms": 10.27
+    },
+    "catalog": {
+      "matches": 610,
+      "median_ms": 6.47,
+      "p95_ms": 7.48
+    }
+  }
+}

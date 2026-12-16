@@ -2,6 +2,10 @@
 
 [English](../README.md) · [Русский](../README.ru.md)
 
+## Template and query deployment
+
+Review stored sources for the new leading Extends and Params declarations, Slot tags and :use modifiers before deployment. No schema change is needed. Deploy the same binary on all nodes. Check representative pages and public access before enabling new layouts: argument validation occurs at render time and malformed values can make a page fail to render. Select all referenced chunks and templates explicitly during component transfer. See [query syntax and limits](queries.md).
+
 ## Resource and URL deployment
 
 [Resource properties and SEO](seo.md) use revisioned page metadata and optional site-wide slug_rules. Back up before upgrading; do not mix writer and replica versions. No database migration is needed for these properties. In the full workspace, suggestions are enabled for new pages by default. Automatic 301s are **off** by default. Before enabling, review existing paths, proxy rules and downstream caches. Use preflight to inspect proposed element.redirect and resource.seo audit entries. Check the URL with a fresh client; even after removing a rule, previous clients may retain permanent redirects.

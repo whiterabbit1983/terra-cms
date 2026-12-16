@@ -10,6 +10,10 @@ Open **Extensions** in the full manager to browse three website themes. Install 
 
 Use component exchange to share selected templates, chunks, fields, models and preferences. Review any imported code first. [Component guide and examples](docs/components.md)
 
+## Reusable layouts and lists
+
+Build a shared layout with named slots, override selected sections, and reuse row templates with typed inputs. In **Catalog filters**, open the query builder to preview a filtered list, group it by a field, or rank similar documents. Copy the generated tag into a template or chunk. [Worked example and formatting reference](docs/queries.md)
+
 ## Resource properties and SEO
 
 Give a page a shorter menu label, a longer heading and a separate introduction. Review the search preview and choose social cards or structured data. Under **Addresses and errors**, configure address suggestions, opt in to permanent redirects and review duplicate metadata or pages without detectable inbound links. Bulk edits stay in the workspace until saved. [Resource and SEO guide](docs/seo.md)

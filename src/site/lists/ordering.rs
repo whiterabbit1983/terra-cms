@@ -56,19 +56,26 @@ impl<'a> Listing<'a> {
                 pages.reverse()
             }
             if let Some((k, v)) = tv {
-                let mut rows: Vec<_> = pages.iter().map(|&p| (p, self.raw(p, k, v))).collect();
                 if v.kind == "number" {
-                    let num = |s: &str| s.parse::<f64>().ok().filter(|n| n.is_finite());
-                    rows.sort_by(|a, b| {
-                        num(a.1)
-                            .partial_cmp(&num(b.1))
-                            .unwrap_or(std::cmp::Ordering::Equal)
-                    });
+                    // Parse once per candidate, not on both sides of each comparison.
+                    let mut rows: Vec<_> = pages
+                        .iter()
+                        .map(|&p| {
+                            (
+                                p,
+                                self.raw(p, k, v)
+                                    .parse::<f64>()
+                                    .ok()
+                                    .filter(|n| n.is_finite()),
+                            )
+                        })
+                        .collect();
+                    rows.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
+                    for (page, (sorted, _)) in pages.iter_mut().zip(rows) {
+                        *page = sorted
+                    }
                 } else {
-                    rows.sort_by(|a, b| a.1.cmp(b.1))
-                }
-                for (p, (q, _)) in pages.iter_mut().zip(rows) {
-                    *p = q
+                    pages.sort_by_cached_key(|p| self.raw(p, k, v));
                 }
             } else {
                 pages.sort_by(|a, b| match key {

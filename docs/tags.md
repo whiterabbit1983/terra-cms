@@ -25,6 +25,12 @@ Tags are expanded in templates and chunks. Values are not reinterpreted as templ
 
 Use `[[Seo]]` once in the HTML head instead of a separate title. It emits escaped search and social metadata configured on the requested page. Optional structured data is serialized as JSON-LD with markup delimiters encoded. See [field options and report boundaries](seo.md).
 
+## Layouts, formatting and queries
+
+[Worked catalog example](queries.md#worked-catalog-example) · [Local listing measurements](queries.md#local-measurement)
+
+See [formatting, inheritance and the visual query builder](queries.md) for UTC dates, exact decimal display, excerpts, compound If, Extends and Slot, typed Params, reusable Properties, multiple sort keys, grouping, references, similarity and pager controls. A field in a generated row is a parameter (`[[+tv_price]]`), not the current page field (`[[*price]]`).
+
 ## Resource lists
 
 ```

@@ -186,4 +186,44 @@ with tempfile.TemporaryDirectory() as work:
         assert 'rel="next" href="?page=3&amp;min=2&amp;max=10"' in result
         assert "ID3;" in result and "ID4;" not in result
         assert "ID2;" not in html("/?max=3")
+        site["variables"]["labels"] = {
+            "kind": "multiselect",
+            "template": "",
+            "fallback": "",
+            "options": ["One", "Two", "Three"],
+        }
+        pages[0]["fields"]["labels"] = "One|Two"
+        pages[1]["fields"]["labels"] = "Two|Three"
+        pages[2]["fields"]["labels"] = "Three"
+        pages[3]["fields"]["labels"] = "One|Two"
+        pages[3]["audience"] = ["*"]
+        templates["Base"] = "[[Resources? &similar=`labels` &tpl=`Rank`]]"
+        save()
+        assert html() == "2:1;"
+        # Exercise the actual documented example with resource 2 as the catalog root.
+        examples = (ROOT / "docs/queries.md").read_text().split("```html\n")
+        definitions = examples[1].split("\n```")[0].split("\n\n")
+        for key, definition in zip(
+            ("Card", "Section", "Browse"), definitions, strict=True
+        ):
+            chunks[key] = definition.split("\n", 1)[1]
+        templates["Base"] = examples[2].split("\n```")[0]
+        site["variables"]["topic"].update(kind="select", options=["A & C", "B"])
+        pages[3].update(parent=2, audience=[])
+        save()
+        actual = html("/?f1=A%20%26%20C")
+        assert "<h2>A &amp; C</h2>" in actual and "2.00 RUB" in actual
+        assert 'href="/about/pines"' in actual
+        print("Documented catalog example OK")
+        chunks["Local"] = "[[Params? &sale=`bool`]]"
+        templates["Base"] = "[[$Local? &sale=`true`]]"
+        preview(422)
+        templates["Base"] = "[[Extends? &base=`Layout` &main=`OfferPage`]]"
+        chunks["OfferPage"] = "[[$Offer:use=`Prices`]]"
+        pages[0]["fields"]["price"] = "12.50"
+        save()
+        assert html() == "StartStandard:12.50 RUBEnd"
+    with serve(folder, extra={**extra, "TERRA_SCHEMA_MODE": "check"}) as base:
+        assert html() == "StartStandard:12.50 RUBEnd"
+        print("Query restart and inherited property sets OK")
 print("Queries OK")

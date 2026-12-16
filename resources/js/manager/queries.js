@@ -185,10 +185,8 @@ function queryBuilder() {
     result.select();
   }).id = "buildListing";
   list.append(result);
-  const frame = document.createElement("iframe");
-  frame.title = "Предпросмотр выборки";
-  frame.setAttribute("sandbox", "");
-  frame.hidden = true;
+  const preview = document.createElement("div");
+  let generation = 0;
   button(bar, "Предпросмотр", async () => {
     const tag = build(),
       copy = structuredClone(site),
@@ -201,16 +199,26 @@ function queryBuilder() {
     )
       throw Error("Для просмотра выберите HTML-раздел с хранимым шаблоном");
     copy.templates[p.template] = tag;
+    const request = ++generation;
     const html = await api("preview", { site: copy, id: p.id });
-    if (frame.isConnected && result.value === tag) {
+    if (
+      preview.isConnected &&
+      panel.open &&
+      request === generation &&
+      result.value === tag
+    ) {
+      const frame = document.createElement("iframe");
+      frame.title = "Предпросмотр выборки";
+      frame.setAttribute("sandbox", "");
       frame.srcdoc = html;
-      frame.hidden = false;
+      preview.replaceChildren(frame);
     }
   }).id = "previewListing";
-  list.append(frame);
+  list.append(preview);
   for (const el of controls.values())
     el.oninput = () => {
       result.value = "";
-      frame.hidden = true;
+      generation++;
+      preview.replaceChildren();
     };
 }
