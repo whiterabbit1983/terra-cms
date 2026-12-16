@@ -283,6 +283,7 @@ function pageTools(p) {
   }
   for(const [key,label,values] of [
     ["og_type","Open Graph",["website","article","profile"]],
+    ["schema_type","Schema.org",["WebPage","Article","NewsArticle","BlogPosting","AboutPage","ContactPage"]],
     ["card","Twitter Card",["summary","summary_large_image"]],
   ]){
     const l=document.createElement("label"),select=document.createElement("select");

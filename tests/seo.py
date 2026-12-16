@@ -1,9 +1,11 @@
 """Resource properties and discovery on a separate temporary site."""
 
+import json
 import os
 import shutil
 import subprocess
 import tempfile
+from copy import deepcopy
 from pathlib import Path
 
 import requests
@@ -120,7 +122,6 @@ with tempfile.TemporaryDirectory() as work:
         )
         routes["published"] = True
         save()
-        from copy import deepcopy
 
         proposed = deepcopy(site)
         proposed["pages"][1]["seo"]["title"] = "X" * 181
@@ -143,4 +144,15 @@ with tempfile.TemporaryDirectory() as work:
         save()
         assert 'property="og:title" content="Social &amp; &quot;A&quot;"' in html()
         assert 'name="twitter:image:alt" content="A &gt; B"' in html()
+        meta.update(schema_type="Unknown")
+        save(422)
+        meta.update(
+            schema_type="Article", title="</script><em> & [[Menu]]", description="About"
+        )
+        save()
+        data = (
+            html().split('<script type="application/ld+json">')[1].split("</script>")[0]
+        )
+        assert "<" not in data and json.loads(data)["headline"] == meta["title"]
+        assert json.loads(data)["@type"] == "Article"
 print("SEO OK")

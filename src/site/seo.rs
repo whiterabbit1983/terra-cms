@@ -143,6 +143,8 @@ use serde::{Deserialize, Serialize};
 #[serde(default, deny_unknown_fields)]
 pub(super) struct Seo {
     #[serde(skip_serializing_if = "String::is_empty")]
+    schema_type: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
     social_title: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     social_description: String,
@@ -195,6 +197,17 @@ impl Page {
                             && u.fragment().is_none()
                     }))
         };
+        if !matches!(
+            s.schema_type.as_str(),
+            "" | "WebPage"
+                | "Article"
+                | "NewsArticle"
+                | "BlogPosting"
+                | "AboutPage"
+                | "ContactPage"
+        ) {
+            return Err("Проверьте тип Schema.org.");
+        }
         if s.menutitle.chars().count() > 128 {
             return Err("Подпись меню до 128 символов.");
         }
@@ -289,6 +302,38 @@ impl Page {
             html.push_str(&format!(
                 r#"<meta property="og:image" content="{}">"#,
                 escape(&s.image)
+            ))
+        }
+        if !s.schema_type.is_empty() {
+            let name = if s.title.is_empty() {
+                &self.title
+            } else {
+                &s.title
+            };
+            let mut data = serde_json::json!({"@context":"https://schema.org","@type":s.schema_type,"name":name});
+            if matches!(
+                s.schema_type.as_str(),
+                "Article" | "NewsArticle" | "BlogPosting"
+            ) {
+                data["headline"] = serde_json::json!(name)
+            }
+            for (key, v) in [
+                ("url", &s.canonical),
+                ("image", &s.image),
+                ("description", &s.description),
+            ] {
+                if !v.is_empty() {
+                    data[key] = serde_json::json!(v)
+                }
+            }
+            // Keep arbitrary text inside the JSON script, including literal closing tags.
+            let safe = data
+                .to_string()
+                .replace('<', "\\u003c")
+                .replace('>', "\\u003e")
+                .replace('&', "\\u0026");
+            html.push_str(&format!(
+                r#"<script type="application/ld+json">{safe}</script>"#
             ))
         }
         if s.noindex || s.nofollow {

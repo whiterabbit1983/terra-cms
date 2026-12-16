@@ -42,4 +42,8 @@ The page SEO panel shows an approximate address, title, description and characte
 
 Social titles and descriptions fall back to SEO values. Choose website/article/profile for og:type and optionally summary or summary_large_image for Twitter. Both use the same validated image URL and optional alternative text. No external API or automatic image fetch.
 
+## 236 · Generate typed Schema.org JSON-LD without raw script input
+
+Select WebPage, AboutPage, ContactPage, Article, NewsArticle or BlogPosting. [[Seo]] emits JSON-LD from the SEO title or page title, plus supplied canonical, image and meta description. Article types include headline. This is a minimal vocabulary, not a guarantee of search engine rich results.
+
 <!-- next -->
