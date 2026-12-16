@@ -4,4 +4,8 @@
 
 A lazy writer reads the selected source after access and revision checks. The local transaction preserves all other immutable references. Structural saves and subscribed whole-site save hooks still load a full snapshot. tests/locality.py temporarily breaks an unrelated body, observes a failed full read and successful independent edit, then repairs the fixture and checks both documents after restart.
 
+## 332 · Load one live source for editorial drafts
+
+Calendar queries read headers. Draft work resolves only the eligible page before fingerprinting and checking the proposed edit. Publication still loads the authoritative full site. The isolation fixture checks draft creation and live text separation.
+
 <!-- next -->

@@ -269,7 +269,7 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
     else {
         return Ok(Code::FORBIDDEN.into_response());
     };
-    let site = crate::db().materialize(crate::site()).await?;
+    let site = crate::site();
     if req.action == "calendar" {
         if req.until <= req.from || req.until - req.from > 32 * 86400 {
             return Ok(Code::BAD_REQUEST.into_response());
@@ -302,12 +302,18 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
         return Ok(([("cache-control", "no-store")], Json(events)).into_response());
     }
     let id = req.page;
-    let Some(p) = site
+    let Some(_) = site
         .by_id(id)
         .filter(|p| site.can_draft(&u.role, id) && p.published && p.resource == Resource::Document)
     else {
         return Ok(Code::NOT_FOUND.into_response());
     };
+    let site = if req.action == "publish" {
+        crate::db().materialize(site).await?
+    } else {
+        site.with_source(id).await?
+    };
+    let p = site.by_id(id).unwrap();
     let draft = load(id).await?;
     let required = if let Some(work) = &draft {
         work.required().await?

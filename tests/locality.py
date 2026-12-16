@@ -55,6 +55,22 @@ with tempfile.TemporaryDirectory() as work:
         }
         patch.update(section="document", content="3" * 5000)
         assert post("v1/document", {"version": 1, "id": 2, "patch": patch}) == 2
+        live = post("editorial", {"page": 2, "action": "read"})["live"]
+        assert live["content"] == "3" * 5000
+        post(
+            "editorial",
+            {
+                "page": 2,
+                "action": "save",
+                "base": live["base"],
+                "title": "Draft",
+                "content": "Only draft",
+            },
+        )
+        assert (
+            post("editorial", {"page": 2, "action": "read"})["draft"]["content"]
+            == "Only draft"
+        )
         # more
         db.execute(
             "UPDATE document_bodies SET source=? WHERE source='bad'", ("1" * 5000,)
