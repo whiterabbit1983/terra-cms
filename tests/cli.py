@@ -74,5 +74,18 @@ with tempfile.TemporaryDirectory() as tmp:
         run("whoami", token=guest, error="UNAUTHENTICATED")
         assert run("agent", "revoke", "agent:a", "--confirm") == 1
         run("whoami", token=guest, error="UNAUTHENTICATED")
+        draft = run("page", "create", "Sample", "sample")
+        pid = draft["id"]
+        assert not run("page", "get", pid)["page"]["published"]
+        v = run("page", "update", pid, draft["version"], '{"content":"body"}')
+        run(
+            "page",
+            "update",
+            pid,
+            draft["version"],
+            '{"title":"stale"}',
+            error="VERSION_CONFLICT",
+        )
+        assert run("page", "list", "--limit", 1)["next"] == 1
         # feature checks
 print("Terra CLI OK")

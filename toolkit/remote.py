@@ -127,7 +127,7 @@ class Client:
         self.login()
         return self.request(path, params=query)
 
-    def post(self, path, **body):
+    def post(self, path, /, **body):
         self.login()
         return self.request(path, body)
 
