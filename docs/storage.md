@@ -16,4 +16,8 @@ Eligible lazy writers reuse the per-store 16 MiB / 1024-entry FIFO for public an
 
 With TERRA_SEARCH_WARM=1, the writer persists one bounded (16 MB serialized) derived index. Matching nodes verify the revision, format-specific checksum and JSON before reuse. Partial snapshots skip recovery. Cold, invalid or over-budget data falls back to existing search behavior. The cache includes excerpts: protect backups like content.
 
+## 320 · Update warm postings for independent page edits
+
+A server-constructed edit updates the changed document’s stem counts, postings and excerpt without reparsing other documents. The immutable index is cloned and postings are scanned to remove prior entries. Non-search changes share the index. Checkpoints refresh for newer or repaired same-version data. Corrupt checkpoints are ignored.
+
 <!-- next -->

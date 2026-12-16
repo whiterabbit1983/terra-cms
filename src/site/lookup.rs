@@ -95,7 +95,7 @@ impl Site {
         next.lookup.routes.clone_from(&self.lookup.routes);
         next.lookup.stable = self.lookup.stable;
         next.lookup.links.clone_from(&self.lookup.links);
-        next.search_index = Default::default();
+        next.update_single(self, old, page);
         Some(next)
     }
     pub(crate) fn update_routes(&mut self, old: &Site) {

@@ -7,9 +7,10 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+
 import requests
-from replica import ROOT, serve
 from grid_scale import login
+from replica import ROOT, serve
 
 with tempfile.TemporaryDirectory() as work:
     folder = Path(work)
@@ -36,10 +37,31 @@ with tempfile.TemporaryDirectory() as work:
     with serve(folder, extra=env) as base:
         assert "/about" in requests.get(base + "/?q=turtle", timeout=10).text
         client = login(base, (folder / "storage/admin.key").read_text().strip())
-        # update
+        page = client.get(base + "/admin/v1/pages/2", timeout=10).json()["page"]
+        patch = {
+            k: page[k]
+            for k in (
+                "parent",
+                "title",
+                "template",
+                "slug",
+                "menu",
+                "published",
+                "start",
+                "end",
+            )
+        }
+        patch.update(section="document", content="whales swimming")
+        client.post(
+            base + "/admin/v1/document",
+            json={"id": 2, "version": 1, "patch": patch},
+            timeout=10,
+        ).raise_for_status()
+        assert "/about" not in requests.get(base + "/?q=turtle", timeout=10).text
+        wait(2)
     with sqlite3.connect(folder / "storage/terra.sqlite") as db:
         db.execute("UPDATE search_checkpoint SET payload='broken'")
     db.close()
     with serve(folder, extra=env) as base:
-        assert "/about" in requests.get(base + "/?q=turtle", timeout=10).text
+        assert "/about" in requests.get(base + "/?q=whale", timeout=10).text
     print("Persistent search restart and corruption fallback OK")

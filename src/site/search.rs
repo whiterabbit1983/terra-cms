@@ -83,7 +83,7 @@ async fn checkpoint(snapshot: &Site) {
     if raw.len() > 16_000_000 {
         return;
     }
-    let result=sqlx::query("INSERT INTO search_checkpoint(slot,revision,checksum,payload) VALUES(1,$1,$2,$3) ON CONFLICT(slot) DO UPDATE SET revision=excluded.revision,checksum=excluded.checksum,payload=excluded.payload WHERE search_checkpoint.revision<excluded.revision")
+    let result=sqlx::query("INSERT INTO search_checkpoint(slot,revision,checksum,payload) VALUES(1,$1,$2,$3) ON CONFLICT(slot) DO UPDATE SET revision=excluded.revision,checksum=excluded.checksum,payload=excluded.payload WHERE search_checkpoint.revision<=excluded.revision")
 .bind(snapshot.version as i64).bind(checksum(snapshot.version,&raw)).bind(raw).execute(&crate::db().0).await;
     if result.is_err() {
         eprintln!("Search checkpoint unavailable")
@@ -125,6 +125,24 @@ impl Site {
             Some(None) => "limit",
             Some(Some(_)) => "ready",
         }
+    }
+    pub(super) fn update_single(&mut self, old: &Site, previous: &Page, page: &Page) {
+        self.search_index = Default::default();
+        if document(previous) == document(page) {
+            self.search_index = old.search_index.clone();
+            return;
+        }
+        let Some(Some(index)) = old.search_index.get() else {
+            return;
+        };
+        let mut next = index.clone();
+        next.counts.remove(&page.id);
+        next.excerpts.remove(&page.id);
+        next.terms.retain(|_, postings| {
+            postings.remove(&page.id);
+            !postings.is_empty()
+        });
+        let _ = self.search_index.set(next.add(std::iter::once(page)));
     }
     pub(crate) fn update_index(&mut self, old: &Site) {
         self.search_index = Default::default();
