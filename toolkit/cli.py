@@ -41,6 +41,7 @@ from . import maps  # noqa: E402,F401
 from . import seo  # noqa: E402,F401
 from . import revision  # noqa: E402,F401
 from . import review  # noqa: E402,F401
+from . import schedule  # noqa: E402,F401
 # feature modules
 
 

@@ -111,5 +111,6 @@ with tempfile.TemporaryDirectory() as tmp:
         state = run("review", "read", 2)
         run("review", "save", 2, state["live"]["base"], "Review title", "Draft only")
         assert run("review", "read", 2)["draft"]["title"] == "Review title"
+        run("schedule", "calendar", 1700000000, 1700003600)
         # feature checks
 print("Terra CLI OK")
