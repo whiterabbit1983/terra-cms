@@ -46,11 +46,15 @@ Ok(r) if r.rows_affected()==1=>Json(true).into_response(),Ok(_)=>Code::CONFLICT.
 Ok(rows)=>([("cache-control","no-store")],Json(rows.into_iter().map(|(id,state,revision,created)|json!({"id":id,"state":state,"version":revision,"created":created})).collect::<Vec<_>>())).into_response(),Err(_)=>Code::INTERNAL_SERVER_ERROR.into_response()
 }
 }
+pub(super) async fn authorized(login: &str, actor: &str) -> Result<bool> {
+    let pool = &crate::db().0;
+    let live=query_scalar::<_,i64>("SELECT COUNT(*) FROM active_logins WHERE id=$1 AND account=$2 AND kind='manager' AND started>$3 AND (account='root' OR EXISTS (SELECT 1 FROM accounts WHERE name=$2 AND role='admin'))").bind(login).bind(actor).bind(now() as i64-sessions::TTL).fetch_one(pool).await?;
+    Ok(live == 1)
+}
 async fn tick() -> Result<()> {
     let pool = &crate::db().0;
     let Some((id,actor,login,data))=query_as::<_,(String,String,String,String)>("SELECT id,actor,login,payload FROM grid_jobs WHERE state='queued' AND created<=$1 ORDER BY created,id LIMIT 1").bind(now() as i64-3).fetch_optional(pool).await? else{return Ok(())};
-    let _guard = crate::SAVE.lock().await;
-    let live=query_scalar::<_,i64>("SELECT COUNT(*) FROM active_logins WHERE id=$1 AND account=$2 AND kind='manager' AND started>$3 AND (account='root' OR EXISTS (SELECT 1 FROM accounts WHERE name=$2 AND role='admin'))").bind(login).bind(&actor).bind(now() as i64-sessions::TTL).fetch_one(pool).await?;
+    let live = authorized(&login, &actor).await?;
     if query("UPDATE grid_jobs SET state='running' WHERE id=$1 AND state='queued'")
         .bind(&id)
         .execute(pool)
@@ -60,7 +64,7 @@ async fn tick() -> Result<()> {
     {
         return Ok(());
     }
-    let state = if live != 1 {
+    let state = if !live {
         "expired"
     } else if let Ok(req) = serde_json::from_str::<Request>(&data)
         && req.approval.is_some()
@@ -70,7 +74,7 @@ async fn tick() -> Result<()> {
             role: "admin".into(),
             restrictions: vec![],
         };
-        match super::execute(&user, req).await.status() {
+        match super::execute(&user, req, &login).await.status() {
             Code::OK => "done",
             Code::CONFLICT => "conflict",
             _ => "failed",

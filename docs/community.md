@@ -12,4 +12,8 @@ The commit path checks IDs and order, parent, slug, domain, format, suffix, reso
 
 Server table queries select the requested rank boundaries and sort only the returned window with a deterministic ID tie breaker. Small TV posting lists probe sorted role positions, not the reverse. Whole-selection operations still obtain all ordered matches. Counts and broad filters can still scan candidates.
 
+## A4 · Move queued and interactive batch planning outside the write lock
+
+Two bounded planners may prepare diffs against immutable snapshots while reads and other writes continue. The final validation and write remain serialized. Snapshot identity, initiating login and administrator authority are checked again after acquiring the lock. A concurrent change rejects the plan rather than silently rebasing it.
+
 <!-- next -->

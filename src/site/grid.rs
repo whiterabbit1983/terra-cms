@@ -242,17 +242,24 @@ fn report(old: &Site, next: &Site, routes: bool) -> Result<Vec<Value>, &'static 
     Ok(changes)
 }
 pub async fn manage(s: Session, Json(req): Json<Request>) -> Response {
-    let _guard = crate::SAVE.lock().await;
     let Some(user) = crate::user(&s)
         .await
         .filter(|u| u.admin() && u.allows("direct"))
     else {
         return Code::FORBIDDEN.into_response();
     };
-    execute(&user, req).await
+    let Some(login) = crate::sessions::handle(&s, crate::sessions::MANAGER) else {
+        return Code::FORBIDDEN.into_response();
+    };
+    execute(&user, req, &login).await
 }
-// Caller holds SAVE for the entire check and commit.
-async fn execute(user: &crate::User, mut req: Request) -> Response {
+// Plan on an immutable revision. Bound concurrent planners independently of the writer.
+static PLANNERS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+async fn execute(user: &crate::User, mut req: Request, login: &str) -> Response {
+    let _permit = PLANNERS
+        .acquire()
+        .await
+        .expect("planner semaphore never closes");
     let old = crate::site();
     if req.version != old.version {
         return (Code::CONFLICT, "Обновите сайт").into_response();
@@ -301,6 +308,13 @@ async fn execute(user: &crate::User, mut req: Request) -> Response {
         ))
         .unwrap(),
     );
+    let _guard = crate::SAVE.lock().await;
+    if !std::sync::Arc::ptr_eq(&old, &crate::site()) {
+        return Code::CONFLICT.into_response();
+    }
+    if !matches!(queue::authorized(login, &user.name).await, Ok(true)) {
+        return Code::FORBIDDEN.into_response();
+    }
     if let Some(approval) = req.approval {
         if approval != token {
             return (Code::CONFLICT, "Проверьте изменения заново").into_response();
