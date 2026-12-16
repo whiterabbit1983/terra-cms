@@ -43,6 +43,8 @@ function criteria() {
   };
 }
 async function load(start = 0) {
+  discard();
+  $("#bulk").hidden = true;
   const seq = ++serial;
   try {
     const result = await api("table", {
@@ -53,6 +55,7 @@ async function load(start = 0) {
     });
     if (seq !== serial) return;
     version = result.version;
+    $("#bulk").hidden = !result.admin || !result.total || result.total > 256;
     offset = start;
     $("#rows").replaceChildren();
     for (const p of result.pages) {
@@ -288,5 +291,54 @@ for (const [id, op] of [
     }
   };
 }
+let approval,
+  reviewSeq = 0;
+function discard() {
+  approval = null;
+  reviewSeq++;
+  $("#apply").hidden = true;
+  $("#diff").textContent = "";
+}
+$("#filters").oninput = () => {
+  discard();
+  $("#bulk").hidden = true;
+};
+$("#review").oninput = discard;
+$("#review").onsubmit = async (e) => {
+  e.preventDefault();
+  discard();
+  const seq = reviewSeq;
+  const action = $("#action").value,
+    first = $("#first").value;
+  const change =
+    action === "replace"
+      ? { action, find: first, replace: $("#second").value }
+      : action === "template"
+        ? { action, name: first }
+        : action === "undo"
+          ? { action }
+          : { action: "visibility", hide_search: action === "hide" };
+  const request = { version, filter, change, compact: true };
+  try {
+    const data = await api("grid", request);
+    if (seq !== reviewSeq) return;
+    $("#diff").textContent = JSON.stringify(data.changes, null, 2);
+    approval = { ...request, approval: data.approval };
+    $("#apply").hidden = false;
+  } catch (err) {
+    message(err);
+  }
+};
+$("#apply").onclick = async () => {
+  if (!approval) return;
+  const request = approval;
+  discard();
+  try {
+    version = await api("grid", request);
+    await load();
+  } catch (e) {
+    message(e);
+  }
+};
 // next
 load();

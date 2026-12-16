@@ -40,4 +40,8 @@ Opening Elements and settings requests the first 50 accessible names. Search by 
 
 POST /admin/v1/views with slot 1–5. Add filter to save, omit to read, or set clear:true. Validated definitions (up to 8192 serialized bytes) use existing account preference storage. They store criteria, not results or permissions. Reopening runs against current access and revision.
 
+## 281 · Review bulk changes against the complete server query
+
+Administrators can apply text replacement, template changes, search visibility and undo to 1–256 matches across all pages. Review first. POST /admin/v1/grid accepts filter instead of explicit ids, re-evaluates it and binds both criteria and exact results to approval. Changing a filter invalidates the plan. Review tokens issued by the previous binary must be regenerated.
+
 <!-- next -->

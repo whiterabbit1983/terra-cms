@@ -189,5 +189,19 @@ with tempfile.TemporaryDirectory() as work:
         post("views", {"slot": 1}, 404, reader)
         post("views", {"slot": 1, "clear": True})
         post("views", {"slot": 1}, 404)
+        request = {
+            "version": detail()["version"],
+            "filter": {"parent": 1, "published": True},
+            "change": {"action": "visibility", "noindex": True},
+            "compact": True,
+        }
+        plan = post("grid", request)
+        assert [c["id"] for c in plan["changes"]] == [2, 3]
+        confirmed = request | {"approval": plan["approval"]}
+        post("grid", confirmed, 403, reader)
+        post("grid", confirmed | {"filter": {"parent": 1}}, 409)
+        post("grid", confirmed)
+        post("grid", confirmed, 409)
+        assert detail()["page"]["seo"]["noindex"]
         # next
 print("Server table OK")

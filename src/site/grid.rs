@@ -13,7 +13,9 @@ use std::collections::HashSet;
 #[serde(deny_unknown_fields)]
 pub struct Request {
     version: u64,
+    #[serde(default)]
     ids: Vec<u32>,
+    filter: Option<super::table::Filter>,
     change: Change,
     approval: Option<String>,
     #[serde(default)]
@@ -238,7 +240,7 @@ fn report(old: &Site, next: &Site, routes: bool) -> Result<Vec<Value>, &'static 
     }
     Ok(changes)
 }
-pub async fn manage(s: Session, Json(req): Json<Request>) -> Response {
+pub async fn manage(s: Session, Json(mut req): Json<Request>) -> Response {
     let _guard = crate::SAVE.lock().await;
     let Some(user) = crate::user(&s)
         .await
@@ -249,6 +251,24 @@ pub async fn manage(s: Session, Json(req): Json<Request>) -> Response {
     let old = crate::site();
     if req.version != old.version {
         return (Code::CONFLICT, "Обновите сайт").into_response();
+    }
+    if let Some(filter) = &req.filter {
+        if !req.ids.is_empty() {
+            return Code::BAD_REQUEST.into_response();
+        }
+        let index = old.branch_index(&user.role);
+        let rows = match filter.rows(&old, &index.visible) {
+            Ok(v) => v,
+            Err(e) => return e.into_response(),
+        };
+        if rows.is_empty() || rows.len() > 256 {
+            return (
+                Code::UNPROCESSABLE_ENTITY,
+                "Сузьте выборку до 1–256 страниц",
+            )
+                .into_response();
+        }
+        req.ids = rows.iter().map(|i| old.pages[*i].id).collect();
     }
     let mut next = match plan(&old, &req).await {
         Ok(v) => v,
@@ -266,7 +286,15 @@ pub async fn manage(s: Session, Json(req): Json<Request>) -> Response {
         Err(e) => return (Code::UNPROCESSABLE_ENTITY, e).into_response(),
     };
     let token = crate::store::digest(
-        &serde_json::to_string(&("grid:1", req.version, &req.ids, &req.change, &changes)).unwrap(),
+        &serde_json::to_string(&(
+            "grid:2",
+            req.version,
+            &req.ids,
+            &req.filter,
+            &req.change,
+            &changes,
+        ))
+        .unwrap(),
     );
     if let Some(approval) = req.approval {
         if approval != token {

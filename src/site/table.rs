@@ -34,7 +34,7 @@ pub(super) struct TvIndex(
     std::collections::HashMap<String, std::collections::HashMap<String, Vec<usize>>>,
 );
 impl Filter {
-    fn rows<'a>(
+    pub(super) fn rows<'a>(
         &self,
         site: &Site,
         visible: &'a [usize],
