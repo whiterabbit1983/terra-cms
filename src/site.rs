@@ -18,6 +18,7 @@ use std::collections::{BTreeMap, HashSet};
 
 pub(crate) mod bundle;
 pub mod components;
+mod layout;
 pub(crate) mod lists;
 mod lookup;
 pub(crate) mod search;
@@ -1003,6 +1004,9 @@ impl Site {
         {
             return Err("Имена элементов: латиница, цифры, дефис или подчёркивание.");
         }
+        for name in self.templates.keys() {
+            self.layout(name)?;
+        }
         if self.dictionaries.iter().any(|(lang, entries)| {
             lang.len() > 16
                 || lang.split('-').any(|part| {
@@ -1545,7 +1549,8 @@ impl Site {
         };
         let body = crate::packages::emit("content", body)?;
         let links = self.link_table();
-        let mut data = json!({"alternates":alternates,"seo":location.metadata(),"template":self.templates[&p.template],"chunks":self.chunks,"menu":menu,"languages":languages,"html":body,"fields":fields,"settings":self.effective_settings(location),"dictionary":self.dictionary(lang),"snippets":self.snippets,"plugins":self.plugins});
+        let (template, slots) = self.layout(&p.template)?;
+        let mut data = json!({"alternates":alternates,"seo":location.metadata(),"template":template,"slots":slots,"chunks":self.chunks,"menu":menu,"languages":languages,"html":body,"fields":fields,"settings":self.effective_settings(location),"dictionary":self.dictionary(lang),"snippets":self.snippets,"plugins":self.plugins});
         for (reference, value) in external {
             let (kind, key) = reference
                 .split_once(':')

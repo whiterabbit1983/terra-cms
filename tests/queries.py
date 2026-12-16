@@ -1,0 +1,80 @@
+"""Query and template workflows on a separate temporary site."""
+
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import requests
+from replica import ROOT, serve
+
+
+def login(password, status=204):
+    client = requests.Session()
+    api = base + "/admin/v1"
+
+    def csrf():
+        client.headers["X-CSRF-TOKEN"] = client.get(
+            api + "/session", timeout=10
+        ).json()["csrf"]
+
+    csrf()
+    response = client.post(api + "/login", json={"password": password}, timeout=10)
+    assert response.status_code == status, response.status_code
+    csrf()
+    return client
+
+
+with tempfile.TemporaryDirectory() as work:
+    folder = Path(work)
+    for name in ("setup.sh", "demo.json"):
+        shutil.copy(ROOT / name, folder)
+    subprocess.run(["sh", "setup.sh"], cwd=work, check=True)
+    password = (folder / "storage/admin.key").read_text().strip()
+    extra = {}
+    if url := os.environ.get("TERRA_TEST_DATABASE_URL"):
+        extra["TERRA_DATABASE_URL"] = url
+    with serve(folder, extra=extra) as base:
+        owner = login(password)
+
+        def snapshot():
+            r = owner.get(base + "/admin/site", timeout=10)
+            r.raise_for_status()
+            return r.json()
+
+        site = snapshot()
+
+        def save(status=200):
+            r = owner.post(base + "/admin/site", json=site, timeout=10)
+            assert r.status_code == status, (r.status_code, r.text[:200])
+            if status == 200:
+                site["version"] = snapshot()["version"]
+
+        def html(path="/"):
+            r = requests.get(base + path, timeout=10)
+            r.raise_for_status()
+            return r.content.decode()
+
+        pages = site["pages"]
+        templates = site["templates"]
+        chunks = site["chunks"]
+        templates.update(
+            Layout="Start[[Slot? &name=`main` &fallback=`Default`]]End",
+            Mid="[[Extends? &base=`Layout` &main=`Middle`]]",
+            Base="[[Extends? &base=`Mid` &main=`Local`]]",
+        )
+        chunks.update(Default="default", Middle="middle", Local="local")
+        pages[1]["template"] = "Mid"
+        pages[2]["template"] = "Layout"
+        save()
+        assert html() == "StartlocalEnd"
+        assert html("/about") == "StartmiddleEnd"
+        assert html("/routes") == "StartdefaultEnd"
+        templates["Mid"] = "[[Extends? &base=`Base`]]"
+        save(422)
+        templates["Mid"] = "[[Extends? &base=`Layout`]]"
+        templates["Base"] = "[[Extends? &base=`Missing`]]"
+        save(422)
+        templates["Base"] = "[[*title]]"
+print("Queries OK")

@@ -22,4 +22,8 @@ Use these features in authored templates and chunks. Values are data, not a way 
 
 ``[[If? &value=`[[*price]]` &op=`gte` &is=`9` &value2=`[[*city]]` &op2=`in` &is2=`A|B` &logic=`and` &then=`Yes` &else=`No`]]``. Operators: truthy, eq, ne, contains, in, lt, lte, gt, gte. Ordered comparisons require finite numbers. Both conditions are evaluated; logic is and/or/xor. negate=1 inverts the result. Only value and value2 interpolate scalars, never branch names.
 
+## 246 · Inherit stored layouts with named chunk overrides
+
+Parent: ``<main>[[Slot? &name=`body` &fallback=`Default`]]</main>``. Child source consists solely of ``[[Extends? &base=`Parent` &body=`Feature`]]``. Nearest override wins. Up to eight stored parent levels, 32 slots, 4096 bytes per declaration. Cycles, missing parents and unknown override chunks fail validation. No file-bound parents. Child TV assignments remain independent; this does not inherit direct template feature flags such as comment submission.
+
 <!-- next -->

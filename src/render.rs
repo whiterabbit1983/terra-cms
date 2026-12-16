@@ -235,6 +235,15 @@ impl Renderer<'_> {
                 "Cache" if args.contains_key("chunk") => {
                     self.fragment(&args["chunk"], depth, tag.trim_start().starts_with('!'))?
                 }
+                "Slot" if args.contains_key("name") => {
+                    if let Some(key) = d["slots"][&args["name"]]
+                        .as_str()
+                        .or_else(|| args.get("fallback").map(String::as_str))
+                    {
+                        let source = d["chunks"][key].as_str().ok_or("Unknown slot chunk")?;
+                        self.render(source, depth + 1, params)?
+                    }
+                }
                 "Comments" => {
                     self.cacheable = false;
                     if let Some(l) = self.listing {
