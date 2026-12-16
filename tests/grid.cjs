@@ -41,5 +41,15 @@ assert.deepEqual(
   ).map((p) => p.id),
   [0, 2],
 );
+const gridDecode = new Function(grid + ";return gridDecode")();
+assert.deepEqual(
+  gridDecode(
+    encodeURIComponent(
+      JSON.stringify({ rules, query: "дом", visible: ["tv:gone", "slug"] }),
+    ),
+    { slug: "Адрес" },
+  ).visible,
+  ["id", "title", "slug"],
+);
 // next
 console.log("Resource table OK");

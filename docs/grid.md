@@ -14,4 +14,8 @@ TV columns show stored local strings, not inherited defaults or rendered markup.
 
 Two ordered rules intersect with search. Use case-sensitive equality or case-insensitive substring; blank terms disable filtering. Sort independently in either direction. Local number TVs use browser numeric precision, other columns use Russian natural ordering. ID breaks ties.
 
+## 259 · Save three private table views per manager account
+
+Save or reopen columns, search and rules in one of three numbered slots (8192 encoded bytes each). Loading clears selection and skips deleted columns. Uses the existing per-account preferences, last save wins. Do not enter secrets: search terms persist in the management database.
+
 <!-- next -->

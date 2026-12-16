@@ -78,7 +78,21 @@ impl Group {
         }
     }
 }
+#[test]
+fn table_preferences_are_script_safe() {
+    assert!(valid_choice("grid1", "%7B%22q%22%3A%22%22%7D"));
+    assert!(!valid_choice("grid4", "x"));
+    assert!(!valid_choice("grid2", "</script>"));
+    assert!(!valid_choice("grid3", &"a".repeat(8193)));
+}
 fn valid_choice(key: &str, value: &str) -> bool {
+    if matches!(key, "grid1" | "grid2" | "grid3") {
+        // Preferences are embedded in an inline script. Accept only URI component bytes.
+        return value.len() <= 8192
+            && value
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.!~*'()%".contains(&b));
+    }
     matches!(
         (key, value),
         ("recent", "on" | "off")

@@ -65,4 +65,20 @@ function gridOrder(rows, rules, variables) {
     });
   return rows;
 }
+function gridDecode(encoded, columns) {
+  const v = JSON.parse(decodeURIComponent(encoded));
+  if (
+    !Array.isArray(v.visible) ||
+    !Array.isArray(v.rules) ||
+    v.rules.length !== 2 ||
+    typeof v.query !== "string"
+  )
+    throw Error("Некорректный вид");
+  v.visible = [
+    "id",
+    "title",
+    ...v.visible.filter((k) => Object.hasOwn(columns, k)),
+  ];
+  return v;
+}
 // next

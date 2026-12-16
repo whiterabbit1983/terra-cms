@@ -136,6 +136,43 @@ function resourceGrid() {
       sort: sort.value,
     };
   }
+  const views = row("Личные виды"),
+    slot = document.createElement("select");
+  for (let i = 1; i <= 3; i++) slot.add(new Option("Вид " + i, "grid" + i));
+  views.append(slot);
+  button(views, "Сохранить вид", async () => {
+    const encoded = encodeURIComponent(
+      JSON.stringify({
+        visible: [...visible],
+        rules: rules.map(readRule),
+        query: query.value,
+      }),
+    );
+    if (encoded.length > 8192) throw Error("Слишком длинные условия");
+    await prefer(slot.value, encoded);
+    views.firstChild.textContent = "Вид сохранён";
+  }).id = "saveGrid";
+  button(views, "Открыть вид", () => {
+    const data = choices[slot.value];
+    if (!data) throw Error("Пустой вид");
+    const v = gridDecode(data, columns);
+    visible.clear();
+    for (const k of v.visible) visible.add(k);
+    for (const box of $("#gridCols").querySelectorAll("input"))
+      box.checked = visible.has(box.value);
+    query.value = v.query;
+    rules.forEach((els, i) =>
+      ["key", "mode", "term", "sort"].forEach(
+        (k, j) => (els[j].value = v.rules[i][k]),
+      ),
+    );
+    selected.clear();
+    refresh();
+  }).id = "loadGrid";
+  button(views, "Удалить вид", async () => {
+    await prefer(slot.value, "");
+    views.firstChild.textContent = "Вид удалён";
+  });
   // next
   refresh();
 }
