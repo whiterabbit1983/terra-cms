@@ -12,7 +12,7 @@ function orphanCandidates(snapshot, report) {
     budget -= source.length;
     if (budget < 0) throw Error("Слишком большой объём проверки ссылок");
     for (const m of source.matchAll(
-      /\bhref\s*=\s*["'](\/(?!\/)[^"'\s]*)["']|(?<!!)\[[^\]\n]*\]\((\/(?!\/)[^\s)]*)/gi,
+      /\bhref\s*=\s*["'](\/(?!\/)[^"'\s]*)["']|(?<!!)\[[^\[\]\n]*\]\((\/(?!\/)[^\s)]*)/gi,
     )) {
       const target = paths.get(host + (m[1] || m[2]).split(/[?#]/)[0]);
       if (target && target !== id) incoming.add(target);

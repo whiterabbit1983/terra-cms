@@ -19,7 +19,9 @@ with tempfile.TemporaryDirectory() as work:
                 "node",
                 ROOT
                 / (
-                    "tests/staff.mjs"
+                    "tests/seo.mjs"
+                    if "--seo" in sys.argv
+                    else "tests/staff.mjs"
                     if "--staff" in sys.argv
                     else "tests/library.mjs"
                     if "--library" in sys.argv

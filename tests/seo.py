@@ -37,6 +37,21 @@ with tempfile.TemporaryDirectory() as work:
     extra = {}
     if url := os.environ.get("TERRA_TEST_DATABASE_URL"):
         extra["TERRA_DATABASE_URL"] = url
+    legacy = None
+    if old := os.environ.get("TERRA_TEST_PREVIOUS_BINARY"):
+        assert not extra, (
+            "Use only a fresh disposable SQLite installation for the upgrade check"
+        )
+        with serve(folder, binary=Path(old).resolve()) as base:
+            owner = login(password)
+            snap = owner.get(base + "/admin/site", timeout=10).json()
+            snap["templates"]["Base"] = "[[Seo]] [[Menu]] [[*title]] [[*content]]"
+            snap["pages"][1]["seo"].update(
+                title="Legacy", description="Previous metadata"
+            )
+            owner.post(base + "/admin/site", json=snap, timeout=10).raise_for_status()
+            legacy = requests.get(base + "/about", timeout=10).content
+            assert b"<title>Legacy</title>" in legacy
     with serve(folder, extra=extra) as base:
         owner = login(password)
 
@@ -60,12 +75,21 @@ with tempfile.TemporaryDirectory() as work:
 
         home, about, routes, pines = site["pages"][:4]
         meta = about["seo"]
+        if legacy:
+            assert html().encode() == legacy
+            print("Earlier binary: identical saved public page OK")
+            meta["title"] = ""
+            meta["description"] = ""
         site["templates"]["Base"] = (
             "[[Seo]] [[*longtitle]] · [[*description]] · [[*introtext]]"
         )
         meta.update(longtitle="L" * 257, summary="Summary", introtext="A < B [[Menu]]")
         save(422)
         meta.update(longtitle="Extended")
+        plan = owner.post(base + "/admin/preflight", json=site, timeout=10).json()
+        assert ["resource.seo", "#2"] in plan["changes"] and snapshot()[
+            "version"
+        ] == site["version"]
         save()
         assert "Extended · Summary · A &lt; B [[Menu]]" in html()
         about["fields"]["description"] = "Legacy"
@@ -177,4 +201,35 @@ with tempfile.TemporaryDirectory() as work:
         meta["omit_sitemap"] = True
         save()
         assert "/about" not in sitemap() and "/forest" in sitemap()
+        site["templates"]["Base"] += " [[*content]]"
+        save()
+        before = html()
+        limited = owner.post(
+            base + "/admin/action",
+            json={"action": "create", "name": "writer", "role": "editor"},
+            timeout=10,
+        ).json()
+        writer = login(limited["key"])
+        denied = writer.get(base + "/admin/site", timeout=10).json()
+        denied["slug_rules"]["remember"] = False
+        assert (
+            writer.post(base + "/admin/site", json=denied, timeout=10).status_code
+            == 403
+        )
+        assert (
+            writer.post(base + "/admin/preflight", json=denied, timeout=10).status_code
+            == 403
+        )
+    with serve(folder, extra={**extra, "TERRA_SCHEMA_MODE": "check"}) as base:
+        owner = login(password)
+        assert before == html()
+        assert snapshot()["pages"][1]["seo"]["schema_type"] == "Article"
+        assert (
+            requests.get(
+                base + "/routes/pines", allow_redirects=False, timeout=10
+            ).status_code
+            == 301
+        )
+        assert "/about" not in sitemap()
+        print("SEO restart and permissions OK")
 print("SEO OK")

@@ -15,9 +15,15 @@ Tags are expanded in templates and chunks. Values are not reinterpreted as templ
 | `[[$Header]]` | Reusable chunk, up to 12 nesting levels |
 | `[[@Stamp]]` | Installed extension snippet |
 
+## Resource properties
+
+- `[[*longtitle]]`, `[[*description]]`, `[[*introtext]]`, `[[*menutitle]]` expose optional resource text on the page. Existing fields of the same name win. The resource description and SEO meta description are independent.
+- In a nested Menu item, `[[+title]]` uses the menu label with page title fallback; `[[+pagetitle]]` always uses the original title.
+- Add `` &isfolder=`1` `` to Resources or Catalog for explicit logical folders, or use 0 for other items. The row value is `[[+isfolder]]`. This is a label, not a child count.
+
 ## SEO
 
-Use `[[Seo]]` once in the HTML head instead of a separate title. It emits escaped search and social metadata configured on the requested page.
+Use `[[Seo]]` once in the HTML head instead of a separate title. It emits escaped search and social metadata configured on the requested page. Optional structured data is serialized as JSON-LD with markup delimiters encoded. See [field options and report boundaries](seo.md).
 
 ## Resource lists
 

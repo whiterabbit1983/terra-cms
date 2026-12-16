@@ -2,6 +2,10 @@
 
 [English](../README.md) · [Русский](../README.ru.md)
 
+## Resource and URL deployment
+
+[Resource properties and SEO](seo.md) use revisioned page metadata and optional site-wide slug_rules. Back up before upgrading; do not mix writer and replica versions. No database migration is needed for these properties. In the full workspace, suggestions are enabled for new pages by default. Automatic 301s are **off** by default. Before enabling, review existing paths, proxy rules and downstream caches. Use preflight to inspect proposed element.redirect and resource.seo audit entries. Check the URL with a fresh client; even after removing a rule, previous clients may retain permanent redirects.
+
 ## Staff policy deployment
 
 Back up before applying the additive staff-profiles, staff-groups, staff-access and staff-cover steps. Existing accounts default to no group restrictions, no session cap or substitution, and no extra approval roles. Apply with the writer before restarting replicas. These settings live outside site revisions and configuration exports. [Staff operations and recovery boundaries](staff.md)

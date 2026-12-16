@@ -60,6 +60,9 @@ impl Site {
             if old.parent != p.parent || old.slug != p.slug || old.domain != p.domain {
                 add("resource.move")
             }
+            if old.seo != p.seo {
+                add("resource.seo")
+            }
             if old.content != p.content
                 || old.title != p.title
                 || old.template != p.template

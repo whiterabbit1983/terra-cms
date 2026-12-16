@@ -2,6 +2,8 @@
 
 The reference is the workflow in MODX Revolution, not its storage layout. A feature counts when a person can complete the task in the manager and see the expected result on the site. Matching table names, package formats and implementation details are not acceptance criteria. This is a working checklist, not a certification of full parity.
 
+[Resource and SEO checks](seo.md) cover navigation labels, explicit folder classification, suggestions, old URL handling, social metadata, structured data and static reports. Logical folders do not impose a new routing hierarchy. This is not a new live comparison with MODX or third-party search services.
+
 [Staff checks](staff.md) cover tool restrictions, advisory assignments and per-author review. Staff groups narrow a single role; this is not multiple role membership or arbitrary policy merging. Role inspection does not impersonate an account.
 
 [Manager workspace checks](review-180.md) cover personal preferences, navigation, favorites, opt-in recent targets and narrow-screen editing. English currently covers core controls, not every panel or server diagnostic.

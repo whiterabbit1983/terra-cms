@@ -10,6 +10,10 @@ Open **Extensions** in the full manager to browse three website themes. Install 
 
 Use component exchange to share selected templates, chunks, fields, models and preferences. Review any imported code first. [Component guide and examples](docs/components.md)
 
+## Resource properties and SEO
+
+Give a page a shorter menu label, a longer heading and a separate introduction. Review the search preview and choose social cards or structured data. Under **Addresses and errors**, configure address suggestions, opt in to permanent redirects and review duplicate metadata or pages without detectable inbound links. Bulk edits stay in the workspace until saved. [Resource and SEO guide](docs/seo.md)
+
 ## Image library
 
 Organize public images in folders, label them, filter the library and edit metadata in batches. Crop, rotate or mirror a separate copy. Check duplicate files and possible uses before replacing an original. Replacement keeps its address but changes the image wherever it appears. [Image library guide](docs/media.md)
