@@ -10,9 +10,9 @@ pub(super) struct Lookup {
     pub(super) tv_index: std::sync::Mutex<super::table::TvIndex>,
     pub(super) labels: OnceLock<Option<Vec<String>>>,
     positions: OnceLock<HashMap<u32, usize>>,
-    pub routes: Option<HashMap<String, u32>>,
+    pub routes: Option<std::sync::Arc<HashMap<String, u32>>>,
     pub(super) stable: bool,
-    links: OnceLock<Value>,
+    links: std::sync::Arc<OnceLock<Value>>,
 }
 
 // A cloned site can be reordered, edited or filtered for a visitor.
@@ -45,14 +45,42 @@ impl Site {
         self.pages.iter().find(|p| p.id == id)
     }
 
+    pub(crate) fn update_routes(&mut self, old: &Site) {
+        if old.lookup.routes.is_some()
+            && self.contexts == old.contexts
+            && self.pages.len() == old.pages.len()
+            && self.pages.iter().zip(&old.pages).all(|(p, q)| {
+                std::sync::Arc::ptr_eq(&p.0, &q.0)
+                    || (p.id == q.id
+                        && p.parent == q.parent
+                        && p.slug == q.slug
+                        && p.format == q.format
+                        && p.suffix == q.suffix
+                        && p.domain == q.domain
+                        && p.published == q.published
+                        && p.deleted == q.deleted
+                        && p.start == q.start
+                        && p.end == q.end
+                        && p.audience == q.audience
+                        && p.resource == q.resource)
+            })
+        {
+            self.lookup.routes.clone_from(&old.lookup.routes);
+            self.lookup.stable = old.lookup.stable;
+            self.lookup.links.clone_from(&old.lookup.links);
+        } else {
+            self.prepare_routes()
+        }
+    }
     pub(crate) fn prepare_routes(&mut self) {
         self.lookup.positions.take();
-        self.lookup.routes = Some(
+        self.lookup.links = Default::default();
+        self.lookup.routes = Some(std::sync::Arc::new(
             self.pages
                 .iter()
                 .filter_map(|p| self.path(p, true).map(|path| (path, p.id)))
                 .collect(),
-        );
+        ));
         self.lookup.stable = self
             .pages
             .iter()
@@ -84,6 +112,23 @@ impl Site {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn unchanged_routes_and_visibility_share_indexes() {
+        let mut old: Site = serde_json::from_str(include_str!("../../demo.json")).unwrap();
+        old.prepare_routes();
+        let mut next = old.clone();
+        next.pages[1].content.push('a');
+        next.update_routes(&old);
+        assert!(std::ptr::eq(
+            old.link_table().as_ref(),
+            next.link_table().as_ref()
+        ));
+        let mut hidden = next.clone();
+        hidden.pages[1].published = false;
+        hidden.update_routes(&next);
+        assert!(hidden.link_table()["2"].is_null());
+        assert!(!old.link_table()["2"].is_null());
+    }
     #[test]
     fn snapshot_lookup_respects_moves_and_visibility() {
         let mut s: Site = serde_json::from_str(include_str!("../../demo.json")).unwrap();

@@ -344,7 +344,7 @@ async fn commit_with_draft(
             .into_response();
     }
     next.update_index(old);
-    next.prepare_routes();
+    next.update_routes(old);
     let next = Arc::new(next);
     *SITE.get().unwrap().write().unwrap() = next.clone();
     site::search::schedule();
