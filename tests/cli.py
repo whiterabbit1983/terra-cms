@@ -201,5 +201,12 @@ with tempfile.TemporaryDirectory() as tmp:
         assert "Local edit" in run("diff", cwd=project)
         receipt = run("plan", "--output", "changes.plan", cwd=project)
         assert receipt["approval"]["signature"] and receipt["count"] >= 1
+        original = page.read_text()
+        page.write_text(original + "changed")
+        run("apply", "changes.plan", "--confirm", cwd=project, error="PLAN_CHANGED")
+        page.write_text(original)
+        v = run("apply", "changes.plan", "--confirm", cwd=project)["version"]
+        run("apply", "changes.plan", "--confirm", cwd=project, error="VERSION_CONFLICT")
+        assert run("page", "get", pid)["page"]["content"].endswith("Local edit")
         # feature checks
 print("Terra CLI OK")

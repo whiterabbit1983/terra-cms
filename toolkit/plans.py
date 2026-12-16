@@ -4,7 +4,7 @@ from pathlib import Path
 from .changes import scan, changes
 from .documents import parse
 from .sources import decode, TYPES
-from .project import dump, write
+from .project import dump, write, digest
 from .registry import command
 from .errors import Failure
 
@@ -79,7 +79,12 @@ def plan(client, directory: str = ".", output: str = None):
     data, site, delta = proposal(directory)
     bind(client, data)
     result = client.post("v1/plan", site=site)
-    record = {"project": data["project"], "files": delta, **result}
+    record = {
+        "project": data["project"],
+        "files": delta,
+        "checksum": digest(dump(site)),
+        **result,
+    }
     if output:
         write(Path(output), dump(record))
     return record
