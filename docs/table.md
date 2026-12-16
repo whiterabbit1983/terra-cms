@@ -32,4 +32,8 @@ The TV section shows local raw values. Enter a defined compatible TV name and a 
 
 The SEO section updates title, description, menu label, long title, summary, introduction, noindex, hide-from-search, hide-from-list and container. Other SEO properties stay on the server. All fields in this section are required in the patch; conflicts leave browser input in place.
 
+## 279 · Fetch permitted elements and settings only on demand
+
+Opening Elements and settings requests the first 50 accessible names. Search by key prefix or substring and request one source explicitly. Reuses element permissions, excludes bindings and displays source as text. No site snapshot is fetched.
+
 <!-- next -->

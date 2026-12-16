@@ -163,5 +163,16 @@ with tempfile.TemporaryDirectory() as work:
         patch("seo", **seo)
         assert detail()["page"]["seo"]["menutitle"] == "Short"
         assert detail()["page"]["title"] == "Table page"
+        site = snapshot()
+        site["settings"]["TableLabel"] = "Value"
+        save(site)
+        keys = post(
+            "elements", {"action": "list", "query": "settings:Table", "offset": 0}
+        )
+        assert keys["keys"] == ["settings:TableLabel"]
+        assert (
+            post("elements", {"action": "read", "key": keys["keys"][0]})["source"]
+            == "Value"
+        )
         # next
 print("Server table OK")

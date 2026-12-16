@@ -132,7 +132,10 @@ async function openDocument(id) {
       if (el.type === "checkbox") el.checked = !!current.seo[el.name];
       else el.value = current.seo[el.name] ?? "";
     }
-  // populate
+  sourceSeq++;
+  $("#sources").open = false;
+  $("#sourceText").textContent = "";
+  $("#keys").replaceChildren();
   for (const el of editor.querySelectorAll(
     "form input,form textarea,form button",
   ))
@@ -210,6 +213,48 @@ $("#tvKey").onchange = () => {
     ? current.fields[name]
     : "";
   $("#resetTV").checked = false;
+};
+let sourceSeq = 0,
+  sourceTerm = "";
+async function sources(append = false) {
+  const seq = ++sourceSeq;
+  if (!append) {
+    sourceTerm = $("#sourceQuery").value;
+    $("#keys").replaceChildren();
+    $("#sourceText").textContent = "";
+  }
+  try {
+    const data = await api("elements", {
+      action: "list",
+      offset: $("#keys").length,
+      query: sourceTerm,
+    });
+    if (seq !== sourceSeq) return;
+    if (data.version !== version) throw Error("Обновите список");
+    for (const key of data.keys) $("#keys").add(new Option(key, key));
+    $("#sourceMore").hidden = !data.more;
+  } catch (e) {
+    $("#sourceText").textContent = e.message;
+  }
+}
+$("#sources").ontoggle = () => {
+  if ($("#sources").open) sources();
+};
+$("#sourceList").onclick = () => sources();
+$("#sourceMore").onclick = () => sources(true);
+$("#sourceRead").onclick = async () => {
+  const seq = ++sourceSeq;
+  try {
+    const data = await api("elements", {
+      action: "read",
+      key: $("#keys").value,
+    });
+    if (seq !== sourceSeq) return;
+    if (data.version !== version) throw Error("Обновите список");
+    $("#sourceText").textContent = data.key + "\n" + data.source;
+  } catch (e) {
+    $("#sourceText").textContent = e.message;
+  }
 };
 // next
 load();
