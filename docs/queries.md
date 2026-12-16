@@ -30,4 +30,8 @@ Parent: ``<main>[[Slot? &name=`body` &fallback=`Default`]]</main>``. Child sourc
 
 Start a chunk exactly with ``[[Params? &label=`text` &amount=`number` &sale=`bool?`]]``. Types: text (64 KB), integer (i64), finite number, bool (0/1), id (positive u32), date (YYYY-MM-DD). A ? suffix permits omission. Up to 32 declarations. Extra keys such as row projections remain available. Validation is at render time; preview before publishing.
 
+## 248 · Reuse named property sets in chunk and listing calls
+
+Store ``[[Properties? &amount=`10` &label=`Standard`]]`` as a dedicated chunk named Prices. Use ``[[$Offer:use=`Prices`? &label=`Special`]]``. Explicit values win, then the first set, before normal scalar interpolation and type checks. Also supported on Resources and Catalog. One declaration per set, at most 32 entries and 16 KiB. No recursive set inclusion.
+
 <!-- next -->

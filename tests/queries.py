@@ -96,4 +96,15 @@ with tempfile.TemporaryDirectory() as work:
         templates["Base"] = "[[$Offer? &amount=`1`]]"
         preview(422)
         pages[0]["fields"]["price"] = "10"
+        chunks["Prices"] = "[[Properties? &label=`Standard` &amount=`[[*price]]`]]"
+        templates["Base"] = "[[$Offer:use=`Prices`? &label=`Special`]]"
+        save()
+        assert html() == "Special:10.00 RUB"
+        templates["Base"] = "[[$Offer:use=`Missing`]]"
+        preview(422)
+        templates["Base"] = "[[Resources:use=`List`]]"
+        chunks["List"] = "[[Properties? &parent=`1` &tpl=`Result` &limit=`1`]]"
+        chunks["Result"] = "ID[[+id]];"
+        save()
+        assert html() == "ID2;"
 print("Queries OK")

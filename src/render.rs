@@ -231,6 +231,16 @@ impl Renderer<'_> {
                 self.cacheable = false
             }
             let (name, filters, mut args) = tags::parse(tag.trim());
+            if name.starts_with('$') || matches!(name, "Resources" | "Catalog") {
+                for f in &filters {
+                    if let Some(key) = f.trim().strip_prefix("use=") {
+                        let source = d["chunks"][key.trim_matches('`')]
+                            .as_str()
+                            .ok_or("Missing property set")?;
+                        tags::properties(source, &mut args)?;
+                    }
+                }
+            }
             if name.starts_with(['$', '@']) {
                 self.arguments(&mut args, params, None)?
             }

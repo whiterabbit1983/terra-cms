@@ -113,6 +113,22 @@ pub fn typed_body<'a>(source: &'a str, params: &Params) -> Result<&'a str, &'sta
     }
     Ok(body)
 }
+pub fn properties(source: &str, explicit: &mut Params) -> Result<(), &'static str> {
+    let bad = "Expected a Properties declaration";
+    if source.len() > 16384 {
+        return Err("Property set too long");
+    }
+    let raw = source.trim().strip_prefix("[[Properties?").ok_or(bad)?;
+    let (declaration, tail) = take(raw).ok_or(bad)?;
+    let (_, _, defaults) = parse(&format!("Properties?{declaration}"));
+    if !tail.is_empty() || defaults.is_empty() || defaults.len() > 32 {
+        return Err(bad);
+    }
+    for (key, value) in defaults {
+        explicit.entry(key).or_insert(value);
+    }
+    Ok(())
+}
 pub fn condition(args: &Params) -> Result<bool, &'static str> {
     let check = |suffix: &str| -> Result<bool, &'static str> {
         let value = &args[&format!("value{suffix}")];
