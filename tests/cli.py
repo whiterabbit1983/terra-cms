@@ -129,5 +129,7 @@ with tempfile.TemporaryDirectory() as tmp:
             "template", "create", "Landing", "--source", "<main>[[*content]]</main>"
         )
         assert "templates:Landing" in run("template", "list")["keys"]
+        run("plugin", "list")
+        run("snippet", "list")
         # feature checks
 print("Terra CLI OK")
