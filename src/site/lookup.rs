@@ -3,14 +3,30 @@ use super::{Page, Site};
 use serde_json::Value;
 use std::{collections::HashMap, sync::OnceLock};
 
+#[derive(Default, Clone)]
+pub(super) struct Routes {
+    base: std::sync::Arc<HashMap<String, u32>>,
+    delta: HashMap<String, Option<u32>>,
+}
+impl Routes {
+    pub(super) fn get(&self, path: &str) -> Option<&u32> {
+        match self.delta.get(path) {
+            Some(id) => id.as_ref(),
+            None => self.base.get(path),
+        }
+    }
+    pub(super) fn contains_key(&self, path: &str) -> bool {
+        self.get(path).is_some()
+    }
+}
 #[derive(Default)]
 pub(super) struct Lookup {
     pub(super) branches:
         std::sync::Mutex<HashMap<String, std::sync::Arc<super::management::BranchIndex>>>,
     pub(super) tv_index: std::sync::Mutex<super::table::TvIndex>,
     pub(super) labels: OnceLock<Option<Vec<String>>>,
-    positions: OnceLock<HashMap<u32, usize>>,
-    pub routes: Option<std::sync::Arc<HashMap<String, u32>>>,
+    positions: std::sync::Arc<OnceLock<HashMap<u32, usize>>>,
+    pub routes: Option<Routes>,
     pub(super) stable: bool,
     links: std::sync::Arc<OnceLock<Value>>,
 }
@@ -46,6 +62,7 @@ impl Site {
     }
 
     pub(crate) fn update_routes(&mut self, old: &Site) {
+        let mut renamed = None;
         if old.lookup.routes.is_some()
             && self.contexts == old.contexts
             && self.pages.len() == old.pages.len()
@@ -53,7 +70,11 @@ impl Site {
                 std::sync::Arc::ptr_eq(&p.0, &q.0)
                     || (p.id == q.id
                         && p.parent == q.parent
-                        && p.slug == q.slug
+                        && (p.slug == q.slug
+                            || (renamed.is_none() && p.id != 1 && p.domain.is_empty() && {
+                                renamed = Some((p, q));
+                                true
+                            }))
                         && p.format == q.format
                         && p.suffix == q.suffix
                         && p.domain == q.domain
@@ -65,7 +86,23 @@ impl Site {
                         && p.resource == q.resource)
             })
         {
+            self.lookup.positions.clone_from(&old.lookup.positions);
             self.lookup.routes.clone_from(&old.lookup.routes);
+            if let Some((new, previous)) = renamed {
+                if !old.pages.iter().any(|q| q.parent == new.id)
+                    && let (Some(from), Some(to)) = (old.path(previous, true), old.path(new, true))
+                    && let Some(routes) = self.lookup.routes.as_mut()
+                    && routes.delta.len() <= 254
+                {
+                    routes.delta.insert(from, None);
+                    routes.delta.insert(to, Some(new.id));
+                    self.lookup.links = Default::default();
+                    self.lookup.stable = old.lookup.stable;
+                    return;
+                }
+                self.prepare_routes();
+                return;
+            }
             self.lookup.stable = old.lookup.stable;
             self.lookup.links.clone_from(&old.lookup.links);
         } else {
@@ -73,14 +110,17 @@ impl Site {
         }
     }
     pub(crate) fn prepare_routes(&mut self) {
-        self.lookup.positions.take();
+        self.lookup.positions = Default::default();
         self.lookup.links = Default::default();
-        self.lookup.routes = Some(std::sync::Arc::new(
-            self.pages
-                .iter()
-                .filter_map(|p| self.path(p, true).map(|path| (path, p.id)))
-                .collect(),
-        ));
+        self.lookup.routes = Some(Routes {
+            delta: HashMap::new(),
+            base: std::sync::Arc::new(
+                self.pages
+                    .iter()
+                    .filter_map(|p| self.path(p, true).map(|path| (path, p.id)))
+                    .collect(),
+            ),
+        });
         self.lookup.stable = self
             .pages
             .iter()
@@ -128,6 +168,29 @@ mod tests {
         hidden.update_routes(&next);
         assert!(hidden.link_table()["2"].is_null());
         assert!(!old.link_table()["2"].is_null());
+    }
+    #[test]
+    fn route_overlay_tracks_old_and_reused_slugs() {
+        let mut old: Site = serde_json::from_str(include_str!("../../demo.json")).unwrap();
+        old.prepare_routes();
+        for (from, to) in [("pines", "other"), ("other", "pines")] {
+            let mut next = old.clone();
+            next.pages[3].slug = to.into();
+            next.validate().unwrap();
+            next.update_routes(&old);
+            assert!(std::sync::Arc::ptr_eq(
+                &old.lookup.routes.as_ref().unwrap().base,
+                &next.lookup.routes.as_ref().unwrap().base
+            ));
+            assert!(next.find(&format!("/routes/{from}")).is_none());
+            assert_eq!(next.find(&format!("/routes/{to}")).unwrap().id, 4);
+            assert!(old.find(&format!("/routes/{from}")).is_some());
+            old = next
+        }
+        let mut next = old.clone();
+        next.pages[2].slug = "changed".into();
+        next.update_routes(&old);
+        assert_eq!(next.find("/changed/pines").unwrap().id, 4);
     }
     #[test]
     fn snapshot_lookup_respects_moves_and_visibility() {

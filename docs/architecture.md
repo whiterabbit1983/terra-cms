@@ -16,4 +16,8 @@ Each store has a separate FIFO of verified immutable sources, up to 16 MiB of te
 
 For an unchanged ordered graph, validate menu and SEO edits locally and check one ordinary leaf slug against the committed path index. Unknown structure, models or redirect constraints on renames fall back to complete validation. No client-supplied mask. The comparison still traverses page references.
 
+## 305 · Patch leaf routes over a shared immutable path table
+
+An isolated leaf rename records a retired path plus replacement without copying all route keys. A delta has at most 256 keys. Descendants, order or visibility changes and exhausted deltas rebuild the index. Link tables are invalidated on rename. Unchanged positions are shared.
+
 <!-- next -->
