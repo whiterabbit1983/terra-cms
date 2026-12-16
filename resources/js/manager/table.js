@@ -769,6 +769,13 @@ async function trashPage(start) {
             text + " с прежними настройками публикации",
           ),
         );
+      button(row, "Удалить навсегда", () =>
+        trashAction(
+          p.id,
+          { action: "purge" },
+          "Удалить ветку без восстановления из корзины",
+        ),
+      );
       box.append(row);
     }
     if (start) button(box, "Назад", () => trashPage(start - 25));

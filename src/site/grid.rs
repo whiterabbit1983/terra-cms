@@ -56,6 +56,7 @@ enum Change {
         #[serde(default)]
         only: bool,
     },
+    Purge,
     Undo,
 }
 async fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
@@ -64,8 +65,9 @@ async fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
         || selected.len() > 256
         || selected.len() != req.ids.len()
         || selected.iter().any(|id| {
-            old.by_id(*id)
-                .is_none_or(|p| p.deleted != matches!(req.change, Change::Restore { .. }))
+            old.by_id(*id).is_none_or(|p| {
+                p.deleted != matches!(req.change, Change::Restore { .. } | Change::Purge)
+            })
         })
     {
         return Err("Выберите от 1 до 256 разных страниц подходящего статуса");
@@ -177,6 +179,33 @@ async fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
                 p.content = p.content.replace(find, replace).into();
             }
         }
+        Change::Purge => {
+            let mut removed = HashSet::new();
+            for p in &old.pages {
+                let mut ancestor = Some(p);
+                while let Some(q) = ancestor {
+                    if selected.contains(&q.id) {
+                        if !p.deleted || p.id == 1 || removed.len() >= 256 {
+                            return Err("Можно удалить до 256 страниц только из корзины");
+                        }
+                        removed.insert(p.id);
+                        break;
+                    }
+                    ancestor = old.by_id(q.parent);
+                }
+            }
+            next.pages.retain(|p| !removed.contains(&p.id));
+            for p in &next.pages {
+                if p.fields.iter().any(|(key, value)| {
+                    old.variables
+                        .get(key)
+                        .is_some_and(|tv| tv.kind == "resource")
+                        && value.parse::<u32>().is_ok_and(|id| removed.contains(&id))
+                }) {
+                    return Err("Проверьте ссылки TV на удаляемые страницы");
+                }
+            }
+        }
         Change::Restore { only } => {
             if *only {
                 for p in next.pages.iter_mut().filter(chosen) {
@@ -267,6 +296,15 @@ fn report(old: &Site, next: &Site, routes: bool) -> Result<Vec<Value>, &'static 
             .checked_sub(serde_json::to_vec(&item).unwrap().len())
             .ok_or("Сократите объём изменений")?;
         changes.push(item);
+    }
+    if next.pages.len() < old.pages.len() {
+        for p in old.pages.iter().filter(|p| next.by_id(p.id).is_none()) {
+            let item = json!({"id":p.id,"title":p.title,"changes":{"purge":[true,null]}});
+            budget = budget
+                .checked_sub(serde_json::to_vec(&item).unwrap().len())
+                .ok_or("Сократите объём изменений")?;
+            changes.push(item);
+        }
     }
     if changes.is_empty() {
         return Err("Нет изменений");

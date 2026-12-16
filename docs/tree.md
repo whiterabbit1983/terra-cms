@@ -24,4 +24,8 @@ Administrators can query POST /admin/v1/trash by revision and optional q (title,
 
 Use the trash row to review restore (whole subtree) or restore with only:true (selected items). Ancestors must be live or included. Recheck revision, approval and normal validation. A restored document keeps its stored publication status and can become public immediately. Up to 256 status changes per plan.
 
+## 352 · Review and purge selected trash branches
+
+Grid purge requires deleted roots and only deleted descendants, up to 256 records, with a second revision-bound confirmation. Local resource TVs targeting removed pages block the change; ordinary site validation and lifecycle hooks still run. Purge removes active records, not historical snapshots or backups. Review dynamic links separately.
+
 <!-- next -->

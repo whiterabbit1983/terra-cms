@@ -94,5 +94,21 @@ with tempfile.TemporaryDirectory() as work:
         batch("trash", [3])
         reviewed([3], "restore")
         assert not trash()["total"]
+        batch("trash", [3])
+        data = {
+            "version": snapshot()["version"],
+            "ids": [3],
+            "change": {"action": "purge"},
+        }
+        assert {p["id"] for p in post("grid", data)["changes"]} == {3, 4}
+        assert (
+            client.post(
+                base + "/admin/v1/grid", json=data | {"approval": "bad"}, timeout=10
+            ).status_code
+            == 409
+        )
+        assert trash()["total"] == 2
+        reviewed([3], "purge")
+        assert not {p["id"] for p in snapshot()["pages"]} & {3, 4}
         # next
 print("Reviewed tree changes OK")
