@@ -22,8 +22,8 @@ try {
   await p.click("button");
   await p.waitForSelector("#name");
   const click = async (selector) => {
-    await p.waitForSelector(selector);
-    await p.$eval(selector, (el) => el.click());
+    await p.waitForFunction((s) => !!document.querySelector(s), {}, selector);
+    await p.evaluate((s) => document.querySelector(s).click(), selector);
   };
   p.on("dialog", async (d) => {
     console.error(d.message());
@@ -50,11 +50,23 @@ try {
     );
     await click("[data-review-theme=" + name + "]");
     await click("#installTheme");
+    // Wait for the sandbox document itself, not just the srcdoc attribute.
+    await p.evaluate(() => {
+      document.querySelector("#panel").addEventListener(
+        "load",
+        (event) => {
+          if (event.target instanceof HTMLIFrameElement)
+            event.target.dataset.loaded = "1";
+        },
+        true,
+      );
+    });
     await click("[data-preview-theme=" + name + "]");
     await p.waitForFunction(
       (n) =>
         [...document.querySelectorAll("#panel iframe")].some(
           (el) =>
+            el.dataset.loaded === "1" &&
             el.title === n &&
             el.getAttribute("sandbox") === "" &&
             el.srcdoc.includes('data-theme="' + n + '"'),

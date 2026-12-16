@@ -1,0 +1,33 @@
+{
+  "binary_sha256": "e0ca577a243ca782ded3da9f427b365d8d94b2677e4552eb515258c6f1938146",
+  "results": [
+    {
+      "rows": 500000,
+      "startup_seconds": 10.84,
+      "read_count": 80,
+      "median_read_ms": 6.16,
+      "p95_read_ms": 13.92,
+      "max_read_ms": 22.66,
+      "text_commit_ms": [
+        76.71,
+        66.42,
+        63.36
+      ],
+      "writer_peak_kib": 722132
+    },
+    {
+      "rows": 1000000,
+      "startup_seconds": 29.6,
+      "read_count": 80,
+      "median_read_ms": 9.12,
+      "p95_read_ms": 19.64,
+      "max_read_ms": 36.3,
+      "text_commit_ms": [
+        205.17,
+        147.24,
+        142.65
+      ],
+      "writer_peak_kib": 1360712
+    }
+  ]
+}

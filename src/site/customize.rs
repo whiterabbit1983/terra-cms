@@ -226,6 +226,9 @@ impl Site {
     /// Build a request-local publication view. The normal publication checks then
     /// cover menus, translation links, redirects and every hop of a mirror.
     pub fn public_view(&self, groups: Option<&[String]>) -> Cow<'_, Site> {
+        if self.lookup.stable {
+            return Cow::Borrowed(self);
+        }
         let denied: HashSet<_> = self
             .pages
             .iter()

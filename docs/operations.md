@@ -2,6 +2,12 @@
 
 [English](../README.md) · [Русский](../README.ru.md)
 
+## Document storage and service probes
+
+See [architecture notes](architecture.md). Before upgrading, drain queued operations, stop all nodes and back up. Apply the appended document-bodies ledger step once on the authoritative writer, then start matching replicas in check mode. Older binaries and backup scripts must not operate on the new format. A rollback needs the matching backup. Do not remove unreferenced-looking sources; retained resource history can still require them.
+
+Check GET /account/ready directly on each node. Expect 204 and X-Terra-Role writer or replica, never promote a node automatically. Use a probe timeout longer than three seconds. Prefer sustained failures over a single 503 during a commit. Restrict probes at your proxy. The writer is still the only endpoint for authenticated workflows and deliveries. After restoring a backup, inspect possible duplicate notifications before allowing outbound mail or webhooks.
+
 ## Community account upgrade
 
 Stop writes, drain jobs, back up and apply the appended visitor-profile, signup-data and signup-mode steps before starting matching writer and replica binaries. Use strict schema checks afterwards. Existing accounts start with empty profiles. Keep registration closed until you have checked all wildcard member branches; automatic admission opens them to any successful applicant. Send forms and signed-in traffic to the writer. Profile values, outstanding applications, confirmed addresses and private form attachments need database and backup access controls.

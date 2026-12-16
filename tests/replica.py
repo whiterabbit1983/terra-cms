@@ -23,6 +23,7 @@ def serve(
     binary=ROOT / "target/debug/terra-cms",
     startup_attempts=120,
     on_start=None,
+    startup_timeout=5,
 ):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -46,7 +47,7 @@ def serve(
             on_start(proc)
         for _ in range(startup_attempts):
             try:
-                requests.get(base + "/", timeout=5).raise_for_status()
+                requests.get(base + "/", timeout=startup_timeout).raise_for_status()
                 break
             except requests.ConnectionError:
                 assert proc.poll() is None

@@ -28,6 +28,8 @@ pub(super) struct Lookup {
     pub(super) labels: OnceLock<Option<Vec<String>>>,
     positions: std::sync::Arc<OnceLock<HashMap<u32, usize>>>,
     pub routes: Option<Routes>,
+    pub(super) domains: std::sync::Arc<std::collections::HashSet<String>>,
+    menu: std::sync::Arc<OnceLock<Vec<usize>>>,
     pub(super) stable: bool,
     links: std::sync::Arc<OnceLock<Value>>,
 }
@@ -88,6 +90,8 @@ impl Site {
         let mut next = self.clone();
         next.pages[i] = edited;
         next.lookup.positions.clone_from(&self.lookup.positions);
+        next.lookup.domains.clone_from(&self.lookup.domains);
+        next.lookup.menu.clone_from(&self.lookup.menu);
         next.lookup.routes.clone_from(&self.lookup.routes);
         next.lookup.stable = self.lookup.stable;
         next.lookup.links.clone_from(&self.lookup.links);
@@ -120,6 +124,8 @@ impl Site {
             })
         {
             self.lookup.positions.clone_from(&old.lookup.positions);
+            self.lookup.domains.clone_from(&old.lookup.domains);
+            self.lookup.menu = Default::default();
             self.lookup.routes.clone_from(&old.lookup.routes);
             if let Some((new, previous)) = renamed {
                 if !old.pages.iter().any(|q| q.parent == new.id)
@@ -144,6 +150,14 @@ impl Site {
     }
     pub(crate) fn prepare_routes(&mut self) {
         self.lookup.positions = Default::default();
+        self.lookup.menu = Default::default();
+        self.lookup.domains = std::sync::Arc::new(
+            self.pages
+                .iter()
+                .filter(|p| !p.domain.is_empty())
+                .map(|p| p.domain.clone())
+                .collect(),
+        );
         self.lookup.links = Default::default();
         self.lookup.routes = Some(Routes {
             delta: HashMap::new(),
@@ -160,6 +174,19 @@ impl Site {
             .all(|p| p.start == 0 && p.end == 0 && p.audience.is_empty());
     }
 
+    pub(super) fn menu_pages(&self) -> Box<dyn Iterator<Item = &Page> + '_> {
+        if self.lookup.routes.is_none() {
+            return Box::new(self.pages.iter().filter(|p| p.menu));
+        }
+        let positions = self.lookup.menu.get_or_init(|| {
+            self.pages
+                .iter()
+                .enumerate()
+                .filter_map(|(i, p)| p.menu.then_some(i))
+                .collect()
+        });
+        Box::new(positions.iter().map(|&i| &self.pages[i]))
+    }
     fn build_links(&self) -> Value {
         Value::Object(
             self.pages

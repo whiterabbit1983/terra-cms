@@ -2,6 +2,8 @@
 
 [Read in Russian](README.ru.md) · [Installation](docs/operations.md) · [Extensions](docs/extensions.md) · [Migration](docs/migration.md) · [Product coverage](docs/product-parity.md) · [Live MODX comparison](docs/modx-live.md)
 
+For large sites, use the [server workspace](docs/table.md) to edit individual pages and blocks. See [storage, delivery and recovery](docs/architecture.md) for deployment limits and the large-site experiment.
+
 Try the [sketch club example](docs/community.md#300--sketch-club) to see registration, private member pages, editable profiles and conditional booking forms. [Workflow comparison and measurements](docs/review-300.md).
 
 Terra is a content management system for sites organized as a tree of pages. Reuse a layout across a section, give editors access to specific branches, and preview changes before publishing. Russian is the default manager language. Use **EN / RU** to save your choice, or try English navigation and core editing controls at `/admin?workspace&lang=en`. Some advanced dialogs and errors remain in Russian.

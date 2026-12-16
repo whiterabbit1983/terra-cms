@@ -162,7 +162,7 @@ impl Store {
         Self::elements(tx, before, site, author, created).await?;
         let order: Vec<u32> = site.pages.iter().map(|p| p.id).collect();
         query("INSERT INTO site_commits(version,created,author,metadata,page_order) VALUES($1,$2,$3,$4,$5)")
-            .bind(version).bind(created).bind(author).bind(metadata(site)?).bind(json!(order).to_string()).execute(&mut **tx).await?;
+            .bind(version).bind(created).bind(author).bind(metadata(site)?).bind(serde_json::to_string(&order).map_err(|e|Error::Encode(Box::new(e)))?).execute(&mut **tx).await?;
         let mut previous: HashMap<_, _> = before
             .into_iter()
             .flat_map(|s| &s.pages)

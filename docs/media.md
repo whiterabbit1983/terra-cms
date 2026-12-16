@@ -91,6 +91,6 @@ The final list of 15 images took 5.47 ms and duplicate grouping with existing fi
 
 - Library folders, categories and metadata are not private storage or individual access policies.
 - Administrators manage metadata and replacements. Ordinary uploads retain the existing upload permission checks. All images still have public numeric URLs.
-- Gallery filters run on the manager's downloaded records. They do not paginate large server-side lists.
+- The main library pages by descending ID, 50 at a time. Search across the library first; the folder, tag and MIME selectors narrow only the visible page. Bulk selection does not cross pages. Legacy list consumers may still load all metadata.
 - Trust the usage report as a review aid only. Replacing a file bypasses page approval and changes all consumers. Do not mix the manager's writer with external database edits.
 - The media editor generates a new copy, not a reversible edit stack. A replacement has no built-in undo. Use the database backup for recovery.

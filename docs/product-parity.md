@@ -2,6 +2,8 @@
 
 The reference is the workflow in MODX Revolution, not its storage layout. A feature counts when a person can complete the task in the manager and see the expected result on the site. Matching table names, package formats and implementation details are not acceptance criteria. This is a working checklist, not a certification of full parity.
 
+[Storage and operations](architecture.md) cover shared sources, replica reads, table block editing, media paging, form delivery retries and crash tests. The writer still holds the full snapshot.
+
 [Visitor workflows](community.md) include private profiles, account sections, personal sessions, optional automatic admission and verified-mail form access. See the [stage 300 review](review-300.md) for boundaries and updated measurements.
 
 [The server workspace](table.md) delivers a separate paged listing, scoped saved filters, deferred source reads, section-level saves and cancellable queued confirmations. It does not replace the full visual editor. The writer still maintains an in-memory site snapshot and serializes commits.
@@ -82,7 +84,7 @@ See the [installation and switching checks](components.md). Signed guest package
 | Submission inbox | Administrator reads, unread filter, deletion and SMTP alerts | Optional scheduled retention and paged JSON export; no assignment or delivery guarantee |
 | Collection views | Filter and sort repeaters and galleries, search their rows and exchange JSON in the editor. | Up to 100 rows per field, without nesting. |
 | Child resource table | Filtering, sorting, paging, batch selection | Full workspace data, not a remote grid |
-| Page blocks | Compose pages with heading, paragraph, quote and library image blocks. | Four fixed block types; no nested layouts or arbitrary HTML. |
+| Page blocks | Compose pages with heading, paragraph, quote and library image blocks. | The table editor treats nested groups as units; edit their contents in the full workspace. |
 | Walks showcase | Nine resources, contact workflow and HTTP assertions | Educational seed, not a reservation system |
 | Rich text | Media insertion at selection, links, lists and block styles | Native editing commands vary by browser |
 | Custom block sections | Define custom block types through a chunk and typed fields in the block palette. | Changing or deleting a schema requires migrating existing blocks first. |

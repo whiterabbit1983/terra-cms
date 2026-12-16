@@ -700,6 +700,9 @@ impl Site {
     }
 
     pub fn expires(&self, t: u64) -> u64 {
+        if self.lookup.stable {
+            return u64::MAX;
+        }
         self.pages
             .iter()
             .flat_map(|p| [p.start, p.end])
@@ -947,15 +950,16 @@ impl Site {
             .is_some_and(|p| p.id == id)
     }
     pub fn find_host(&self, path: &str, host: &str) -> Option<&Page> {
-        if self
-            .pages
-            .iter()
-            .any(|p| !p.domain.is_empty() && p.domain == host)
-        {
+        let known = if self.lookup.routes.is_some() {
+            self.lookup.domains.contains(host)
+        } else {
+            self.pages
+                .iter()
+                .any(|p| !p.domain.is_empty() && p.domain == host)
+        };
+        if known {
             self.find(&format!("//{host}{path}"))
-        } else if self.pages.iter().any(|p| p.id == 1 && !p.domain.is_empty())
-            || path.starts_with("//")
-        {
+        } else if self.by_id(1).is_some_and(|p| !p.domain.is_empty()) || path.starts_with("//") {
             None
         } else {
             self.find(path)
@@ -1627,9 +1631,8 @@ impl Site {
         fields.insert("lang".into(), lang.to_string());
         fields.insert("id".into(), p.id.to_string());
         let menu: Vec<_> = self
-            .pages
-            .iter()
-            .filter(|x| x.menu && self.context(x).id == context.id)
+            .menu_pages()
+            .filter(|x| self.context(x).id == context.id)
             .filter_map(|x| {
                 self.visible_url(x)
                     .map(|url| json!({"title":x.menu_title(),"url":url}))

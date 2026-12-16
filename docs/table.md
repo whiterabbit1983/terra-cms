@@ -12,6 +12,10 @@ Example POST to /admin/v1/table with an authenticated manager session and CSRF h
 
 Include the response version on subsequent pages. Dates in the document editor use Unix seconds, with zero meaning no boundary. TV inputs are stored strings, not display-formatted output. Use the full editor for visual blocks, resource type changes and advanced SEO.
 
+## Lightweight block editing
+
+Open a document, expand **Дополнительные поля**, request **Поля с блоками** and choose a field. Edit the local sequence using the row controls and **Сохранить TV**. The saved template determines compatible types. After changing templates, reopen the page to reload its schema. Linked and nested blocks remain intact; edit their internals in the full workspace. See [storage and validation paths](architecture.md).
+
 ## 271 · Page resource summaries without loading the full workspace
 
 Open /admin?table from the tree or full manager. POST /admin/v1/table accepts optional version, offset and limit (1–100, default 25). It uses the role and revision tree index. Counts exclude restricted rows and trash; no body or TV maps are returned. Reload after a 409.
