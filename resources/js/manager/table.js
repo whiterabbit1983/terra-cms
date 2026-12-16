@@ -31,6 +31,8 @@ function message(e) {
 function criteria() {
   const flag = (id) => ($(id).value === "" ? undefined : $(id).value === "1");
   return {
+    q: $("#q").value,
+    body: $("#body").checked,
     tv: $("#tv").value,
     value: $("#value").value,
     sort: [$("#sort1").value, $("#sort2").value].filter(Boolean),

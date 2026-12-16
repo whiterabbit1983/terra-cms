@@ -8,6 +8,7 @@ pub(super) struct Lookup {
     pub(super) branches:
         std::sync::Mutex<HashMap<String, std::sync::Arc<super::management::BranchIndex>>>,
     pub(super) tv_index: std::sync::Mutex<super::table::TvIndex>,
+    pub(super) labels: OnceLock<Option<Vec<String>>>,
     positions: OnceLock<HashMap<u32, usize>>,
     pub routes: Option<HashMap<String, u32>>,
     pub(super) stable: bool,

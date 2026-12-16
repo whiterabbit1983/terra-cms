@@ -88,5 +88,13 @@ with tempfile.TemporaryDirectory() as work:
         save(site)
         assert ids(tv="cost", value="10") == []
         assert ids(tv="cost", value="20") == [2]
+        assert ids(q="#4") == [4] and ids(q="СОСНОВ") == [4]
+        assert ids(q="ABOUT", parent=1) == [2]
+        assert ids(q="notes", published=False) == [5]
+        site = snapshot()
+        site["pages"][2]["content"] = "BODY_MARKER"
+        save(site)
+        assert ids(q="body_marker", body=True) == [3]
+        assert ids(q="body_marker") == []
         # next
 print("Server table OK")

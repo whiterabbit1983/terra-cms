@@ -16,4 +16,8 @@ filter.sort accepts up to two distinct keys: id, title, slug, template, parent a
 
 filter.tv names a TV, value is a raw local string up to 4096 bytes; absent values never match defaults. Lazy exact-value indexes retain up to four TV names. Above a 32 MB estimated key budget per TV the request scans instead. Results always intersect the current role positions. New snapshots start without those indexes.
 
+## 275 · Search titles and slugs from a lazy snapshot index
+
+Use #123 or a case-insensitive substring (filter.q, 256 bytes). Normalized title and slug labels are reused up to a 32 MB estimate; body:true also scans stored source without transferring it. Drafts are included when readable. This is not a public full-text search.
+
 <!-- next -->

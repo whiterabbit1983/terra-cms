@@ -17,7 +17,8 @@ pub struct Filter {
     sort: Vec<String>,
     tv: String,
     value: String,
-    // fields
+    q: String,
+    body: bool,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -94,7 +95,37 @@ impl Filter {
         } else if !self.value.is_empty() {
             return Err(Code::BAD_REQUEST);
         }
-        // search
+        if self.q.len() > 256 {
+            return Err(Code::BAD_REQUEST);
+        }
+        let q = self.q.trim().to_lowercase();
+        if let Some(id) = q.strip_prefix('#') {
+            let id = id.parse::<u32>().map_err(|_| Code::BAD_REQUEST)?;
+            rows.to_mut().retain(|i| site.pages[*i].id == id)
+        } else if !q.is_empty() {
+            let labels = site.lookup.labels.get_or_init(|| {
+                let mut left = 32_000_000usize;
+                site.pages
+                    .iter()
+                    .map(|p| {
+                        let label = format!("{} {}", p.title, p.slug).to_lowercase();
+                        left = left.checked_sub(label.len() + 24)?;
+                        Some(label)
+                    })
+                    .collect::<Option<Vec<_>>>()
+            });
+            rows.to_mut().retain(|i| {
+                let p = &site.pages[*i];
+                labels.as_ref().map_or_else(
+                    || {
+                        format!("{} {}", p.title, p.slug)
+                            .to_lowercase()
+                            .contains(&q)
+                    },
+                    |list| list[*i].contains(&q),
+                ) || (self.body && p.content.to_lowercase().contains(&q))
+            })
+        }
         if !self.sort.is_empty() {
             if self.sort.len() > 2 {
                 return Err(Code::BAD_REQUEST);
