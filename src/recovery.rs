@@ -106,11 +106,11 @@ pub async fn queue_form(conn: &mut sqlx::AnyConnection, name: &str, id: &str) ->
     let body =
         format!("Form: {name}\nReceipt: {id}\nOpen the Terra inbox to review this submission.");
     sqlx::query("INSERT INTO deliveries(id,revision,recipient,pin,body,due,attempts,state) VALUES($1,0,$2,$3,$4,$5,0,'queued')")
-.bind(format!("{:032x}",rand::random::<u128>())).bind(FORM_MAIL).bind(crate::store::digest(&to.to_string())).bind(body).bind(crate::site::now() as i64).execute(conn).await?;
+.bind(format!("{:032x}",rand::random::<u128>())).bind(FORM_MAIL).bind(crate::store::digest(to.as_ref())).bind(body).bind(crate::site::now() as i64).execute(conn).await?;
     Ok(())
 }
 pub async fn deliver_form(pin: &str, body: String) -> bool {
-    let Some(to) = recipient().filter(|to| crate::store::digest(&to.to_string()) == pin) else {
+    let Some(to) = recipient().filter(|to| crate::store::digest(to.as_ref()) == pin) else {
         return false;
     };
     transmit(to, "Terra: new submission", body).await

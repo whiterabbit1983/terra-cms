@@ -48,4 +48,8 @@ Configured form alerts use the existing delivery outbox. Only the form key and r
 
 Independent single-consumer lanes handle SMTP and extension/webhook events. A slow relay does not hold up the latter. The manager jobs screen shows counts by state, scheduled times and retry/discard for failed entries. tests/outbox.py rejects three deliveries, restarts the server and retries the failed message successfully against a local sink.
 
+## 313 · Probe readiness against the durable site head on both node roles
+
+GET /account/ready returns 204 with X-Terra-Role writer or replica and no-store when the database head matches the active revision. Replicas refresh first and compare the cache epoch. Mismatch, errors or a three-second timeout yield 503. Limit probes at the proxy. This is not a write test, dependency audit or leader election.
+
 <!-- next -->

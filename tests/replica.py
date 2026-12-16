@@ -63,6 +63,13 @@ if __name__ == "__main__":
             shutil.copy(ROOT / name, folder)
         subprocess.run(["sh", "setup.sh"], cwd=folder, check=True)
         with serve(folder) as primary, serve(folder, True) as reader:
+            for node, role in ((primary, "writer"), (reader, "replica")):
+                health = requests.get(node + "/account/ready", timeout=6)
+                assert health.status_code == 204 and not health.content
+                assert (
+                    health.headers["X-Terra-Role"] == role
+                    and health.headers["Cache-Control"] == "no-store"
+                )
             assert requests.get(reader + "/admin").status_code == 404
             assert requests.get(reader + "/admin/site").status_code == 404
             client = requests.Session()
@@ -104,6 +111,7 @@ if __name__ == "__main__":
             client.post(
                 api + "/pages", json=item | {"action": "save"}
             ).raise_for_status()
+            assert requests.get(reader + "/account/ready", timeout=6).status_code == 204
             assert "Replica marker" in requests.get(reader + "/about").text
             assert "ReplicaBody" in requests.get(reader + "/about?fresh").text
             item = client.get(api + "/pages/2").json()

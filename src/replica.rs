@@ -65,6 +65,36 @@ pub async fn attach(url: &str) -> Result<(Store, Site)> {
     Ok((store, initial))
 }
 
+/// Readiness, not leader election: the writer checks the durable head, while a
+/// replica first performs the same refresh as a public request.
+pub async fn ready() -> axum::response::Response {
+    use axum::{http::StatusCode as Code, response::IntoResponse};
+    let probe = async {
+        if enabled() {
+            refresh().await?
+        }
+        let (v, epoch) = latest(db()).await?;
+        Ok::<bool, Error>(
+            site().version == v && (!enabled() || epoch == SEEN.load(Ordering::Acquire)),
+        )
+    };
+    let status = if matches!(
+        tokio::time::timeout(std::time::Duration::from_secs(3), probe).await,
+        Ok(Ok(true))
+    ) {
+        Code::NO_CONTENT
+    } else {
+        Code::SERVICE_UNAVAILABLE
+    };
+    (
+        status,
+        [
+            ("cache-control", "no-store"),
+            ("x-terra-role", if enabled() { "replica" } else { "writer" }),
+        ],
+    )
+        .into_response()
+}
 pub async fn refresh() -> Result<()> {
     let (version, epoch) = latest(db()).await?;
     if version == site().version && epoch == SEEN.load(Ordering::Acquire) {

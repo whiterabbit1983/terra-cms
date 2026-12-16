@@ -405,6 +405,7 @@ mod public;
 use public::page;
 
 fn web(r: &mut Router) {
+    r.get("/account/ready", replica::ready);
     if replica::enabled() {
         r.get("/", page);
         r.get("/{*path}", page);
