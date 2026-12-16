@@ -91,6 +91,14 @@ fn reply(data: Value) -> Response {
     ([("cache-control", "no-store")], Json(data)).into_response()
 }
 
+pub(crate) fn retention() -> Option<i64> {
+    std::env::var_os("TERRA_MEDIA_KEEP").map(|v| {
+        v.to_str()
+            .and_then(|v| v.parse().ok())
+            .filter(|n| (1..=10000).contains(n))
+            .expect("TERRA_MEDIA_KEEP must be 1..10000")
+    })
+}
 async fn replace(
     actor: &str,
     id: i64,
@@ -194,6 +202,33 @@ async fn replace(
         return Ok(Code::CONFLICT.into_response());
     }
     query("INSERT INTO media_history(id,revision,actor,created,mime,checksum,bytes) VALUES($1,$2,$3,$4,$5,$6,$7)").bind(id).bind(revision).bind(actor).bind(crate::site::now() as i64).bind(mime).bind(before).bind(Vec::<u8>::new()).execute(&mut *tx).await?;
+    if let Some(keep) = retention()
+        && revision > keep
+    {
+        let expired = query_scalar::<_, String>(
+            "DELETE FROM media_history WHERE id=$1 AND revision<=$2 RETURNING checksum",
+        )
+        .bind(id)
+        .bind(revision - keep)
+        .fetch_all(&mut *tx)
+        .await?;
+        if !expired.is_empty() {
+            audit::record(
+                &mut tx,
+                actor,
+                "media.expire",
+                &format!("#{id}:{}", expired.len()),
+                0,
+            )
+            .await?;
+            for key in expired
+                .into_iter()
+                .collect::<std::collections::HashSet<_>>()
+            {
+                query("DELETE FROM media_blobs WHERE checksum=$1 AND NOT EXISTS(SELECT 1 FROM media_history WHERE checksum=$1)").bind(key).execute(&mut *tx).await?;
+            }
+        }
+    }
     query("UPDATE media SET bytes=$1 WHERE id=$2")
         .bind(upload.bytes.as_slice())
         .bind(id)

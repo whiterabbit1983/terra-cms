@@ -492,6 +492,7 @@ fn main() -> ExitCode {
     let _ = dotenvy::dotenv();
     replica::configure();
     if !replica::enabled() {
+        media::retention();
         let key = fs::read_to_string("storage/admin.key").expect("Сначала выполните ./setup.sh");
         assert!(key.trim().len() >= 24, "Слишком короткий ключ");
         KEY.set(digest(key.trim())).unwrap();

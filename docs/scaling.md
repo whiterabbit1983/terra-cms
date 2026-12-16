@@ -44,4 +44,8 @@ The composition response includes compatible set names only. Link at the root or
 
 New media_history rows hold empty inline bytes and point to media_blobs by checksum. Reuse verifies byte equality; restore verifies the digest. Old nonempty inline rows retain precedence. SQLite backup and archive checks follow both formats. Three outgoing revisions in the fixture share two binaries. Upgrade every node and backup tool together.
 
+## 342 · Apply optional per-image retention on replacement
+
+Default retention is unlimited. Set TERRA_MEDIA_KEEP=1..10000 before startup to keep the newest N originals per image. The next confirmed replacement or restore prunes older revisions for that image and removes only blobs without other history references, in the same audited transaction. Lowering the value is destructive; take a backup first. Deleted assets are not processed.
+
 <!-- next -->

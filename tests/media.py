@@ -229,4 +229,14 @@ with tempfile.TemporaryDirectory() as work:
             requests.get(base + f"/media/{ids[1]}/optimized", timeout=10).status_code
             == 404
         )
+    with serve(folder, extra=extra | {"TERRA_MEDIA_KEEP": "1"}) as base:
+        owner = login(password)
+        restore = command("restore", id=image_id, revision=3)
+        command("restore", id=image_id, revision=3, approval=restore["approval"])
+        assert [x["revision"] for x in command("history", id=image_id)] == [4]
+        command("restore", 404, id=image_id, revision=1)
+        assert command("restore", id=image_id, revision=4)["after"] == plan["after"]
+        if not os.environ.get("TERRA_TEST_DATABASE_URL"):
+            with sqlite3.connect(folder / "storage/terra.sqlite") as db:
+                assert db.execute("SELECT COUNT(*) FROM media_blobs").fetchone() == (1,)
 print("Media OK")
