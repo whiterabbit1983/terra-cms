@@ -175,5 +175,7 @@ with tempfile.TemporaryDirectory() as tmp:
         run("submission", "list", 0)
         run("comment", "list", 0, "false")
         run("delivery", "summary")
+        assert run("site", "info")["version"] == v
+        run("setting", "list")
         # feature checks
 print("Terra CLI OK")
