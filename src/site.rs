@@ -39,7 +39,7 @@ struct Variable {
     options: Vec<String>,
 }
 
-fn valid_date(value: &str) -> bool {
+pub(crate) fn valid_date(value: &str) -> bool {
     if value.len() != 10 || !value.is_ascii() {
         return false;
     }

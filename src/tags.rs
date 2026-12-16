@@ -73,6 +73,46 @@ pub fn parse(input: &str) -> (&str, Vec<&str>, Params) {
     (name, segments, args)
 }
 
+/// Consume an optional declaration at the start of a chunk. Extra projection
+/// keys are allowed, so the same chunk can also serve as a listing row.
+pub fn typed_body<'a>(source: &'a str, params: &Params) -> Result<&'a str, &'static str> {
+    let Some(raw) = source.strip_prefix("[[Params?") else {
+        return Ok(source);
+    };
+    let (signature, body) = take(raw).ok_or("Unclosed Params")?;
+    if signature.len() > 4096 {
+        return Err("Params too long");
+    }
+    let (_, _, spec) = parse(&format!("Params?{signature}"));
+    if spec.is_empty() || spec.len() > 32 {
+        return Err("Expected 1..32 parameters");
+    }
+    for (key, kind) in spec {
+        let optional = kind.ends_with('?');
+        let kind = kind.strip_suffix('?').unwrap_or(&kind);
+        if !matches!(kind, "text" | "integer" | "number" | "bool" | "id" | "date") {
+            return Err("Unknown parameter type");
+        }
+        let Some(value) = params.get(&key) else {
+            if optional {
+                continue;
+            }
+            return Err("Missing required chunk parameter");
+        };
+        if !match kind {
+            "text" => value.len() <= 64000,
+            "integer" => value.parse::<i64>().is_ok(),
+            "number" => value.parse::<f64>().is_ok_and(f64::is_finite),
+            "bool" => matches!(value.as_str(), "0" | "1"),
+            "id" => value.parse::<u32>().is_ok_and(|id| id != 0),
+            "date" => crate::site::valid_date(value),
+            _ => false,
+        } {
+            return Err("Invalid chunk parameter");
+        }
+    }
+    Ok(body)
+}
 pub fn condition(args: &Params) -> Result<bool, &'static str> {
     let check = |suffix: &str| -> Result<bool, &'static str> {
         let value = &args[&format!("value{suffix}")];

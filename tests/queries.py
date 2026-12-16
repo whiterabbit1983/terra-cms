@@ -77,4 +77,23 @@ with tempfile.TemporaryDirectory() as work:
         templates["Base"] = "[[Extends? &base=`Missing`]]"
         save(422)
         templates["Base"] = "[[*title]]"
+
+        def preview(status=200):
+            r = owner.post(
+                base + "/admin/preview", json={"id": 1, "site": site}, timeout=10
+            )
+            assert r.status_code == status, (r.status_code, r.text[:160])
+            return r.content.decode()
+
+        chunks["Offer"] = (
+            "[[Params? &amount=`number` &label=`text` &sale=`bool?`]][[+label]]:[[+amount:money=`RUB`]]"
+        )
+        pages[0]["fields"]["price"] = "999.995"
+        templates["Base"] = "[[$Offer? &label=`A < B` &amount=`[[*price]]`]]"
+        assert "A &lt; B:1 000.00 RUB" in preview()
+        pages[0]["fields"]["price"] = "NaN"
+        preview(422)
+        templates["Base"] = "[[$Offer? &amount=`1`]]"
+        preview(422)
+        pages[0]["fields"]["price"] = "10"
 print("Queries OK")

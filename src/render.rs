@@ -216,6 +216,9 @@ impl Renderer<'_> {
         if depth > 12 {
             return Err("chunk nesting limit");
         }
+        if depth > 0 {
+            src = tags::typed_body(src, params)?;
+        }
         let d = self.data;
         while let Some((before, rest)) = src.split_once("[[") {
             self.push(before)?;

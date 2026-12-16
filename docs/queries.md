@@ -26,4 +26,8 @@ Use these features in authored templates and chunks. Values are data, not a way 
 
 Parent: ``<main>[[Slot? &name=`body` &fallback=`Default`]]</main>``. Child source consists solely of ``[[Extends? &base=`Parent` &body=`Feature`]]``. Nearest override wins. Up to eight stored parent levels, 32 slots, 4096 bytes per declaration. Cycles, missing parents and unknown override chunks fail validation. No file-bound parents. Child TV assignments remain independent; this does not inherit direct template feature flags such as comment submission.
 
+## 247 · Validate typed chunk inputs before rendering their body
+
+Start a chunk exactly with ``[[Params? &label=`text` &amount=`number` &sale=`bool?`]]``. Types: text (64 KB), integer (i64), finite number, bool (0/1), id (positive u32), date (YYYY-MM-DD). A ? suffix permits omission. Up to 32 declarations. Extra keys such as row projections remain available. Validation is at render time; preview before publishing.
+
 <!-- next -->
