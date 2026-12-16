@@ -46,4 +46,8 @@ Open Catalog filters → Query builder. Select a parent, row chunk, optional tem
 
 Set group to a scalar TV name and groupTpl to a header chunk. Grouping by raw text is primary, with the selected ordering inside each group. Paging still counts documents; a continued group repeats its header. Rows and headers expose [[+group]] and [[+group_first]] (0/1).
 
+## 252 · Follow resource TV links in both directions within visible scope
+
+``[[Resources? &relation=`related` &direction=`in` &tpl=`Card`]]`` finds visible pages referring to the current document. Default out follows the selected resource TV. No self-links or cross-context targets. Omit parent for context-wide relationships; an explicit parent retains the subtree and depth filter. Builder queries specify a parent.
+
 <!-- next -->

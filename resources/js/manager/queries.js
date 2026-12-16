@@ -16,6 +16,7 @@ function listingTag(values) {
     throw Error("Выберите основное поле сортировки");
   if (args.sort) args.sort = sort.join(",");
   if (args.groupTpl && !args.group) throw Error("Выберите поле группировки");
+  if (!args.relation) delete args.direction;
   if (!args.field) delete args.equals;
   const parts = [];
   for (const [key, value] of Object.entries(args)) {
@@ -71,6 +72,20 @@ function queryBuilder() {
     el.max = max;
     el.value = initial;
   }
+  select(
+    "relation",
+    "Связь через ресурс",
+    fields.filter((k) => site.variables[k].kind === "resource"),
+  );
+  select(
+    "direction",
+    "Направление",
+    [
+      ["out", "От текущей страницы"],
+      ["in", "На текущую страницу"],
+    ],
+    false,
+  );
   select("field", "Поле для сравнения", fields);
   add("equals", "Равно", document.createElement("input"));
   const sortKeys = [

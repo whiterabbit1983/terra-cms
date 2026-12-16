@@ -146,4 +146,23 @@ with tempfile.TemporaryDirectory() as work:
         )
         save()
         assert html("/?page=2").startswith("(A &amp; C)ID3;")
+        site["variables"]["related"] = {
+            "template": "",
+            "kind": "resource",
+            "fallback": "",
+            "options": [],
+        }
+        pages[0]["fields"]["related"] = "4"
+        for p in pages[1:4]:
+            p["fields"]["related"] = "1"
+        templates["Base"] = "[[Resources? &relation=`related` &tpl=`Result`]]"
+        save()
+        assert html() == "ID4;"
+        pages[3]["audience"] = ["*"]
+        save()
+        assert html() == ""
+        templates["Base"] = templates["Base"].replace("&tpl=", "&direction=`in` &tpl=")
+        save()
+        assert html() == "ID2;ID3;"
+        pages[3]["audience"] = []
 print("Queries OK")

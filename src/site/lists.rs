@@ -303,6 +303,24 @@ impl<'a> Listing<'a> {
         links: &serde_json::Value,
         catalog: Option<&Catalog<'_>>,
     ) -> Result<(Vec<Params>, String)> {
+        let relation = args
+            .get("relation")
+            .map(|key| {
+                let tv = self
+                    .site
+                    .variables
+                    .get(key)
+                    .filter(|v| v.kind == "resource")
+                    .ok_or("Expected resource TV")?;
+                let incoming = match args.get("direction").map(String::as_str) {
+                    None | Some("out") => false,
+                    Some("in") => true,
+                    _ => return Err("Expected in or out"),
+                };
+                let target = self.raw(self.current, key, tv).parse::<u32>().ok();
+                Ok((key, tv, incoming, target))
+            })
+            .transpose()?;
         let parent = number(args, "parent", self.current.id as usize, u32::MAX as usize)? as u32;
         let depth = number(args, "depth", 1, 32)?;
         let limit = number(args, "limit", 10, 100)?;
@@ -325,6 +343,18 @@ impl<'a> Listing<'a> {
                 }
                 if p.seo.hide_list || folder.is_some_and(|v| v != p.seo.container) {
                     return false;
+                }
+                if let Some((key, tv, incoming, target)) = relation {
+                    if p.id == self.current.id {
+                        return false;
+                    }
+                    if incoming {
+                        if self.raw(p, key, tv).parse::<u32>().ok() != Some(self.current.id) {
+                            return false;
+                        }
+                    } else if target != Some(p.id) {
+                        return false;
+                    }
                 }
                 if args.get("template").is_some_and(|t| t != &p.template) {
                     return false;
@@ -365,6 +395,9 @@ impl<'a> Listing<'a> {
                     {
                         return false;
                     }
+                }
+                if relation.is_some() && !args.contains_key("parent") {
+                    return true;
                 }
                 let mut cursor = p.parent;
                 for _ in 0..depth {
