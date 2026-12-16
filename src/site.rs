@@ -154,6 +154,8 @@ pub struct Site {
     #[serde(skip)]
     lookup: lookup::Lookup,
     #[serde(skip)]
+    pub(crate) deferred: std::sync::Arc<std::collections::HashMap<u32, String>>,
+    #[serde(skip)]
     search_index: std::sync::Arc<std::sync::OnceLock<Option<search::Index>>>,
     pub version: u64,
     pub pages: Vec<Page>,
@@ -803,6 +805,16 @@ impl Site {
         self.path(p, false)
     }
 
+    // Search reads multiple documents synchronously. Keep such installations
+    // eager, including file bindings whose contents can change between requests.
+    pub(crate) fn can_defer(&self) -> bool {
+        self.element_files.is_empty()
+            && !self
+                .templates
+                .values()
+                .chain(self.chunks.values())
+                .any(|s| s.contains("Search"))
+    }
     pub async fn output(&self, p: &Page, preview: bool) -> Result<Output, &'static str> {
         self.output_query(p, preview, &lists::PublicQuery::default())
             .await
@@ -836,6 +848,18 @@ impl Site {
             )
         } else {
             None
+        };
+        let file = if file.is_none()
+            && let Some(key) = self.deferred.get(&source.id)
+        {
+            Some(
+                crate::db()
+                    .document_body(key)
+                    .await
+                    .map_err(|_| "Document storage unavailable")?,
+            )
+        } else {
+            file.map(std::sync::Arc::<str>::from)
         };
         let presentation = if p.mirror_local { p } else { source };
         let external = self.bindings(Some(&presentation.template)).await?;

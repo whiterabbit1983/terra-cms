@@ -131,6 +131,9 @@ impl<'a> Listing<'a> {
     }
 
     pub(crate) fn search(self, args: &Params, links: &serde_json::Value) -> Result<Vec<Params>> {
+        if !self.site.deferred.is_empty() {
+            return Err("Search requires full document sources");
+        }
         let text = self.query.q.trim();
         if text.is_empty() || text.chars().count() > 128 {
             return Ok(vec![]);

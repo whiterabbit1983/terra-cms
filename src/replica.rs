@@ -61,7 +61,7 @@ pub async fn attach(url: &str) -> Result<(Store, Site)> {
         .await?;
     crate::schema::migrate(&pool, url.starts_with("sqlite:"), "check").await?;
     let store = Store(pool);
-    let initial = store.revision(latest(&store).await?.0).await?;
+    let initial = store.snapshot(latest(&store).await?.0, true).await?;
     Ok((store, initial))
 }
 
@@ -86,7 +86,7 @@ pub async fn refresh() -> Result<()> {
     if version < old.version {
         return Err(Error::Protocol("Database moved backwards".into()));
     }
-    let mut next = db().revision(version).await?;
+    let mut next = db().snapshot(version, true).await?;
     if next.version != version {
         return Err(Error::Protocol("Invalid snapshot".into()));
     }

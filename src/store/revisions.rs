@@ -77,7 +77,7 @@ impl Store {
                 .fetch_optional(&mut *tx)
                 .await?;
         if let Some(v) = latest {
-            let site = Self::assemble(&mut tx, v).await?;
+            let site = Self::assemble(&mut tx, v, false).await?;
             if query_scalar::<_, i64>("SELECT 1 FROM element_versions LIMIT 1")
                 .fetch_optional(&mut *tx)
                 .await?
@@ -212,7 +212,7 @@ impl Store {
         Ok(())
     }
 
-    async fn assemble(tx: &mut Transaction<'_, Any>, v: i64) -> Result<Site> {
+    async fn assemble(tx: &mut Transaction<'_, Any>, v: i64, reader: bool) -> Result<Site> {
         let (raw, order): (String, String) =
             query_as("SELECT metadata,page_order FROM site_commits WHERE version=$1")
                 .bind(v)
@@ -245,8 +245,17 @@ impl Store {
             pages.push(page);
         }
         drop(rows);
-        for (i, key) in deferred {
-            pages[i].content = load(tx, &key).await?
+        if reader && site.can_defer() {
+            site.deferred = std::sync::Arc::new(
+                deferred
+                    .into_iter()
+                    .map(|(i, k)| (pages[i].id, k))
+                    .collect(),
+            );
+        } else {
+            for (i, key) in deferred {
+                pages[i].content = load(tx, &key).await?
+            }
         }
         if pages.len() != ids.len() || positions.len() != ids.len() {
             return Err(Error::Protocol(format!(
@@ -368,9 +377,18 @@ impl Store {
         Ok(subset)
     }
 
-    pub async fn revision(&self, id: u64) -> Result<Site> {
+    pub(crate) async fn document_body(&self, key: &str) -> Result<std::sync::Arc<str>> {
         let mut tx = self.0.begin().await?;
-        let site = Self::assemble(&mut tx, id as i64).await?;
+        let value = load(&mut tx, key).await?;
+        tx.commit().await?;
+        Ok(value)
+    }
+    pub async fn revision(&self, id: u64) -> Result<Site> {
+        self.snapshot(id, false).await
+    }
+    pub(crate) async fn snapshot(&self, id: u64, reader: bool) -> Result<Site> {
+        let mut tx = self.0.begin().await?;
+        let site = Self::assemble(&mut tx, id as i64, reader).await?;
         tx.commit().await?;
         Ok(site)
     }

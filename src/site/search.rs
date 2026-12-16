@@ -59,7 +59,7 @@ pub(crate) async fn worker() {
     loop {
         DIRTY.notified().await;
         let snapshot = crate::site();
-        if snapshot.search_index.get().is_some() {
+        if !snapshot.deferred.is_empty() || snapshot.search_index.get().is_some() {
             continue;
         }
         if tokio::task::spawn_blocking(move || {

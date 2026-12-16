@@ -372,6 +372,15 @@ mod tests {
             body
         );
         assert_eq!(json!(db.revision(site.version).await.unwrap()), json!(site));
+        let reader = db.snapshot(site.version, true).await.unwrap();
+        assert!(reader.pages[1].content.is_empty());
+        assert_eq!(
+            db.document_body(&reader.deferred[&2])
+                .await
+                .unwrap()
+                .as_ref(),
+            body
+        );
         query("UPDATE document_bodies SET source='bad'")
             .execute(&db.0)
             .await

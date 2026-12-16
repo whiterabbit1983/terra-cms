@@ -100,10 +100,12 @@ if __name__ == "__main__":
             item = client.get(api + "/pages/2").json()
             assert item["page"]["slug"] == "about"
             item["page"]["title"] = "Replica marker"
+            item["page"]["content"] = "draw " * 1200 + "ReplicaBody"
             client.post(
                 api + "/pages", json=item | {"action": "save"}
             ).raise_for_status()
             assert "Replica marker" in requests.get(reader + "/about").text
+            assert "ReplicaBody" in requests.get(reader + "/about?fresh").text
             item = client.get(api + "/pages/2").json()
             item["page"]["published"] = False
             client.post(
