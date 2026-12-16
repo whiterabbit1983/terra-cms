@@ -46,4 +46,8 @@ Add up to 16 different TVs. Enter stored strings or select reset to remove a loc
 
 Case-sensitive literal source replacement, including markup and links. No regular expressions or interpolation. Find 1–512 bytes, replacement 0–4096 bytes; changed bodies up to 2 MB combined, subject to the review budget. No matching changes produces an error.
 
+## 267 · Find normalized duplicates and compare a selected document
+
+Duplicates link later matches to the first nonblank body after NFC, lowercase and whitespace folding. Similarity compares one selected document to filtered rows using distinct words from the first 16,000 UTF-16 units of normalized source (including markup), at least three common words and Jaccard ≥ 50%. Up to 100 pairs, 12 million input units. Advisory only; no automatic deletion.
+
 <!-- next -->

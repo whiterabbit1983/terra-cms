@@ -50,6 +50,7 @@ function resourceGrid() {
     $("#gridCols").append(label);
   }
   function refresh() {
+    matches.replaceChildren();
     start = 0;
     rows = gridOrder(
       gridRows(site.pages, query.value),
@@ -353,6 +354,35 @@ function resourceGrid() {
       replace: replacement.value,
     }),
   ).id = "checkReplace";
+  const matches = document.createElement("div");
+  list.append(matches);
+  function compare(ref) {
+    matches.replaceChildren();
+    const pairs = gridSimilar(rows, ref);
+    matches.append("Пар (до 100): " + pairs.length);
+    for (const [a, b, score] of pairs) {
+      const line = document.createElement("p");
+      line.append(
+        score === 1
+          ? "Совпадение · "
+          : "Похожесть " + Math.floor(score * 100) + "% · ",
+      );
+      for (const p of [a, b])
+        button(line, "#" + p.id + " " + p.title, () => {
+          panel.close();
+          tab = "pages";
+          key = p.id;
+          $("#filter").value = "";
+          draw();
+        });
+      matches.append(line);
+    }
+  }
+  button(actions, "Дубли в выдаче", () => compare(null)).id = "gridDuplicates";
+  button(actions, "Похожие на выбранную", () => {
+    if (selected.size !== 1) throw Error("Выберите одну страницу");
+    compare(site.pages.find((p) => selected.has(p.id)));
+  }).id = "gridSimilar";
   // next
   refresh();
 }

@@ -51,5 +51,19 @@ assert.deepEqual(
   ).visible,
   ["id", "title", "slug"],
 );
+const similar = new Function(grid + ";return gridSimilar")();
+const docs = [
+  "Берег реки под сосной",
+  "БЕРЕГ  реки под сосной",
+  "Берег реки под дубом",
+  "  ",
+  "совсем иное",
+].map((content, id) => ({ content, id }));
+assert.equal(similar(docs).length, 1);
+assert.deepEqual(
+  similar(docs, docs[0]).map((x) => x[2]),
+  [1, 0.6],
+);
+assert.throws(() => similar(docs, { resource: { type: "static" } }));
 // next
 console.log("Resource table OK");

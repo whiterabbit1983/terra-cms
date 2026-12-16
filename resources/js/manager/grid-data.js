@@ -81,4 +81,42 @@ function gridDecode(encoded, columns) {
   ];
   return v;
 }
+function gridSimilar(rows, reference) {
+  const exact = new Map(),
+    groups = [];
+  let budget = 12000000;
+  function normalized(p) {
+    budget -= p.content.length;
+    if (budget < 0) throw Error("Сузьте выборку: более 12 млн символов");
+    return p.content
+      .normalize("NFC")
+      .toLowerCase()
+      .replace(/\s+/gu, " ")
+      .trim();
+  }
+  const words = (s) =>
+    new Set(s.slice(0, 16000).match(/[\p{L}\p{N}]+/gu) || []);
+  const doc = (p) => (p.resource?.type || "document") === "document";
+  if (reference && !doc(reference)) throw Error("Выберите документ");
+  const base = reference ? normalized(reference) : "",
+    tokens = words(base);
+  for (const p of rows) {
+    if (!doc(p) || p === reference) continue;
+    const text = normalized(p);
+    if (!text) continue;
+    if (!reference) {
+      if (exact.has(text)) groups.push([exact.get(text), p, 1]);
+      else exact.set(text, p);
+      continue;
+    }
+    const other = words(text);
+    let common = 0;
+    for (const t of other) if (tokens.has(t)) common++;
+    const score = common / (tokens.size + other.size - common);
+    if (text === base) groups.push([reference, p, 1]);
+    else if (common >= 3 && score >= 0.5)
+      groups.push([reference, p, Math.min(0.999, score)]);
+  }
+  return groups.sort((a, b) => b[2] - a[2]).slice(0, 100);
+}
 // next
