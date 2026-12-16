@@ -1,0 +1,65 @@
+# Manager transport inventory
+
+One row per route, not per action. JSON operations share the server permission and validation layer. Browser login, session management and HTML are not generic agent tools. Body commands may have multiple variants; route coverage is not semantic parity.
+
+| Method | Route | Interface | Source |
+|---|---|---|---|
+| GET | `/admin` | browser | `src/main.rs` |
+| GET | `/admin/site` | manager | `src/main.rs` |
+| GET | `/admin/v1/blocks/{id}` | manager | `src/main.rs` |
+| GET | `/admin/v1/pages` | manager | `src/site/management.rs` |
+| GET | `/admin/v1/pages/{id}` | manager | `src/site/management.rs` |
+| GET | `/admin/v1/session` | identity | `src/site/management.rs` |
+| GET | `/admin/v1/tree` | manager | `src/site/management.rs` |
+| GET | `/admin/v1/tree-actions/{id}` | manager | `src/site/management.rs` |
+| POST | `/admin/action` | manager | `src/manager.rs` |
+| POST | `/admin/audit` | manager | `src/main.rs` |
+| POST | `/admin/comments` | manager | `src/comments.rs` |
+| POST | `/admin/components` | manager | `src/main.rs` |
+| POST | `/admin/deliveries` | manager | `src/main.rs` |
+| POST | `/admin/desk` | manager | `src/main.rs` |
+| POST | `/admin/diagnostics` | manager | `src/main.rs` |
+| POST | `/admin/downloads` | manager | `src/downloads.rs` |
+| POST | `/admin/drafts` | manager | `src/main.rs` |
+| POST | `/admin/editorial` | manager | `src/main.rs` |
+| POST | `/admin/element` | manager | `src/main.rs` |
+| POST | `/admin/files` | manager | `src/main.rs` |
+| POST | `/admin/inbox` | manager | `src/webforms.rs` |
+| POST | `/admin/jobs` | manager | `src/main.rs` |
+| POST | `/admin/login` | identity | `src/main.rs` |
+| POST | `/admin/logout` | identity | `src/main.rs` |
+| POST | `/admin/media` | manager | `src/main.rs` |
+| POST | `/admin/notices` | manager | `src/main.rs` |
+| POST | `/admin/packages` | manager | `src/main.rs` |
+| POST | `/admin/packages/provision` | manager | `src/main.rs` |
+| POST | `/admin/password` | identity | `src/passwords.rs` |
+| POST | `/admin/preflight` | manager | `src/main.rs` |
+| POST | `/admin/preview` | manager | `src/main.rs` |
+| POST | `/admin/registration` | manager | `src/registration.rs` |
+| POST | `/admin/reset` | identity | `src/passwords.rs` |
+| POST | `/admin/resources` | manager | `src/main.rs` |
+| POST | `/admin/sessions` | manager | `src/main.rs` |
+| POST | `/admin/site` | manager | `src/main.rs` |
+| POST | `/admin/staff` | manager | `src/main.rs` |
+| POST | `/admin/team` | manager | `src/main.rs` |
+| POST | `/admin/v1/branches` | manager | `src/main.rs` |
+| POST | `/admin/v1/composition` | manager | `src/main.rs` |
+| POST | `/admin/v1/config` | manager | `src/site/management.rs` |
+| POST | `/admin/v1/descendants` | manager | `src/main.rs` |
+| POST | `/admin/v1/document` | manager | `src/main.rs` |
+| POST | `/admin/v1/elements` | manager | `src/site/management.rs` |
+| POST | `/admin/v1/grid` | manager | `src/main.rs` |
+| POST | `/admin/v1/incoming` | manager | `src/main.rs` |
+| POST | `/admin/v1/login` | identity | `src/site/management.rs` |
+| POST | `/admin/v1/logout` | identity | `src/site/management.rs` |
+| POST | `/admin/v1/pages` | manager | `src/site/management.rs` |
+| POST | `/admin/v1/proof` | manager | `src/main.rs` |
+| POST | `/admin/v1/queue` | manager | `src/main.rs` |
+| POST | `/admin/v1/references` | manager | `src/main.rs` |
+| POST | `/admin/v1/shared` | manager | `src/main.rs` |
+| POST | `/admin/v1/table` | manager | `src/main.rs` |
+| POST | `/admin/v1/tasks` | manager | `src/main.rs` |
+| POST | `/admin/v1/transfer` | manager | `src/main.rs` |
+| POST | `/admin/v1/trash` | manager | `src/main.rs` |
+| POST | `/admin/v1/views` | manager | `src/main.rs` |
+| POST | `/admin/visitors` | manager | `src/visitors.rs` |
