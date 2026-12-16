@@ -10,4 +10,8 @@ Use these features in authored templates and chunks. Values are data, not a way 
 
 ``[[*event:date=`%d.%m.%Y %H:%M:%S`]]`` takes YYYY-MM-DD at midnight or signed Unix seconds. Empty input stays empty. Default %Y-%m-%d. Only the six shown tokens and %% are supported. Invalid dates and unknown tokens fail rendering; no implicit server timezone.
 
+## 243 · Format grouped decimal numbers and currency without floating point
+
+``[[*amount:number=`2`]]`` and ``[[*amount:money=`RUB,2`]]`` use groups of three separated by spaces and a decimal point. Precision 0–6, defaults 0 and 2. Up to 64 bytes of signed decimal text, half away from zero. Currency is a three-letter uppercase label, not a conversion or currency registry.
+
 <!-- next -->

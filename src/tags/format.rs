@@ -81,9 +81,99 @@ pub(super) fn date(value: &str, pattern: &str) -> Result<String, &'static str> {
     }
     Ok(out)
 }
+pub(super) fn decimal(value: &str, arg: &str, money: bool) -> Result<String, &'static str> {
+    if value.is_empty() {
+        return Ok(String::new());
+    }
+    let bad = "Invalid decimal, precision or currency";
+    let (places, units) = if money {
+        let (unit, places) = arg.split_once(',').unwrap_or((arg, "2"));
+        if unit.len() != 3 || !unit.bytes().all(|b| b.is_ascii_uppercase()) {
+            return Err(bad);
+        }
+        (places, unit)
+    } else {
+        (if arg.is_empty() { "0" } else { arg }, "")
+    };
+    let scale = places
+        .parse::<usize>()
+        .ok()
+        .filter(|n| *n <= 6)
+        .ok_or(bad)?;
+    if value.len() > 64 {
+        return Err(bad);
+    }
+    let unsigned = value.strip_prefix('-').unwrap_or(value);
+    let (whole, frac) = unsigned.split_once('.').unwrap_or((unsigned, ""));
+    if whole.is_empty()
+        || unsigned.ends_with('.')
+        || !whole
+            .bytes()
+            .chain(frac.bytes())
+            .all(|b| b.is_ascii_digit())
+    {
+        return Err(bad);
+    }
+    let mut digits = whole
+        .bytes()
+        .chain(frac.bytes().chain(std::iter::repeat(b'0')).take(scale))
+        .collect::<Vec<_>>();
+    if frac.as_bytes().get(scale).is_some_and(|b| *b >= b'5') {
+        let mut carry = true;
+        for d in digits.iter_mut().rev() {
+            if *d == b'9' {
+                *d = b'0'
+            } else {
+                *d += 1;
+                carry = false;
+                break;
+            }
+        }
+        if carry {
+            digits.insert(0, b'1')
+        }
+    }
+    let end = digits.len() - scale;
+    let start = digits[..end]
+        .iter()
+        .position(|b| *b != b'0')
+        .unwrap_or(end - 1);
+    let mut out = String::new();
+    if value.starts_with('-') && digits.iter().any(|d| *d != b'0') {
+        out.push('-')
+    }
+    for (i, d) in digits.iter().enumerate().skip(start) {
+        if i == end {
+            out.push('.')
+        } else if i < end && i > start && (end - i).is_multiple_of(3) {
+            out.push(' ')
+        }
+        out.push(*d as char)
+    }
+    if money {
+        out.push(' ');
+        out.push_str(units)
+    }
+    Ok(out)
+}
 #[cfg(test)]
 mod tests {
     use crate::tags::filter;
+    #[test]
+    fn decimal_filters() {
+        assert_eq!(
+            super::decimal("-00999.995", "USD", true).unwrap(),
+            "-1 000.00 USD"
+        );
+        assert_eq!(
+            super::decimal("9007199254740993.5", "", false).unwrap(),
+            "9 007 199 254 740 994"
+        );
+        assert_eq!(super::decimal("-0.0001", "2", false).unwrap(), "0.00");
+        for bad in ["NaN", "1e4", "2,3", "-", "2."] {
+            assert!(super::decimal(bad, "", false).is_err())
+        }
+    }
     #[test]
     fn date_filters() {
         assert_eq!(
