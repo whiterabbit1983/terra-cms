@@ -20,4 +20,8 @@ For an unchanged ordered graph, validate menu and SEO edits locally and check on
 
 An isolated leaf rename records a retired path plus replacement without copying all route keys. A delta has at most 256 keys. Descendants, order or visibility changes and exhausted deltas rebuild the index. Link tables are invalidated on rename. Unchanged positions are shared.
 
+## 306 · Persist independent administrator text saves with server-owned deltas
+
+Under the writer lock the table endpoint reconstructs a title/body replacement from the authorized page, checks equality of all remaining fields, leases, bindings, direct eligibility and update/save hooks. It reuses page order in SQL, writes one version plus audit/outbox in one transaction, shares routes and invalidates search. Delegated roles and other edits retain the full commit pipeline. Snapshot reference copying and optional save hooks remain proportional to site size.
+
 <!-- next -->

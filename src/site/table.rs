@@ -367,6 +367,42 @@ pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
             page.seo.container = container;
         }
     }
+    // This handler holds SAVE and has authenticated direct edit and page
+    // access. Delegated roles still need full policy and form comparisons.
+    if u.admin()
+        && let Some(mut next) = old.replace_text(&page)
+    {
+        if super::team::conflict(&old, &next, &u.name) {
+            return Code::LOCKED.into_response();
+        }
+        if !super::editorial::direct_allowed(&old, &next, &u.role) {
+            return Code::FORBIDDEN.into_response();
+        }
+        if let Err(msg) = next.bindings(None).await {
+            return (Code::UNPROCESSABLE_ENTITY, msg).into_response();
+        }
+        next.version += 1;
+        if let Err(msg) = crate::packages::validate("update", json!([page.id]).to_string())
+            .and_then(|_| {
+                crate::packages::validate_lazy("save", || serde_json::to_string(&next).unwrap())
+            })
+        {
+            return (Code::UNPROCESSABLE_ENTITY, msg).into_response();
+        }
+        if crate::db()
+            .save_text(&mut next, &page, &u.name)
+            .await
+            .is_err()
+        {
+            crate::diagnostics::report("storage", page.id, old.version, "Не удалось записать сайт")
+                .await;
+            return Code::INTERNAL_SERVER_ERROR.into_response();
+        }
+        let version = next.version;
+        *crate::SITE.get().unwrap().write().unwrap() = std::sync::Arc::new(next);
+        super::search::schedule();
+        return Json(version).into_response();
+    }
     let mut next = (*old).clone();
     if let Err(msg) = next.apply_resources(super::resources::Operation::Save {
         page: Box::new(page),

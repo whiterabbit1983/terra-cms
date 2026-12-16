@@ -61,6 +61,38 @@ impl Site {
         self.pages.iter().find(|p| p.id == id)
     }
 
+    // Only for the independently constructed replacement below; no caller
+    // supplies an index or change mask.
+    pub(super) fn replace_text(&self, page: &Page) -> Option<Self> {
+        let old = self.by_id(page.id)?;
+        if old.deleted
+            || !matches!(old.resource, super::Resource::Document)
+            || page.title.trim().is_empty()
+            || page == old
+            || !self.deferred.is_empty()
+            || (page.id != 1 && !self.by_id(page.parent).is_some_and(|p| !p.deleted))
+        {
+            return None;
+        }
+        let mut edited = old.clone();
+        edited.title.clone_from(&page.title);
+        edited.content.clone_from(&page.content);
+        if &edited != page {
+            return None;
+        }
+        let i = *self.lookup.positions.get()?.get(&page.id)?;
+        if self.pages[i].id != page.id {
+            return None;
+        }
+        let mut next = self.clone();
+        next.pages[i] = edited;
+        next.lookup.positions.clone_from(&self.lookup.positions);
+        next.lookup.routes.clone_from(&self.lookup.routes);
+        next.lookup.stable = self.lookup.stable;
+        next.lookup.links.clone_from(&self.lookup.links);
+        next.search_index = Default::default();
+        Some(next)
+    }
     pub(crate) fn update_routes(&mut self, old: &Site) {
         let mut renamed = None;
         if old.lookup.routes.is_some()
@@ -168,6 +200,21 @@ mod tests {
         hidden.update_routes(&next);
         assert!(hidden.link_table()["2"].is_null());
         assert!(!old.link_table()["2"].is_null());
+    }
+    #[test]
+    fn independent_text_rejects_nonlocal_changes() {
+        let mut old: Site = serde_json::from_str(include_str!("../../demo.json")).unwrap();
+        old.prepare_routes();
+        let mut page = old.pages[1].clone();
+        page.title = "new".into();
+        let next = old.replace_text(&page).unwrap();
+        assert_eq!(next.find("/about").unwrap().title, "new");
+        assert_eq!(
+            old.audit_changes(&next),
+            vec![("resource.update", "#2".to_string())]
+        );
+        page.published = false;
+        assert!(old.replace_text(&page).is_none());
     }
     #[test]
     fn route_overlay_tracks_old_and_reused_slugs() {

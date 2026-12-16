@@ -275,6 +275,34 @@ impl Store {
         Ok(site)
     }
 
+    /// Called only with a server-built, text-only snapshot under SAVE.
+    pub(crate) async fn save_text(&self, site: &mut Site, page: &Page, author: &str) -> Result<()> {
+        let v =
+            i64::try_from(site.version).map_err(|_| Error::Protocol("Version overflow".into()))?;
+        let mut tx = self.0.begin().await?;
+        let created = Self::timestamp(&mut tx).await?;
+        let count=query("INSERT INTO site_commits(version,created,author,metadata,page_order) SELECT $1,$2,$3,$4,page_order FROM site_commits WHERE version=$5")
+.bind(v).bind(&created).bind(author).bind(metadata(site)?).bind(v-1).execute(&mut *tx).await?.rows_affected();
+        if count != 1 {
+            return Err(Error::RowNotFound);
+        }
+        let raw = encode_page(&mut tx, page).await?;
+        query("INSERT INTO resource_versions(resource_id,version,created,author,data) VALUES($1,$2,$3,$4,$5)").bind(i64::from(page.id)).bind(v).bind(&created).bind(author).bind(raw).execute(&mut *tx).await?;
+        query("DELETE FROM site_commits WHERE version <= $1")
+            .bind(v - 50)
+            .execute(&mut *tx)
+            .await?;
+        let target = format!("#{}", page.id);
+        crate::delivery::enqueue(
+            &mut tx,
+            site.version,
+            &[("resource.update", target.clone())],
+        )
+        .await?;
+        crate::audit::record(&mut tx, author, "resource.update", &target, site.version).await?;
+        tx.commit().await
+    }
+
     pub async fn save(
         &self,
         before: &Site,
