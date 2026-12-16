@@ -42,4 +42,8 @@ Open Catalog filters → Query builder. Select a parent, row chunk, optional tem
 
 ``&sort=`tv.price,-title,id``` accepts up to four keys: title, slug, id and tv.NAME for simple fields. Prefix minus for descending. Stable passes use effective raw values, numeric fields as finite f64 (missing first ascending); order=desc reverses the complete result, including ties as before. Tree order is standalone.
 
+## 251 · Group resource rows by TV and render page-local headers
+
+Set group to a scalar TV name and groupTpl to a header chunk. Grouping by raw text is primary, with the selected ordering inside each group. Paging still counts documents; a continued group repeats its header. Rows and headers expose [[+group]] and [[+group_first]] (0/1).
+
 <!-- next -->

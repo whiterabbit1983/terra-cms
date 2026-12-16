@@ -127,4 +127,23 @@ with tempfile.TemporaryDirectory() as work:
         assert html() == "ID4;ID3;ID2;"
         templates["Base"] = templates["Base"].replace("tv.price", "tv.missing")
         preview(422)
+        site["variables"]["topic"] = {
+            "template": "",
+            "kind": "text",
+            "fallback": "",
+            "options": [],
+        }
+        for p, topic in zip(pages[1:4], ["B", "A & C", "A & C"], strict=True):
+            p["fields"]["topic"] = topic
+        chunks["Heading"] = "([[+group]])"
+        templates["Base"] = (
+            "[[Resources? &parent=`1` &depth=`2` &tpl=`Result` &group=`topic` &groupTpl=`Heading` &sort=`-id`]]"
+        )
+        save()
+        assert html() == "(A &amp; C)ID4;ID3;(B)ID2;"
+        templates["Base"] = templates["Base"].replace(
+            " &sort=", " &limit=`1` &paginate=`1` &sort="
+        )
+        save()
+        assert html("/?page=2").startswith("(A &amp; C)ID3;")
 print("Queries OK")

@@ -315,6 +315,15 @@ impl Renderer<'_> {
                         }
                         for row in rows {
                             self.budget = self.budget.checked_sub(1).ok_or("tag limit")?;
+                            if row.get("group_first").is_some_and(|s| s == "1")
+                                && let Some(key) = args.get("groupTpl")
+                            {
+                                self.render(
+                                    d["chunks"][key].as_str().ok_or("Missing group header")?,
+                                    depth + 1,
+                                    &row,
+                                )?;
+                            }
                             self.render(chunk, depth + 1, &row)?;
                         }
                         self.push(&pager)?;

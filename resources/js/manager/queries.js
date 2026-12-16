@@ -15,6 +15,7 @@ function listingTag(values) {
   if (sort.length > 1 && sort[0] === "tree")
     throw Error("Выберите основное поле сортировки");
   if (args.sort) args.sort = sort.join(",");
+  if (args.groupTpl && !args.group) throw Error("Выберите поле группировки");
   if (!args.field) delete args.equals;
   const parts = [];
   for (const [key, value] of Object.entries(args)) {
@@ -95,6 +96,12 @@ function queryBuilder() {
   select("sort", "Сортировка", ["tree", ...choices], false);
   for (let i = 2; i <= 4; i++) select("sort" + i, "Затем " + i, choices);
   select("order", "Порядок", ["asc", "desc"], false);
+  select(
+    "group",
+    "Группировать по TV",
+    sortKeys.filter((k) => k.startsWith("tv.")).map((k) => k.slice(3)),
+  );
+  select("groupTpl", "Чанк заголовка группы", chunks);
   const include = select("include", "Вывести TV · до 16", fields, false);
   include.multiple = true;
   include.selectedIndex = -1;

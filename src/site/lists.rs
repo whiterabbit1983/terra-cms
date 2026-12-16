@@ -380,6 +380,16 @@ impl<'a> Listing<'a> {
             })
             .collect();
         self.order(&mut pages, args)?;
+        let group = args
+            .get("group")
+            .map(|key| self.scalar(key).map(|tv| (key, tv)))
+            .transpose()?;
+        if let Some((key, tv)) = group {
+            pages.sort_by_cached_key(|p| self.raw(p, key, tv));
+        } else if args.contains_key("groupTpl") {
+            return Err("Specify a grouping TV");
+        }
+        let mut previous = None;
         let mut pager = String::new();
         let mut start = offset;
         if args.get("paginate").is_some_and(|p| p == "1") && limit > 0 {
@@ -403,6 +413,15 @@ impl<'a> Listing<'a> {
         let mut bytes = 0;
         for (i, p) in pages.into_iter().skip(start).take(limit).enumerate() {
             let mut row = self.row(p, links[p.id.to_string()].as_str().unwrap(), start + i + 1);
+            if let Some((key, tv)) = group {
+                let label = self.raw(p, key, tv);
+                row.insert("group".into(), label.into());
+                row.insert(
+                    "group_first".into(),
+                    u8::from(previous != Some(label)).to_string(),
+                );
+                previous = Some(label);
+            }
             if let Some(include) = args.get("include") {
                 for key in include.split(',').take(16) {
                     if let Some(tv) = self.site.variables.get(key)
