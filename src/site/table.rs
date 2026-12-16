@@ -387,6 +387,28 @@ pub async fn trash(s: Session, Json(req): Json<Trash>) -> Response {
     )
         .into_response()
 }
+pub async fn descendants(s: Session, Json(req): Json<ReferenceQuery>) -> Response {
+    if !crate::user(&s).await.is_some_and(|u| u.admin()) {
+        return Code::FORBIDDEN.into_response();
+    }
+    let site = crate::site();
+    if site.version != req.version {
+        return Code::CONFLICT.into_response();
+    }
+    if site.by_id(req.id).is_none() {
+        return Code::NOT_FOUND.into_response();
+    }
+    let Ok(offset) = i64::try_from(req.offset) else {
+        return Code::BAD_REQUEST.into_response();
+    };
+    let Ok(rows)=sqlx::query_as::<_,(i64,i64)>("WITH RECURSIVE branch(id) AS (SELECT id FROM tree_parents WHERE parent=$1 UNION SELECT p.id FROM tree_parents p JOIN branch b ON p.parent=b.id) SELECT version,COALESCE(id,0) FROM (SELECT MAX(version) AS version FROM site_commits) head LEFT JOIN (SELECT id FROM branch ORDER BY id LIMIT 101 OFFSET $2) page ON 1=1 ORDER BY id").bind(i64::from(req.id)).bind(offset).fetch_all(&crate::db().0).await else{return Code::SERVICE_UNAVAILABLE.into_response()};
+    if rows.first().is_none_or(|r| r.0 != req.version as i64)
+        || crate::site().version != req.version
+    {
+        return Code::CONFLICT.into_response();
+    }
+    ([("cache-control","no-store")],Json(json!({"version":req.version,"ids":rows.iter().take(100).filter(|r|r.1!=0).map(|p|p.1).collect::<Vec<_>>(),"more":rows.len()>100}))).into_response()
+}
 pub async fn incoming(s: Session, Json(req): Json<ReferenceQuery>) -> Response {
     if !crate::user(&s).await.is_some_and(|u| u.admin()) {
         return Code::FORBIDDEN.into_response();

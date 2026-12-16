@@ -43,7 +43,7 @@ impl Clone for Lookup {
 }
 
 impl Site {
-    pub(super) fn by_id(&self, id: u32) -> Option<&Page> {
+    pub(crate) fn by_id(&self, id: u32) -> Option<&Page> {
         let positions = self.lookup.positions.get_or_init(|| {
             self.pages
                 .iter()

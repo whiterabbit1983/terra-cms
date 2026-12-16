@@ -127,6 +127,23 @@ impl Store {
                 let now = Self::timestamp(&mut tx).await?;
                 Self::elements(&mut tx, None, &site, "baseline", &now).await?;
             }
+            // The index is derived. Check every relationship, not just its size.
+            let mut rows =
+                query_as::<_, (i64, i64)>("SELECT id,parent FROM tree_parents").fetch(&mut *tx);
+            let mut count = 0;
+            let mut valid = true;
+            while let Some((id, parent)) = rows.try_next().await? {
+                count += 1;
+                valid &= u32::try_from(id)
+                    .ok()
+                    .and_then(|id| site.by_id(id))
+                    .is_some_and(|p| i64::from(p.parent) == parent);
+            }
+            drop(rows);
+            if !valid || count != site.pages.len() {
+                query("DELETE FROM tree_parents").execute(&mut *tx).await?;
+                Self::parents(&mut tx, None, &site).await?;
+            }
             tx.commit().await?;
             return Ok(site);
         }
@@ -163,6 +180,45 @@ impl Store {
         Ok(site)
     }
 
+    async fn parents(
+        tx: &mut Transaction<'_, Any>,
+        before: Option<&Site>,
+        site: &Site,
+    ) -> Result<()> {
+        let mut batch = Vec::with_capacity(256);
+        for p in &site.pages {
+            if before
+                .and_then(|s| s.by_id(p.id))
+                .is_some_and(|q| q.parent == p.parent)
+            {
+                continue;
+            }
+            batch.push((p.id, p.parent));
+            if batch.len() == 256 {
+                Self::parent_batch(tx, &batch).await?;
+                batch.clear()
+            }
+        }
+        if !batch.is_empty() {
+            Self::parent_batch(tx, &batch).await?
+        }
+        Ok(())
+    }
+    async fn parent_batch(tx: &mut Transaction<'_, Any>, pairs: &[(u32, u32)]) -> Result<()> {
+        let slots = (0..pairs.len())
+            .map(|i| format!("(${},${})", 2 * i + 1, 2 * i + 2))
+            .collect::<Vec<_>>()
+            .join(",");
+        let statement = format!(
+            "INSERT INTO tree_parents(id,parent) VALUES {slots} ON CONFLICT(id) DO UPDATE SET parent=excluded.parent"
+        );
+        let mut q = query(&statement);
+        for &(id, parent) in pairs {
+            q = q.bind(i64::from(id)).bind(i64::from(parent))
+        }
+        q.execute(&mut **tx).await?;
+        Ok(())
+    }
     async fn timestamp(tx: &mut Transaction<'_, Any>) -> Result<String> {
         query_scalar("SELECT CAST(CURRENT_TIMESTAMP AS TEXT)")
             .fetch_one(&mut **tx)
@@ -201,6 +257,7 @@ impl Store {
         let version =
             i64::try_from(site.version).map_err(|_| Error::Protocol("Invalid version".into()))?;
         Self::elements(tx, before, site, author, created).await?;
+        Self::parents(tx, before, site).await?;
         let order: Vec<u32> = site.pages.iter().map(|p| p.id).collect();
         query("INSERT INTO site_commits(version,created,author,metadata,page_order) VALUES($1,$2,$3,$4,$5)")
             .bind(version).bind(created).bind(author).bind(metadata(site)?).bind(serde_json::to_string(&order).map_err(|e|Error::Encode(Box::new(e)))?).execute(&mut **tx).await?;
@@ -219,6 +276,10 @@ impl Store {
         }
         // A tombstone separates a future reuse of an ID from its previous lifetime.
         for id in previous.keys() {
+            query("DELETE FROM tree_parents WHERE id=$1")
+                .bind(i64::from(*id))
+                .execute(&mut **tx)
+                .await?;
             query("DELETE FROM manager_tabs WHERE page=$1")
                 .bind(i64::from(*id))
                 .execute(&mut **tx)

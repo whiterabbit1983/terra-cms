@@ -66,6 +66,12 @@ with tempfile.TemporaryDirectory() as work:
                 },
             )
 
+        def descendants():
+            return post("descendants", {"id": 1, "version": snapshot()["version"]})[
+                "ids"
+            ]
+
+        assert {3, 4} <= set(descendants())
         batch("trash", [3])
 
         def trash(**filters):
@@ -110,5 +116,6 @@ with tempfile.TemporaryDirectory() as work:
         assert trash()["total"] == 2
         reviewed([3], "purge")
         assert not {p["id"] for p in snapshot()["pages"]} & {3, 4}
+        assert not {3, 4} & set(descendants())
         # next
 print("Reviewed tree changes OK")

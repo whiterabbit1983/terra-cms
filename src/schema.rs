@@ -111,6 +111,14 @@ const STEPS: &[(&str, &str)] = &[
         "archive-digest-index",
         "CREATE INDEX IF NOT EXISTS media_history_checksum ON media_history(checksum)",
     ),
+    (
+        "tree-parents",
+        "CREATE TABLE IF NOT EXISTS tree_parents(id BIGINT PRIMARY KEY,parent BIGINT NOT NULL)",
+    ),
+    (
+        "tree-children",
+        "CREATE INDEX IF NOT EXISTS tree_children ON tree_parents(parent,id)",
+    ),
 ];
 
 pub async fn migrate(pool: &AnyPool, sqlite: bool, mode: &str) -> Result<Vec<&'static str>> {

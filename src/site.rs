@@ -289,7 +289,7 @@ pub struct PageData {
     #[serde(default = "temporary")]
     redirect_status: u16,
     pub id: u32,
-    parent: u32,
+    pub(crate) parent: u32,
     slug: String,
     title: String,
     pub(crate) content: std::sync::Arc<str>,

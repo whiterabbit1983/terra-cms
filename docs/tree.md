@@ -28,4 +28,8 @@ Use the trash row to review restore (whole subtree) or restore with only:true (s
 
 Grid purge requires deleted roots and only deleted descendants, up to 256 records, with a second revision-bound confirmation. Local resource TVs targeting removed pages block the change; ordinary site validation and lifecycle hooks still run. Purge removes active records, not historical snapshots or backups. Review dynamic links separately.
 
+## 353 · Persist indexed tree edges and page descendants on both databases
+
+Writer bootstrap verifies each parent against the authoritative snapshot and repairs missing or divergent edges. Structural writes batch changed edges in the resource transaction and remove purged ones. Administrator POST /admin/v1/descendants takes version, id and offset. A recursive SQL query returns at most 100 IDs in ascending order, including trashed descendants but excluding the root. The durable head is read in the same statement.
+
 <!-- next -->
