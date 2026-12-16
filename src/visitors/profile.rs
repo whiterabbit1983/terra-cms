@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 pub struct Community {
     pub(crate) fields: BTreeMap<String, String>,
     pub(crate) signup: Vec<String>,
+    pub(crate) sections: BTreeMap<String, String>,
     // options
 }
 impl Community {
@@ -38,7 +39,12 @@ impl Community {
             .collect()
     }
     pub(crate) fn valid(&self) -> bool {
-        self.signup.len() <= 16
+        self.sections.len() <= 8
+            && self
+                .sections
+                .keys()
+                .all(|k| !k.trim().is_empty() && k.len() <= 128)
+            && self.signup.len() <= 16
             && self
                 .signup
                 .iter()
@@ -67,6 +73,37 @@ pub(super) struct Profile {
     custom: BTreeMap<String, String>,
 }
 impl Profile {
+    fn section(&self, mut source: &str, name: &str) -> String {
+        let mut text = String::new();
+        while let Some((head, rest)) = source.split_once("[[+") {
+            let Some((key, tail)) = rest.split_once("]]") else {
+                break;
+            };
+            let value = match key {
+                "name" => name,
+                "display" => &self.display,
+                "first" => &self.first,
+                "last" => &self.last,
+                "city" => &self.city,
+                "bio" => &self.bio,
+                k => k
+                    .strip_prefix("custom.")
+                    .and_then(|k| self.custom.get(k))
+                    .map_or("", String::as_str),
+            };
+            if text.len() + head.len() + value.len() > 32768 {
+                return String::new();
+            }
+            text.push_str(head);
+            text.push_str(value);
+            source = tail;
+        }
+        if text.len() + source.len() > 32768 {
+            return String::new();
+        }
+        text.push_str(source);
+        text
+    }
     fn valid(&self, schema: &Community) -> bool {
         self.custom.iter().all(|(k, v)| {
             v.len() <= 512
@@ -134,7 +171,16 @@ async fn run(s: Session, cmd: Command) -> Result<Response> {
     .fetch_optional(&mut *tx)
     .await?;
     tx.commit().await?;
-    let data = json!({"name":name,"token":token,"profile":profile,"schema":site.community.fields,"verified_email":mail,"mail_enabled":crate::recovery::configured()});
+    let sections = site
+        .community
+        .sections
+        .iter()
+        .map(|(label, key)| {
+            let source = site.account_chunk(key).unwrap_or_default();
+            (label, profile.section(source, &name))
+        })
+        .collect::<BTreeMap<_, _>>();
+    let data = json!({"sections":sections,"name":name,"token":token,"profile":profile,"schema":site.community.fields,"verified_email":mail,"mail_enabled":crate::recovery::configured()});
     Ok(([("cache-control", "private, no-store")], Json(data)).into_response())
 }
 #[derive(Deserialize)]

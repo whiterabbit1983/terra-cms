@@ -757,6 +757,14 @@ impl Site {
         }
     }
 
+    pub(crate) fn account_chunk(&self, key: &str) -> Option<&str> {
+        self.chunks
+            .get(key)
+            .filter(|s| {
+                s.len() <= 8192 && !self.element_files.contains_key(&format!("chunks:{key}"))
+            })
+            .map(String::as_str)
+    }
     pub(crate) fn link_audit(&self) -> serde_json::Value {
         let public = self.public_view(None);
         let routes: Vec<_> = public
@@ -1132,7 +1140,13 @@ impl Site {
         {
             return Err("Проверьте библиотеку секций, типы полей и объём данных.");
         }
-        if !self.community.valid() {
+        if !self.community.valid()
+            || self
+                .community
+                .sections
+                .values()
+                .any(|k| self.account_chunk(k).is_none())
+        {
             return Err("Проверьте настройки личного кабинета");
         }
         if self.webforms.len() > 64 || self.webforms.iter().any(|(name, form)| !form.valid(name)) {

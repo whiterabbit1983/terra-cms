@@ -72,7 +72,7 @@
           profile,
           token: data.token,
         });
-        note.textContent = "Профиль сохранён";
+        drawSections();note.textContent = "Профиль сохранён";
       } catch (e) {
         note.textContent = e.message;
       } finally {
@@ -106,6 +106,12 @@ control("Завершить остальные","others")
 }catch(e){note.textContent=e.message}
 }
 logins.ontoggle=()=>{if(logins.open)sessions()};
+const sections=document.createElement("section");area.prepend(sections);
+function drawSections(){sections.replaceChildren();
+for(const [title,body] of Object.entries(data.sections)){
+const d=document.createElement("details"),s=document.createElement("summary"),p=document.createElement("p");s.textContent=title;p.textContent=body;p.style.whiteSpace="pre-wrap";d.append(s,p);sections.append(d)
+}}
+drawSections();
 // extras
   } catch (e) {
     note.textContent = e.message;

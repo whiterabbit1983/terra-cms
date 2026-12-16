@@ -184,6 +184,12 @@ with tempfile.TemporaryDirectory() as work:
         other = visitor("alice", key)
         assert len(post(alice, sessions, action="others")) == 1
         post(other, "/account/profile", 401, action="read")
+        snapshot = site()
+        snapshot["chunks"]["Personal"] = "[[+display]]: [[+custom.rating]] · [[+bio]]"
+        snapshot["community"]["sections"] = {"Данные": "Personal"}
+        post(owner, "/admin/site", **snapshot)
+        assert read(alice)["sections"]["Данные"] == "Анна <A>: 5 · [[Menu]]"
+        assert "Анна" not in str(read(bob)["sections"])
         # next
         post(owner, "/admin/visitors", action="revoke", name="alice")
         post(alice, "/account/profile", 401, action="read")

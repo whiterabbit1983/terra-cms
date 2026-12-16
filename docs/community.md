@@ -48,4 +48,8 @@ Registration is still closed by default. Administrators may separately enable au
 
 /account/sessions lists up to 100 active sessions belonging to the caller, including start and approximate activity times. Revoke a single other session or all other sessions. Revoked sessions cannot be restored; regain access via verified recovery and a fresh login.
 
+## 293 · Render private account sections from named text chunks
+
+community.sections maps up to eight labels to unbound stored text chunks (8192 bytes each). Single-pass placeholders [[+name]], [[+display]], [[+first]], [[+last]], [[+city]], [[+bio]] and [[+custom.key]] insert personal data as text only. No nested evaluation or HTML. Output over 32 KiB is suppressed. Assign only sources intended for all visitors.
+
 <!-- next -->
