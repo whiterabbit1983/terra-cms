@@ -33,4 +33,36 @@ function gridRows(pages, q) {
       [p.id, p.slug, p.title].join(" ").toLowerCase().includes(term),
   );
 }
+function gridOrder(rows, rules, variables) {
+  const collator = new Intl.Collator("ru", { numeric: true });
+  const value = (p, k) =>
+    k.startsWith("tv:") && !Object.hasOwn(p.fields || {}, k.slice(3))
+      ? ""
+      : gridValue(p, k);
+  for (const { key, term, mode } of rules)
+    if (key && term)
+      rows = rows.filter((p) =>
+        mode === "eq"
+          ? value(p, key) === term
+          : value(p, key).toLowerCase().includes(term.toLowerCase()),
+      );
+  const order = rules.filter((r) => r.key && r.sort);
+  if (order.length)
+    rows.sort((a, b) => {
+      for (const { key, sort } of order) {
+        const x = value(a, key),
+          y = value(b, key);
+        const delta =
+          key.startsWith("tv:") &&
+          variables[key.slice(3)]?.kind === "number" &&
+          x &&
+          y
+            ? Number(x) - Number(y)
+            : collator.compare(x, y);
+        if (delta) return sort === "desc" ? -delta : delta;
+      }
+      return a.id - b.id;
+    });
+  return rows;
+}
 // next

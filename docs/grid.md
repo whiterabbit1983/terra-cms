@@ -10,4 +10,8 @@ The table excludes trash and restricted rows. Search ID, title or slug; toggle c
 
 TV columns show stored local strings, not inherited defaults or rendered markup. A dash means no local key; an explicit empty string stays blank. Long values are abbreviated in cells. Open the document for full values.
 
+## 258 · Combine two column filters and stable sort priorities
+
+Two ordered rules intersect with search. Use case-sensitive equality or case-insensitive substring; blank terms disable filtering. Sort independently in either direction. Local number TVs use browser numeric precision, other columns use Russian natural ordering. ID breaks ties.
+
 <!-- next -->

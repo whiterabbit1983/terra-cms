@@ -51,7 +51,11 @@ function resourceGrid() {
   }
   function refresh() {
     start = 0;
-    rows = gridRows(site.pages, query.value);
+    rows = gridOrder(
+      gridRows(site.pages, query.value),
+      rules.map(readRule),
+      site.variables,
+    );
     show();
   }
   function count() {
@@ -111,6 +115,27 @@ function resourceGrid() {
     count();
   }
   query.oninput = refresh;
+  const rules = [0, 1].map(() => {
+    const el = document.createElement("div");
+    el.className = "row";
+    el.innerHTML =
+      '<select aria-label="Поле"></select><select aria-label="Сравнение"><option value="has">Содержит</option><option value="eq">Равно</option></select><input placeholder="Значение"><select aria-label="Порядок"><option value="">Не сортировать</option><option value="asc">↑</option><option value="desc">↓</option></select>';
+    const field = el.firstChild;
+    field.add(new Option("Без условия", ""));
+    for (const [k, name] of Object.entries(columns))
+      field.add(new Option(name, k));
+    $("#gridFilters").before(el);
+    el.oninput = refresh;
+    return el.children;
+  });
+  function readRule([key, mode, term, sort]) {
+    return {
+      key: key.value,
+      term: term.value,
+      mode: mode.value,
+      sort: sort.value,
+    };
+  }
   // next
   refresh();
 }

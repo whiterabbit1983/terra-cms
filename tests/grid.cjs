@@ -16,5 +16,30 @@ assert.equal(gridValue(pages[0], "published"), "Нет");
 assert.equal(gridValue({ fields: { cost: "0" } }, "tv:cost"), "0");
 assert.equal(gridValue({ fields: { cost: "" } }, "tv:cost"), "");
 assert.equal(gridValue({ fields: {} }, "tv:constructor"), "—");
+const gridOrder = new Function(grid + ";return gridOrder")();
+const prices = [10, -3, 10, 2].map((cost, id) => ({
+  id,
+  fields: { cost: String(cost) },
+  title: id === 1 ? "skip" : "x",
+}));
+const rules = [
+  { key: "tv:cost", sort: "asc" },
+  { key: "id", sort: "desc" },
+];
+assert.deepEqual(
+  gridOrder([...prices], rules, { cost: { kind: "number" } }).map((p) => p.id),
+  [1, 3, 2, 0],
+);
+assert.deepEqual(
+  gridOrder(
+    prices,
+    [
+      { key: "title", term: "X" },
+      { key: "tv:cost", term: "10", mode: "eq" },
+    ],
+    {},
+  ).map((p) => p.id),
+  [0, 2],
+);
 // next
 console.log("Resource table OK");
