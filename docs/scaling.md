@@ -48,4 +48,8 @@ New media_history rows hold empty inline bytes and point to media_blobs by check
 
 Default retention is unlimited. Set TERRA_MEDIA_KEEP=1..10000 before startup to keep the newest N originals per image. The next confirmed replacement or restore prunes older revisions for that image and removes only blobs without other history references, in the same audited transaction. Lowering the value is destructive; take a backup first. Deleted assets are not processed.
 
+## 343 · Verify and collect unreachable archives on offline PostgreSQL
+
+Stop all nodes and back up first. From the installation directory run `target/release/terra-cms archive` with TERRA_DATABASE_URL set privately. This checks the schema, obtains NOWAIT table locks, verifies bodies, archived images and checksummed originals, then proposes up to 100 orphan document/image blobs. Repeat `archive TOKEN` for the same verified selection. All resource versions and image history count as references. No old revisions are removed. A failed check aborts the transaction. Run `bash tests/archive_pg.sh` with Docker after a debug build to exercise isolated PostgreSQL 17 databases.
+
 <!-- next -->

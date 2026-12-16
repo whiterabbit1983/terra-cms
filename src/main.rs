@@ -1,3 +1,4 @@
+mod archive;
 mod audit;
 mod comments;
 mod dashboard;
@@ -504,6 +505,26 @@ fn main() -> ExitCode {
         .enable_all()
         .build()
         .unwrap();
+    if std::env::args().nth(1).as_deref() == Some("archive") {
+        let args: Vec<_> = std::env::args().skip(2).collect();
+        if replica::enabled()
+            || args.len() > 1
+            || !(url.starts_with("postgres://") || url.starts_with("postgresql://"))
+        {
+            eprintln!("Offline PostgreSQL writer only: archive [approval]");
+            return ExitCode::FAILURE;
+        }
+        return match runtime.block_on(archive::check(&url, args.first())) {
+            Ok(report) => {
+                println!("{report}");
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Archive verification failed: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if std::env::args().nth(1).as_deref() == Some("schema") {
         let args: Vec<_> = std::env::args().skip(2).collect();
         if args.len() != 1 || replica::enabled() {
