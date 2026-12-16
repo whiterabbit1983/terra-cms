@@ -1,0 +1,108 @@
+if (role === "admin") {
+  $("#resourceGrid").hidden = false;
+  $("#resourceGrid").onclick = guarded(resourceGrid);
+}
+function resourceGrid() {
+  if (role !== "admin" || dirty) throw Error("Сначала сохраните изменения");
+  workspacePanel("Таблица ресурсов");
+  list.innerHTML =
+    '<details><summary>Колонки</summary><div id="gridCols" class="row"></div></details><div class="row" id="gridFilters"><input type="search" id="gridQuery" placeholder="ID, название или псевдоним"></div><div style="overflow:auto"><table id="gridTable"></table></div>';
+  const columns = { ...gridColumns };
+  const visible = new Set(["id", "title", "slug", "template", "published"]),
+    selected = new Set();
+  const query = $("#gridQuery"),
+    table = $("#gridTable"),
+    footer = row(""),
+    actions = row("Действия");
+  let start = 0,
+    rows = [];
+  const prev = button(footer, "Назад", () => {
+      start -= 25;
+      show();
+    }),
+    next = button(footer, "Далее", () => {
+      start += 25;
+      show();
+    });
+  const batch = button(actions, "Групповые действия", () => {
+    panel.close();
+    bulkPanel([...selected]);
+  });
+  button(footer, "Снять выбор", () => {
+    selected.clear();
+    show();
+  });
+  for (const [k, name] of Object.entries(columns)) {
+    const label = document.createElement("label"),
+      box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = k;
+    box.checked = visible.has(k);
+    box.disabled = ["id", "title"].includes(k);
+    box.onchange = () => {
+      if (box.checked) visible.add(k);
+      else visible.delete(k);
+      show();
+    };
+    label.append(box, name);
+    $("#gridCols").append(label);
+  }
+  function refresh() {
+    start = 0;
+    rows = gridRows(site.pages, query.value);
+    show();
+  }
+  function count() {
+    footer.firstChild.textContent =
+      "Найдено: " +
+      rows.length +
+      " · выбрано: " +
+      selected.size +
+      " · " +
+      (rows.length ? start + 1 : 0) +
+      "–" +
+      Math.min(rows.length, start + 25);
+    batch.disabled = !selected.size || selected.has(1);
+  }
+  function show() {
+    prev.disabled = start === 0;
+    next.disabled = start + 25 >= rows.length;
+    table.replaceChildren();
+    const head = table.createTHead().insertRow(),
+      body = table.createTBody();
+    for (const label of ["Выбор", ...[...visible].map((k) => columns[k])]) {
+      const th = document.createElement("th");
+      th.textContent = label;
+      head.append(th);
+    }
+    for (const p of rows.slice(start, start + 25)) {
+      const line = body.insertRow(),
+        cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = selected.has(p.id);
+      cb.setAttribute("aria-label", "Выбрать #" + p.id);
+      cb.onchange = () => {
+        if (cb.checked) selected.add(p.id);
+        else selected.delete(p.id);
+        count();
+      };
+      line.insertCell().append(cb);
+      for (const k of visible) {
+        const cell = line.insertCell();
+        if (k === "title")
+          button(cell, p.title, () => {
+            panel.close();
+            tab = "pages";
+            key = p.id;
+            $("#filter").value = "";
+            draw();
+          });
+        else cell.textContent = gridValue(p, k);
+      }
+    }
+    count();
+  }
+  query.oninput = refresh;
+  // next
+  refresh();
+}
