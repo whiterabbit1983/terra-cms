@@ -212,6 +212,46 @@ with tempfile.TemporaryDirectory() as work:
         assert destination() == "/about"
         configure(after_login=5)
         assert destination() is None
+        snapshot = site()
+        definition = {
+            "title": "Booking",
+            "message": "Received",
+            "enabled": True,
+            "fields": [
+                {"key": k, "label": k, "kind": k, "required": True}
+                for k in ("select", "date", "number", "time")
+            ],
+        }
+        definition["fields"][0]["options"] = ["First", "Second & <more>"]
+        snapshot["webforms"] = {"book": definition}
+        snapshot["templates"]["Base"] = "[[Form? &name=`book` &async=`1`]]"
+        post(owner, "/admin/site", **snapshot)
+        intake = requests.Session()
+
+        def receipt():
+            raw = intake.get(base + "/", timeout=10).content.decode()
+            assert "Second &amp; &lt;more&gt;" in raw
+            return dict(re.findall(r'name="(_[a-z]+)" value="([^"]+)"', raw))
+
+        def submit(fields, expected):
+            r = intake.post(base + "/account/forms/book", data=fields, timeout=10)
+            assert r.status_code == expected, (r.status_code, r.text[:150])
+
+        values = {
+            "select": "First",
+            "date": "2024-02-29",
+            "number": "1.5",
+            "time": "17:45",
+        }
+        entry = receipt() | values
+        for k, v in [
+            ("select", "Other"),
+            ("time", "24:00"),
+            ("date", "2025-02-29"),
+            ("number", "NaN"),
+        ]:
+            submit(entry | {k: v}, 422)
+        submit(entry, 201)
         # next
         post(owner, "/admin/visitors", action="revoke", name="alice")
         post(alice, "/account/profile", 401, action="read")

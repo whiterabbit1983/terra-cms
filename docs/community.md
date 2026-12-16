@@ -56,4 +56,8 @@ community.sections maps up to eight labels to unbound stored text chunks (8192 b
 
 Optional community.after_login and after_logout are numeric resource IDs. Only published local documents without visitor or domain boundaries produce X-Terra-Next. The browser checks same origin. Unavailable targets and absent preferences preserve reload behavior; no external or request-supplied redirect.
 
+## 295 · Add select, numeric, date and time controls to public forms
+
+Select offers 1–32 distinct nonempty options. The server checks exact membership, finite numbers, calendar dates and 24-hour HH:MM. Existing forms omit the optional schema keys.
+
 <!-- next -->

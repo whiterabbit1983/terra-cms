@@ -102,7 +102,7 @@ function webformTools(reload) {
     const line = document.createElement("div");
     line.className = "row";
     line.innerHTML =
-      '<input placeholder="Ключ"><input placeholder="Подпись"><select><option value="text">Строка</option><option value="email">Эл. почта</option><option value="tel">Телефон</option><option value="textarea">Текст</option><option value="checkbox">Флажок</option></select><label><input type="checkbox"> Обязательно</label>';
+      '<input placeholder="Ключ"><input placeholder="Подпись"><select><option value="text">Строка</option><option value="email">Эл. почта</option><option value="tel">Телефон</option><option value="textarea">Текст</option><option value="select">Список</option><option value="number">Число</option><option value="time">Время</option><option value="date">Дата</option><option value="checkbox">Флажок</option></select><label><input type="checkbox"> Обязательно</label>';
     fields.append(line);
     const [key, label, required] = line.querySelectorAll("input"),
       kind = line.querySelector("select");
@@ -110,6 +110,7 @@ function webformTools(reload) {
     label.value = f.label || "";
     kind.value = f.kind || "text";
     required.checked = !!f.required;
+const choices=document.createElement("textarea");choices.placeholder="По одному варианту на строку";choices.value=(f.options||[]).join("\n");line.append(choices);kind.onchange=()=>choices.hidden=kind.value!=="select";kind.onchange();
     button(line, "↑", () => {
       if (line.previousElementSibling)
         fields.insertBefore(line, line.previousElementSibling);
@@ -119,7 +120,7 @@ function webformTools(reload) {
       key: key.value.trim(),
       label: label.value.trim(),
       kind: kind.value,
-      required: required.checked,
+      required: required.checked,...(kind.value==='select'?{options:choices.value.split(/\r?\n/)}:{}),
     });
   }
   add({

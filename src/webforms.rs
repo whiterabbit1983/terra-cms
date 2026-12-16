@@ -27,6 +27,8 @@ struct Field {
     label: String,
     kind: String,
     required: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    options: Vec<String>,
 }
 
 type Values = BTreeMap<String, String>;
@@ -50,10 +52,28 @@ impl Definition {
                     && keys.insert(&f.key)
                     && !f.label.trim().is_empty()
                     && f.label.len() <= 240
-                    && matches!(
-                        f.kind.as_str(),
-                        "text" | "email" | "textarea" | "tel" | "checkbox"
-                    )
+                    && if f.kind == "select" {
+                        (1..=32).contains(&f.options.len())
+                            && f.options.iter().collect::<HashSet<_>>().len() == f.options.len()
+                            && f.options.iter().all(|s| {
+                                !s.trim().is_empty()
+                                    && s.len() <= 128
+                                    && !s.chars().any(char::is_control)
+                            })
+                    } else {
+                        f.options.is_empty()
+                            && matches!(
+                                f.kind.as_str(),
+                                "text"
+                                    | "email"
+                                    | "textarea"
+                                    | "tel"
+                                    | "checkbox"
+                                    | "date"
+                                    | "number"
+                                    | "time"
+                            )
+                    }
             })
     }
     fn accepts(&self, values: &Values) -> bool {
@@ -75,6 +95,18 @@ impl Definition {
                 "textarea" => v.chars().count() <= 4000,
                 "email" => v.len() <= 254 && v.parse::<lettre::Address>().is_ok(),
                 "checkbox" => v == "1",
+                "select" => f.options.iter().any(|o| o == v),
+                "date" => site::valid_date(v),
+                "number" => v.len() <= 64 && v.parse::<f64>().is_ok_and(f64::is_finite),
+                "time" => {
+                    v.len() == 5
+                        && v.as_bytes()[2] == b':'
+                        && v.bytes()
+                            .enumerate()
+                            .all(|(i, b)| i == 2 || b.is_ascii_digit())
+                        && &v[..2] < "24"
+                        && &v[3..] < "60"
+                }
                 _ => v.chars().count() <= 256 && !v.chars().any(char::is_control),
             }
         })
@@ -95,12 +127,23 @@ impl Definition {
             let required = if f.required { " required" } else { "" };
             let key = escape(&f.key);
             html.push_str(&format!("<label>{}", escape(&f.label)));
-            if f.kind == "textarea" {
+            if f.kind == "select" {
+                html.push_str(&format!(
+                    r#"<select name="{key}"{required}><option value="">—</option>"#
+                ));
+                for v in &f.options {
+                    let label = escape(v);
+                    html.push_str(&format!(r#"<option value="{label}">{label}</option>"#))
+                }
+                html.push_str("</select>");
+            } else if f.kind == "textarea" {
                 html.push_str(&format!(
                     r#"<textarea name="{key}" maxlength="4000"{required}></textarea>"#
                 ))
             } else {
-                let attr = if f.kind == "checkbox" {
+                let attr = if f.kind == "number" {
+                    "step=any"
+                } else if f.kind == "checkbox" {
                     r#"value="1""#
                 } else {
                     r#"maxlength="256""#
