@@ -185,5 +185,8 @@ with tempfile.TemporaryDirectory() as tmp:
         run("audit", "list", "--actor", "root")
         run("diagnostic", "list")
         assert run("doctor")["role"] == "writer"
+        run("backup", "create", "never", error="CONFIRM_REQUIRED")
+        (home / "slots").mkdir(mode=0o700)
+        assert run("upgrade", "status", "slots", "--confirm")["active"] is None
         # feature checks
 print("Terra CLI OK")
