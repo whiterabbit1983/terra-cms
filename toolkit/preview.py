@@ -23,6 +23,12 @@ def preview(
     return result
 
 
+@command("site.preview")
+def full_preview(client, id: int):
+    """Render the current manager snapshot using the full preview path."""
+    return client.post("preview", id=id, site=client.get("site"))
+
+
 @command("site.validate")
 def validate(client):
     """Run server preflight against the current saved snapshot."""

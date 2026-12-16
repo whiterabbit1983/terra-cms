@@ -187,6 +187,6 @@ with tempfile.TemporaryDirectory() as tmp:
         assert run("doctor")["role"] == "writer"
         run("backup", "create", "never", error="CONFIRM_REQUIRED")
         (home / "slots").mkdir(mode=0o700)
-        assert run("upgrade", "status", "slots", "--confirm")["active"] is None
+        assert run("upgrade", "status", "slots", "--confirm")["active"] == "none"
         # feature checks
 print("Terra CLI OK")
