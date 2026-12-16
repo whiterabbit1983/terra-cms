@@ -14,7 +14,7 @@ Include the response version on subsequent pages. Dates in the document editor u
 
 ## Lightweight block editing
 
-Open a document, expand **Дополнительные поля**, request **Поля с блоками** and choose a field. Edit the local sequence using the row controls and **Сохранить TV**. The saved template determines compatible types. After changing templates, reopen the page to reload its schema. Linked and nested blocks remain intact; edit their internals in the full workspace. See [storage and validation paths](architecture.md).
+Open a document, expand **Дополнительные поля**, request **Поля с блоками** and choose a field. Edit the local sequence using the row controls and **Сохранить TV**. The saved template determines compatible types. After changing templates, reopen the page to reload its schema. Edit nested sections, containers and columns inline. Linked sets remain references. Use the full workspace for shared content and advanced styles. Administrator block proof uses unsaved text and one field against the saved template. See [storage and validation paths](storage.md).
 
 ## 271 · Page resource summaries without loading the full workspace
 

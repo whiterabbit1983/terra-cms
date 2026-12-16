@@ -1,5 +1,7 @@
 # Terra CMS
 
+Edit nested layouts in the server workspace and recover previous image originals from the library. See [editing and recovery](docs/storage.md) and the [live publishing comparison](docs/review-330.md).
+
 [Read in Russian](README.ru.md) · [Installation](docs/operations.md) · [Extensions](docs/extensions.md) · [Migration](docs/migration.md) · [Product coverage](docs/product-parity.md) · [Live MODX comparison](docs/modx-live.md)
 
 For large sites, use the [server workspace](docs/table.md) to edit individual pages and blocks. See [storage, delivery and recovery](docs/architecture.md) for deployment limits and the large-site experiment.

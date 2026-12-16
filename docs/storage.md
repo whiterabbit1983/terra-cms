@@ -56,4 +56,6 @@ Stop every node and back up first. Run `python3 scripts/archive_check.py /absolu
 
 [Raw release results](mixed-329.json), `python3 tests/mixed.py --output /tmp/mixed.json`: fresh SQLite with 20,000 documents (2,000 include 6 KiB of padding), eager writer, 120 seconds, four paced readers alternating ordinary and cache-bypassing URLs. 23,237 checked GETs: median 4.80 ms, p95 9.26, p99 12.71, max 28.92. All 24 single-document commits succeeded in 13.18–38.92 ms excluding detail fetch and follow-up checks. Peak writer VmHWM 80,208 KiB. Checked final marker on a strict lazy restart. This is a fixed hot set, simple templates, one editor, no search, policy or media traffic; not saturation or a million large documents.
 
-<!-- next -->
+## 330 · Live publication comparison
+
+See [MODX Revolution 3.2.4-pl and Terra](review-330.md) for observed states, protocol and rendering differences.

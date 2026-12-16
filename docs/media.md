@@ -56,7 +56,7 @@ The administrator usage report follows the reverse dependency graph in the curre
 
 ## 209 · Replace originals and rebuild derivatives atomically at stable URLs
 
-Administrators review a different same-format file, then confirm a digest bound to both originals, focus, presets and ID. Changes that lose an existing WebP width are refused. The upload hook runs before committing the replacement. Name, folder and metadata remain; focal crops, thumbnails and responsive variants are regenerated together. No binary history: back up before replacing. External caches may need purging.
+Administrators review a different same-format file, then confirm a digest bound to both originals, focus, presets and ID. Changes that lose an existing WebP width are refused. The upload hook runs before committing the replacement. Name, folder and metadata remain; focal crops, thumbnails and responsive variants are regenerated together. Each confirmed replacement archives the previous original. Back up before replacing. External caches may need purging.
 
 ## 210 · Verify media workflows and measure upload and crop operations
 
@@ -93,4 +93,4 @@ The final list of 15 images took 5.47 ms and duplicate grouping with existing fi
 - Administrators manage metadata and replacements. Ordinary uploads retain the existing upload permission checks. All images still have public numeric URLs.
 - The main library pages by descending ID, 50 at a time. Search across the library first; the folder, tag and MIME selectors narrow only the visible page. Bulk selection does not cross pages. Legacy list consumers may still load all metadata.
 - Trust the usage report as a review aid only. Replacing a file bypasses page approval and changes all consumers. Do not mix the manager's writer with external database edits.
-- The media editor generates a new copy, not a reversible edit stack. A replacement has no built-in undo. Use the database backup for recovery.
+- The media editor generates a new copy, not a reversible edit stack. Administrators can use **Версии файла** to restore an archived original for a still-existing image after [review](storage.md). The most recent 50 versions are listed. Current metadata is retained. Deletion is not reversible here and does not erase the archive.
