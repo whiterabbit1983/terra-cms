@@ -35,9 +35,9 @@ pub async fn enqueue(
     Ok(())
 }
 
-async fn tick() -> Result<bool> {
+async fn tick(mail: bool) -> Result<bool> {
     let now = site::now() as i64;
-    let Some((id,v,name,pin,body,attempts))=query_as::<_,(String,i64,String,String,String,i64)>("SELECT id,revision,recipient,pin,body,attempts FROM deliveries WHERE state='queued' AND due<=$1 AND revision<=$2 ORDER BY revision,id LIMIT 1").bind(now).bind(site().version as i64).fetch_optional(&db().0).await? else{return Ok(false)};
+    let Some((id,v,name,pin,body,attempts))=query_as::<_,(String,i64,String,String,String,i64)>("SELECT id,revision,recipient,pin,body,attempts FROM deliveries WHERE state='queued' AND due<=$1 AND revision<=$2 AND ((recipient=$3 AND CAST($4 AS BIGINT)=1) OR (recipient<>$3 AND CAST($4 AS BIGINT)=0)) ORDER BY revision,id LIMIT 1").bind(now).bind(site().version as i64).bind(crate::recovery::FORM_MAIL).bind(i64::from(mail)).fetch_optional(&db().0).await? else{return Ok(false)};
     let ok = if name == crate::recovery::FORM_MAIL {
         crate::recovery::deliver_form(&pin, body).await
     } else if name == crate::webhook::TARGET {
@@ -89,6 +89,7 @@ use serde::Deserialize;
 #[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Command {
     List,
+    Summary,
     Retry { id: String },
     Discard { id: String },
 }
@@ -105,6 +106,18 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
 }
 async fn run(cmd: Command, actor: &str) -> Result<serde_json::Value> {
     let (id, action, sql) = match cmd {
+        Command::Summary => {
+            let rows = query_as::<_, (String, i64, i64)>(
+                "SELECT state,COUNT(*),MIN(due) FROM deliveries GROUP BY state ORDER BY state",
+            )
+            .fetch_all(&db().0)
+            .await?;
+            return Ok(json!(
+                rows.into_iter()
+                    .map(|(state, count, due)| json!({"state":state,"count":count,"due":due}))
+                    .collect::<Vec<_>>()
+            ));
+        }
         Command::List => {
             let rows=query_as::<_,(String,i64,String,i64,i64,String)>("SELECT id,revision,recipient,due,attempts,state FROM deliveries ORDER BY state,revision,id LIMIT 100").fetch_all(&db().0).await?;
             return Ok(json!(rows.into_iter().map(|(id,version,recipient,due,attempts,state)|json!({"id":id,"version":version,"recipient":recipient,"due":due,"attempts":attempts,"state":state})).collect::<Vec<_>>()));
@@ -135,9 +148,9 @@ async fn run(cmd: Command, actor: &str) -> Result<serde_json::Value> {
     Ok(json!(true))
 }
 
-pub async fn worker() {
+pub async fn worker(mail: bool) {
     loop {
-        match tick().await {
+        match tick(mail).await {
             Ok(true) => continue,
             Ok(false) => {}
             Err(_) => eprintln!("Delivery queue unavailable"),

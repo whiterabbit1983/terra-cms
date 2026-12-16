@@ -44,4 +44,8 @@ A lazy per-document 256-bit mask indexes lowercase UTF-8 byte trigrams in titles
 
 Configured form alerts use the existing delivery outbox. Only the form key and receipt enter the message. An address digest prevents replay to a newly configured recipient. Three attempts before manual retry or discard. No guarantee of receipt or exactly-once processing. Recovery codes are never persisted as outgoing messages.
 
+## 312 · Isolate SMTP retries and monitor delivery backlog
+
+Independent single-consumer lanes handle SMTP and extension/webhook events. A slow relay does not hold up the latter. The manager jobs screen shows counts by state, scheduled times and retry/discard for failed entries. tests/outbox.py rejects three deliveries, restarts the server and retries the failed message successfully against a local sink.
+
 <!-- next -->

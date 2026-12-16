@@ -38,13 +38,13 @@ async function jobTools(reload) {
     await reload();
   });
   button(form, "Обновить", reload);
+  for(const entry of JSON.parse(await api("deliveries",{action:"summary"})))row("Доставка · "+states[entry.state]+" · "+entry.count);
   const notices = JSON.parse(await api("deliveries", { action: "list" }));
-  if (notices.length) row("Уведомления о сохранении · до 100 записей");
+  if (notices.length) row("Доставка · до 100 записей");
   for (const d of notices) {
     const r = row(
-      d.recipient +
-        " · версия " +
-        d.version +
+      (d.recipient==="@form-mail"?"Почта формы":d.recipient+" · версия "+d.version) +
+        (d.state==="queued"?" · "+new Date(d.due*1000).toLocaleString():"") +
         " · " +
         states[d.state] +
         " · попыток: " +

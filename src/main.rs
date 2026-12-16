@@ -536,7 +536,8 @@ fn main() -> ExitCode {
     {
         runtime.spawn(jobs::worker());
         runtime.spawn(site::grid::queue::worker());
-        runtime.spawn(delivery::worker());
+        runtime.spawn(delivery::worker(false));
+        runtime.spawn(delivery::worker(true));
     }
     Application::configure()
         .with_routing(|routing, _| {

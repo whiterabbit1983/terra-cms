@@ -14,6 +14,9 @@ class Sink(socketserver.StreamRequestHandler):
             if line.startswith(b"QUIT"):
                 self.wfile.write(b"221 bye\r\n")
                 break
+            if line.startswith(b"MAIL") and getattr(self.server, "reject", False):
+                self.wfile.write(b"451 Try later\r\n")
+                continue
             if line.startswith(b"DATA"):
                 self.wfile.write(b"354 go\r\n")
                 chunks = []
