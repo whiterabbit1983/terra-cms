@@ -57,6 +57,7 @@ from . import policies  # noqa: E402,F401
 from . import visitors  # noqa: E402,F401
 from . import inbox  # noqa: E402,F401
 from . import settings  # noqa: E402,F401
+from . import packages  # noqa: E402,F401
 # feature modules
 
 
