@@ -152,5 +152,10 @@ with tempfile.TemporaryDirectory() as tmp:
         )
         assert "Promo" in run("section", "list")["keys"]
         assert run("theme", "gallery", v)
+        from PIL import Image
+
+        Image.new("RGB", (20, 20), "red").save(home / "sample.png")
+        mid = run("media", "upload", "sample.png")
+        assert run("media", "list")["items"][0]["id"] == mid
         # feature checks
 print("Terra CLI OK")
