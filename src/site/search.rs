@@ -43,6 +43,7 @@ pub(super) fn plain(content: &str) -> String {
     plain
 }
 
+pub(super) mod grams;
 fn document(p: &Page) -> Option<(&str, &str)> {
     (!p.deleted && !p.seo.noindex && matches!(p.resource, Resource::Document))
         .then_some((&p.title, &p.content))

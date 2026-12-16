@@ -24,6 +24,7 @@ pub(super) struct Lookup {
     pub(super) branches:
         std::sync::Mutex<HashMap<String, std::sync::Arc<super::management::BranchIndex>>>,
     pub(super) tv_index: std::sync::Mutex<super::table::TvIndex>,
+    pub(super) grams: std::sync::Arc<OnceLock<Option<Vec<super::search::grams::Mask>>>>,
     pub(super) labels: OnceLock<Option<Vec<String>>>,
     positions: std::sync::Arc<OnceLock<HashMap<u32, usize>>>,
     pub routes: Option<Routes>,

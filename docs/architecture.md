@@ -36,4 +36,8 @@ GET /admin/v1/blocks/{id} returns compatible block TV names, visible custom type
 
 Choose a compatible block field under the table editor's additional fields. Add and reorder text, quote, heading, image and available custom rows. The raw local JSON remains editable. Nested and linked rows can move as units; use the full builder to edit their interiors. Save TV uses the normal revisioned endpoint. Firefox verifies deferred loading and a persisted block.
 
+## 310 · Index unstemmed full-text queries with conservative trigram masks
+
+A lazy per-document 256-bit mask indexes lowercase UTF-8 byte trigrams in titles and Markdown text. A miss skips extraction; potential hits still pass current link, context and exact substring checks before scoring. A 64 MB source budget and one million rows bound construction; larger installations fall back to scanning. Stemmed search remains separate.
+
 <!-- next -->

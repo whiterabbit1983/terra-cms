@@ -242,6 +242,7 @@ impl Site {
         }
         let rules = self.boundaries();
         let mut view = self.clone();
+        view.lookup.grams.clone_from(&self.lookup.grams);
         for p in &mut view.pages {
             if rules[&p.id].iter().any(|id| denied.contains(id)) {
                 p.published = false

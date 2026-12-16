@@ -156,9 +156,21 @@ impl<'a> Listing<'a> {
             None
         };
         let ctx = self.site.context(self.current).id;
+        let filter = if indexed.is_none() && terms.iter().any(|t| t.len() >= 3) {
+            let mask = super::search::grams::Mask::terms(&terms);
+            self.site
+                .lookup
+                .grams
+                .get_or_init(|| super::search::grams::build(self.site))
+                .as_ref()
+                .map(|m| (m, mask))
+        } else {
+            None
+        };
         let mut results = vec![];
-        for p in &self.site.pages {
-            if p.seo.hide_search
+        for (i, p) in self.site.pages.iter().enumerate() {
+            if filter.is_some_and(|(m, q)| !m[i].permits(q))
+                || p.seo.hide_search
                 || p.seo.noindex
                 || !matches!(p.resource, super::Resource::Document)
                 || !links[p.id.to_string()].is_string()
