@@ -31,6 +31,7 @@ def capabilities(client):
     }
 
 
+from . import remote  # noqa: E402,F401
 # feature modules
 
 
@@ -91,7 +92,10 @@ def main():
     if machine:
         args.remove("--json")
     try:
-        client = None
+        confirm = "--confirm" in args
+        if confirm:
+            args.remove("--confirm")
+        client = remote.Client(take(args, "--remote"), confirm)
         name, values = parse(args)
         data = execute(client, name, values)
         result = {"ok": True, "data": data, "meta": {"format": 1}}
