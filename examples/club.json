@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "pages": [
+    {
+      "id": 1,
+      "parent": 0,
+      "slug": "",
+      "title": "Клуб городских зарисовок",
+      "content": "## Собираемся рисовать с натуры\n\nПо субботам исследуем город со скетчбуком. Сначала ищем крупные цветовые пятна, потом замечаем детали. Участие бесплатное, уровень подготовки любой.\n\n[Выбрать встречу →](/program)",
+      "fields": {},
+      "template": "Page",
+      "menu": true,
+      "published": true
+    },
+    {
+      "id": 2,
+      "parent": 1,
+      "slug": "program",
+      "title": "Ближайшие встречи",
+      "content": "## У старого рынка · 11:00\n\nАрки, вывески и тени. Сделаем три быстрых рисунка и один подробный.\n\n## У воды · 15:00\n\nНаблюдаем отражения с деревянного причала. Возьмите складной стул и карандаш.\n\n[Записаться на встречу →](/booking)",
+      "fields": {},
+      "template": "Page",
+      "menu": true,
+      "published": true
+    },
+    {
+      "id": 3,
+      "parent": 1,
+      "slug": "booking",
+      "title": "Запись на встречу",
+      "content": "Оставьте имя и выберите место. По желанию приложите небольшой рисунок. Не отправляйте документы и личные данные других людей.",
+      "fields": {},
+      "template": "Booking",
+      "menu": true,
+      "published": true
+    },
+    {
+      "id": 4,
+      "parent": 1,
+      "slug": "members",
+      "title": "Альбом участника",
+      "content": "## Задание недели\n\nНарисуйте одну улицу с трёх точек. В первом рисунке оставьте только свет и тень, во втором — линии, в третьем добавьте цвет.\n\n[Открыть свой профиль →](/account)",
+      "fields": {},
+      "template": "Page",
+      "menu": true,
+      "published": true,
+      "audience": [
+        "*"
+      ]
+    },
+    {
+      "id": 5,
+      "parent": 1,
+      "slug": "about",
+      "title": "Как присоединиться",
+      "content": "## Для первой встречи\n\nВам понадобятся блокнот, карандаш и десять минут на разминку. Можно прийти без регистрации, заполнив [форму](/booking).\n\nПосле регистрации и допуска к клубу в [личном кабинете](/account) можно указать любимую технику. Участникам доступно [задание недели](/members).",
+      "fields": {},
+      "template": "Page",
+      "menu": true,
+      "published": true
+    }
+  ],
+  "templates": {
+    "Page": "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">[[Seo]]<style>body{margin:0 auto;max-width:880px;padding:4vw;background:#fff9ed;color:#263c49;font:18px/1.6 system-ui}a{color:#8e321b;text-underline-offset:4px}header,nav,nav ul{display:flex;align-items:center;gap:16px;flex-wrap:wrap}header{justify-content:space-between}nav ul{list-style:none;padding:0;font-size:16px}h1,h2{font-family:Georgia,serif;line-height:1.15}h1{font-size:clamp(34px,6vw,64px)}h2{font-size:30px}main{max-width:700px}fieldset{border:1px solid #d6bd9c;border-radius:12px;padding:20px;min-width:0}label:not([hidden]){display:block;margin-bottom:12px}input,select,button,textarea{display:block;max-width:100%;padding:8px;font:inherit;box-sizing:border-box}button{background:#263c49;color:white;border:0;border-radius:6px;padding:10px 24px}footer{margin-top:42px;border-top:1px solid #d6bd9c;padding:18px 0}</style></head><body><header><b>ЛИНИЯ · городской клуб</b>[[Account]]</header><nav>[[Menu]]</nav>[[$Sketch]]<main><h1>[[*pagetitle]]</h1>[[*content]][[Slot? &name=`extra` &fallback=`End`]]</main><footer>Линия · рисуем вместе</footer></body></html>",
+    "Booking": "[[Extends? &base=`Page` &extra=`Book`]]"
+  },
+  "chunks": {
+    "Sketch": "<svg viewBox=\"0 0 760 145\" role=\"img\" aria-label=\"Набережная и крыши домов\"><rect x=\"0\" y=\"12\" width=\"760\" height=\"132\" rx=\"14\" fill=\"#eadaca\"/><circle cx=\"595\" cy=\"58\" r=\"36\" fill=\"#dc5934\"/><path fill=\"#94aca7\" d=\"M0 114Q300 92 760 107V145H0Z\"/><g stroke=\"#293d4d\" stroke-width=\"3\" stroke-linejoin=\"round\" fill=\"#fff5df\"><path d=\"M65 108V61L122 27L187 56V107M222 104V46L261 15L298 40V100M345 101V60H476V98M498 100V83L536 53L562 79V102\"/><path d=\"M75 61L176 59M81 107V74H95V104M131 76H161V91H131ZM245 99V49L272 47V102M364 99V73H386V99M415 97V71H445V98M335 60L372 30H466L489 60Z\"/><path d=\"M49 117L174 115M205 126L325 124M393 112L570 115M526 130L707 128M611 105L654 66L702 103Z\" fill=\"none\"/></g></svg>",
+    "End": "\n",
+    "Book": "[[Form? &name=`club` &async=`1`]]",
+    "Welcome": "Привет, [[+display]]! Ваша техника: [[+custom.medium]]. Задание недели ищите в альбоме участника."
+  },
+  "community": {
+    "fields": {
+      "medium": "text",
+      "news": "checkbox"
+    },
+    "signup": [
+      "medium"
+    ],
+    "sections": {
+      "Мой клуб": "Welcome"
+    },
+    "after_login": 2,
+    "after_logout": 1
+  },
+  "webforms": {
+    "club": {
+      "title": "Хочу рисовать",
+      "enabled": true,
+      "message": "Заявка принята!",
+      "attachment": true,
+      "handlers": [
+        "trim",
+        "notice",
+        "audit"
+      ],
+      "retention_days": 30,
+      "fields": [
+        {
+          "key": "artist",
+          "label": "Как к вам обращаться?",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "key": "location",
+          "label": "Место",
+          "kind": "select",
+          "options": [
+            "Рынок",
+            "Причал"
+          ],
+          "required": true
+        },
+        {
+          "key": "chair",
+          "label": "Нужен ли стул?",
+          "kind": "select",
+          "options": [
+            "Да",
+            "Нет"
+          ],
+          "required": true,
+          "when": [
+            "location",
+            "Причал"
+          ]
+        }
+      ]
+    }
+  }
+}

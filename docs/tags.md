@@ -61,7 +61,7 @@ Plain `[[Menu]]` remains flat. With arguments Terra wraps items in nested ul/li 
 [[Form? &name=`contact`]]
 ```
 
-In **Формы сайта** set a key, title, success message and up to 16 text, email, phone, checkbox or multiline fields. Enable intake explicitly, apply and save the site. Public forms are global even when embedded on restricted pages. Never request passwords or confidential data. Rendered forms bypass shared caching. Native POST checks the schema digest, required values, field formats and a unique receipt before storing a record. Intake limits per minute: 5 per session and 60 overall; up to 10,000 retained across all forms. Definitions and submissions are separate; deleting a form does not erase its records. Protect backups and plan retention.
+In **Формы сайта** set a key, title, success message and up to 16 text, email, phone, checkbox, multiline, select, date, time or numeric fields. See [conditional fields, attachments and handlers](community.md). Enable intake explicitly, apply and save the site. Public forms are global even when embedded on restricted pages. Never request passwords or confidential data. Rendered forms bypass shared caching. Native POST checks the schema digest, required values, field formats and a unique receipt before storing a record. Intake limits per minute: 5 per session and 60 overall; up to 10,000 retained across all forms. Definitions and submissions are separate; deleting a form does not erase its records. Protect backups and plan retention.
 
 ## Asynchronous intake
 

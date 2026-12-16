@@ -1,0 +1,175 @@
+{
+  "sha256": "b7022ae232e3ff7f224c7db5055c006738881f71dce59ad5d67fd6cd8cf33270",
+  "results": {
+    "100000": {
+      "reads": {
+        "deep": {
+          "matches": 100000,
+          "bytes": 2279,
+          "ms": [
+            31.67,
+            2.85,
+            2.88,
+            2.44,
+            2.89,
+            2.74
+          ]
+        },
+        "label": {
+          "matches": 11,
+          "bytes": 1023,
+          "ms": [
+            58.09,
+            7.75,
+            8.58,
+            7.22,
+            6.95,
+            8.01
+          ]
+        },
+        "tv": {
+          "matches": 1000,
+          "bytes": 2166,
+          "ms": [
+            20.55,
+            2.88,
+            2.6,
+            2.75,
+            2.21,
+            2.47
+          ]
+        },
+        "sorted": {
+          "matches": 100000,
+          "bytes": 2279,
+          "ms": [
+            8.3,
+            6.91,
+            11.61,
+            7.33,
+            9.6,
+            7.73
+          ]
+        },
+        "combined": {
+          "matches": 999,
+          "bytes": 2273,
+          "ms": [
+            7.0,
+            5.58,
+            5.07,
+            7.62,
+            4.95,
+            4.22
+          ]
+        }
+      },
+      "batch": [
+        {
+          "replace_review_ms": 75.8,
+          "replace_commit_ms": 185.9,
+          "undo_review_ms": 167.7,
+          "undo_commit_ms": 324.65
+        },
+        {
+          "replace_review_ms": 68.75,
+          "replace_commit_ms": 231.5,
+          "undo_review_ms": 172.88,
+          "undo_commit_ms": 280.93
+        },
+        {
+          "replace_review_ms": 63.85,
+          "replace_commit_ms": 193.15,
+          "undo_review_ms": 225.98,
+          "undo_commit_ms": 316.61
+        }
+      ],
+      "peak_child_kib": 256076
+    },
+    "250000": {
+      "reads": {
+        "deep": {
+          "matches": 250000,
+          "bytes": 2351,
+          "ms": [
+            118.43,
+            2.82,
+            2.84,
+            2.38,
+            2.58,
+            2.65
+          ]
+        },
+        "label": {
+          "matches": 11,
+          "bytes": 1023,
+          "ms": [
+            194.94,
+            18.15,
+            15.7,
+            16.52,
+            14.21,
+            13.94
+          ]
+        },
+        "tv": {
+          "matches": 2500,
+          "bytes": 2166,
+          "ms": [
+            54.8,
+            2.97,
+            2.93,
+            2.92,
+            2.94,
+            2.97
+          ]
+        },
+        "sorted": {
+          "matches": 250000,
+          "bytes": 2351,
+          "ms": [
+            13.3,
+            12.22,
+            13.23,
+            11.93,
+            12.52,
+            12.15
+          ]
+        },
+        "combined": {
+          "matches": 2499,
+          "bytes": 2349,
+          "ms": [
+            6.66,
+            7.45,
+            7.93,
+            6.99,
+            6.81,
+            6.93
+          ]
+        }
+      },
+      "batch": [
+        {
+          "replace_review_ms": 199.0,
+          "replace_commit_ms": 462.76,
+          "undo_review_ms": 722.7,
+          "undo_commit_ms": 783.07
+        },
+        {
+          "replace_review_ms": 228.42,
+          "replace_commit_ms": 476.98,
+          "undo_review_ms": 516.89,
+          "undo_commit_ms": 875.66
+        },
+        {
+          "replace_review_ms": 188.36,
+          "replace_commit_ms": 521.07,
+          "undo_review_ms": 508.63,
+          "undo_commit_ms": 859.79
+        }
+      ],
+      "peak_child_kib": 613860
+    }
+  }
+}

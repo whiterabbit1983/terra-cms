@@ -2,6 +2,8 @@
 
 The reference is the workflow in MODX Revolution, not its storage layout. A feature counts when a person can complete the task in the manager and see the expected result on the site. Matching table names, package formats and implementation details are not acceptance criteria. This is a working checklist, not a certification of full parity.
 
+[Visitor workflows](community.md) include private profiles, account sections, personal sessions, optional automatic admission and verified-mail form access. See the [stage 300 review](review-300.md) for boundaries and updated measurements.
+
 [The server workspace](table.md) delivers a separate paged listing, scoped saved filters, deferred source reads, section-level saves and cancellable queued confirmations. It does not replace the full visual editor. The writer still maintains an in-memory site snapshot and serializes commits.
 
 [Cross-branch administration](grid.md) provides personal column/filter layouts, selection, reviewed batch changes, duplicate suggestions, CSV reporting and one-revision recovery. The table still loads a full administrator snapshot, not an indexed server-side workspace. Similarity here compares body words, unlike the public listing tag that ranks by TV overlap.
@@ -75,9 +77,9 @@ See the [installation and switching checks](components.md). Signed guest package
 | Nested menus | Render a nested navigation tree with a dedicated active-page chunk. | Up to 16 levels and 1,000 items per menu. |
 | Breadcrumbs and pagination | Show a breadcrumb trail and paginate resource lists without sharing query-specific results through the page cache. | Numbered links replace the query string. Query requests bypass shared caching. |
 | Public search | Search document titles and body text with a ranked, access-aware result list. | Substring search without stemming or external indexing. |
-| Public form builder | Build public forms with server-side validation and a custom confirmation message. | Global public intake, not a private portal. No uploads or CAPTCHA. |
+| Public form builder | Build public forms with server-side validation and a custom confirmation message. | Forms are global. Optional verified visitor gate, one small private attachment, no CAPTCHA. |
 | Asynchronous intake | Submit public forms in place with a live status and a native fallback. | No background retries or offline storage. |
-| Submission inbox | Administrator reads, unread filter, deletion and SMTP alerts | No assignment, automatic retention or delivery guarantee |
+| Submission inbox | Administrator reads, unread filter, deletion and SMTP alerts | Optional scheduled retention and paged JSON export; no assignment or delivery guarantee |
 | Collection views | Filter and sort repeaters and galleries, search their rows and exchange JSON in the editor. | Up to 100 rows per field, without nesting. |
 | Child resource table | Filtering, sorting, paging, batch selection | Full workspace data, not a remote grid |
 | Page blocks | Compose pages with heading, paragraph, quote and library image blocks. | Four fixed block types; no nested layouts or arbitrary HTML. |
@@ -190,8 +192,8 @@ See the [installation and switching checks](components.md). Signed guest package
 | Tailor an editor form | Set a role-specific label, default text and hidden control. Verify that changing a locked field is rejected on save and a required TV blocks publication. | Forms match a role and optionally a template. Hiding a field does not restrict read access. |
 | Restrict a public branch | Open a child anonymously, sign in with the right memberships, then remove a membership and retry without signing out. Check menus, mirrors, links and previously cached pages. | Invitation or moderated registration. Ordinary media remain public; typed-in links may still lead to a sign-in screen. |
 | Change or recover a password | Replace a known credential or reset it as administrator. Verify old passwords and sessions fail, and memberships survive. | Self-service via previously verified email or administrator-assisted reset. The owner key is offline only. |
-| Register as a visitor | Open applications, submit a name, check login is denied before approval, assign groups, then sign in. | Off by default. Manual verification and approval; no mail delivery. |
-| Disconnect a session | Sign in twice, disconnect one browser, verify the other still works. Check a visitor download after disconnection. | Administrators only; activity timestamps are approximate. |
+| Register as a visitor | Open applications, submit a name, check login is denied before approval, assign groups, then sign in. | Off by default. Manual approval by default; optional automatic admission without group grants. Mail verification is separate. |
+| Disconnect a session | Sign in twice, disconnect one browser, verify the other still works. Check a visitor download after disconnection. | Visitors can revoke their own other sessions. Activity timestamps are approximate. |
 | Audit changes | Filter the journal by actor, object, section and date. Follow an edit to its revision, and verify that a site rollback does not erase the activity record. | Administrators only. Tracking starts on upgrade; legacy snapshots do not reconstruct past activity. |
 | Redirect visitors | Select **Ссылка**, enter a page ID and publish. Move the target; the redirect follows it. Preview shows the destination without navigating. | Defaults to 302; external destinations must use HTTP or HTTPS. |
 | Reuse one article in another section | Select **Зеркало**, choose a source, publish, then change the original. The second URL shows the updated original without redirecting. | Source body, fields and template; mirror URL and navigation context. Mirrors cannot point at redirects. |

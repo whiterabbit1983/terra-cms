@@ -173,7 +173,15 @@ impl Filter {
             };
             let (start, n) = window.unwrap_or((0, rows.len()));
             if start < rows.len() {
+                // Selection can do more work than a linear pass on ordered runs.
+                if rows.is_sorted_by(|a, b| compare(a, b).is_le()) {
+                    return Ok(rows);
+                }
                 let all = rows.to_mut();
+                if all.is_sorted_by(|a, b| compare(a, b).is_ge()) {
+                    all.reverse();
+                    return Ok(rows);
+                }
                 if start > 0 {
                     all.select_nth_unstable_by(start, compare);
                 }

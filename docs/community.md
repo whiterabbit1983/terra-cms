@@ -76,4 +76,13 @@ Optional handlers, in this order: trim (text/email/tel/textarea), verified (requ
 
 Administrator inbox exports one filtered page of 25 as JSON, excluding sender identifiers and attachment bytes. Export does not mark entries read. Optional retention_days 1–36500 per form, unlimited by default. Schedule the existing prune job. Cutoff uses UTC elapsed seconds and includes unread entries and files. Deleted definitions no longer supply retention rules. Backups and prior downloads are separate.
 
-<!-- next -->
+## 300 · Sketch club
+
+[Club seed](../examples/club.json) is a five-page Russian sketching club. To try it, use a **new disposable installation** with this file as demo.json before setup. Do not replace a working database. Open registration in the visitor manager and choose moderation or automatic acceptance. Registration and moderation mode are operational settings, not imported from the seed.
+
+- Visit /about, then /account. Apply with a login and preferred drawing medium. Save the generated password before leaving. With moderation, approve the application in the manager first.
+- Sign in to arrive at /program. The /members exercise is for any signed-in visitor. Edit display name in /account and reload to see the personalized greeting. Signing out returns to / and removes access to /members.
+- At /booking choose Причал to reveal the chair question. Рынок does not require it. The booking form accepts guests. Attach a small text or image file if desired. Root receives a receipt notice. In the manager, open the submission, download the file, or export the filtered page without files. Schedule prune to enforce the configured 30 days.
+- Run `python3 tests/club.py` with the debug executable, Firefox and puppeteer-core available to Node. It uses an empty temporary database, enables automatic admission, tests member and manager flows, then reopens the database in strict mode. `tests/community.py` separately covers manual admission, local SMTP, revocation and rejected requests.
+
+See [comparison and benchmark notes](review-300.md).

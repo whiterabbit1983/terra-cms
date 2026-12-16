@@ -2,6 +2,10 @@
 
 [English](../README.md) · [Русский](../README.ru.md)
 
+## Community account upgrade
+
+Stop writes, drain jobs, back up and apply the appended visitor-profile, signup-data and signup-mode steps before starting matching writer and replica binaries. Use strict schema checks afterwards. Existing accounts start with empty profiles. Keep registration closed until you have checked all wildcard member branches; automatic admission opens them to any successful applicant. Send forms and signed-in traffic to the writer. Profile values, outstanding applications, confirmed addresses and private form attachments need database and backup access controls.
+
 ## Server workspace and queue
 
 See [server table and jobs](table.md). Apply the append-only grid-jobs schema step on the single writer before bringing up replicas. Do not mix binaries. Pending jobs contain proposed edits and the initiating login's public handle. Protect database exports. Check the queue before upgrades and backups; cancel outstanding actions or wait for completion. Restored backups without active sessions cannot authorize their old queued writes. On interruption inspect the version and audit trail before scheduling any replacement. A running operation cannot be cancelled. Review approvals created before the filter-aware digest change must be regenerated.
@@ -288,7 +292,7 @@ See [template examples](tags.md) for asynchronous intake. No background retries 
 
 ## Submission inbox
 
-With SMTP configured, set `TERRA_FORM_NOTIFY` to one operator-controlled email address. Notifications contain a form key and receipt only. Invalid addresses or absent configuration disable delivery. The sender is the configured SMTP identity, never a visitor. Alerts run in process after insertion without retries. Inbox reads and deletions are audited by receipt. Protect the database, use TLS and remove stale entries manually; deletion does not erase backups.
+With SMTP configured, set `TERRA_FORM_NOTIFY` to one operator-controlled email address. Notifications contain a form key and receipt only. Invalid addresses or absent configuration disable delivery. The sender is the configured SMTP identity, never a visitor. Alerts run in process after insertion without retries. Inbox reads and deletions are audited by receipt. Protect the database, use TLS and remove stale entries manually or set [retention_days](community.md) and schedule prune; deletion does not erase backups.
 
 ## Collection views
 
