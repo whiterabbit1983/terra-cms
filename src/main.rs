@@ -122,6 +122,7 @@ async fn user(s: &Session) -> Option<User> {
 
 mod installation;
 mod interface;
+mod plans;
 use interface::admin;
 
 #[derive(Deserialize)]
@@ -482,6 +483,8 @@ fn web(r: &mut Router) {
         .middleware(LimitBody::megabytes(2));
     r.post("/admin/drafts", drafts::manage)
         .middleware(LimitBody::megabytes(2));
+    r.post("/admin/v1/plan", plans::review)
+        .middleware(LimitBody::megabytes(16));
     r.post("/admin/preflight", preflight)
         .middleware(LimitBody::megabytes(16));
     r.post("/admin/site", save)

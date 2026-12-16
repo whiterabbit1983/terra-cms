@@ -53,6 +53,7 @@ One row per route, not per action. JSON operations share the server permission a
 | POST | `/admin/v1/login` | identity | `src/site/management.rs` |
 | POST | `/admin/v1/logout` | identity | `src/site/management.rs` |
 | POST | `/admin/v1/pages` | page.update | `src/site/management.rs` |
+| POST | `/admin/v1/plan` | plan | `src/main.rs` |
 | POST | `/admin/v1/proof` | page.preview | `src/main.rs` |
 | POST | `/admin/v1/queue` | bulk.apply | `src/main.rs` |
 | POST | `/admin/v1/references` | tree.references | `src/main.rs` |

@@ -59,6 +59,7 @@ v1/document table.save
 v1/elements template.get
 v1/grid bulk.plan
 v1/incoming tree.incoming
+v1/plan plan
 v1/proof page.preview
 v1/queue bulk.apply
 v1/references tree.references

@@ -65,6 +65,7 @@ from . import project  # noqa: E402,F401
 from . import pull  # noqa: E402,F401
 from . import assets  # noqa: E402,F401
 from . import changes  # noqa: E402,F401
+from . import plans  # noqa: E402,F401
 # feature modules
 
 

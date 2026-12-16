@@ -199,5 +199,7 @@ with tempfile.TemporaryDirectory() as tmp:
         page = project / f"pages/{pid}.md"
         page.write_text(page.read_text() + "\nLocal edit")
         assert "Local edit" in run("diff", cwd=project)
+        receipt = run("plan", "--output", "changes.plan", cwd=project)
+        assert receipt["approval"]["signature"] and receipt["count"] >= 1
         # feature checks
 print("Terra CLI OK")
