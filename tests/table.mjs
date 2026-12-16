@@ -69,6 +69,18 @@ try {
     form.requestSubmit();
   });
   await p.waitForFunction(() => !busy && version === 3);
+  assert.ok(!seen.includes("/admin/v1/blocks/2"));
+  await click("details:has(#tvEdit) summary");
+  await click("#blockLoad");
+  await click("#blockFields button");
+  await click("#blockRows button");
+  await p.type("#blockRows textarea", "Chapter");
+  await p.evaluate(() => document.querySelector("#tvEdit").requestSubmit());
+  await p.waitForFunction(() => !busy && version === 4);
+  assert.equal(
+    await p.evaluate(() => JSON.parse(current.fields.story)[0].text),
+    "Chapter",
+  );
   await click("#close");
   await click("#bulk summary");
   await p.type("#first", "Before");

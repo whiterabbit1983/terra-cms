@@ -1,5 +1,6 @@
 """Run Firefox on isolated local content with a generated installation key."""
 
+import json
 import shutil
 import subprocess
 import sys
@@ -13,6 +14,16 @@ with tempfile.TemporaryDirectory() as work:
     for name in ("setup.sh", "demo.json"):
         shutil.copy(ROOT / name, folder)
     subprocess.run(["sh", "setup.sh"], cwd=work, check=True)
+    if "--table" in sys.argv:
+        seed = folder / "storage/site.json"
+        site = json.loads(seed.read_text())
+        site.setdefault("variables", {})["story"] = {
+            "kind": "blocks",
+            "options": [],
+            "template": "",
+            "fallback": "",
+        }
+        seed.write_text(json.dumps(site))
     with serve(folder) as base:
         subprocess.run(
             [

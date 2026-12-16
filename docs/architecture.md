@@ -32,4 +32,8 @@ The workspace requests media_page with limit 50 (API 1–100), optional exclusiv
 
 GET /admin/v1/blocks/{id} returns compatible block TV names, visible custom type names and their field keys without templates, chunks or library bodies. Requires editor and direct access plus readable editable page. The table requests it only on demand and checks revision. Writes still validate form locks and scope.
 
+## 309 · Edit ordered content blocks without loading the complete site
+
+Choose a compatible block field under the table editor's additional fields. Add and reorder text, quote, heading, image and available custom rows. The raw local JSON remains editable. Nested and linked rows can move as units; use the full builder to edit their interiors. Save TV uses the normal revisioned endpoint. Firefox verifies deferred loading and a persisted block.
+
 <!-- next -->

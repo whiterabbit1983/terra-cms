@@ -134,6 +134,7 @@ async function openDocument(id) {
     }
   $("#tvEdit").reset();
   $("#blockFields").replaceChildren();
+  $("#blockRows").replaceChildren();
   showLocal();
   for (const el of $("#seo").elements)
     if (el.name) {
@@ -257,7 +258,94 @@ window.onbeforeunload = (e) => {
 function showLocal() {
   $("#local").textContent = JSON.stringify(current.fields, null, 2);
 }
+function clearRows() {
+  $("#blockRows").replaceChildren();
+}
+$("#tvKey").oninput =
+  $("#tvValue").oninput =
+  $("#resetTV").onchange =
+    clearRows;
+function editRows(kinds) {
+  const box = $("#blockRows"),
+    source = $("#tvValue");
+  const rows = JSON.parse(source.value || "[]");
+  if (
+    !Array.isArray(rows) ||
+    rows.some((r) => !r || typeof r.type !== "string")
+  )
+    throw Error("Проверьте JSON");
+  const fields = new Map([
+    ["heading", ["text"]],
+    ["paragraph", ["text"]],
+    ["quote", ["text"]],
+    ["image", ["photo", "alt"]],
+    ...kinds.map((k) => [k.name, k.keys]),
+  ]);
+  const names = {
+    heading: "Заголовок",
+    paragraph: "Абзац",
+    quote: "Цитата",
+    image: "Картинка",
+  };
+  function sync() {
+    source.value = JSON.stringify(rows);
+    pending.add($("#tvEdit"));
+  }
+  function button(parent, label, callback) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = label;
+    btn.onclick = () => {
+      callback();
+      sync();
+      draw();
+    };
+    parent.append(btn);
+  }
+  function draw() {
+    box.replaceChildren();
+    for (const [type, keys] of fields)
+      button(
+        box,
+        "+ " + (Object.hasOwn(names, type) ? names[type] : type),
+        () =>
+          rows.push(
+            Object.fromEntries([["type", type], ...keys.map((k) => [k, ""])]),
+          ),
+      );
+    rows.forEach((row, i) => {
+      const group = document.createElement("fieldset"),
+        legend = document.createElement("legend");
+      legend.textContent = i + 1 + " · " + row.type;
+      group.append(legend);
+      if (i)
+        button(group, "↑", () => ([rows[i], rows[i - 1]] = [rows[i - 1], row]));
+      if (i + 1 < rows.length)
+        button(group, "↓", () => ([rows[i], rows[i + 1]] = [rows[i + 1], row]));
+      button(group, "Удалить", () => rows.splice(i, 1));
+      const keys = fields.get(row.type);
+      if (!keys) group.append("Сложный блок — откройте полный редактор");
+      else
+        for (const key of keys) {
+          const label = document.createElement("label"),
+            el = document.createElement("textarea");
+          label.textContent = key;
+          el.rows = 2;
+          el.value = Object.hasOwn(row, key) ? row[key] : "";
+          el.oninput = () => {
+            row[key] = el.value;
+            sync();
+          };
+          label.append(el);
+          group.append(label);
+        }
+      box.append(group);
+    });
+  }
+  draw();
+}
 $("#tvKey").onchange = () => {
+  clearRows();
   const name = $("#tvKey").value;
   $("#tvValue").value = Object.hasOwn(current.fields, name)
     ? current.fields[name]
@@ -284,6 +372,11 @@ $("#blockLoad").onclick = async () => {
         $("#tvKey").value = key;
         $("#tvKey").onchange();
         pending.delete($("#tvEdit"));
+        try {
+          editRows(kinds);
+        } catch (e) {
+          $("#feedback").textContent = e.message;
+        }
       };
       box.append(btn);
     }
