@@ -196,6 +196,8 @@ pub struct Site {
     #[serde(default)]
     pub(crate) webforms: BTreeMap<String, crate::webforms::Definition>,
     #[serde(default)]
+    pub(crate) community: crate::visitors::Community,
+    #[serde(default)]
     variables: BTreeMap<String, Variable>,
     #[serde(default)]
     groups: BTreeMap<String, Vec<u32>>,
@@ -364,6 +366,7 @@ impl Site {
             && self.context_settings == other.context_settings
             && self.contexts == other.contexts
             && self.crawlers == other.crawlers
+            && self.community == other.community
             && self.webforms == other.webforms
             && self.block_library == other.block_library
             && self.themes == other.themes
@@ -1128,6 +1131,9 @@ impl Site {
             })
         {
             return Err("Проверьте библиотеку секций, типы полей и объём данных.");
+        }
+        if !self.community.valid() {
+            return Err("Проверьте настройки личного кабинета");
         }
         if self.webforms.len() > 64 || self.webforms.iter().any(|(name, form)| !form.valid(name)) {
             return Err(

@@ -239,6 +239,9 @@ async function visitorTools(reload) {
     '<div id="invite" class="row"><input id="visitorName" placeholder="Имя для входа" autocomplete="off"><input id="visitorGroups" placeholder="Группы через запятую"></div>',
   );
   await registrationTools(reload);
+  const config=row("Личный кабинет · JSON. Сохраняется через «Сохранить всё»");
+  const source=document.createElement("textarea");source.id="communityConfig";source.value=JSON.stringify(site.community||{},null,2);config.append(source);
+  button(config,"Подготовить настройки",()=>{const v=JSON.parse(source.value);if(!v||Array.isArray(v)||typeof v!=="object")throw Error("Нужен объект");site.community=v;changed()});
   const invite = $("#invite");
   button(invite, "Создать", async () => {
     const name = $("#visitorName").value.trim();

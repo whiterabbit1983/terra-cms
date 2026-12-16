@@ -2,6 +2,25 @@ use super::{IntoResponse, Json, Response, Session, StatusCode as Code, db, json}
 use serde::{Deserialize, Serialize};
 use sqlx::{Result, query, query_as};
 
+use std::collections::BTreeMap;
+#[derive(Default, Serialize, Deserialize, PartialEq, Clone)]
+#[serde(default, deny_unknown_fields)]
+pub struct Community {
+    pub(crate) fields: BTreeMap<String, String>,
+    // options
+}
+impl Community {
+    pub(crate) fn valid(&self) -> bool {
+        self.fields.len() <= 16
+            && self.fields.iter().all(|(k, t)| {
+                !k.is_empty()
+                    && k.len() <= 48
+                    && k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                    && !matches!(k.as_str(), "constructor" | "prototype")
+                    && matches!(t.as_str(), "text" | "number" | "date" | "checkbox")
+            })
+    }
+}
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct Profile {
@@ -10,10 +29,23 @@ pub(super) struct Profile {
     last: String,
     city: String,
     bio: String,
+    custom: BTreeMap<String, String>,
 }
 impl Profile {
-    fn valid(&self) -> bool {
-        [&self.display, &self.first, &self.last, &self.city]
+    fn valid(&self, schema: &Community) -> bool {
+        self.custom.iter().all(|(k, v)| {
+            v.len() <= 512
+                && !v.chars().any(char::is_control)
+                && schema.fields.get(k).is_some_and(|t| {
+                    v.is_empty()
+                        || match t.as_str() {
+                            "date" => crate::site::valid_date(v),
+                            "number" => v.parse::<f64>().is_ok_and(f64::is_finite),
+                            "checkbox" => matches!(v.as_str(), "0" | "1"),
+                            _ => true,
+                        }
+                })
+        }) && [&self.display, &self.first, &self.last, &self.city]
             .iter()
             .all(|v| v.len() <= 128 && !v.chars().any(char::is_control))
             && self.bio.len() <= 2000
@@ -32,6 +64,7 @@ async fn run(s: Session, cmd: Command) -> Result<Response> {
         return Ok(Code::UNAUTHORIZED.into_response());
     };
     let name = visitor.name;
+    let site = crate::site();
     let mut tx = db().0.begin().await?;
     let (mut token, raw) =
         query_as::<_, (String, String)>("SELECT token,data FROM visitor_profile WHERE owner=$1")
@@ -50,7 +83,7 @@ async fn run(s: Session, cmd: Command) -> Result<Response> {
             if expected != token {
                 return Ok(Code::CONFLICT.into_response());
             }
-            if !profile.valid() {
+            if !profile.valid(&site.community) {
                 return Ok(Code::UNPROCESSABLE_ENTITY.into_response());
             }
             token = format!("{:032x}", rand::random::<u128>());
@@ -60,7 +93,7 @@ async fn run(s: Session, cmd: Command) -> Result<Response> {
         }
     };
     tx.commit().await?;
-    let data = json!({"name":name,"token":token,"profile":profile});
+    let data = json!({"name":name,"token":token,"profile":profile,"schema":site.community.fields});
     Ok(([("cache-control", "private, no-store")], Json(data)).into_response())
 }
 pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {

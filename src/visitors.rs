@@ -12,6 +12,7 @@ use sqlx::{query, query_as};
 use crate::sessions::{self, VISITOR};
 
 mod profile;
+pub use profile::Community;
 pub struct Visitor {
     pub(crate) name: String,
     pub groups: Vec<String>,

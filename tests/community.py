@@ -93,6 +93,29 @@ with tempfile.TemporaryDirectory() as work:
         update(data, 409, "")
         assert read(bob)["profile"]["display"] == ""
         assert read(alice)["profile"]["bio"] == "[[Menu]]"
+
+        def site():
+            return owner.get(base + "/admin/site", timeout=10).json()
+
+        def configure(**values):
+            snapshot = site()
+            snapshot["community"].update(values)
+            post(owner, "/admin/site", **snapshot)
+
+        configure(
+            fields={
+                "birthday": "date",
+                "rating": "number",
+                "member": "checkbox",
+                "city": "text",
+            }
+        )
+        update(dict(data, custom={"birthday": "2025-02-29"}), 422)
+        update(dict(data, custom={"rating": "NaN"}), 422)
+        update(dict(data, custom={"unknown": "oops"}), 422)
+        data["custom"] = {"birthday": "2024-02-29", "rating": "5"}
+        update(data)
+        assert read(alice)["profile"]["custom"] == data["custom"]
         # next
         post(owner, "/admin/visitors", action="revoke", name="alice")
         post(alice, "/account/profile", 401, action="read")

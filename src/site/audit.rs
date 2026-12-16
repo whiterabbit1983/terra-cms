@@ -26,6 +26,9 @@ fn changed<V: PartialEq>(
 impl Site {
     pub fn audit_changes(&self, next: &Site) -> Events {
         let mut events = Events::new();
+        if self.community != next.community {
+            events.push(("element.community", "Account".into()))
+        }
         if self.slug_rules != next.slug_rules {
             events.push(("element.slug_rules", "URL".into()))
         }

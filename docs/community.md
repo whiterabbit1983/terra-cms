@@ -24,4 +24,8 @@ The server editor now offers Markdown shortcuts and sandboxed text preview. Admi
 
 POST /account/profile with action read, then save with token and profile (display, first, last, city up to 128 bytes each, bio up to 2000). Session determines ownership. Rotation of the profile token prevents stale saves. Visitor revocation deletes the profile. Audit records omit values.
 
+## 287 · Validate administrator-defined visitor attributes
+
+In Visitors edit the account JSON and Save all. Example: {"fields":{"birthday":"date","city":"text","news":"checkbox","rating":"number"}}. Up to 16 optional keys, values stored as strings (checkbox 1/0, dates YYYY-MM-DD). The schema belongs to the revisioned site; personal data never does.
+
 <!-- next -->
