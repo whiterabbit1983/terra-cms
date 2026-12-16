@@ -34,4 +34,8 @@ Start a chunk exactly with ``[[Params? &label=`text` &amount=`number` &sale=`boo
 
 Store ``[[Properties? &amount=`10` &label=`Standard`]]`` as a dedicated chunk named Prices. Use ``[[$Offer:use=`Prices`? &label=`Special`]]``. Explicit values win, then the first set, before normal scalar interpolation and type checks. Also supported on Resources and Catalog. One declaration per set, at most 32 entries and 16 KiB. No recursive set inclusion.
 
+## 249 · Build and preview resource queries visually in the manager
+
+Open Catalog filters → Query builder. Select a parent, row chunk, optional template/model/folder, TV comparison and output fields. Generate a copyable tag or preview with the parent document and a temporary stored-template replacement in a sandbox. No changes are saved. The preview uses manager visibility and may load external assets.
+
 <!-- next -->

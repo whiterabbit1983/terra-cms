@@ -126,6 +126,7 @@ async function openTool(tool, title) {
   if (tool === "comments") return commentTools();
   if (tool === "inbox") return inboxTools();
   if (tool === "catalogFilter") {
+    button(list,"Конструктор выборок",queryBuilder).id="queryBuilder";
     const header = row(
       "Выберите до четырёх списков и одно число. Скопируйте тег в шаблон.",
     );

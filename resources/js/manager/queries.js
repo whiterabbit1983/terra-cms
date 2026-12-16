@@ -1,0 +1,123 @@
+function listingTag(values) {
+  const args = { ...values };
+  if (!args.tpl || !args.parent) throw Error("Нужны раздел и чанк");
+  for (const [key, max] of [
+    ["depth", 32],
+    ["limit", 100],
+  ])
+    if (!/^[1-9]\d*$/.test(args[key]) || Number(args[key]) > max)
+      throw Error("Проверьте " + key);
+  if (!args.field) delete args.equals;
+  const parts = [];
+  for (const [key, value] of Object.entries(args)) {
+    if (!value && key !== "equals") continue;
+    if (/\x60|\[\[|\]\]|[\r\n]/.test(value))
+      throw Error("Недопустимый разделитель");
+    parts.push("&" + key + "=`" + value + "`");
+  }
+  return "[[Resources? " + parts.join(" ") + "]]";
+}
+function queryBuilder() {
+  workspacePanel("Конструктор выборок");
+  const controls = new Map(),
+    fields = Object.keys(site.variables || {}),
+    chunks = Object.keys(site.chunks);
+  const select = (key, label, options, optional = true) => {
+    const el = document.createElement("select");
+    if (optional) el.add(new Option("—", ""));
+    for (const opt of options)
+      el.add(
+        Array.isArray(opt) ? new Option(opt[1], opt[0]) : new Option(opt, opt),
+      );
+    return add(key, label, el);
+  };
+  function add(key, label, el) {
+    el.id = "query-" + key;
+    el.setAttribute("aria-label", label);
+    controls.set(key, el);
+    row(label).append(el);
+    return el;
+  }
+  const pages = site.pages.filter((p) => !p.deleted && !p.restricted);
+  select(
+    "parent",
+    "Раздел",
+    pages.map((p) => [p.id, "#" + p.id + " · " + p.title]),
+    false,
+  );
+  select("tpl", "Чанк строки", chunks, false);
+  select("template", "Шаблон", Object.keys(site.templates));
+  select("model", "Модель", Object.keys(site.models || {}));
+  select("isfolder", "Тип", [
+    ["1", "Разделы"],
+    ["0", "Документы"],
+  ]);
+  for (const [key, label, max, initial] of [
+    ["depth", "Глубина", 32, 1],
+    ["limit", "На странице", 100, 10],
+  ]) {
+    const el = add(key, label, document.createElement("input"));
+    el.type = "number";
+    el.min = 1;
+    el.max = max;
+    el.value = initial;
+  }
+  select("field", "Поле для сравнения", fields);
+  add("equals", "Равно", document.createElement("input"));
+  select("sort", "Сортировка", ["tree", "title", "id"], false);
+  select("order", "Порядок", ["asc", "desc"], false);
+  const include = select("include", "Вывести TV · до 16", fields, false);
+  include.multiple = true;
+  include.selectedIndex = -1;
+  const result = document.createElement("textarea");
+  result.id = "queryResult";
+  result.readOnly = true;
+  function build() {
+    result.value = "";
+    const args = Object.fromEntries(
+      [...controls].map(([key, el]) => [
+        key,
+        el.multiple
+          ? [...el.selectedOptions].map((o) => o.value).join(",")
+          : el.value,
+      ]),
+    );
+    if (include.selectedOptions.length > 16) throw Error("До 16 TV");
+    result.value = listingTag(args);
+    return result.value;
+  }
+  const bar = row("Скопируйте тег в шаблон или чанк");
+  button(bar, "Сформировать", () => {
+    build();
+    result.select();
+  }).id = "buildListing";
+  list.append(result);
+  const frame = document.createElement("iframe");
+  frame.title = "Предпросмотр выборки";
+  frame.setAttribute("sandbox", "");
+  frame.hidden = true;
+  button(bar, "Предпросмотр", async () => {
+    const tag = build(),
+      copy = structuredClone(site),
+      p = copy.pages.find((q) => q.id === Number(controls.get("parent").value));
+    if (
+      !p ||
+      copy.element_files?.["templates:" + p.template] ||
+      !["default", "html"].includes(p.format || "default") ||
+      (p.resource?.type || "document") !== "document"
+    )
+      throw Error("Для просмотра выберите HTML-раздел с хранимым шаблоном");
+    copy.templates[p.template] = tag;
+    const html = await api("preview", { site: copy, id: p.id });
+    if (frame.isConnected && result.value === tag) {
+      frame.srcdoc = html;
+      frame.hidden = false;
+    }
+  }).id = "previewListing";
+  list.append(frame);
+  for (const el of controls.values())
+    el.oninput = () => {
+      result.value = "";
+      frame.hidden = true;
+    };
+}

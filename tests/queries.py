@@ -107,4 +107,9 @@ with tempfile.TemporaryDirectory() as work:
         chunks["Result"] = "ID[[+id]];"
         save()
         assert html() == "ID2;"
+        templates["Base"] = (
+            "[[Resources? &parent=`1` &tpl=`Result` &depth=`2` &limit=`10`]]"
+        )
+        assert preview() == "ID2;ID3;ID4;"
+        assert html() == "ID2;"
 print("Queries OK")
