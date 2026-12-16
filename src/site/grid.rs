@@ -21,6 +21,7 @@ pub struct Request {
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum Change {
     Template { name: String },
+    Move { parent: u32 },
     // variants
 }
 fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
@@ -47,16 +48,27 @@ fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
                 }
                 p.template.clone_from(name)
             }
+        }
+        Change::Move { parent } => {
+            next.apply_resources(super::resources::Operation::Batch {
+                ids: req.ids.clone(),
+                command: super::resources::Command::Move,
+                parent: Some(*parent),
+            })?;
+            if !old.preserves_boundaries(&next) {
+                return Err("Переход между границами доступа запрещён");
+            }
         } // actions
     }
     Ok(next)
 }
-fn report(old: &Site, next: &Site) -> Result<Vec<Value>, &'static str> {
+fn report(old: &Site, next: &Site, routes: bool) -> Result<Vec<Value>, &'static str> {
     let mut changes = Vec::new();
     let mut budget = 4_000_000usize;
     for p in &next.pages {
         let before = old.by_id(p.id);
-        if before == Some(p) {
+        let paths = routes.then(|| (before.and_then(|q| old.path(q, true)), next.path(p, true)));
+        if before == Some(p) && paths.as_ref().is_none_or(|(a, b)| a == b) {
             continue;
         }
         let a = json!(before);
@@ -71,6 +83,9 @@ fn report(old: &Site, next: &Site) -> Result<Vec<Value>, &'static str> {
             if a[key] != b[key] {
                 diff.insert(key.clone(), json!([a[key], b[key]]));
             }
+        }
+        if let Some(paths) = paths {
+            diff.insert("path".into(), json!(paths));
         }
         let item = json!({"id":p.id,"title":p.title,"changes":diff});
         budget = budget
@@ -99,7 +114,7 @@ pub async fn manage(s: Session, Json(req): Json<Request>) -> Response {
         Ok(v) => v,
         Err(e) => return (Code::UNPROCESSABLE_ENTITY, e).into_response(),
     };
-    let changes = match report(&old, &next) {
+    let changes = match report(&old, &next, matches!(req.change, Change::Move { .. })) {
         Ok(v) => v,
         Err(e) => return (Code::UNPROCESSABLE_ENTITY, e).into_response(),
     };

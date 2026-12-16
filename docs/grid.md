@@ -22,4 +22,8 @@ Save or reopen columns, search and rules in one of three numbered slots (8192 en
 
 From a clean grid expand Проверить и применить изменения. Select an existing template for 1–256 documents without models. Local TV data is retained. Administrator-only POST /admin/v1/grid takes version, ids and change. Review field pairs [old,new] (4 MB total), then repeat with approval. The digest covers revision, selection, operation and changes; the server reconstructs the plan and runs normal checks again under the write lock. No-op batches fail. One commit publishes the change immediately for live pages.
 
+## 261 · Preview branch moves including descendant URL changes
+
+Enter a destination parent ID. Selected descendants remain under their selected ancestors. Review old/new structural paths including unselected descendants. The grid rejects cycles and changes to inherited visitor boundaries. Manager policy inheritance, context and menus may still change; review those before moving.
+
 <!-- next -->

@@ -79,5 +79,14 @@ with tempfile.TemporaryDirectory() as work:
         apply(change)
         assert page(2)["template"] == page(3)["template"] == "Grid"
         send(change, status=409, version=old)
+        move = {"action": "move", "parent": 2}
+        send(dict(move, parent=4), [3], 422)
+        send(move, [1], 422)
+        moved = apply(move, [3, 4])
+        assert page(3)["parent"] == 2 and page(4)["parent"] == 3
+        assert moved["changes"][1]["changes"]["path"] == [
+            "/routes/pines",
+            "/about/routes/pines",
+        ]
         # next
 print("Grid OK")

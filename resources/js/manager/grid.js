@@ -247,6 +247,15 @@ function resourceGrid() {
   button(tplRow, "Проверить шаблон", () =>
     preview({ action: "template", name: tpl.value }),
   ).id = "checkTemplate";
+  const moveRow = operation("Родитель"),
+    destination = document.createElement("input");
+  destination.type = "number";
+  destination.min = 1;
+  destination.placeholder = "ID раздела";
+  moveRow.append(destination);
+  button(moveRow, "Проверить перемещение", () =>
+    preview({ action: "move", parent: destination.valueAsNumber }),
+  ).id = "checkMove";
   // next
   refresh();
 }
