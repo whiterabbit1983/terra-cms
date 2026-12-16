@@ -20,6 +20,10 @@ function listingTag(values) {
     throw Error("До четырёх полей");
   if (!args.relation) delete args.direction;
   if (!args.field) delete args.equals;
+  if (!args.paginate) {
+    delete args.radius;
+    delete args.arrows;
+  }
   const parts = [];
   for (const [key, value] of Object.entries(args)) {
     if (!value && key !== "equals") continue;
@@ -27,7 +31,13 @@ function listingTag(values) {
       throw Error("Недопустимый разделитель");
     parts.push("&" + key + "=`" + value + "`");
   }
-  return "[[Resources? " + parts.join(" ") + "]]";
+  return (
+    "[[" +
+    (args.filters ? "Catalog" : "Resources") +
+    "? " +
+    parts.join(" ") +
+    "]]"
+  );
 }
 function queryBuilder() {
   workspacePanel("Конструктор выборок");
@@ -130,6 +140,21 @@ function queryBuilder() {
   const include = select("include", "Вывести TV · до 16", fields, false);
   include.multiple = true;
   include.selectedIndex = -1;
+  select("paginate", "Постраничный вывод", [["1", "Включить"]]);
+  select("radius", "Соседние номера", ["1", "2", "3", "4", "5", "6"]);
+  select("arrows", "Назад и далее", [["1", "Показывать"]]);
+  const filter = select(
+    "filters",
+    "Фильтры каталога · до 4 списков и 1 числа",
+    fields.filter((k) =>
+      ["number", "select", "radio", "multiselect"].includes(
+        site.variables[k].kind,
+      ),
+    ),
+    false,
+  );
+  filter.multiple = true;
+  filter.selectedIndex = -1;
   const result = document.createElement("textarea");
   result.id = "queryResult";
   result.readOnly = true;
@@ -144,6 +169,13 @@ function queryBuilder() {
       ]),
     );
     if (include.selectedOptions.length > 16) throw Error("До 16 TV");
+    const selected = [...filter.selectedOptions],
+      numbers = selected.filter(
+        (o) => site.variables[o.value].kind === "number",
+      ).length;
+    if (numbers > 1 || selected.length - numbers > 4)
+      throw Error("До четырёх списков и одного числа");
+    if (args.radius === "") delete args.radius;
     result.value = listingTag(args);
     return result.value;
   }

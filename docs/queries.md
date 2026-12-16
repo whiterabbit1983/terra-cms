@@ -54,4 +54,8 @@ Set group to a scalar TV name and groupTpl to a header chunk. Grouping by raw te
 
 ``[[Resources? &similar=`topic,tags` &tpl=`Related`]]`` awards one point for each nonempty equal raw TV, or any shared multiselect option. Choose one to four distinct simple fields. Positive scores only, excluding the current document. [[+score]] is available. Group first, then descending similarity, then normal sort. No parent means current context. This is deterministic matching, not full-text or semantic search.
 
+## 254 · Compose catalog filters and paginated navigation visually
+
+Set paginate=1, radius (neighboring page count, default 3, max 6) and arrows=1 for previous/next links. Pick up to four choice fields and a numeric range to generate Catalog instead of Resources. Only validated catalog inputs are preserved in pager links.
+
 <!-- next -->

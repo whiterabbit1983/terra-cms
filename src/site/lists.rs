@@ -473,13 +473,27 @@ impl<'a> Listing<'a> {
             start = offset.saturating_add((page - 1) * limit);
             if last > 1 {
                 pager.push_str(r#"<nav aria-label="Страницы">"#);
-                for i in page.saturating_sub(3).max(1)..=last.min(page + 3) {
+                let radius = number(args, "radius", 3, 6)?;
+                let suffix = catalog.map_or("", |c| c.suffix.as_str());
+                let arrows = args.get("arrows").is_some_and(|s| s == "1");
+                if arrows && page > 1 {
+                    pager.push_str(&format!(
+                        r#"<a rel="prev" href="?page={}{suffix}">←</a> "#,
+                        page - 1
+                    ))
+                }
+                for i in page.saturating_sub(radius).max(1)..=last.min(page + radius) {
                     if i == page {
                         pager.push_str(&format!(r#"<strong aria-current="page">{i}</strong> "#))
                     } else {
-                        let suffix = catalog.map_or("", |c| c.suffix.as_str());
                         pager.push_str(&format!(r#"<a href="?page={i}{suffix}">{i}</a> "#))
                     }
+                }
+                if arrows && page < last {
+                    pager.push_str(&format!(
+                        r#"<a rel="next" href="?page={}{suffix}">→</a>"#,
+                        page + 1
+                    ))
                 }
                 pager.push_str("</nav>");
             }

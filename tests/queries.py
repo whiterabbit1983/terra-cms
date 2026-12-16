@@ -177,4 +177,13 @@ with tempfile.TemporaryDirectory() as work:
         pages[3]["seo"]["hide_list"] = False
         templates["Base"] = templates["Base"].replace("topic,price", "topic,topic")
         preview(422)
+        templates["Base"] = (
+            "[[Catalog? &filters=`price` &parent=`1` &tpl=`Result` &depth=`2` &limit=`1` &paginate=`1` &radius=`1` &arrows=`1`]]"
+        )
+        save()
+        result = html("/?min=2&max=10&page=2")
+        assert 'rel="prev" href="?page=1&amp;min=2&amp;max=10"' in result
+        assert 'rel="next" href="?page=3&amp;min=2&amp;max=10"' in result
+        assert "ID3;" in result and "ID4;" not in result
+        assert "ID2;" not in html("/?max=3")
 print("Queries OK")

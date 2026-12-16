@@ -15,4 +15,14 @@ assert.match(
   listingTag({ ...base, sort: "tv.price", sort2: "-title" }),
   /sort=`tv.price,-title`/,
 );
+assert.match(
+  listingTag({
+    ...base,
+    filters: "price",
+    paginate: "1",
+    radius: "2",
+    arrows: "1",
+  }),
+  /^\[\[Catalog\?.+radius=`2`/,
+);
 console.log("Query builder OK");
