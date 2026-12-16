@@ -79,7 +79,23 @@
         save.disabled = false;
       }
     };
-    // extras
+    const mail=document.createElement("p");
+mail.id="verifiedEmail";mail.textContent=data.verified_email?"Подтверждённая почта: "+data.verified_email:"Почта не подтверждена";
+area.prepend(mail);
+if(data.mail_enabled){
+const check=document.createElement("form");
+check.id="verifyMail";
+check.innerHTML='<label>Почта<input type="email" required></label><label>Текущий пароль<input type="password" autocomplete="current-password" required></label><button>Отправить код</button><p role="status"></p>';
+area.append(check);const [email,secret,submit]=check.elements;
+let verify=false;
+check.onsubmit=async e=>{e.preventDefault();submit.disabled=true;
+try{await request("recovery",{kind:"visitor",name:data.name,email:email.value,action:verify?"verify":"bind",[verify?"code":"password"]:secret.value});
+if(verify){location.assign("/account");return}
+verify=true;secret.value="";secret.type="text";secret.autocomplete="one-time-code";email.readOnly=true;
+secret.parentElement.firstChild.textContent="Код из письма";submit.textContent="Подтвердить";secret.focus()
+}catch(e){check.querySelector("p").textContent=e.message}finally{submit.disabled=false}}
+}
+// extras
   } catch (e) {
     note.textContent = e.message;
   }

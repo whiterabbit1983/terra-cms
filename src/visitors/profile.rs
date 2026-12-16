@@ -92,8 +92,14 @@ async fn run(s: Session, cmd: Command) -> Result<Response> {
             profile
         }
     };
+    let mail = sqlx::query_scalar::<_, String>(
+        "SELECT email FROM verified_mail WHERE kind='visitor' AND account=$1",
+    )
+    .bind(&name)
+    .fetch_optional(&mut *tx)
+    .await?;
     tx.commit().await?;
-    let data = json!({"name":name,"token":token,"profile":profile,"schema":site.community.fields});
+    let data = json!({"name":name,"token":token,"profile":profile,"schema":site.community.fields,"verified_email":mail,"mail_enabled":crate::recovery::configured()});
     Ok(([("cache-control", "private, no-store")], Json(data)).into_response())
 }
 pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {

@@ -1,5 +1,6 @@
 """Community workflows on a separate temporary site."""
 
+import atexit
 import os
 import re
 import shutil
@@ -7,6 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import mailbox_fixture
 import requests
 from replica import ROOT, serve
 
@@ -36,6 +38,9 @@ with tempfile.TemporaryDirectory() as work:
     extra = {}
     if url := os.environ.get("TERRA_TEST_DATABASE_URL"):
         extra["TERRA_DATABASE_URL"] = url
+    sink = mailbox_fixture.start(extra)
+    atexit.register(sink.server_close)
+    atexit.register(sink.shutdown)
     with serve(folder, extra=extra) as base:
         owner = login(password)
 
@@ -67,7 +72,8 @@ with tempfile.TemporaryDirectory() as work:
         def read(client):
             return post(client, "/account/profile", action="read")
 
-        alice = visitor("alice", create("alice"))
+        key = create("alice")
+        alice = visitor("alice", key)
         bob = visitor("bob", create("bob"))
         post(owner, "/account/profile", 401, action="read")
 
@@ -119,6 +125,14 @@ with tempfile.TemporaryDirectory() as work:
         assert "Сохранить профиль" in account(alice)
         assert "Сохранить профиль" not in account(requests.Session())
         assert "Анна <A>" not in account(alice)
+        contact = {"name": "alice", "kind": "visitor", "email": "alice@example.test"}
+        post(alice, "/account/recovery", action="bind", password=key, **contact)
+        code = mailbox_fixture.code(sink, contact["email"])
+        post(bob, "/account/recovery", 403, action="verify", code=code, **contact)
+        post(alice, "/account/recovery", action="verify", code=code, **contact)
+        assert read(alice)["verified_email"] == contact["email"]
+        assert read(bob)["verified_email"] is None
+        post(alice, "/account/recovery", 400, action="verify", code=code, **contact)
         # next
         post(owner, "/admin/visitors", action="revoke", name="alice")
         post(alice, "/account/profile", 401, action="read")

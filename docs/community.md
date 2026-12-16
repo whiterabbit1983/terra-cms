@@ -32,4 +32,8 @@ In Visitors edit the account JSON and Save all. Example: {"fields":{"birthday":"
 
 Logged-in visitors get native controls under /account. Fields are set through DOM properties, never evaluated as templates or markup. Saving replaces the profile; removed schema keys disappear on the next save. Do not repurpose field names for unrelated data.
 
+## 289 · Verify visitor email inline using the recovery mailbox
+
+Configured SMTP enables an inline password and one-time code flow. The confirmed recovery address is returned only to this visitor and cannot be set via profile fields. Codes expire in 15 minutes. No verification requirement is added to existing accounts.
+
 <!-- next -->
