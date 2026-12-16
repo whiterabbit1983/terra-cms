@@ -177,9 +177,12 @@ async fn data(s: Session) -> Response {
     let Some(u) = user(&s).await else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
+    let Ok(old) = crate::db().materialize(crate::site()).await else {
+        return axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     (
         [("cache-control", "no-store")],
-        Json(site().manager_view(&u.role)),
+        Json(old.manager_view(&u.role)),
     )
         .into_response()
 }
@@ -189,7 +192,9 @@ async fn save(s: Session, Json(mut next): Json<Site>) -> Response {
     let Some(u) = user(&s).await else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
-    let old = site();
+    let Ok(old) = crate::db().materialize(crate::site()).await else {
+        return axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     if !u.editor()
         || (!u.admin()
             && (!old.restore_sources(&mut next, &u.role)
@@ -213,7 +218,9 @@ async fn write_resources(s: Session, req: site::resources::Request, manager: boo
     if !u.editor() {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let old = site();
+    let Ok(old) = crate::db().materialize(crate::site()).await else {
+        return axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     if !manager && !old.api_scope(&u.role, &req.operation) {
         return StatusCode::FORBIDDEN.into_response();
     }
@@ -257,6 +264,9 @@ async fn commit(u: &User, old: &Site, next: Site, return_site: bool) -> Response
     commit_with_draft(u, old, next, return_site, None).await
 }
 async fn prepare_commit(u: &User, old: &Site, next: &mut Site) -> Result<(), Response> {
+    if !old.deferred.is_empty() || !next.deferred.is_empty() {
+        return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
+    }
     if site::team::conflict(old, next, &u.name) {
         return Err((
             StatusCode::LOCKED,
@@ -309,7 +319,9 @@ async fn preflight(s: Session, Json(mut proposed): Json<Site>) -> Response {
     let Some(u) = user(&s).await.filter(User::admin) else {
         return StatusCode::FORBIDDEN.into_response();
     };
-    let old = site();
+    let Ok(old) = crate::db().materialize(crate::site()).await else {
+        return axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     if let Err(response) = prepare_commit(&u, &old, &mut proposed).await {
         return response;
     }

@@ -113,7 +113,12 @@ impl Store {
                 .fetch_optional(&mut *tx)
                 .await?;
         if let Some(v) = latest {
-            let site = Self::assemble(&mut tx, v, false).await?;
+            let site = Self::assemble(
+                &mut tx,
+                v,
+                std::env::var("TERRA_LAZY_WRITER").as_deref() == Ok("1"),
+            )
+            .await?;
             if query_scalar::<_, i64>("SELECT 1 FROM element_versions LIMIT 1")
                 .fetch_optional(&mut *tx)
                 .await?
@@ -441,6 +446,27 @@ impl Store {
         Ok(subset)
     }
 
+    pub(crate) async fn materialize(
+        &self,
+        current: std::sync::Arc<Site>,
+    ) -> Result<std::sync::Arc<Site>> {
+        if current.deferred.is_empty() {
+            return Ok(current);
+        }
+        let mut full = (*current).clone();
+        let pending = full
+            .pages
+            .iter()
+            .enumerate()
+            .filter_map(|(i, p)| current.deferred.get(&p.id).map(|key| (i, key.clone())))
+            .collect();
+        let mut tx = self.0.begin().await?;
+        hydrate(&mut tx, &mut full.pages, pending).await?;
+        tx.commit().await?;
+        full.deferred = Default::default();
+        full.prepare_routes();
+        Ok(std::sync::Arc::new(full))
+    }
     pub(crate) async fn document_body(&self, key: &str) -> Result<std::sync::Arc<str>> {
         if let Some(value) = self.1.lock().unwrap().get(key) {
             return Ok(value);

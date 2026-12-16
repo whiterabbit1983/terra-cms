@@ -260,7 +260,10 @@ async fn execute(user: &crate::User, mut req: Request, login: &str) -> Response 
         .acquire()
         .await
         .expect("planner semaphore never closes");
-    let old = crate::site();
+    let origin = crate::site();
+    let Ok(old) = crate::db().materialize(origin.clone()).await else {
+        return Code::SERVICE_UNAVAILABLE.into_response();
+    };
     if req.version != old.version {
         return (Code::CONFLICT, "Обновите сайт").into_response();
     }
@@ -309,7 +312,7 @@ async fn execute(user: &crate::User, mut req: Request, login: &str) -> Response 
         .unwrap(),
     );
     let _guard = crate::SAVE.lock().await;
-    if !std::sync::Arc::ptr_eq(&old, &crate::site()) {
+    if !std::sync::Arc::ptr_eq(&origin, &crate::site()) {
         return Code::CONFLICT.into_response();
     }
     if !matches!(queue::authorized(login, &user.name).await, Ok(true)) {

@@ -15,7 +15,9 @@ pub async fn apply(s: Session, Json(req): Json<Request>) -> Response {
     let Some(u) = user(&s).await.filter(|u| u.admin()) else {
         return StatusCode::FORBIDDEN.into_response();
     };
-    let old = crate::site();
+    let Ok(old) = crate::db().materialize(crate::site()).await else {
+        return axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     if old.version != req.version {
         return StatusCode::CONFLICT.into_response();
     }

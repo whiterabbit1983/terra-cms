@@ -52,9 +52,23 @@ with tempfile.TemporaryDirectory() as work:
                 requests.get(replica + "/about?again", timeout=10).content
                 == live.content
             )
-    with serve(folder, extra=env | {"TERRA_SCHEMA_MODE": "check"}) as base:
+    with serve(
+        folder, extra=env | {"TERRA_SCHEMA_MODE": "check", "TERRA_LAZY_WRITER": "1"}
+    ) as base:
         client = login(base, password)
         current = client.get(base + "/admin/v1/pages/2", timeout=10).json()
         assert current["page"]["content"] == body
+        assert (
+            client.get(base + "/admin/site", timeout=10).json()["pages"][1]["content"]
+            == body
+        )
+        assert (
+            client.post(
+                base + "/admin/v1/table",
+                json={"filter": {"body": True, "q": "SECOND"}},
+                timeout=10,
+            ).json()["total"]
+            == 1
+        )
         assert requests.get(base + "/about", timeout=10).content == live.content
     print("Externalized body, refresh and strict restart OK")

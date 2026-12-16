@@ -197,7 +197,9 @@ pub async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
     let Some(user) = crate::user(&s).await.filter(|u| u.admin()) else {
         return Code::FORBIDDEN.into_response();
     };
-    let site = crate::site();
+    let Ok(site) = crate::db().materialize(crate::site()).await else {
+        return axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     match cmd {
         Command::Import {
             version,

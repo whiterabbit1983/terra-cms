@@ -176,9 +176,18 @@ async fn detail(s: Session, Path(id): Path<u32>) -> Response {
     };
     let site = site();
     match site.by_id(id).filter(|p| site.readable(&u.role, p)) {
-        Some(page) => reply(
-            json!({"version":site.version,"page":page,"editable":u.editor()&&site.can_draft(&u.role,id)}),
-        ),
+        Some(page) => {
+            let mut page = page.clone();
+            if let Some(key) = site.deferred.get(&id) {
+                let Ok(body) = crate::db().document_body(key).await else {
+                    return StatusCode::SERVICE_UNAVAILABLE.into_response();
+                };
+                page.content = body;
+            }
+            reply(
+                json!({"version":site.version,"page":page,"editable":u.editor()&&site.can_draft(&u.role,id)}),
+            )
+        }
         None => StatusCode::NOT_FOUND.into_response(),
     }
 }
@@ -252,7 +261,9 @@ async fn element(s: Session, Json(cmd): Json<Element>) -> Response {
     let Some(u) = user(&s).await else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
-    let old = site();
+    let Ok(old) = crate::db().materialize(crate::site()).await else {
+        return axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     let allowed = |key: &str| {
         !old.element_files.contains_key(key) && (u.admin() || old.mode(key, &u.role) != "deny")
     };
@@ -419,7 +430,9 @@ async fn patch(s: Session, Json(input): Json<Patch>) -> Response {
     if !u.admin() {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let old = site();
+    let Ok(old) = crate::db().materialize(crate::site()).await else {
+        return axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     if old.version != input.version {
         return StatusCode::CONFLICT.into_response();
     }

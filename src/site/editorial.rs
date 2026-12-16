@@ -269,7 +269,7 @@ async fn execute(s: Session, req: Request) -> sqlx::Result<Response> {
     else {
         return Ok(Code::FORBIDDEN.into_response());
     };
-    let site = crate::site();
+    let site = crate::db().materialize(crate::site()).await?;
     if req.action == "calendar" {
         if req.until <= req.from || req.until - req.from > 32 * 86400 {
             return Ok(Code::BAD_REQUEST.into_response());
@@ -613,7 +613,7 @@ pub async fn tick() -> sqlx::Result<()> {
     {
         return Ok(());
     }
-    let site = crate::site();
+    let site = crate::db().materialize(crate::site()).await?;
     let page = id as u32;
     if let Some(work) = load(page).await?
         && work.route == work.required().await?

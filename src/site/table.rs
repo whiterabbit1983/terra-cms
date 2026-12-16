@@ -247,7 +247,9 @@ pub async fn preview(s: Session, Json(req): Json<Preview>) -> Response {
     let Some(u) = crate::user(&s).await else {
         return Code::UNAUTHORIZED.into_response();
     };
-    let site = crate::site();
+    let Ok(site) = crate::db().materialize(crate::site()).await else {
+        return axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     if req.version != site.version {
         return Code::CONFLICT.into_response();
     }
@@ -330,7 +332,9 @@ pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
     else {
         return Code::FORBIDDEN.into_response();
     };
-    let old = crate::site();
+    let Ok(old) = crate::db().materialize(crate::site()).await else {
+        return axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     if old.version != req.version {
         return Code::CONFLICT.into_response();
     }
@@ -511,6 +515,14 @@ pub async fn list(s: Session, Json(req): Json<Query>) -> Response {
         return Code::UNAUTHORIZED.into_response();
     };
     let site = crate::site();
+    let site = if req.filter.body {
+        let Ok(site) = crate::db().materialize(site).await else {
+            return Code::SERVICE_UNAVAILABLE.into_response();
+        };
+        site
+    } else {
+        site
+    };
     if req.version.is_some_and(|v| v != site.version) {
         return Code::CONFLICT.into_response();
     }
