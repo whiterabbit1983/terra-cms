@@ -14,4 +14,8 @@ Optional seo.menutitle (128 characters) replaces the label in flat and nested Me
 
 An explicit logical folder can be empty, keeps its own URL and renders normally. Full workspace tree shows the marker. Resources and Catalog accept isfolder=1 or 0 and expose [[+isfolder]]. Unmarked pages can still have children.
 
+## 229 · Control internal search and list visibility independently of menus
+
+hide_search removes a page from both Search modes without changing indexing. hide_list omits it from Resources and Catalog. Both are per-page presentation, not security. Existing menu, noindex, publication and access checks remain in force.
+
 <!-- next -->

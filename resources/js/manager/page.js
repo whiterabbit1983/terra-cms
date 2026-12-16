@@ -257,6 +257,8 @@ function pageTools(p) {
     ["description", "SEO-описание", "text", 500],
     ["canonical", "Основной адрес", "url", 2048],
     ["image", "Адрес изображения", "url", 2048],
+    ["hide_search", "Скрыть из поиска по сайту", "checkbox"],
+    ["hide_list", "Скрыть из списков и каталогов", "checkbox"],
     ["noindex", "Не индексировать", "checkbox"],
     ["nofollow", "Не переходить по ссылкам", "checkbox"],
   ]) {

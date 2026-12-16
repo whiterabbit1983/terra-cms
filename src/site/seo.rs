@@ -143,6 +143,10 @@ use serde::{Deserialize, Serialize};
 #[serde(default, deny_unknown_fields)]
 pub(super) struct Seo {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(super) hide_search: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(super) hide_list: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(super) container: bool,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub(super) menutitle: String,

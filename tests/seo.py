@@ -82,4 +82,13 @@ with tempfile.TemporaryDirectory() as work:
         save()
         assert "FOLDER3:1" in html() and "FOLDER2:" not in html()
         assert "FOLDER3:1" in html("/routes/pines")
+        routes["title"] = "ForestToken"
+        site["templates"]["Base"] += " [[Search]] [[Search? &mode=`stem`]]"
+        save()
+        assert html("/about?q=ForestToken").count("<article>") == 2
+        routes["seo"].update(hide_search=True, hide_list=True)
+        save()
+        assert "<article>" not in html("/about?q=ForestToken")
+        assert "FOLDER3:" not in html() and ">ForestToken</a>" in html()
+        assert "ForestToken" in html("/routes")
 print("SEO OK")

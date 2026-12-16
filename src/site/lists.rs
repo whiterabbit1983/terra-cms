@@ -154,7 +154,8 @@ impl<'a> Listing<'a> {
         let ctx = self.site.context(self.current).id;
         let mut results = vec![];
         for p in &self.site.pages {
-            if p.seo.noindex
+            if p.seo.hide_search
+                || p.seo.noindex
                 || !matches!(p.resource, super::Resource::Document)
                 || !links[p.id.to_string()].is_string()
                 || self.site.context(p).id != ctx
@@ -321,7 +322,7 @@ impl<'a> Listing<'a> {
                 if !links[p.id.to_string()].is_string() || self.site.context(p).id != ctx {
                     return false;
                 }
-                if folder.is_some_and(|v| v != p.seo.container) {
+                if p.seo.hide_list || folder.is_some_and(|v| v != p.seo.container) {
                     return false;
                 }
                 if args.get("template").is_some_and(|t| t != &p.template) {
