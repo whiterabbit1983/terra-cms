@@ -122,5 +122,12 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not current["deleted"] and not current["published"]
         assert site["pages"][1]["title"] != "Review title"
         run("seo", "audit")
+        (home / "card.html").write_text("<b>Card</b>")
+        v = run("chunk", "create", "Card", "--file", "card.html")
+        assert run("chunk", "get", "Card")["source"] == "<b>Card</b>"
+        v = run(
+            "template", "create", "Landing", "--source", "<main>[[*content]]</main>"
+        )
+        assert "templates:Landing" in run("template", "list")["keys"]
         # feature checks
 print("Terra CLI OK")
