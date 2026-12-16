@@ -26,4 +26,8 @@ Add a page in the full workspace and type a title to suggest a lowercase Latin s
 
 Administrators can disable suggestions, select a separator, limit the stem to 12–96 characters or append the new ID. Apply under Addresses and errors, then Save all. Rules affect suggestions only; explicit aliases remain valid.
 
+## 232 · Preserve retired public paths with opt-in transactional redirects
+
+Enable remember under URL rules for 301s on aliases, moves and suffix changes including descendants. The writer compares anonymous before/after routes after authorization, before hooks. Only local paths, excluding domain-prefixed URLs, WebLinks, restricted or unavailable endpoints, occupied paths, existing rules and paths outside normal redirect limits. Over 256 additions rejects the commit. Target visibility is checked on each request. Browsers may cache 301s.
+
 <!-- next -->

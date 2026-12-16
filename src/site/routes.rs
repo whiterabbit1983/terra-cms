@@ -24,6 +24,8 @@ pub(super) struct SlugRules {
     pub separator: String,
     pub length: u8,
     pub append_id: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub remember: bool,
 }
 impl Format {
     pub(super) fn suffix(self) -> &'static str {
@@ -175,6 +177,65 @@ impl Site {
         Ok(())
     }
 
+    // Only called on validated snapshots, after checking the actor's own changes.
+    pub(crate) fn remember_paths(&mut self, old: &Site) -> Result<(), &'static str> {
+        if !self.slug_rules.as_ref().is_some_and(|r| r.remember)
+            || !self.pages.iter().any(|p| {
+                old.by_id(p.id).is_some_and(|q| {
+                    q.slug != p.slug
+                        || q.parent != p.parent
+                        || q.suffix != p.suffix
+                        || q.format != p.format
+                })
+            })
+        {
+            return Ok(());
+        }
+        let before = old.public_view(None);
+        let after = self.public_view(None);
+        let used = after
+            .pages
+            .iter()
+            .filter_map(|p| after.path(p, true))
+            .collect::<std::collections::HashSet<_>>();
+        let mut add = vec![];
+        for p in &before.pages {
+            if p.id == 1 || matches!(p.resource, Resource::Weblink(_)) {
+                continue;
+            }
+            let Some(path) = before.visible_url(p) else {
+                continue;
+            };
+            if path.starts_with("//")
+                || !crate::files::valid(&path[1..])
+                || used.contains(&path)
+                || self.redirects.contains_key(&path)
+                || old.redirects.contains_key(&path)
+            {
+                continue;
+            }
+            if let Some(q) = after.by_id(p.id)
+                && !matches!(q.resource, Resource::Weblink(_))
+                && after.visible_url(q).is_some_and(|v| !v.starts_with("//"))
+            {
+                add.push((
+                    path,
+                    Redirect {
+                        target: p.id,
+                        status: 301,
+                    },
+                ));
+                if add.len() > 256 {
+                    return Err("За раз можно автоматически перенаправить до 256 адресов.");
+                }
+            }
+        }
+        if !add.is_empty() {
+            self.redirects.extend(add);
+            self.validate_routes()?
+        }
+        Ok(())
+    }
     fn destination(&self, id: u32, host: &str) -> Option<(&Page, String)> {
         let p = self.pages.iter().find(|p| p.id == id)?;
         let full = self.visible_url(p)?;

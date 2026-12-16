@@ -286,6 +286,9 @@ async fn prepare_commit(u: &User, old: &Site, next: &mut Site) -> Result<(), Res
         )
             .into_response());
     }
+    if let Err(msg) = next.remember_paths(old) {
+        return Err((StatusCode::UNPROCESSABLE_ENTITY, msg).into_response());
+    }
     if let Err(msg) = next.bindings(None).await {
         diagnostics::report("elements", 0, old.version, msg).await;
         return Err((StatusCode::UNPROCESSABLE_ENTITY, msg).into_response());

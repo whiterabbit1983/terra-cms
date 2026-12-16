@@ -37,6 +37,12 @@ async function savePage() {
     if (keepDrafts) {
       site.version = committed.version;
       baseline.version = committed.version;
+      for(const [path,rule] of Object.entries(committed.redirects||{})){
+        if(!Object.hasOwn(baseline.redirects||{},path)){
+          (baseline.redirects??={})[path]=structuredClone(rule);
+          (site.redirects??={})[path]??=rule;
+        }
+      }
       const i = baseline.pages.findIndex((p) => p.id === page.id);
       if (i < 0) baseline.pages.push(structuredClone(page));
       else baseline.pages[i] = structuredClone(page);

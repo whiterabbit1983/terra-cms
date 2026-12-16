@@ -101,4 +101,23 @@ with tempfile.TemporaryDirectory() as work:
         site["slug_rules"]["separator"] = "_"
         save()
         assert snapshot()["slug_rules"] == site["slug_rules"]
+        site["slug_rules"]["remember"] = True
+        routes["slug"] = "forest"
+        save()
+        site["redirects"] = snapshot()["redirects"]
+        for path in ("/routes", "/routes/pines"):
+            r = requests.get(base + path, allow_redirects=False, timeout=10)
+            assert r.status_code == 301 and r.headers["Location"] == path.replace(
+                "routes", "forest"
+            )
+        routes["published"] = False
+        save()
+        assert (
+            requests.get(
+                base + "/routes/pines", allow_redirects=False, timeout=10
+            ).status_code
+            == 404
+        )
+        routes["published"] = True
+        save()
 print("SEO OK")
