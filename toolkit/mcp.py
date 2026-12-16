@@ -6,7 +6,56 @@ from .registry import command, commands, execute
 
 VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 READ = {"commands", "schema", "help", "docs.search", "docs.show"}
-WRITE = set()
+READ.update(
+    {
+        "whoami",
+        "site.summary",
+        "changes.list",
+        "page.list",
+        "page.get",
+        "search.pages",
+        "tree.show",
+        "tree.actions",
+        "revision.list",
+    }
+)
+WRITE = {"draft.create", "draft.edit"}
+
+
+@command("draft.create", "write")
+def create(
+    client,
+    title: str,
+    slug: str,
+    version: int,
+    content: str = "",
+    parent: int = 1,
+    template: str = "Base",
+):
+    """Create an unpublished page at a known revision."""
+    from .pages import create as new_page
+
+    return new_page(client, title, slug, parent, template, content, version=version)
+
+
+@command("draft.edit", "write")
+def edit(client, id: int, version: int, content: str):
+    """Replace only the body of an unpublished, non-scheduled page."""
+    from .pages import get, check, update
+
+    current = get(client, id)
+    check(current["version"], version)
+    p = current["page"]
+    if (
+        p.get("published")
+        or p.get("deleted")
+        or p.get("publish_at")
+        or p.get("unpublish_at")
+    ):
+        raise ValueError("Only unscheduled drafts can be edited")
+    return update(client, id, version, {"content": content})
+
+
 LIMIT = 1_048_576
 
 
@@ -72,7 +121,17 @@ class Server:
             return error(-32602, "Tool not enabled")
         name = self.tools[alias]
         try:
-            result = execute(self.client, name, params.get("arguments", {}))
+            from .remote import Client
+
+            target = Client(self.client.remote)
+            if name in WRITE:
+                if not getattr(self, "remaining", 20):
+                    raise ValueError(
+                        "Write allowance spent; restart only after operator review"
+                    )
+                self.remaining = getattr(self, "remaining", 20) - 1
+            with target.http:
+                result = execute(target, name, params.get("arguments", {}))
             value = json.dumps(result, ensure_ascii=False, allow_nan=False)
             if len(value.encode()) > LIMIT:
                 raise ValueError(
