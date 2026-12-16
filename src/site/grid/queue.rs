@@ -92,13 +92,15 @@ async fn tick() -> Result<()> {
 }
 pub async fn worker() {
     let pool = &crate::db().0;
-    if query("UPDATE grid_jobs SET state='interrupted',payload='',login='' WHERE state='running'")
-        .execute(pool)
-        .await
-        .is_err()
+    while query(
+        "UPDATE grid_jobs SET state='interrupted',payload='',login='' WHERE state='running'",
+    )
+    .execute(pool)
+    .await
+    .is_err()
     {
-        eprintln!("Grid recovery unavailable");
-        return;
+        eprintln!("Grid recovery unavailable; retrying before accepting claims");
+        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
     }
     loop {
         if tick().await.is_err() {
