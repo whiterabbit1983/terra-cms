@@ -393,6 +393,13 @@ function resourceGrid() {
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   }).id = "gridCSV";
+  const undo = operation(
+    "Вернуть выбранные страницы к версии " +
+      (site.version - 1) +
+      " · новые в корзину",
+  );
+  button(undo, "Проверить возврат", () => preview({ action: "undo" })).id =
+    "checkUndo";
   // next
   refresh();
 }

@@ -54,4 +54,8 @@ Duplicates link later matches to the first nonblank body after NFC, lowercase an
 
 Exports all filtered rows in current order, not just checked items or the current page. Full local values including unabridged TV strings. Limit 10,000 rows, 64 columns, 8 MB UTF-8. Quoted cells including headers carry a literal apostrophe prefix. Import as text with formulas disabled. Not a round-trip editing file; protect exports containing unpublished data.
 
+## 269 · Recover selected pages from the preceding site revision
+
+Undo is a new reviewed commit from exactly version N−1, not necessarily your last operation. Select affected pages again. Restores entire selected page records, not ordering, settings or files. New pages go to trash; select all new descendants as well. Cannot cross visitor boundaries or a simultaneous settings change (including automatic redirects). Not for purged or deleted pages. For older states use history or restore backups.
+
 <!-- next -->

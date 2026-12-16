@@ -50,9 +50,10 @@ enum Change {
         find: String,
         replace: String,
     },
+    Undo,
     // variants
 }
-fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
+async fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
     let selected: HashSet<_> = req.ids.iter().copied().collect();
     if selected.is_empty()
         || selected.len() > 256
@@ -169,6 +170,33 @@ fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
                 left = left.checked_sub(len).ok_or("Сократите объём замены")?;
                 p.content = p.content.replace(find, replace);
             }
+        }
+        Change::Undo => {
+            let previous = crate::db()
+                .revision(old.version.saturating_sub(1))
+                .await
+                .map_err(|_| "Нет предыдущей версии")?;
+            if !old.same_elements(&previous) {
+                return Err(
+                    "Вместе со страницами менялись настройки или элементы. Проверьте историю сайта",
+                );
+            }
+            for p in next.pages.iter_mut().filter(chosen) {
+                match previous.by_id(p.id) {
+                    Some(q) if !q.deleted => p.clone_from(q),
+                    Some(_) => return Err("Используйте корзину"),
+                    None => p.deleted = true,
+                }
+            }
+            next.validate()?;
+            if next
+                .pages
+                .iter()
+                .any(|p| !p.deleted && next.by_id(p.parent).is_some_and(|q| q.deleted))
+                || !old.preserves_boundaries(&next)
+            {
+                return Err("Проверьте потомков и границы доступа");
+            }
         } // actions
     }
     Ok(next)
@@ -221,14 +249,17 @@ pub async fn manage(s: Session, Json(req): Json<Request>) -> Response {
     if req.version != old.version {
         return (Code::CONFLICT, "Обновите сайт").into_response();
     }
-    let mut next = match plan(&old, &req) {
+    let mut next = match plan(&old, &req).await {
         Ok(v) => v,
         Err(e) => return (Code::UNPROCESSABLE_ENTITY, e).into_response(),
     };
     let changes = match report(
         &old,
         &next,
-        matches!(req.change, Change::Move { .. } | Change::Copy { .. }),
+        matches!(
+            req.change,
+            Change::Move { .. } | Change::Copy { .. } | Change::Undo
+        ),
     ) {
         Ok(v) => v,
         Err(e) => return (Code::UNPROCESSABLE_ENTITY, e).into_response(),

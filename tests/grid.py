@@ -150,5 +150,12 @@ with tempfile.TemporaryDirectory() as work:
         apply(replace)
         assert page(2)["content"] == page(3)["content"] == "$& Зима · $& Зима"
         assert page(6)["content"] == "Лето · Лето"
+        undo = {"action": "undo"}
+        apply(undo)
+        assert page(2)["content"] == page(3)["content"] == "Лето · Лето"
+        apply(dict(copy, suffix="-other"), [3])
+        send(undo, [10], 422)
+        apply(undo, [10, 11])
+        assert page(10)["deleted"] and page(11)["deleted"] and not page(3)["deleted"]
         # next
 print("Grid OK")
