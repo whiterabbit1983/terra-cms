@@ -45,7 +45,7 @@ def audit(client):
                 not p["deleted"]
                 and p["published"]
                 and not p.get("restricted")
-                and not p["seo"]["noindex"]
+                and not p["seo"].get("noindex", False)
             ):
                 label = p["seo"].get(key) or (p["title"] if key == "title" else "")
                 values.setdefault(label.strip().casefold(), []).append(p["id"])

@@ -107,10 +107,20 @@ with tempfile.TemporaryDirectory() as tmp:
         v = run("translation", "link", pid, v, "en", "sample")
         v = run("seo", "update", pid, v, "--title", "SEO")
         assert run("page", "get", pid)["page"]["seo"]["title"] == "SEO"
-        assert run("revision", "list", pid)
+        assert run("revision", "list", "--id", pid)
         state = run("review", "read", 2)
         run("review", "save", 2, state["live"]["base"], "Review title", "Draft only")
         assert run("review", "read", 2)["draft"]["title"] == "Review title"
         run("schedule", "calendar", 1700000000, 1700003600)
+        from grid_scale import login
+
+        browser = login(url, owner)
+        site = browser.get(url + "/admin/site", timeout=10).json()
+        current = next(p for p in site["pages"] if p["id"] == pid)
+        assert current["fields"]["translation"] == "sample"
+        assert current["seo"]["title"] == "SEO"
+        assert not current["deleted"] and not current["published"]
+        assert site["pages"][1]["title"] != "Review title"
+        run("seo", "audit")
         # feature checks
 print("Terra CLI OK")
