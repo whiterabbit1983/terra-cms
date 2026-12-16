@@ -36,4 +36,8 @@ Writer bootstrap verifies each parent against the authoritative snapshot and rep
 
 Pages are stored in copy-on-write groups of 256 references. Cloning a site copies the segment handles rather than every page handle. Point updates detach touched groups; serialization stays a flat array. Mutable scans may detach every visited group and structural insert/remove operations still reconstruct order. Tests verify sharing across segment boundaries and JSON round trips.
 
+## 355 · Persist only changed stem posting segments
+
+Slot 1 is a versioned manifest of 32 ordered digests. The single warm worker writes changed posting slots and the manifest atomically. Weak allocation identities detect unchanged segments even when notifications coalesce. Initial process warm-up writes all slots. Restore streams at most 16 MB of aggregate payload before accepting all hashes; invalid and legacy caches rebuild. The separate substring mask checkpoint is still monolithic. SQLite test verifies just one posting slot changes for page 2 and corrupts it before restart.
+
 <!-- next -->

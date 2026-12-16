@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as work:
         with sqlite3.connect(folder / "storage/terra.sqlite") as db:
             for _ in range(60):
                 if db.execute(
-                    "SELECT MIN(revision) FROM search_checkpoint HAVING COUNT(*)=2"
+                    "SELECT MIN(revision) FROM search_checkpoint WHERE slot IN (1,2) HAVING COUNT(*)=2"
                 ).fetchone() == (version,):
                     return
                 time.sleep(0.1)
@@ -60,7 +60,10 @@ with tempfile.TemporaryDirectory() as work:
         assert "/about" not in requests.get(base + "/?q=turtle", timeout=10).text
         wait(2)
     with sqlite3.connect(folder / "storage/terra.sqlite") as db:
-        db.execute("UPDATE search_checkpoint SET payload='broken'")
+        assert db.execute(
+            "SELECT slot FROM search_checkpoint WHERE slot>100 AND revision=2"
+        ).fetchall() == [(103,)]
+        db.execute("UPDATE search_checkpoint SET payload='broken' WHERE slot=103")
     db.close()
     with serve(folder, extra=env) as base:
         assert "/about" in requests.get(base + "/?q=whale", timeout=10).text

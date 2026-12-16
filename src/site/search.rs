@@ -48,6 +48,7 @@ pub(super) fn plain(content: &str) -> String {
 }
 
 pub(super) mod grams;
+mod shards;
 fn document(p: &Page) -> Option<(&str, &str)> {
     (!p.deleted && !p.seo.noindex && matches!(p.resource, Resource::Document))
         .then_some((&p.title, &p.content))
@@ -68,7 +69,7 @@ async fn recover<T: serde::de::DeserializeOwned>(version: u64, slot: i64) -> Opt
 }
 fn checksum(slot: i64, version: u64, raw: &str) -> String {
     let format = if slot == 1 {
-        "stem-shards-v2"
+        "stem-manifest-v3"
     } else {
         "grams-v1"
     };
@@ -78,7 +79,7 @@ pub(crate) async fn restore(site: &Site) {
     if !site.deferred.is_empty() {
         return;
     }
-    if let Some(index) = recover(site.version, 1).await {
+    if let Some(index) = shards::load(site.version).await {
         let _ = site.search_index.set(Some(index));
     }
     if let Some(masks) = recover::<Vec<grams::Mask>>(site.version, 2).await
@@ -87,12 +88,14 @@ pub(crate) async fn restore(site: &Site) {
         let _ = site.lookup.grams.set(Some(masks));
     }
 }
-async fn checkpoint(snapshot: &Site) {
+async fn checkpoint(snapshot: &Site, written: &mut shards::Written) {
     if crate::replica::enabled() {
         return;
     }
-    if let Some(Some(index)) = snapshot.search_index.get() {
-        persist(snapshot.version, 1, index).await
+    if let Some(Some(index)) = snapshot.search_index.get()
+        && written.save(snapshot.version, index).await.is_err()
+    {
+        eprintln!("Stem checkpoint unavailable")
     }
     if let Some(Some(masks)) = snapshot.lookup.grams.get()
         && masks.len() <= 160000
@@ -114,6 +117,7 @@ async fn persist(version: u64, slot: i64, index: &impl serde::Serialize) {
     }
 }
 pub(crate) async fn worker() {
+    let mut written = shards::Written::default();
     schedule();
     loop {
         DIRTY.notified().await;
@@ -122,7 +126,7 @@ pub(crate) async fn worker() {
             continue;
         }
         if snapshot.search_index.get().is_some() && snapshot.lookup.grams.get().is_some() {
-            checkpoint(&snapshot).await;
+            checkpoint(&snapshot, &mut written).await;
             continue;
         }
         let built = snapshot.clone();
@@ -141,7 +145,7 @@ pub(crate) async fn worker() {
         {
             eprintln!("Search warm-up failed")
         } else {
-            checkpoint(&built).await
+            checkpoint(&built, &mut written).await
         }
     }
 }
