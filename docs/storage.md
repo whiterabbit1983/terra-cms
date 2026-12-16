@@ -28,4 +28,8 @@ For administrators on documents without site models, a single local text, textar
 
 A server-constructed administrator SEO patch with no other differences can use single-record persistence. Validate the entire SEO structure, update the search view when necessary, deliver the normal update hook, and record resource.seo rather than a text edit. Invalid patches fall through full validation.
 
+## 323 · Patch bounded descendant routes after a branch move
+
+After normal access and tree checks, an order-preserving single-root move or rename can reuse the immutable route base. Collect descendants, retire old keys before installing new ones, invalidate link tables. A temporary children map can still scan the site. More than 256 accumulated keys, reordering, multiple roots and visibility changes use full reconstruction.
+
 <!-- next -->

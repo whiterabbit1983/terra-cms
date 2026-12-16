@@ -141,8 +141,7 @@ impl Site {
             && self.pages.iter().zip(&old.pages).all(|(p, q)| {
                 std::sync::Arc::ptr_eq(&p.0, &q.0)
                     || (p.id == q.id
-                        && p.parent == q.parent
-                        && (p.slug == q.slug
+                        && ((p.parent == q.parent && p.slug == q.slug)
                             || (renamed.is_none() && p.id != 1 && p.domain.is_empty() && {
                                 renamed = Some((p, q));
                                 true
@@ -162,17 +161,48 @@ impl Site {
             self.lookup.domains.clone_from(&old.lookup.domains);
             self.lookup.menu = Default::default();
             self.lookup.routes.clone_from(&old.lookup.routes);
-            if let Some((new, previous)) = renamed {
-                if !old.pages.iter().any(|q| q.parent == new.id)
-                    && let (Some(from), Some(to)) = (old.path(previous, true), old.path(new, true))
-                    && let Some(routes) = self.lookup.routes.as_mut()
-                    && routes.delta.len() <= 254
+            if let Some((new, _)) = renamed {
+                let mut branch = vec![new.id];
+                if old.pages.iter().any(|p| p.parent == new.id) {
+                    let mut children = HashMap::<u32, Vec<u32>>::new();
+                    for p in &old.pages {
+                        children.entry(p.parent).or_default().push(p.id)
+                    }
+                    let mut i = 0;
+                    while i < branch.len() && branch.len() <= 128 {
+                        if let Some(ids) = children.remove(&branch[i]) {
+                            branch.extend(ids)
+                        }
+                        i += 1
+                    }
+                }
+                if self
+                    .lookup
+                    .routes
+                    .as_ref()
+                    .is_some_and(|r| r.delta.len() + 2 * branch.len() <= 256)
                 {
-                    routes.delta.insert(from, None);
-                    routes.delta.insert(to, Some(new.id));
-                    self.lookup.links = Default::default();
-                    self.lookup.stable = old.lookup.stable;
-                    return;
+                    let paths = branch
+                        .into_iter()
+                        .map(|id| {
+                            Some((
+                                old.path(old.by_id(id)?, true)?,
+                                self.path(self.by_id(id)?, true)?,
+                                id,
+                            ))
+                        })
+                        .collect::<Option<Vec<_>>>();
+                    if let (Some(paths), Some(routes)) = (paths, self.lookup.routes.as_mut()) {
+                        for (from, _, _) in &paths {
+                            routes.delta.insert(from.clone(), None);
+                        }
+                        for (_, to, id) in paths {
+                            routes.delta.insert(to, Some(id));
+                        }
+                        self.lookup.links = Default::default();
+                        self.lookup.stable = old.lookup.stable;
+                        return;
+                    }
                 }
                 self.prepare_routes();
                 return;
@@ -310,6 +340,22 @@ mod tests {
         next.pages[2].slug = "changed".into();
         next.update_routes(&old);
         assert_eq!(next.find("/changed/pines").unwrap().id, 4);
+    }
+    #[test]
+    fn branch_move_reuses_base_and_replaces_descendant_paths() {
+        let mut old: Site = serde_json::from_str(include_str!("../../demo.json")).unwrap();
+        old.prepare_routes();
+        let mut next = old.clone();
+        next.pages[2].parent = 2;
+        next.validate().unwrap();
+        next.update_routes(&old);
+        assert!(std::sync::Arc::ptr_eq(
+            &old.lookup.routes.as_ref().unwrap().base,
+            &next.lookup.routes.as_ref().unwrap().base
+        ));
+        assert!(next.find("/routes/pines").is_none());
+        assert_eq!(next.find("/about/routes/pines").unwrap().id, 4);
+        assert_eq!(old.find("/routes/pines").unwrap().id, 4);
     }
     #[test]
     fn snapshot_lookup_respects_moves_and_visibility() {
