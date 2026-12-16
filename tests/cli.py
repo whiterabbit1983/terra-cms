@@ -182,5 +182,8 @@ with tempfile.TemporaryDirectory() as tmp:
         run("job", "list")
         run("search", "pages", "sample")
         run("index", "status")
+        run("audit", "list", "--actor", "root")
+        run("diagnostic", "list")
+        assert run("doctor")["role"] == "writer"
         # feature checks
 print("Terra CLI OK")
