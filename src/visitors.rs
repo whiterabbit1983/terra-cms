@@ -11,6 +11,7 @@ use sqlx::{query, query_as};
 
 use crate::sessions::{self, VISITOR};
 
+mod profile;
 pub struct Visitor {
     pub(crate) name: String,
     pub groups: Vec<String>,
@@ -191,6 +192,10 @@ async fn execute(cmd: Command, actor: &str) -> sqlx::Result<Value> {
             crate::mfa::remove(pool, VISITOR, &name).await?;
             crate::recovery::invalidate(pool, VISITOR, &name, true).await?;
             sessions::clear(pool, VISITOR, &name).await?;
+            query("DELETE FROM visitor_profile WHERE owner=$1")
+                .bind(&name)
+                .execute(&mut *pool)
+                .await?;
             let result = query("DELETE FROM visitors WHERE name=$1")
                 .bind(name)
                 .execute(pool)
@@ -234,6 +239,7 @@ async fn manage(s: Session, Json(cmd): Json<Command>) -> Response {
 
 pub fn routes(r: &mut Router) {
     r.get("/account", account);
+    r.post("/account/profile", profile::manage);
     r.post("/account/login", login);
     r.post("/account/logout", logout);
     r.post("/admin/visitors", manage);

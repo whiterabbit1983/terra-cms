@@ -20,4 +20,8 @@ Two bounded planners may prepare diffs against immutable snapshots while reads a
 
 The server editor now offers Markdown shortcuts and sandboxed text preview. Administrators preview HTML documents with the saved template and a local title/body overlay. Other roles see sanitized Markdown only. The full block canvas still uses /admin?workspace. Non-structural undo can reuse incremental text validation.
 
+## 286 · Store private visitor profiles with revision checks
+
+POST /account/profile with action read, then save with token and profile (display, first, last, city up to 128 bytes each, bio up to 2000). Session determines ownership. Rotation of the profile token prevents stale saves. Visitor revocation deletes the profile. Audit records omit values.
+
 <!-- next -->
