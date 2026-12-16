@@ -18,4 +18,8 @@ Use these features in authored templates and chunks. Values are data, not a way 
 
 ``[[*content:excerpt=`120`]]`` removes HTML, normalizes whitespace and adds an ellipsis only when needed. It prefers complete words and falls back to scalar clipping for a single long word. Input up to 1 MB, output 2–2000 characters (default 160). The saved introduction is not changed.
 
+## 245 · Combine two typed comparisons in conditional tags
+
+``[[If? &value=`[[*price]]` &op=`gte` &is=`9` &value2=`[[*city]]` &op2=`in` &is2=`A|B` &logic=`and` &then=`Yes` &else=`No`]]``. Operators: truthy, eq, ne, contains, in, lt, lte, gt, gte. Ordered comparisons require finite numbers. Both conditions are evaluated; logic is and/or/xor. negate=1 inverts the result. Only value and value2 interpolate scalars, never branch names.
+
 <!-- next -->

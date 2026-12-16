@@ -247,12 +247,8 @@ impl Renderer<'_> {
                 "*content" => self.filtered(d["html"].as_str().unwrap_or(""), &filters)?,
                 "If" if args.contains_key("value") && args.contains_key("then") => {
                     self.arguments(&mut args, params, Some("value"))?;
-                    let value = &args["value"];
-                    let yes = args
-                        .get("is")
-                        .map_or(!value.is_empty() && value != "0", |expected| {
-                            value == expected
-                        });
+                    self.arguments(&mut args, params, Some("value2"))?;
+                    let yes = tags::condition(&args)?;
                     if let Some(chunk) = args
                         .get(if yes { "then" } else { "else" })
                         .and_then(|k| d["chunks"][k].as_str())
@@ -601,6 +597,15 @@ mod tests {
         let (body, cacheable) = with_rows(&Groups::new(), &d).unwrap();
         assert_eq!(body, "Go &lt;x&gt; [[Menu]] &amp;foo=bar &amp; News:/about");
         assert!(!cacheable);
+    }
+    #[test]
+    fn compound_condition() {
+        let mut d = json!({"template":"[[If? &value=`[[*price]]` &op=`gte` &is=`9` &logic=`and` &value2=`[[*city]]` &op2=`in` &is2=`A|B` &then=`Yes` &else=`No`]]","fields":{"price":"10","city":"B"},"chunks":{"Yes":"Y","No":"N"}});
+        assert_eq!(run(&d).unwrap(), "Y");
+        d["fields"]["city"] = json!("C");
+        assert_eq!(run(&d).unwrap(), "N");
+        d["fields"]["price"] = json!("NaN");
+        assert!(run(&d).is_err());
     }
     #[test]
     fn conditional_loop() {

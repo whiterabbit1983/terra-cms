@@ -73,6 +73,49 @@ pub fn parse(input: &str) -> (&str, Vec<&str>, Params) {
     (name, segments, args)
 }
 
+pub fn condition(args: &Params) -> Result<bool, &'static str> {
+    let check = |suffix: &str| -> Result<bool, &'static str> {
+        let value = &args[&format!("value{suffix}")];
+        let expected = args.get(&format!("is{suffix}"));
+        let op = args
+            .get(&format!("op{suffix}"))
+            .map(String::as_str)
+            .unwrap_or(if expected.is_some() { "eq" } else { "truthy" });
+        if op == "truthy" {
+            return Ok(!value.is_empty() && value != "0");
+        }
+        let rhs = expected.ok_or("Missing comparison operand")?;
+        let numeric = |s: &str| {
+            s.parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite())
+                .ok_or("Expected finite number")
+        };
+        Ok(match op {
+            "eq" => value == rhs,
+            "ne" => value != rhs,
+            "contains" => value.contains(rhs),
+            "in" => rhs.split('|').any(|v| v == value),
+            "lt" => numeric(value)? < numeric(rhs)?,
+            "gt" => numeric(value)? > numeric(rhs)?,
+            "lte" => numeric(value)? <= numeric(rhs)?,
+            "gte" => numeric(value)? >= numeric(rhs)?,
+            _ => return Err("Unknown comparison"),
+        })
+    };
+    let mut yes = check("")?;
+    if args.contains_key("value2") {
+        let other = check("2")?;
+        yes = match args.get("logic").map(String::as_str) {
+            None | Some("and") => yes && other,
+            Some("or") => yes || other,
+            Some("xor") => yes ^ other,
+            _ => return Err("Unknown logic"),
+        };
+    }
+    Ok(yes ^ args.get("negate").is_some_and(|s| s == "1"))
+}
+
 pub fn filter(mut value: String, filters: &[&str]) -> Result<String, &'static str> {
     let mut condition = None;
     for expr in filters {
