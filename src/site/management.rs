@@ -83,11 +83,11 @@ struct Branch {
 
 #[derive(Default)]
 pub(super) struct BranchIndex {
-    visible: Vec<usize>,
+    pub(super) visible: Vec<usize>,
     children: std::collections::HashMap<u32, Vec<usize>>,
 }
 impl Site {
-    fn branch_index(&self, role: &str) -> std::sync::Arc<BranchIndex> {
+    pub(super) fn branch_index(&self, role: &str) -> std::sync::Arc<BranchIndex> {
         let cache = &self.lookup.branches;
         if let Some(index) = cache.lock().unwrap().get(role) {
             return index.clone();

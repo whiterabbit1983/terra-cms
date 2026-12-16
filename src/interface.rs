@@ -52,6 +52,13 @@ pub(super) async fn admin(s: Session, uri: Uri) -> Response {
                     "__LINES__",
                     include_str!("../resources/js/manager/lines.js"),
                 )
+        } else if mode == "table" {
+            include_str!("../resources/views/table.html")
+                .replace("__STYLE__", include_str!("../resources/css/table.css"))
+                .replace(
+                    "__TABLE__",
+                    include_str!("../resources/js/manager/table.js"),
+                )
         } else if mode == "tree" || (uri.query().is_none() && site().pages.len() > 250) {
             include_str!("../resources/views/tree.html")
                 .replace("__STYLE__", include_str!("../resources/css/tree.css"))

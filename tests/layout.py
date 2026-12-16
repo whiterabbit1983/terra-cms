@@ -23,6 +23,7 @@ for view in [
     "recovery",
     "sections",
     "tree",
+    "table",
 ]:
     assert (root / "resources/views" / f"{view}.html").is_file()
     assert "__STYLE__" in (root / "resources/views" / f"{view}.html").read_text()

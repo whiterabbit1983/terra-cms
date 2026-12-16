@@ -1,0 +1,62 @@
+"""Server table workflows on a separate temporary site."""
+
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import requests
+from replica import ROOT, serve
+
+
+def login(password, status=204):
+    client = requests.Session()
+    api = base + "/admin/v1"
+
+    def csrf():
+        client.headers["X-CSRF-TOKEN"] = client.get(
+            api + "/session", timeout=10
+        ).json()["csrf"]
+
+    csrf()
+    response = client.post(api + "/login", json={"password": password}, timeout=10)
+    assert response.status_code == status, response.status_code
+    csrf()
+    return client
+
+
+with tempfile.TemporaryDirectory() as work:
+    folder = Path(work)
+    for name in ("setup.sh", "demo.json"):
+        shutil.copy(ROOT / name, folder)
+    subprocess.run(["sh", "setup.sh"], cwd=work, check=True)
+    password = (folder / "storage/admin.key").read_text().strip()
+    extra = {}
+    if url := os.environ.get("TERRA_TEST_DATABASE_URL"):
+        extra["TERRA_DATABASE_URL"] = url
+    with serve(folder, extra=extra) as base:
+        owner = login(password)
+
+        def post(path, data, status=200, client=None):
+            r = (client or owner).post(
+                base + "/admin/v1/" + path, json=data, timeout=20
+            )
+            assert r.status_code == status, (path, r.status_code, r.text[:200])
+            if status == 200:
+                return r.json()
+
+        def table(**filters):
+            return post("table", {"filter": filters})["pages"]
+
+        def ids(**filters):
+            return [p["id"] for p in table(**filters)]
+
+        assert 'id="rows"' in owner.get(base + "/admin?table", timeout=10).text
+        data = post("table", {"offset": 2, "limit": 2})
+        assert data["total"] == 5 and [p["id"] for p in data["pages"]] == [3, 4]
+        assert "content" not in data["pages"][0]
+        post("table", {"limit": 101}, 400)
+        post("table", {"version": 0}, 409)
+        # next
+print("Server table OK")

@@ -9,6 +9,7 @@ pub mod management;
 pub mod resources;
 pub(crate) mod routes;
 pub(crate) mod rows;
+pub mod table;
 pub mod team;
 pub mod transfer;
 use crate::render;
