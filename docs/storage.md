@@ -52,4 +52,8 @@ Administrators can select a previous revision from Versions in the image library
 
 Stop every node and back up first. Run `python3 scripts/archive_check.py /absolute/path/to/terra.sqlite`. This offline exclusive transaction scans all document versions (including those outside retained site snapshots), verifies source digests, all archived images and checksummed originals, and proposes at most 100 unreferenced document bodies. Repeat with `--delete-reviewed TOKEN` to recheck and remove that exact set. No media history, missing references or public assets are collected. SQLite backup checks also verify archived originals. No PostgreSQL collector.
 
+## 329 · Measure sustained reads and edits with large externalized documents
+
+[Raw release results](mixed-329.json), `python3 tests/mixed.py --output /tmp/mixed.json`: fresh SQLite with 20,000 documents (2,000 include 6 KiB of padding), eager writer, 120 seconds, four paced readers alternating ordinary and cache-bypassing URLs. 23,237 checked GETs: median 4.80 ms, p95 9.26, p99 12.71, max 28.92. All 24 single-document commits succeeded in 13.18–38.92 ms excluding detail fetch and follow-up checks. Peak writer VmHWM 80,208 KiB. Checked final marker on a strict lazy restart. This is a fixed hot set, simple templates, one editor, no search, policy or media traffic; not saturation or a million large documents.
+
 <!-- next -->
