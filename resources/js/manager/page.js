@@ -278,6 +278,7 @@ function pageTools(p) {
     label.append(title, input);
     seo.append(label);
   }
+  snippetPreview(seo,p);
   meta.after(seo);
   lang.value = p.lang || "";
   lang.oninput = () => {

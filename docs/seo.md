@@ -34,4 +34,8 @@ Enable remember under URL rules for 301s on aliases, moves and suffix changes in
 
 Addresses and errors → SEO: filter by title, #ID or missing description. Edit across batches of 20, confirm up to 100 changes in a clean workspace, run preflight and explicitly Save all. Published pages change on save. Save all also refreshes server-generated redirects before acknowledging the workspace.
 
+## 234 · Preview the search snippet from unsaved page inputs
+
+The page SEO panel shows an approximate address, title, description and character counts, including noindex and canonical overrides. Visual clipping at 60/160 characters never changes the stored fields. Search engines may rewrite these values; the template must use [[Seo]] for automatic output.
+
 <!-- next -->

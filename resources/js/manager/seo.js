@@ -1,5 +1,54 @@
 // Generate only for new pages created with Add. Manual edits always win.
 const slugDrafts = new WeakSet();
+function snippetData(snapshot, page) {
+  const meta = page.seo || {},
+    parts = [];
+  let p = page;
+  while (p && p.id !== 1 && !p.domain && parts.length < 33) {
+    parts.unshift(p.slug);
+    p = snapshot.pages.find((q) => q.id === p.parent);
+  }
+  const prefix =
+    snapshot.crawlers?.[p?.id]?.origin || (p?.domain ? "//" + p.domain : "");
+  const suffix =
+    page.suffix ||
+    (page.format && page.format !== "default" ? "." + page.format : "");
+  return {
+    title: meta.title || page.title,
+    description: meta.description || "",
+    url: meta.canonical || prefix + "/" + parts.join("/") + suffix,
+  };
+}
+function snippetPreview(seo, p) {
+  const card = document.createElement("section");
+  card.id = "snippetPreview";
+  card.style.cssText =
+    "padding:1em;overflow-wrap:anywhere;border:1px solid currentColor";
+  const url = document.createElement("small"),
+    title = document.createElement("h3"),
+    copy = document.createElement("p"),
+    note = document.createElement("small");
+  card.append(url, title, copy, note);
+  seo.append(card);
+  function render() {
+    const s = snippetData(site, p);
+    const clip = (v, n) =>
+      [...v].length > n ? [...v].slice(0, n).join("") + "…" : v;
+    title.textContent = clip(s.title, 60);
+    url.textContent = s.url;
+    copy.textContent = clip(s.description, 160) || "Нет SEO-описания";
+    note.textContent =
+      (p.seo?.noindex ? "noindex · " : "") +
+      "Пример выдачи · символов: " +
+      [...s.title].length +
+      " / " +
+      [...s.description].length;
+  }
+  for (const el of [seo, $("#name"), $("#slug")])
+    el?.addEventListener("input", render);
+  seo.ontoggle = render;
+  render();
+}
 function seoPlan(snapshot, changes) {
   const next = structuredClone(snapshot),
     byId = new Map(next.pages.map((p) => [p.id, p]));

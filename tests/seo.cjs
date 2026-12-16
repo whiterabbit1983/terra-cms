@@ -3,8 +3,8 @@ const source = require("node:fs").readFileSync(
   "resources/js/manager/seo.js",
   "utf8",
 );
-const { proposedSlug, seoPlan } = new Function(
-  source + ";return {proposedSlug,seoPlan}",
+const { proposedSlug, seoPlan, snippetData } = new Function(
+  source + ";return {proposedSlug,seoPlan,snippetData}",
 )();
 const page = { id: 6, parent: 1 };
 assert.equal(proposedSlug("Ёлка и чай! Café", page, []), "yolka-i-chay-cafe");
@@ -24,5 +24,12 @@ assert.equal(next.pages[0].seo.canonical, "preserved");
 assert.equal(input.pages[0].seo.title, undefined);
 assert.throws(() =>
   seoPlan(input, new Map([[3, { title: "", description: "" }]])),
+);
+assert.deepEqual(
+  snippetData(
+    { pages: [{ id: 1 }], crawlers: { 1: { origin: "https://site.test" } } },
+    { ...page, title: "Post", slug: "post", format: "html" },
+  ),
+  { title: "Post", description: "", url: "https://site.test/post.html" },
 );
 console.log("Address suggestions and SEO batch OK");
