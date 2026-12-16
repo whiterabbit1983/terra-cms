@@ -14,4 +14,8 @@ Use these features in authored templates and chunks. Values are data, not a way 
 
 ``[[*amount:number=`2`]]`` and ``[[*amount:money=`RUB,2`]]`` use groups of three separated by spaces and a decimal point. Precision 0–6, defaults 0 and 2. Up to 64 bytes of signed decimal text, half away from zero. Currency is a three-letter uppercase label, not a conversion or currency registry.
 
+## 244 · Generate bounded plain text excerpts from rendered content
+
+``[[*content:excerpt=`120`]]`` removes HTML, normalizes whitespace and adds an ellipsis only when needed. It prefers complete words and falls back to scalar clipping for a single long word. Input up to 1 MB, output 2–2000 characters (default 160). The saved introduction is not changed.
+
 <!-- next -->

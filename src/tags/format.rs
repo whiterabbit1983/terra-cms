@@ -156,9 +156,69 @@ pub(super) fn decimal(value: &str, arg: &str, money: bool) -> Result<String, &'s
     }
     Ok(out)
 }
+pub(super) fn excerpt(value: &str, arg: &str) -> Result<String, &'static str> {
+    let limit = if arg.is_empty() {
+        160
+    } else {
+        arg.parse::<usize>()
+            .ok()
+            .filter(|n| (2..=2000).contains(n))
+            .ok_or("Excerpt length 2..2000")?
+    };
+    if value.len() > 1_000_000 {
+        return Err("Excerpt input too large");
+    }
+    // Only parse markup, not Terra tags. The renderer escapes the returned text.
+    let mut source = String::new();
+    for part in value.split_inclusive('>') {
+        source.push_str(part);
+        if [
+            "</p>", "</li>", "<br>", "<br />", "</div>", "</h1>", "</h2>", "</h3>",
+        ]
+        .iter()
+        .any(|tag| part.ends_with(tag))
+        {
+            source.push(' ')
+        }
+    }
+    let plain = ammonia::Builder::new()
+        .tags(Default::default())
+        .clean(&source)
+        .to_string();
+    let text = collapse(
+        &plain
+            .replace("&nbsp;", " ")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&amp;", "&"),
+    );
+    if text.chars().nth(limit).is_none() {
+        return Ok(text);
+    }
+    let prefix: String = text.chars().take(limit - 1).collect();
+    let head = if text.chars().nth(limit - 1).is_some_and(char::is_whitespace) {
+        prefix.as_str()
+    } else {
+        prefix.rsplit_once(' ').map_or(prefix.as_str(), |(s, _)| s)
+    };
+    Ok(format!("{}…", head.trim_end()))
+}
 #[cfg(test)]
 mod tests {
     use crate::tags::filter;
+    #[test]
+    fn excerpt_filters() {
+        assert_eq!(
+            super::excerpt("<p>Мох &amp; чай</p><p>Лес</p>", "11").unwrap(),
+            "Мох & чай…"
+        );
+        assert_eq!(
+            super::excerpt("<b>A</b><script>hidden</script> &lt;x&gt;", "").unwrap(),
+            "A <x>"
+        );
+        assert_eq!(super::excerpt("АБВГ", "3").unwrap(), "АБ…");
+        assert!(super::excerpt("A", "0").is_err())
+    }
     #[test]
     fn decimal_filters() {
         assert_eq!(

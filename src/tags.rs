@@ -82,6 +82,7 @@ pub fn filter(mut value: String, filters: &[&str]) -> Result<String, &'static st
             "upper" | "uppercase" => value = value.to_uppercase(),
             "lower" | "lowercase" => value = value.to_lowercase(),
             "number" | "money" => value = format::decimal(&value, arg, op.trim() == "money")?,
+            "excerpt" => value = format::excerpt(&value, arg)?,
             "date" => value = format::date(&value, arg)?,
             "ucfirst" => value = format::first(&value),
             "collapse" => value = format::collapse(&value),
