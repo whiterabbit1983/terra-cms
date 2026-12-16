@@ -49,6 +49,7 @@ from . import blocks  # noqa: E402,F401
 from . import sections  # noqa: E402,F401
 from . import themes  # noqa: E402,F401
 from . import media  # noqa: E402,F401
+from . import files  # noqa: E402,F401
 # feature modules
 
 

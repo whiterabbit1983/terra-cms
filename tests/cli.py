@@ -157,5 +157,6 @@ with tempfile.TemporaryDirectory() as tmp:
         Image.new("RGB", (20, 20), "red").save(home / "sample.png")
         mid = run("media", "upload", "sample.png")
         assert run("media", "list")["items"][0]["id"] == mid
+        assert "items" in run("files", "list", "public")
         # feature checks
 print("Terra CLI OK")
