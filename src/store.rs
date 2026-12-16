@@ -422,6 +422,11 @@ mod tests {
             body
         );
         assert_eq!(json!(db.revision(site.version).await.unwrap()), json!(site));
+        let loaded = db.revision(site.version).await.unwrap();
+        assert!(std::sync::Arc::ptr_eq(
+            &loaded.pages[1].content,
+            &loaded.pages[2].content
+        ));
         let reader = db.snapshot(site.version, true).await.unwrap();
         assert!(reader.pages[1].content.is_empty());
         assert_eq!(

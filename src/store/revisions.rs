@@ -51,6 +51,42 @@ fn header(raw: &str) -> Result<(Page, Option<String>)> {
     };
     Ok((p, hash))
 }
+async fn hydrate(
+    tx: &mut Transaction<'_, Any>,
+    pages: &mut [Page],
+    pending: Vec<(usize, String)>,
+) -> Result<()> {
+    let mut groups = HashMap::<String, Vec<usize>>::new();
+    for (pos, hash) in pending {
+        groups.entry(hash).or_default().push(pos)
+    }
+    let keys = groups.keys().cloned().collect::<Vec<_>>();
+    for batch in keys.chunks(64) {
+        let slots = (1..=batch.len())
+            .map(|i| format!("${i}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let sql = format!("SELECT hash,source FROM document_bodies WHERE hash IN ({slots})");
+        let mut query = query_as::<_, (String, String)>(&sql);
+        for key in batch {
+            query = query.bind(key)
+        }
+        let mut rows = query.fetch(&mut **tx);
+        while let Some((hash, source)) = rows.try_next().await? {
+            if super::digest(&source) != hash {
+                return Err(Error::Protocol("Document digest mismatch".into()));
+            }
+            let text: std::sync::Arc<str> = source.into();
+            for index in groups.remove(&hash).ok_or(Error::RowNotFound)? {
+                pages[index].content = text.clone()
+            }
+        }
+    }
+    if !groups.is_empty() {
+        return Err(Error::RowNotFound);
+    }
+    Ok(())
+}
 async fn load(tx: &mut Transaction<'_, Any>, key: &str) -> Result<std::sync::Arc<str>> {
     let value: String = query_scalar("SELECT source FROM document_bodies WHERE hash=$1")
         .bind(key)
@@ -253,9 +289,7 @@ impl Store {
                     .collect(),
             );
         } else {
-            for (i, key) in deferred {
-                pages[i].content = load(tx, &key).await?
-            }
+            hydrate(tx, &mut pages, deferred).await?;
         }
         if pages.len() != ids.len() || positions.len() != ids.len() {
             return Err(Error::Protocol(format!(
@@ -387,16 +421,18 @@ impl Store {
             for id in included {
                 query = query.bind(i64::from(id))
             }
+            let mut pending = Vec::new();
             for (id, data) in query.fetch_all(&mut *tx).await? {
-                let (mut p, key) = header(&data)?;
+                let (p, key) = header(&data)?;
                 if let Some(key) = key {
-                    p.content = load(&mut tx, &key).await?
+                    pending.push((subset.pages.len(), key))
                 }
                 if i64::from(p.id) != id || !expected.remove(&p.id) {
                     return Err(Error::Protocol("History ID mismatch".into()));
                 }
                 subset.pages.push(p)
             }
+            hydrate(&mut tx, &mut subset.pages, pending).await?;
             if !expected.is_empty() {
                 return Err(Error::Protocol("Missing history".into()));
             }
