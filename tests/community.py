@@ -133,6 +133,33 @@ with tempfile.TemporaryDirectory() as work:
         assert read(alice)["verified_email"] == contact["email"]
         assert read(bob)["verified_email"] is None
         post(alice, "/account/recovery", 400, action="verify", code=code, **contact)
+        configure(signup=["birthday"])
+        post(owner, "/admin/registration", action="configure", enabled=True)
+        guest = requests.Session()
+        assert 'data-field="birthday"' in account(guest)
+        post(guest, "/account/register", 422, name="applicant")
+        post(
+            guest,
+            "/account/register",
+            422,
+            name="applicant",
+            fields={"birthday": "2025-02-29"},
+        )
+        applied = post(
+            guest,
+            "/account/register",
+            201,
+            name="applicant",
+            fields={"birthday": "2000-03-15"},
+        )
+        pending = post(owner, "/admin/registration", action="list")["items"][0]
+        post(
+            owner, "/admin/registration", action="approve", id=pending["id"], groups=[]
+        )
+        assert (
+            read(visitor("applicant", applied["key"]))["profile"]["custom"]["birthday"]
+            == "2000-03-15"
+        )
         # next
         post(owner, "/admin/visitors", action="revoke", name="alice")
         post(alice, "/account/profile", 401, action="read")

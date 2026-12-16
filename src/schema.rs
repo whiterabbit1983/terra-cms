@@ -83,6 +83,10 @@ const STEPS: &[(&str, &str)] = &[
         "visitor-profile",
         "CREATE TABLE IF NOT EXISTS visitor_profile(owner TEXT PRIMARY KEY,token TEXT NOT NULL,data TEXT NOT NULL)",
     ),
+    (
+        "signup-data",
+        "CREATE TABLE IF NOT EXISTS signup_data(id TEXT PRIMARY KEY,data TEXT NOT NULL)",
+    ),
 ];
 
 pub async fn migrate(pool: &AnyPool, sqlite: bool, mode: &str) -> Result<Vec<&'static str>> {

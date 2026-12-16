@@ -39,9 +39,11 @@ pub async fn enabled() -> Result<bool> {
 #[serde(deny_unknown_fields)]
 struct Application {
     name: String,
+    #[serde(default)]
+    fields: std::collections::BTreeMap<String, String>,
 }
 
-async fn apply(name: &str) -> Result<Response> {
+async fn apply(name: &str, profile: String) -> Result<Response> {
     let mut tx = db().0.begin().await?;
     let time = now() as i64;
     // Serialize admission across requests, including the queue size check.
@@ -75,13 +77,20 @@ async fn apply(name: &str) -> Result<Response> {
         SELECT $1,$2,$3,$4 WHERE NOT EXISTS(SELECT 1 FROM visitors WHERE name=$2)
         AND (SELECT COUNT(*) FROM applicants)<100 ON CONFLICT(name) DO NOTHING",
     )
-    .bind(id)
+    .bind(&id)
     .bind(name)
     .bind(digest(&key))
     .bind(time)
     .execute(&mut *tx)
     .await?
     .rows_affected();
+    if n == 1 {
+        query("INSERT INTO signup_data(id,data) VALUES($1,$2)")
+            .bind(&id)
+            .bind(&profile)
+            .execute(&mut *tx)
+            .await?;
+    }
     tx.commit().await?;
     if n == 0 {
         return Ok(StatusCode::CONFLICT.into_response());
@@ -104,7 +113,10 @@ async fn submit(Json(input): Json<Application>) -> Response {
     {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    apply(name)
+    let Some(profile) = crate::site().community.registration(input.fields) else {
+        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+    };
+    apply(name, profile)
         .await
         .unwrap_or_else(|_| StatusCode::SERVICE_UNAVAILABLE.into_response())
 }
@@ -131,6 +143,7 @@ async fn execute(actor: &str, cmd: Command) -> Result<Value> {
             .collect();
         return Ok(json!({"enabled":enabled().await?,"items":items}));
     }
+    let _guard = crate::recovery::LOCK.lock().await;
     let mut tx = db().0.begin().await?;
     let (action, target) = match cmd {
         Command::List => unreachable!(),
@@ -142,6 +155,11 @@ async fn execute(actor: &str, cmd: Command) -> Result<Value> {
             ("visitor.registration", enabled.to_string())
         }
         Command::Approve { id, groups } => {
+            let profile =
+                query_scalar::<_, String>("DELETE FROM signup_data WHERE id=$1 RETURNING data")
+                    .bind(&id)
+                    .fetch_optional(&mut *tx)
+                    .await?;
             let (name, token) = query_as::<_, (String, String)>(
                 "DELETE FROM applicants WHERE id=$1 RETURNING name,token",
             )
@@ -154,9 +172,21 @@ async fn execute(actor: &str, cmd: Command) -> Result<Value> {
                 .bind(token)
                 .execute(&mut *tx)
                 .await?;
+            if let Some(raw) = profile {
+                query("INSERT INTO visitor_profile(owner,token,data) VALUES($1,$2,$3)")
+                    .bind(&name)
+                    .bind(format!("{:032x}", rand::random::<u128>()))
+                    .bind(raw)
+                    .execute(&mut *tx)
+                    .await?;
+            }
             ("visitor.approve", format!("{name} · {}", groups.join(", ")))
         }
         Command::Reject { id } => {
+            query("DELETE FROM signup_data WHERE id=$1")
+                .bind(&id)
+                .execute(&mut *tx)
+                .await?;
             let name =
                 query_scalar::<_, String>("DELETE FROM applicants WHERE id=$1 RETURNING name")
                     .bind(id)

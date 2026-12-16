@@ -65,7 +65,8 @@ pub fn screen(
             "__ACTION__",
             if visitor.is_some() { "logout" } else { "login" },
         )
-        .replace("__REGISTER__",if register {r#"<details><summary>Подать заявку на регистрацию</summary><form id="signup"><label>Имя: от трёх букв или цифр, допускаются - и _<input name="name" required minlength="3" maxlength="96" autocomplete="off"></label><button>Подать заявку</button><p role="alert"></p></form></details>"#}else{""})
+        .replace("__REGISTER__",if register {r#"<details><summary>Подать заявку на регистрацию</summary><form id="signup"><label>Имя: от трёх букв или цифр, допускаются - и _<input name="name" required minlength="3" maxlength="96" autocomplete="off"></label>__CUSTOM__<button>Подать заявку</button><p role="alert"></p></form></details>"#}else{""})
+        .replace("__CUSTOM__",&crate::site().community.controls())
         .replace("__MAIL__",if !crate::recovery::configured(){""}else if visitor.is_some(){r#"<p><a href="/account/recovery?bind">Подтвердить почту</a></p>"#}else{r#"<p><a href="/account/recovery">Забыли пароль?</a></p>"#})
         .replace("__MFA__",if visitor.is_some()&&crate::mfa::enabled(){r#"<p><a href="/account/mfa">Двойная проверка</a></p>"#}else{""})
         .replace("__HEADING__", heading)

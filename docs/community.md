@@ -36,4 +36,8 @@ Logged-in visitors get native controls under /account. Fields are set through DO
 
 Configured SMTP enables an inline password and one-time code flow. The confirmed recovery address is returned only to this visitor and cannot be set via profile fields. Codes expire in 15 minutes. No verification requirement is added to existing accounts.
 
+## 290 · Collect typed profile fields during moderated signup
+
+community.signup is an ordered list of required schema keys, e.g. ["birthday"]. Required checkboxes must be checked. Applicant values stay outside visitors until accepted and are deleted on rejection. Changing the schema does not revise old applications. Do not collect sensitive information or use self-asserted fields as permissions.
+
 <!-- next -->

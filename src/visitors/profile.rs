@@ -7,11 +7,46 @@ use std::collections::BTreeMap;
 #[serde(default, deny_unknown_fields)]
 pub struct Community {
     pub(crate) fields: BTreeMap<String, String>,
+    pub(crate) signup: Vec<String>,
     // options
 }
 impl Community {
+    pub(crate) fn registration(&self, custom: BTreeMap<String, String>) -> Option<String> {
+        let p = Profile {
+            custom,
+            ..Default::default()
+        };
+        (p.valid(self)
+            && self.signup.len() == p.custom.len()
+            && self.signup.iter().all(|k| {
+                p.custom.get(k).is_some_and(|v| {
+                    !v.trim().is_empty() && (self.fields[k] != "checkbox" || v == "1")
+                })
+            }))
+        .then(|| json!(p).to_string())
+    }
+    pub(crate) fn controls(&self) -> String {
+        self.signup
+            .iter()
+            .map(|k| {
+                let kind = &self.fields[k];
+                let attr = if kind == "number" { "step=any" } else { "" };
+                format!(
+                    r#"<label>{k}<input data-field="{k}" type="{kind}" required {attr}></label>"#
+                )
+            })
+            .collect()
+    }
     pub(crate) fn valid(&self) -> bool {
-        self.fields.len() <= 16
+        self.signup.len() <= 16
+            && self
+                .signup
+                .iter()
+                .collect::<std::collections::HashSet<_>>()
+                .len()
+                == self.signup.len()
+            && self.signup.iter().all(|k| self.fields.contains_key(k))
+            && self.fields.len() <= 16
             && self.fields.iter().all(|(k, t)| {
                 !k.is_empty()
                     && k.len() <= 48

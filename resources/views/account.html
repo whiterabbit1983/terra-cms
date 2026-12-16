@@ -35,7 +35,7 @@
                 "Content-Type": "application/json",
                 "X-CSRF-TOKEN": "__TOKEN__",
               },
-              body: JSON.stringify({ name }),
+              body: JSON.stringify({ name, fields:Object.fromEntries([...signup.querySelectorAll("[data-field]")].map(el=>[el.dataset.field,el.type==="checkbox"?(el.checked?"1":"0"):el.value])) }),
             });
             if (!res.ok)
               throw Error(
