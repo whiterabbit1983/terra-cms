@@ -1,6 +1,8 @@
 """Exercise Terra's administrative counterparts to the MODX processor run."""
 
+import os
 import shutil
+import sqlite3
 import subprocess
 import tempfile
 from pathlib import Path
@@ -13,7 +15,10 @@ with tempfile.TemporaryDirectory() as work:
     for name in ("setup.sh", "demo.json"):
         shutil.copy(ROOT / name, folder)
     subprocess.run(["sh", "setup.sh"], cwd=folder, check=True)
-    with serve(folder) as base:
+    extra = {}
+    if url := os.environ.get("TERRA_TEST_DATABASE_URL"):
+        extra["TERRA_DATABASE_URL"] = url
+    with serve(folder, extra=extra) as base:
         client = login(base, (folder / "storage/admin.key").read_text().strip())
 
         def snapshot():
@@ -78,6 +83,43 @@ with tempfile.TemporaryDirectory() as work:
             return post("trash", {"version": snapshot()["version"]} | filters)
 
         assert trash()["total"] == 2
+        version = snapshot()["version"]
+        editor_key = client.post(
+            base + "/admin/action",
+            json={"action": "create", "name": "tree_editor", "role": "editor"},
+            timeout=10,
+        ).json()["key"]
+        editor = login(base, editor_key)
+        for endpoint in ("trash", "descendants", "references"):
+            assert (
+                editor.post(
+                    base + "/admin/v1/" + endpoint,
+                    json={"version": version}
+                    | ({} if endpoint == "trash" else {"id": 1}),
+                    timeout=10,
+                ).status_code
+                == 403
+            )
+        assert (
+            client.post(
+                base + "/admin/v1/grid",
+                json={
+                    "version": version,
+                    "ids": [4],
+                    "change": {"action": "restore", "only": True},
+                },
+                timeout=10,
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                base + "/admin/v1/grid",
+                json={"version": version, "ids": [2], "change": {"action": "purge"}},
+                timeout=10,
+            ).status_code
+            == 422
+        )
         assert trash(q="#4", parent=3)["rows"][0]["id"] == 4
         assert "content" not in trash(q="PINES")["rows"][0]
 
@@ -152,4 +194,11 @@ with tempfile.TemporaryDirectory() as work:
             client.post(base + "/admin/v1/shared", json=change, timeout=10).status_code
             == 409
         )
+    if not extra:
+        # Keep the row count unchanged: bootstrap must verify actual parent edges.
+        with sqlite3.connect(folder / "storage/terra.sqlite") as db:
+            db.execute("UPDATE tree_parents SET parent=0 WHERE id=2")
+        with serve(folder, extra={"TERRA_SCHEMA_MODE": "check"}) as base:
+            client = login(base, (folder / "storage/admin.key").read_text().strip())
+            assert 2 in descendants()
 print("Reviewed tree changes OK")

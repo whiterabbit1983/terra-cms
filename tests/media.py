@@ -191,6 +191,13 @@ with tempfile.TemporaryDirectory() as work:
             id=image_id,
             data=base64.b64encode(smaller.getvalue()).decode(),
         )
+    # The previous executable may already support deduplicated archives.
+    inline = False
+    if previous:
+        with sqlite3.connect(folder / "storage/terra.sqlite") as db:
+            inline = not db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='media_blobs'"
+            ).fetchone()
     with serve(folder, extra=extra) as base:
         owner = login(password)
         assert requests.get(
@@ -225,7 +232,7 @@ with tempfile.TemporaryDirectory() as work:
                 assert db.execute("SELECT COUNT(*) FROM media_blobs").fetchone() == (2,)
                 assert db.execute(
                     "SELECT COUNT(*),SUM(length(bytes)) FROM media_history"
-                ).fetchone() == (3, len(base64.b64decode(data)) if previous else 0)
+                ).fetchone() == (3, len(base64.b64decode(data)) if inline else 0)
         action("delete", id=ids[1])
         command("move", ids=[image_id], folder="")
         command("remove", path="Studio/Кружки")

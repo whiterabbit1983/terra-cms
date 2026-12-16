@@ -28,7 +28,7 @@ Enter a destination parent ID. Selected descendants remain under their selected 
 
 ## 262 · Duplicate selected resource trees as unpublished drafts
 
-Use the same destination plus an optional root slug suffix (lowercase Latin, digits, hyphens and underscores). Copy up to 32 disjoint branches and 256 pages under branch-transfer rules. No domain roots, visitor-restricted content, external resource IDs or static pages. Internal resource IDs are remapped; menu, schedule, publication and translation links reset. Review embedded URLs, SEO and manager policies manually: these copies do not duplicate access policies.
+Use the same destination plus an optional root slug suffix (lowercase Latin, digits, hyphens and underscores). Copy up to 32 disjoint branches and 256 pages under branch-transfer rules. No domain roots, visitor-restricted content, external resource IDs or static pages. Internal resource IDs are remapped; menu, schedule, publication and translation links reset by default. An explicit preserve option keeps publication and schedule. Review embedded URLs, SEO and manager policies manually: these copies do not duplicate access policies.
 
 ## 263 · Review batch publication windows and clear both bounds
 
@@ -78,7 +78,9 @@ POST to `/admin/v1/grid`. The first response contains `changes` and `approval`. 
 | --- | --- |
 | template | name: existing template key |
 | move | parent: destination ID |
-| copy | parent: destination ID, suffix: string (may be empty) |
+| copy | parent: destination ID, suffix: string (may be empty); optional preserve, unique, rewrite, descendants (see [tree guide](tree.md)) |
+| restore | deleted IDs only; only:true restores the selection without descendants |
+| purge | reviewed permanent removal of deleted branches from the current site, not historical erasure |
 | schedule | start, end: nonnegative integer Unix seconds; zero clears |
 | visibility | Optional menu, noindex, hide_search, hide_list, omit_sitemap booleans and title, description strings |
 | fields | values: list of [name, string or null] pairs |

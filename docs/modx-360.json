@@ -1,0 +1,694 @@
+[
+  {
+    "action": "Create fixture",
+    "rows": [
+      {
+        "id": 2,
+        "parent": 0,
+        "pagetitle": "Routes",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 3,
+        "parent": 2,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 4,
+        "parent": 2,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      }
+    ]
+  },
+  {
+    "action": "Duplicate Short",
+    "rows": [
+      {
+        "id": 2,
+        "parent": 0,
+        "pagetitle": "Routes",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 3,
+        "parent": 2,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 4,
+        "parent": 2,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 5,
+        "parent": 0,
+        "pagetitle": "Short",
+        "published": 1,
+        "deleted": 0
+      }
+    ]
+  },
+  {
+    "action": "Duplicate Full",
+    "rows": [
+      {
+        "id": 2,
+        "parent": 0,
+        "pagetitle": "Routes",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 3,
+        "parent": 2,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 4,
+        "parent": 2,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 5,
+        "parent": 0,
+        "pagetitle": "Short",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 6,
+        "parent": 0,
+        "pagetitle": "Full",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 7,
+        "parent": 6,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 8,
+        "parent": 6,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      }
+    ]
+  },
+  {
+    "action": "Duplicate Draft",
+    "rows": [
+      {
+        "id": 2,
+        "parent": 0,
+        "pagetitle": "Routes",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 3,
+        "parent": 2,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 4,
+        "parent": 2,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 5,
+        "parent": 0,
+        "pagetitle": "Short",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 6,
+        "parent": 0,
+        "pagetitle": "Full",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 7,
+        "parent": 6,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 8,
+        "parent": 6,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 9,
+        "parent": 0,
+        "pagetitle": "Draft",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 10,
+        "parent": 9,
+        "pagetitle": "Pines",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 11,
+        "parent": 9,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      }
+    ]
+  },
+  {
+    "action": "Delete 2",
+    "rows": [
+      {
+        "id": 2,
+        "parent": 0,
+        "pagetitle": "Routes",
+        "published": 1,
+        "deleted": 1
+      },
+      {
+        "id": 3,
+        "parent": 2,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 1
+      },
+      {
+        "id": 4,
+        "parent": 2,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 1
+      },
+      {
+        "id": 5,
+        "parent": 0,
+        "pagetitle": "Short",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 6,
+        "parent": 0,
+        "pagetitle": "Full",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 7,
+        "parent": 6,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 8,
+        "parent": 6,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 9,
+        "parent": 0,
+        "pagetitle": "Draft",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 10,
+        "parent": 9,
+        "pagetitle": "Pines",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 11,
+        "parent": 9,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      }
+    ]
+  },
+  {
+    "action": "Undelete 2",
+    "rows": [
+      {
+        "id": 2,
+        "parent": 0,
+        "pagetitle": "Routes",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 3,
+        "parent": 2,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 4,
+        "parent": 2,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 5,
+        "parent": 0,
+        "pagetitle": "Short",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 6,
+        "parent": 0,
+        "pagetitle": "Full",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 7,
+        "parent": 6,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 8,
+        "parent": 6,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 9,
+        "parent": 0,
+        "pagetitle": "Draft",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 10,
+        "parent": 9,
+        "pagetitle": "Pines",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 11,
+        "parent": 9,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      }
+    ]
+  },
+  {
+    "action": "Delete 3",
+    "rows": [
+      {
+        "id": 2,
+        "parent": 0,
+        "pagetitle": "Routes",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 3,
+        "parent": 2,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 1
+      },
+      {
+        "id": 4,
+        "parent": 2,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 5,
+        "parent": 0,
+        "pagetitle": "Short",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 6,
+        "parent": 0,
+        "pagetitle": "Full",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 7,
+        "parent": 6,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 8,
+        "parent": 6,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 9,
+        "parent": 0,
+        "pagetitle": "Draft",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 10,
+        "parent": 9,
+        "pagetitle": "Pines",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 11,
+        "parent": 9,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      }
+    ]
+  },
+  {
+    "action": "Delete 2",
+    "rows": [
+      {
+        "id": 2,
+        "parent": 0,
+        "pagetitle": "Routes",
+        "published": 1,
+        "deleted": 1
+      },
+      {
+        "id": 3,
+        "parent": 2,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 1
+      },
+      {
+        "id": 4,
+        "parent": 2,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 1
+      },
+      {
+        "id": 5,
+        "parent": 0,
+        "pagetitle": "Short",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 6,
+        "parent": 0,
+        "pagetitle": "Full",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 7,
+        "parent": 6,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 8,
+        "parent": 6,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 9,
+        "parent": 0,
+        "pagetitle": "Draft",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 10,
+        "parent": 9,
+        "pagetitle": "Pines",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 11,
+        "parent": 9,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      }
+    ]
+  },
+  {
+    "action": "Undelete 2",
+    "rows": [
+      {
+        "id": 2,
+        "parent": 0,
+        "pagetitle": "Routes",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 3,
+        "parent": 2,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 4,
+        "parent": 2,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 5,
+        "parent": 0,
+        "pagetitle": "Short",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 6,
+        "parent": 0,
+        "pagetitle": "Full",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 7,
+        "parent": 6,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 8,
+        "parent": 6,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 9,
+        "parent": 0,
+        "pagetitle": "Draft",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 10,
+        "parent": 9,
+        "pagetitle": "Pines",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 11,
+        "parent": 9,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      }
+    ]
+  },
+  {
+    "action": "Delete 2",
+    "rows": [
+      {
+        "id": 2,
+        "parent": 0,
+        "pagetitle": "Routes",
+        "published": 1,
+        "deleted": 1
+      },
+      {
+        "id": 3,
+        "parent": 2,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 1
+      },
+      {
+        "id": 4,
+        "parent": 2,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 1
+      },
+      {
+        "id": 5,
+        "parent": 0,
+        "pagetitle": "Short",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 6,
+        "parent": 0,
+        "pagetitle": "Full",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 7,
+        "parent": 6,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 8,
+        "parent": 6,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 9,
+        "parent": 0,
+        "pagetitle": "Draft",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 10,
+        "parent": 9,
+        "pagetitle": "Pines",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 11,
+        "parent": 9,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      }
+    ]
+  },
+  {
+    "action": "EmptyRecycleBin",
+    "rows": [
+      {
+        "id": 5,
+        "parent": 0,
+        "pagetitle": "Short",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 6,
+        "parent": 0,
+        "pagetitle": "Full",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 7,
+        "parent": 6,
+        "pagetitle": "Pines",
+        "published": 1,
+        "deleted": 0
+      },
+      {
+        "id": 8,
+        "parent": 6,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 9,
+        "parent": 0,
+        "pagetitle": "Draft",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 10,
+        "parent": 9,
+        "pagetitle": "Pines",
+        "published": 0,
+        "deleted": 0
+      },
+      {
+        "id": 11,
+        "parent": 9,
+        "pagetitle": "Notes",
+        "published": 0,
+        "deleted": 0
+      }
+    ]
+  }
+]

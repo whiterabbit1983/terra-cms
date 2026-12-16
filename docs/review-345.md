@@ -1,5 +1,7 @@
 # Live administrative comparison · 345
 
+Historical result. The later [tree comparison](review-360.md) exercises the new optional preservation switch.
+
 This was a separate, fresh MODX Revolution 3.2.4-pl installation using MariaDB
 11.8.9, the PHP 8.3 CLI image, and no Extras. The [official release archive](https://modx.s3.amazonaws.com/releases/3.2.4/modx-3.2.4-pl.zip)
 was verified before extraction (SHA-256

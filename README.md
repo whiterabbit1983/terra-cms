@@ -1,5 +1,7 @@
 # Terra CMS
 
+[Copy selected branches, review restores and manage shared blocks](docs/tree.md) · [Live tree and trash comparison](docs/review-360.md)
+
 [Independent editing, search and archive management](docs/scaling.md) · [Live administrative comparison](docs/review-345.md)
 
 Edit nested layouts in the server workspace and recover previous image originals from the library. See [editing and recovery](docs/storage.md) and the [live publishing comparison](docs/review-330.md).

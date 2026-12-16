@@ -1,5 +1,7 @@
 # Server resource workspace
 
+Administrators can open **Корзина** to review single and recursive restores, inspect literal inbound references, or edit shared blocks centrally. See [tree operations and caveats](tree.md).
+
 From the lightweight tree choose **Таблица** or open `/admin?table`. Unlike [the full editor grid](grid.md), this page does not load /admin/site. Submit filters with **Показать**. To keep them choose one of five slots and click **Запомнить**. Opening a title retrieves just that document. Changes to live pages can take effect immediately. Finish pending section edits before closing the editor.
 
 Administrators: when there are at most 256 matches, expand **Изменить всю выдачу**. Review all affected IDs, including matches beyond the current page. Choose immediate confirmation or **Выполнить в фоне**. Stay logged in, inspect **Мои фоновые операции**, then refresh the list. A conflicting site revision requires a new review. This is not a recurring job or a way to bypass approval.

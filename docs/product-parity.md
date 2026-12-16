@@ -1,5 +1,7 @@
 # Product parity: acceptance scenarios
 
+[Tree operations](tree.md) now include opt-in preservation of publication state and schedules. [Eleven recorded states](review-360.md) cover three duplicate configurations, recursive trash, restore and purge.
+
 [Live manager processor review](review-345.md) covers draft creation, publication, duplicate visibility, trash and restore. See [incremental operations](scaling.md) for role checks, search and archival limits.
 
 [Live check 330](review-330.md) compares a document with a chunk and text TV before and after an edit, unpublication and republication. [Stages 316–329](storage.md) describe independent writes, nested editing, image recovery and load-test boundaries.
