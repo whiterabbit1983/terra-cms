@@ -20,4 +20,8 @@ Eligible editor and custom-role patches use single-record persistence after norm
 
 Warm search stores the ordered trigram masks separately from stem postings. Both slots verify format, revision, digest and a 16 MB payload limit. Masks require exact row count; above 160,000 rows they remain in memory only. Unavailable masks fall back to rebuild or exact scanning. Visibility and final substring checks remain authoritative.
 
+## 336 · Share unchanged stem posting shards across edits
+
+Partition by document ID into 32 immutable shards. A local change detaches one shard, not every posting or excerpt. Query results merge disjoint IDs. Multi-document updates clone only touched shards; checkpoint v2 rejects old layouts. Total token counts still scan the count maps; background persistence still serializes the whole derived index. Unit tests compare rebuilds and verify sharing.
+
 <!-- next -->

@@ -5,6 +5,10 @@ use std::collections::HashMap;
 
 #[derive(Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Index {
+    shards: [std::sync::Arc<Shard>; 32],
+}
+#[derive(Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+struct Shard {
     counts: HashMap<u32, usize>,
     terms: HashMap<String, HashMap<u32, u16>>,
     excerpts: HashMap<u32, String>,
@@ -63,7 +67,11 @@ async fn recover<T: serde::de::DeserializeOwned>(version: u64, slot: i64) -> Opt
     serde_json::from_str(&raw).ok()
 }
 fn checksum(slot: i64, version: u64, raw: &str) -> String {
-    let format = if slot == 1 { "stem-v1" } else { "grams-v1" };
+    let format = if slot == 1 {
+        "stem-shards-v2"
+    } else {
+        "grams-v1"
+    };
     crate::store::digest(&format!("{format}:{version}:{raw}"))
 }
 pub(crate) async fn restore(site: &Site) {
@@ -156,12 +164,7 @@ impl Site {
             return;
         };
         let mut next = index.clone();
-        next.counts.remove(&page.id);
-        next.excerpts.remove(&page.id);
-        next.terms.retain(|_, postings| {
-            postings.remove(&page.id);
-            !postings.is_empty()
-        });
+        next.remove(page.id);
         let _ = self.search_index.set(next.add(std::iter::once(page)));
     }
     pub(crate) fn update_index(&mut self, old: &Site) {
@@ -190,35 +193,47 @@ impl Site {
         }
         let mut next = index.clone();
         for id in &changed {
-            next.counts.remove(id);
-            next.excerpts.remove(id);
+            next.remove(*id);
         }
-        next.terms.retain(|_, postings| {
-            postings.retain(|id, _| !changed.contains(id));
-            !postings.is_empty()
-        });
         let result = next.add(self.pages.iter().filter(|p| changed.contains(&p.id)));
         let _ = self.search_index.set(result);
     }
 }
 
 impl Index {
+    fn slot(id: u32) -> usize {
+        id as usize % 32
+    }
+    fn shard(&mut self, id: u32) -> &mut Shard {
+        std::sync::Arc::make_mut(&mut self.shards[Self::slot(id)])
+    }
+    fn remove(&mut self, id: u32) {
+        let s = self.shard(id);
+        s.counts.remove(&id);
+        s.excerpts.remove(&id);
+        s.terms.retain(|_, postings| {
+            postings.remove(&id);
+            !postings.is_empty()
+        })
+    }
     pub(super) fn build(site: &Site) -> Option<Self> {
         Self::default().add(site.pages.iter())
     }
     fn add<'a>(mut self, pages: impl Iterator<Item = &'a Page>) -> Option<Self> {
         let analyzer = Tokens::new();
-        let mut remaining = 1_000_000usize.checked_sub(self.counts.values().sum())?;
+        let mut remaining =
+            1_000_000usize.checked_sub(self.shards.iter().flat_map(|s| s.counts.values()).sum())?;
         for page in pages {
             if document(page).is_none() {
                 continue;
             }
+            let shard = self.shard(page.id);
             let start = remaining;
             let body = plain(&page.content);
             for (text, weight) in [(page.title.as_str(), 20), (body.as_str(), 1)] {
                 for key in analyzer.split(text) {
                     remaining = remaining.checked_sub(1)?;
-                    let score = self
+                    let score = shard
                         .terms
                         .entry(key)
                         .or_default()
@@ -227,17 +242,31 @@ impl Index {
                     *score = score.saturating_add(weight);
                 }
             }
-            self.counts.insert(page.id, start - remaining);
-            self.excerpts
+            shard.counts.insert(page.id, start - remaining);
+            shard
+                .excerpts
                 .insert(page.id, body.chars().take(200).collect());
         }
         Some(self)
     }
     pub(super) fn matches(&self, text: &str) -> HashMap<u32, usize> {
         let analyzer = Tokens::new();
+        let terms: Vec<_> = analyzer.split(text).take(9).collect();
+        self.shards.iter().flat_map(|s| s.matches(&terms)).collect()
+    }
+    pub(super) fn excerpt(&self, id: u32) -> String {
+        self.shards[Self::slot(id)]
+            .excerpts
+            .get(&id)
+            .cloned()
+            .unwrap_or_default()
+    }
+}
+impl Shard {
+    fn matches(&self, terms: &[String]) -> HashMap<u32, usize> {
         let mut lists = vec![];
-        for term in analyzer.split(text).take(9) {
-            let Some(list) = self.terms.get(&term) else {
+        for term in terms {
+            let Some(list) = self.terms.get(term) else {
                 return HashMap::new();
             };
             lists.push(list)
@@ -257,9 +286,6 @@ impl Index {
             })
             .collect()
     }
-    pub(super) fn excerpt(&self, id: u32) -> String {
-        self.excerpts.get(&id).cloned().unwrap_or_default()
-    }
 }
 
 #[cfg(test)]
@@ -274,6 +300,10 @@ mod tests {
         next.pages[2].seo.noindex = true;
         next.pages.pop();
         next.update_index(&old);
+        let before = old.search_index.get().unwrap().as_ref().unwrap();
+        let after = next.search_index.get().unwrap().as_ref().unwrap();
+        assert!(std::sync::Arc::ptr_eq(&before.shards[1], &after.shards[1]));
+        assert!(!std::sync::Arc::ptr_eq(&before.shards[2], &after.shards[2]));
         assert!(next.search_index.get().unwrap() == &Index::build(&next));
         assert!(old.search_index.get().unwrap() == &Index::build(&old));
         let mut same = next.clone();
