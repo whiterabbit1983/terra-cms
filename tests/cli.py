@@ -90,5 +90,9 @@ with tempfile.TemporaryDirectory() as tmp:
         assert run("tree", "show", "--depth", 2)["pages"]
         copy = run("tree", "copy", pid, 1, v)
         assert copy["approval"]
+        v = run("page", "delete", pid, v, "--confirm")
+        assert run("trash", "list", v)["total"] == 1
+        review = run("trash", "restore", pid, v)
+        assert run("trash", "purge", pid, v)["approval"]
         # feature checks
 print("Terra CLI OK")
