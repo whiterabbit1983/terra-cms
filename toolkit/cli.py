@@ -2,6 +2,35 @@ import json
 import sys
 from .registry import commands, execute, command
 
+
+@command("schema")
+def schema(client, name: str):
+    """Describe parameters and required keys of one command."""
+    if name not in commands:
+        raise ValueError("Unknown schema")
+    op = commands[name]
+    return {
+        "name": name,
+        "description": op.description,
+        "effect": op.effect,
+        "inputSchema": {
+            "type": "object",
+            "properties": op.fields,
+            "required": op.required,
+            "additionalProperties": False,
+        },
+    }
+
+
+@command("capabilities")
+def capabilities(client):
+    """Local client features, not a grant of server permissions."""
+    return {
+        "protocol": 1,
+        "commands": [schema(client, name) for name in sorted(commands)],
+    }
+
+
 # feature modules
 
 
