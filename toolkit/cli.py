@@ -53,6 +53,7 @@ from . import files  # noqa: E402,F401
 from . import forms  # noqa: E402,F401
 from . import preview  # noqa: E402,F401
 from . import staff  # noqa: E402,F401
+from . import policies  # noqa: E402,F401
 # feature modules
 
 
