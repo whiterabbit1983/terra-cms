@@ -261,11 +261,17 @@ function resourceGrid() {
   suffix.placeholder = "Суффикс корней";
   suffix.value = "-copy";
   moveRow.append(suffix);
+  const preserve = gridInput(
+    moveRow,
+    "Сохранить публикацию и расписание",
+    "checkbox",
+  );
   button(moveRow, "Проверить копирование", () =>
     preview({
       action: "copy",
       parent: destination.valueAsNumber,
       suffix: suffix.value,
+      preserve: preserve.checked,
     }),
   ).id = "checkCopy";
   function gridInput(parent, label, type = "text") {

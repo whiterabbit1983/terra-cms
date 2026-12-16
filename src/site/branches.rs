@@ -32,12 +32,21 @@ pub enum Command {
     },
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct CopyOptions {
+    parent: u32,
+    suffix: String,
+    #[serde(default)]
+    preserve: bool,
+}
 pub(super) fn duplicate(
     site: &Site,
     ids: Vec<u32>,
-    parent: u32,
-    suffix: &str,
+    options: &CopyOptions,
 ) -> Result<Site, &'static str> {
+    let parent = options.parent;
+    let suffix = options.suffix.as_str();
     if suffix.len() > 32
         || !suffix
             .bytes()
@@ -51,7 +60,39 @@ pub(super) fn duplicate(
             p.slug.push_str(suffix)
         }
     }
-    plan(site, parent, bundle).map(|p| p.0)
+    let (mut next, map) = plan(site, parent, bundle)?;
+    if options.preserve {
+        let start = site.pages.len();
+        for (src, id) in &map {
+            let p = site.by_id(*src).unwrap();
+            let copy = next.pages[start..]
+                .iter_mut()
+                .find(|q| q.id == *id)
+                .unwrap();
+            copy.published = p.published;
+            copy.start = p.start;
+            copy.end = p.end;
+            // Only detached ancestors lose their publication constraints.
+            if !map.contains_key(&p.parent) {
+                let mut ancestor = site.by_id(p.parent);
+                while let Some(q) = ancestor {
+                    if !q.published
+                        || q.start != 0
+                        || q.end != 0
+                        || site
+                            .contexts
+                            .get(&q.id.to_string())
+                            .is_some_and(|c| c.disabled)
+                    {
+                        return Err("Проверьте доступность исходной ветки");
+                    }
+                    ancestor = site.by_id(q.parent);
+                }
+            }
+        }
+        next.validate()?;
+    }
+    Ok(next)
 }
 fn export(site: &Site, roots: Vec<u32>) -> Result<Bundle, &'static str> {
     let selected: HashSet<_> = roots.iter().copied().collect();

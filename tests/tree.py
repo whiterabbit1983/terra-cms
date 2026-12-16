@@ -1,0 +1,40 @@
+"""Exercise Terra's administrative counterparts to the MODX processor run."""
+
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+from grid_scale import ROOT, login
+from replica import serve
+
+with tempfile.TemporaryDirectory() as work:
+    folder = Path(work)
+    for name in ("setup.sh", "demo.json"):
+        shutil.copy(ROOT / name, folder)
+    subprocess.run(["sh", "setup.sh"], cwd=folder, check=True)
+    with serve(folder) as base:
+        client = login(base, (folder / "storage/admin.key").read_text().strip())
+
+        def snapshot():
+            return client.get(base + "/admin/site", timeout=10).json()
+
+        def post(path, body):
+            r = client.post(base + "/admin/v1/" + path, json=body, timeout=10)
+            assert r.status_code == 200, (r.status_code, r.text[:200])
+            return r.json()
+
+        def copy(ids, **opts):
+            payload = {
+                "version": snapshot()["version"],
+                "ids": ids,
+                "change": {"action": "copy", "parent": 1, "suffix": "-copy"} | opts,
+            }
+            plan = post("grid", payload)
+            return post("grid", payload | {"approval": plan["approval"]})["pages"]
+
+        pages = copy([2], preserve=True)
+        assert pages[-1]["published"] and not pages[-1]["menu"]
+        assert not copy([2], suffix="-draft")[-1]["published"]
+        # next
+print("Reviewed tree changes OK")

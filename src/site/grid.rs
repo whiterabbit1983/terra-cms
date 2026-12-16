@@ -31,10 +31,7 @@ enum Change {
     Move {
         parent: u32,
     },
-    Copy {
-        parent: u32,
-        suffix: String,
-    },
+    Copy(super::branches::CopyOptions),
     Schedule {
         start: u64,
         end: u64,
@@ -92,8 +89,8 @@ async fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
                 return Err("Переход между границами доступа запрещён");
             }
         }
-        Change::Copy { parent, suffix } => {
-            return super::branches::duplicate(old, req.ids.clone(), *parent, suffix);
+        Change::Copy(options) => {
+            return super::branches::duplicate(old, req.ids.clone(), options);
         }
 
         Change::Schedule { start, end } => {
@@ -294,7 +291,7 @@ async fn execute(user: &crate::User, mut req: Request, login: &str) -> Response 
         &next,
         matches!(
             req.change,
-            Change::Move { .. } | Change::Copy { .. } | Change::Undo
+            Change::Move { .. } | Change::Copy(_) | Change::Undo
         ),
     ) {
         Ok(v) => v,
