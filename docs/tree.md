@@ -52,4 +52,15 @@ Administrator POST /admin/v1/references takes version, id and offset. A snapshot
 
 With a clean editor buffer, administrators can open an existing shared set in its own visual dialog. The server validates the replacement and all affected compositions, reports the count of direct local references and binds confirmation to version, name, field and exact data. This changes every live use. Server validation still loads a full snapshot, but the browser never downloads it. HTTP and Firefox tests cover propagation and stale confirmations.
 
+## 359 · Measure verified 201-page copy, restore and purge cycles
+
+[Release data](tree-359.json) · `python3 tests/tree_scale.py --output /tmp/tree.json`. Fresh SQLite, three serial cycles per size, one root with 200 selected children. HTTP times in ms (median; review / confirmation where applicable). Trash ran twice per cycle, descendants fetched in two pages. Linux VmHWM is from the writer process before restart.
+
+| Pages | Copy | Restore | Purge | Trash | Descendants | Peak KiB |
+|---:|---:|---:|---:|---:|---:|---:|
+| 20101 | 94.56 / 131.67 | 39.49 / 84.90 | 45.68 / 121.00 | 80.34 | 2.61 | 74728 |
+| 100000 | 1118.30 / 1542.01 | 487.28 / 836.52 | 781.02 / 1185.36 | 860.46 | 6.78 | 245484 |
+
+Checked every reviewed ID, descendant IDs, trash totals, public visibility of a sample child, final count and original versus purged paths after strict restart. This is not a concurrency or saturation test. Full validation and structural saves still scale with site size.
+
 <!-- next -->
