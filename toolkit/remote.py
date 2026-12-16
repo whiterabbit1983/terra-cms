@@ -86,6 +86,45 @@ class Client:
         self.http = requests.Session()
         self.http.trust_env = False
         self.user = None
+        self.bound = None
+
+    def login(self):
+        if self.user:
+            return self.user
+        dest = self.target()
+        token = os.getenv("TERRA_TOKEN")
+        if (
+            not token
+            or origin(os.getenv("TERRA_TOKEN_ORIGIN") or os.getenv("TERRA_URL", ""))
+            != dest["url"]
+        ):
+            raise Failure(
+                "CREDENTIAL_REQUIRED",
+                "Set TERRA_TOKEN and bind TERRA_TOKEN_ORIGIN to the selected URL",
+            )
+        self.bound = dest
+
+        def session():
+            data = self.request("v1/session")
+            self.http.headers["X-CSRF-TOKEN"] = data["csrf"]
+            return data["user"]
+
+        session()
+        self.request(
+            "v1/login", {"password": token, "code": os.getenv("TERRA_MFA_CODE", "")}
+        )
+        self.user = session()
+        if not self.user:
+            raise Failure("MFA_REQUIRED", "Complete enrollment in the manager")
+        return self.user
+
+    def get(self, path, **query):
+        self.login()
+        return self.request(path, params=query)
+
+    def post(self, path, **body):
+        self.login()
+        return self.request(path, body)
 
     def target(self):
         data = config()
@@ -98,7 +137,7 @@ class Client:
         return data["profiles"][name]
 
     def request(self, path, body=None, params=None):
-        target = self.target()
+        target = self.bound or self.target()
         try:
             r = self.http.request(
                 "GET" if body is None else "POST",

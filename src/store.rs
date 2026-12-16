@@ -79,8 +79,9 @@ impl Store {
     }
 
     pub async fn account(&self, token: &str) -> Result<Option<(String, String)>> {
-        query_as("SELECT name,role FROM accounts WHERE token=$1")
+        query_as("SELECT a.name,a.role FROM accounts a LEFT JOIN agent_expiry e ON a.name=e.owner WHERE a.token=$1 AND (e.expires IS NULL OR e.expires>$2)")
             .bind(token)
+            .bind(crate::site::now() as i64)
             .fetch_optional(&self.0)
             .await
     }
@@ -97,6 +98,16 @@ impl Store {
     }
 
     pub async fn create_user(&self, actor: &str, name: &str, role: &str) -> Result<String> {
+        self.issue_user(actor, name, role, None).await
+    }
+
+    pub async fn issue_user(
+        &self,
+        actor: &str,
+        name: &str,
+        role: &str,
+        expires: Option<i64>,
+    ) -> Result<String> {
         let key = format!(
             "{:032x}{:032x}",
             rand::random::<u128>(),
@@ -109,6 +120,13 @@ impl Store {
             .bind(digest(&key))
             .execute(&mut *tx)
             .await?;
+        if let Some(deadline) = expires {
+            query("INSERT INTO agent_expiry(owner,expires) VALUES($1,$2)")
+                .bind(name)
+                .bind(deadline)
+                .execute(&mut *tx)
+                .await?;
+        }
         crate::audit::record(
             &mut tx,
             actor,
@@ -130,6 +148,10 @@ impl Store {
             .await?
             .rows_affected();
         if n > 0 {
+            query("DELETE FROM agent_expiry WHERE owner=$1")
+                .bind(name)
+                .execute(&mut *tx)
+                .await?;
             query("DELETE FROM staff_cover WHERE owner=$1 OR substitute=$1")
                 .bind(name)
                 .execute(&mut *tx)

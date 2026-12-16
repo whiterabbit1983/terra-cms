@@ -32,6 +32,7 @@ def capabilities(client):
 
 
 from . import remote  # noqa: E402,F401
+from . import agent  # noqa: E402,F401
 # feature modules
 
 

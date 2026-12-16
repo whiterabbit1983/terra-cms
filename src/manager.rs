@@ -26,6 +26,11 @@ enum Action {
         values: Option<std::collections::BTreeMap<String, String>>,
     },
     Users,
+    Agent {
+        name: String,
+        role: String,
+        hours: u32,
+    },
     Create {
         name: String,
         role: String,
@@ -131,8 +136,27 @@ async fn action(s: Session, Json(op): Json<Action>) -> Response {
             Err(msg) => return (StatusCode::UNPROCESSABLE_ENTITY, msg).into_response(),
         },
         Action::Users => db().users().await.map(|list| json!(list)),
+        Action::Agent { name, role, hours } => {
+            if name.is_empty()
+                || name.len() > 48
+                || !name
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+                || !(1..=720).contains(&hours)
+                || role == "admin"
+                || !(matches!(role.as_str(), "viewer" | "editor") || site().has_role(&role))
+            {
+                return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+            }
+            let name = format!("agent:{name}");
+            let expires = crate::site::now() as i64 + i64::from(hours) * 3600;
+            db().issue_user(&u.name, &name, &role, Some(expires))
+                .await
+                .map(|key| json!({"name":name,"token":key,"expires":expires,"role":role}))
+        }
         Action::Create { name, role } => {
             if name == "root"
+                || name.starts_with("agent:")
                 || name.trim().is_empty()
                 || name.len() > 64
                 || !(matches!(role.as_str(), "admin" | "editor" | "viewer")

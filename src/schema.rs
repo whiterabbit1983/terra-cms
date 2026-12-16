@@ -119,6 +119,10 @@ const STEPS: &[(&str, &str)] = &[
         "tree-children",
         "CREATE INDEX IF NOT EXISTS tree_children ON tree_parents(parent,id)",
     ),
+    (
+        "agent-expiry",
+        "CREATE TABLE IF NOT EXISTS agent_expiry(owner TEXT PRIMARY KEY, expires BIGINT NOT NULL)",
+    ),
 ];
 
 pub async fn migrate(pool: &AnyPool, sqlite: bool, mode: &str) -> Result<Vec<&'static str>> {
