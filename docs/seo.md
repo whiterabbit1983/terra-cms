@@ -54,4 +54,8 @@ For a configured host, omit individual URLs or provide a real last modification 
 
 Open Addresses and errors → SEO duplicates from a clean workspace. Compare effective title fields and nonempty descriptions of anonymously visible regular HTML documents, excluding noindex. Groups ignore case, Unicode composition and repeated whitespace, and do not cross hosts. Up to 100 groups, 20 editor links each. Not a crawl of rendered output.
 
+## 239 · Identify public pages lacking detectable incoming links
+
+From a clean workspace, inspect non-root public HTML documents. Detect root-relative HTML and Markdown links, numeric tags in templates and nested literal chunk calls. Ignore self-links. Menu membership is a host-level approximation where a Menu tag exists. Traversal stops at 16 million source characters. Dynamic listings, conditions, contexts, external sources and redirects can cause false positives or negatives. No deletion, automatic modification or outbound requests.
+
 <!-- next -->

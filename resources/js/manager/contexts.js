@@ -1,6 +1,7 @@
 function routeTools(reload) {
   button(list,"Проверить и изменить SEO",seoPanel).id="seoBatch";
   button(list,"Повторы SEO",()=>discoveryPanel("duplicates")).id="seoDuplicates";
+  button(list,"Без входящих ссылок",()=>discoveryPanel("orphans")).id="seoOrphans";
   slugControls();
   const panel = row("Индексация · sitemap.xml и robots.txt");
   panel.insertAdjacentHTML(

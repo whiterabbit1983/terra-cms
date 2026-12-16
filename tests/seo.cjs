@@ -3,9 +3,11 @@ const source = require("node:fs").readFileSync(
   "resources/js/manager/seo.js",
   "utf8",
 );
-const { proposedSlug, seoPlan, snippetData, seoDuplicates } = new Function(
-  source + ";return {proposedSlug,seoPlan,snippetData,seoDuplicates}",
-)();
+const { proposedSlug, seoPlan, snippetData, seoDuplicates, orphanCandidates } =
+  new Function(
+    source +
+      ";return {proposedSlug,seoPlan,snippetData,seoDuplicates,orphanCandidates}",
+  )();
 const page = { id: 6, parent: 1 };
 assert.equal(proposedSlug("Ёлка и чай! Café", page, []), "yolka-i-chay-cafe");
 assert.equal(proposedSlug("Admin", page, []), "admin-2");
@@ -59,4 +61,14 @@ assert.deepEqual(
   ],
 );
 assert.throws(() => seoDuplicates(fixture, { version: 2 }));
+fixture.pages[3].content = "[self](/hidden)";
+fixture.pages[0].template = "Root";
+fixture.templates = { Root: "[[$Links]]" };
+fixture.chunks = { Links: "[[$Links]] [[~2]]" };
+assert.deepEqual(
+  orphanCandidates(fixture, report).map((x) => x.p.id),
+  [4],
+);
+fixture.pages[0].content = "[Go](/hidden?x=1)";
+assert.deepEqual(orphanCandidates(fixture, report), []);
 console.log("Address suggestions and SEO batch OK");

@@ -1,5 +1,58 @@
 // Generate only for new pages created with Add. Manual edits always win.
 const slugDrafts = new WeakSet();
+function orphanCandidates(snapshot, report) {
+  const docs = seoDocuments(snapshot, report),
+    paths = new Map(docs.map(({ p, path }) => [path, p.id])),
+    incoming = new Set(),
+    visited = new Map(),
+    menus = new Map();
+  let budget = 16000000;
+  function scan(source, host, id, markup) {
+    if (typeof source !== "string") return;
+    budget -= source.length;
+    if (budget < 0) throw Error("Слишком большой объём проверки ссылок");
+    for (const m of source.matchAll(
+      /\bhref\s*=\s*["'](\/(?!\/)[^"'\s]*)["']|(?<!!)\[[^\]\n]*\]\((\/(?!\/)[^\s)]*)/gi,
+    )) {
+      const target = paths.get(host + (m[1] || m[2]).split(/[?#]/)[0]);
+      if (target && target !== id) incoming.add(target);
+    }
+    if (!markup) return;
+    for (const m of source.matchAll(/\[\[!?~(\d+)\b/g))
+      if (+m[1] !== id) incoming.add(+m[1]);
+    if (/\[\[!?Menu(?:\?|\]\])/.test(source)) {
+      if (!menus.has(host)) menus.set(host, new Set());
+      menus.get(host).add(id);
+    }
+  }
+  for (const { p, host } of docs) {
+    scan(p.content, host, p.id, false);
+    const queue = [["templates", p.template]];
+    while (queue.length) {
+      const [kind, name] = queue.pop(),
+        key = JSON.stringify([host, kind, name]);
+      if (!visited.has(key)) visited.set(key, new Set());
+      const refs = visited.get(key);
+      if (refs.has(p.id) || refs.size === 2) continue;
+      refs.add(p.id);
+      const source = snapshot[kind]?.[name];
+      if (typeof source !== "string") continue;
+      scan(source, host, p.id, true);
+      for (const m of source.matchAll(/\[\[!?\$([\w-]+)/g))
+        queue.push(["chunks", m[1]]);
+    }
+  }
+  return docs.filter(
+    ({ p, path, host }) =>
+      path !== host + "/" &&
+      !incoming.has(p.id) &&
+      !(
+        p.menu &&
+        menus.has(host) &&
+        (menus.get(host).size > 1 || !menus.get(host).has(p.id))
+      ),
+  );
+}
 function seoDocuments(snapshot, report) {
   if (report.version !== snapshot.version)
     throw Error("Версия изменилась. Обновите страницу.");
@@ -59,6 +112,20 @@ async function discoveryPanel(mode) {
   if (dirty) throw Error("Сохраните изменения перед проверкой");
   const report = await action("link_audit");
   if (dirty || !panel.open || !$("#seoDuplicates")) return;
+  if (mode === "orphans") {
+    const candidates = orphanCandidates(site, report);
+    workspacePanel("Без входящих ссылок");
+    row(
+      "Кандидатов: " +
+        candidates.length +
+        " · первые 250. Проверяются явные ссылки и меню. Динамические списки, внешние источники и условия могут изменить результат.",
+    );
+    for (const { p, path } of candidates.slice(0, 250))
+      button(row("#" + p.id + " · " + p.title + " · " + path), "Открыть", () =>
+        inspectSeo(p.id),
+      );
+    return;
+  }
   const groups = seoDuplicates(site, report);
   workspacePanel("Повторы SEO");
   row(
