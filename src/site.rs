@@ -981,6 +981,7 @@ impl Site {
         {
             return self.validate();
         }
+        let mut renamed = false;
         for (page, old) in self.pages.iter().zip(&base.pages) {
             if page == old {
                 continue;
@@ -991,6 +992,38 @@ impl Site {
             let mut expected = old.clone();
             expected.title.clone_from(&page.title);
             expected.content.clone_from(&page.content);
+            expected.menu = page.menu;
+            expected.seo.clone_from(&page.seo);
+            if page.validate_seo().is_err() {
+                return self.validate();
+            }
+            // Only one leaf in a previously indexed, validated graph. The old
+            // parent chain stays valid, so no other path can have changed.
+            if page.slug != old.slug {
+                if renamed
+                    || page.id != old.id
+                    || page.parent != old.parent
+                    || page.id == 1
+                    || !old.domain.is_empty()
+                    || !self.models.is_empty()
+                    || !self.redirects.is_empty()
+                    || page.slug.is_empty()
+                    || !page
+                        .slug
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+                    || matches!(page.slug.as_str(), "admin" | "files" | "media" | "account")
+                    || base.pages.iter().any(|q| q.parent == old.id)
+                    || !base.lookup.routes.as_ref().is_some_and(|routes| {
+                        base.path(page, true)
+                            .is_some_and(|path| !routes.contains_key(&path))
+                    })
+                {
+                    return self.validate();
+                }
+                expected.slug.clone_from(&page.slug);
+                renamed = true;
+            }
             if &expected != page {
                 return self.validate();
             }
@@ -1709,6 +1742,24 @@ mod tests {
         }
     }
 
+    #[test]
+    fn leaf_validation_agrees_with_full_tree() {
+        let mut base = demo();
+        base.prepare_routes();
+        let i = base
+            .pages
+            .iter()
+            .position(|p| p.parent == 1 && !base.pages.iter().any(|q| q.parent == p.id))
+            .unwrap();
+        for slug in ["unique-new-slug", "admin", "about", "a/b", ""] {
+            let mut next = base.clone();
+            next.pages[i].slug = slug.into();
+            next.pages[i].menu = false;
+            assert_eq!(next.validate_change(&base), next.validate());
+            next.pages[i].seo.description = "x".repeat(501);
+            assert_eq!(next.validate_change(&base), next.validate());
+        }
+    }
     #[test]
     fn published_tree() {
         let mut site = demo();

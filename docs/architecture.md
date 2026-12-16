@@ -12,4 +12,8 @@ Anonymous replicas keep only headers for large sources and fetch immutable text 
 
 Each store has a separate FIFO of verified immutable sources, up to 16 MiB of text or 1024 entries. Oversized values bypass insertion. Active requests can hold references beyond eviction. No locks across database reads. This is separate from the public response cache and never grants access.
 
+## 304 · Validate local document edits against committed tree invariants
+
+For an unchanged ordered graph, validate menu and SEO edits locally and check one ordinary leaf slug against the committed path index. Unknown structure, models or redirect constraints on renames fall back to complete validation. No client-supplied mask. The comparison still traverses page references.
+
 <!-- next -->
