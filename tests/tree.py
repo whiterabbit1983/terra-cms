@@ -54,5 +54,25 @@ with tempfile.TemporaryDirectory() as work:
             mapped[-2]["content"]
             == "[go](/routes-links/pines?q=1#x) [outside](/about) `[code](/routes/pines)`"
         )
+
+        def batch(command, ids):
+            post(
+                "pages",
+                {
+                    "version": snapshot()["version"],
+                    "action": "batch",
+                    "ids": ids,
+                    "command": command,
+                },
+            )
+
+        batch("trash", [3])
+
+        def trash(**filters):
+            return post("trash", {"version": snapshot()["version"]} | filters)
+
+        assert trash()["total"] == 2
+        assert trash(q="#4", parent=3)["rows"][0]["id"] == 4
+        assert "content" not in trash(q="PINES")["rows"][0]
         # next
 print("Reviewed tree changes OK")

@@ -90,6 +90,9 @@
         <button id="apply" hidden>Применить сразу</button
         ><button id="enqueue" hidden>Выполнить в фоне</button>
       </details>
+      <details id="trash" hidden><summary>Корзина</summary>
+      <form id="trashFilter"><input id="trashTerm" placeholder="Название, псевдоним или #ID"><input type="number" min="1" id="trashParent" placeholder="ID родителя"><button>Найти</button></form>
+      <div id="trashRows"></div></details>
       <details id="tasks" hidden>
         <summary>Мои фоновые операции</summary>
         <p>После выполнения обновите список ресурсов.</p>

@@ -342,6 +342,51 @@ pub struct ReferenceQuery {
     #[serde(default)]
     offset: usize,
 }
+#[derive(Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct Trash {
+    version: u64,
+    q: String,
+    parent: Option<u32>,
+    offset: usize,
+}
+pub async fn trash(s: Session, Json(req): Json<Trash>) -> Response {
+    if !crate::user(&s).await.is_some_and(|u| u.admin()) {
+        return Code::FORBIDDEN.into_response();
+    }
+    let site = crate::site();
+    if req.version != site.version {
+        return Code::CONFLICT.into_response();
+    }
+    if req.q.len() > 256 {
+        return Code::BAD_REQUEST.into_response();
+    }
+    let q = req.q.trim().to_lowercase();
+    let mut total = 0usize;
+    let mut rows = Vec::new();
+    for p in site
+        .pages
+        .iter()
+        .filter(|p| p.deleted && req.parent.is_none_or(|id| p.parent == id))
+    {
+        if !q.is_empty()
+            && !p.title.to_lowercase().contains(&q)
+            && !p.slug.to_lowercase().contains(&q)
+            && q != format!("#{}", p.id)
+        {
+            continue;
+        }
+        if total >= req.offset && rows.len() < 25 {
+            rows.push(json!({"id":p.id,"title":p.title,"parent":p.parent,"slug":p.slug,"published":p.published}))
+        }
+        total += 1;
+    }
+    (
+        [("cache-control", "no-store")],
+        Json(json!({"rows":rows,"total":total,"version":site.version})),
+    )
+        .into_response()
+}
 pub async fn incoming(s: Session, Json(req): Json<ReferenceQuery>) -> Response {
     if !crate::user(&s).await.is_some_and(|u| u.admin()) {
         return Code::FORBIDDEN.into_response();

@@ -16,4 +16,8 @@ With unique:true try the requested root slug first, then -2 through -10000. Rese
 
 Enable rewrite to remap exact root-relative inline Markdown links between copied documents in the default domain. Preserve query and fragment suffixes and leave code spans, external destinations, raw HTML and links outside the selection unchanged. Review generated content. Numeric targets and resource TVs retain their existing strict remapping.
 
+## 350 · Browse and filter trash in the lightweight workspace
+
+Administrators can query POST /admin/v1/trash by revision and optional q (title, alias, #ID), direct parent and offset. Results omit bodies and fields. The table shows 25 rows at a time; it does not fetch the complete site.
+
 <!-- next -->

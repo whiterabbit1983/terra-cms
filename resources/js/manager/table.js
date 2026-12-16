@@ -56,7 +56,8 @@ async function load(start = 0) {
     });
     if (seq !== serial) return;
     version = result.version;
-    $("#tasks").hidden = !result.admin;
+    $("#tasks").hidden = $("#trash").hidden = !result.admin;
+    if ($("#trash").open) trashPage(0);
     $("#bulk").hidden =
       !result.admin || !result.total || result.total > 256 || !filtersCurrent;
     offset = start;
@@ -704,6 +705,54 @@ $("#apply").onclick = async () => {
 };
 let timer,
   jobSeq = 0;
+let trashSeq = 0;
+async function trashPage(start) {
+  const seq = ++trashSeq,
+    box = $("#trashRows");
+  box.replaceChildren();
+  try {
+    const result = await api("trash", {
+      version,
+      q: $("#trashTerm").value,
+      parent: $("#trashParent").valueAsNumber || undefined,
+      offset: start,
+    });
+    if (seq !== trashSeq || version !== result.version) return;
+    box.append("Всего: " + result.total);
+    function button(parent, text, fn) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = text;
+      b.onclick = fn;
+      parent.append(b);
+    }
+    for (const p of result.rows) {
+      const row = document.createElement("p");
+      row.textContent =
+        "#" +
+        p.id +
+        " · " +
+        p.title +
+        " /" +
+        p.slug +
+        " · родитель #" +
+        p.parent;
+      box.append(row);
+    }
+    if (start) button(box, "Назад", () => trashPage(start - 25));
+    if (start + 25 < result.total)
+      button(box, "Далее", () => trashPage(start + 25));
+  } catch (e) {
+    message(e);
+  }
+}
+$("#trash").ontoggle = () => {
+  if ($("#trash").open) trashPage(0);
+};
+$("#trashFilter").onsubmit = (e) => {
+  e.preventDefault();
+  trashPage(0);
+};
 async function tasks() {
   clearTimeout(timer);
   const seq = ++jobSeq;
