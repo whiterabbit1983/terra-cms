@@ -48,4 +48,8 @@ Each confirmed replacement archives the exact outgoing bytes, MIME, digest, acto
 
 Administrators can select a previous revision from Versions in the image library. The server verifies bytes and binds review to the archive revision, live sequence, before/after hashes, focal point and presets. Confirmation preserves the public identity and current metadata, rebuilds derivatives, archives the outgoing original and audits media.restore. Missing or incompatible images cannot be restored.
 
+## 328 · Verify SQLite archives and review unreachable source cleanup
+
+Stop every node and back up first. Run `python3 scripts/archive_check.py /absolute/path/to/terra.sqlite`. This offline exclusive transaction scans all document versions (including those outside retained site snapshots), verifies source digests, all archived images and checksummed originals, and proposes at most 100 unreferenced document bodies. Repeat with `--delete-reviewed TOKEN` to recheck and remove that exact set. No media history, missing references or public assets are collected. SQLite backup checks also verify archived originals. No PostgreSQL collector.
+
 <!-- next -->

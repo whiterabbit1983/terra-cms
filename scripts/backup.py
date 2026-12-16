@@ -57,6 +57,10 @@ def check_db(conn):
     require(conn.execute("SELECT max(version) FROM site_commits").fetchone()[0] is not None,
             "No Terra commit")
     conn.execute("SELECT resource_id FROM resource_versions LIMIT 1")
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='media_history'").fetchone():
+        for key, data in conn.execute("SELECT checksum,bytes FROM media_history"):
+            require(base64.b64encode(hashlib.sha256(data).digest()).decode() == key,
+                    "Media archive checksum mismatch")
 
 
 def pg_env():
