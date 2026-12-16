@@ -231,5 +231,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert run("agent", "init", cwd=second)["schemas"] > 100
         assert owner not in (second / "AGENTS.md").read_text()
         assert (second / ".terra/schema/page.create.json").exists()
+        assert run("docs", "search", "терра") or run("docs", "search", "шаблон")
+        assert "studio" in run("examples", "list")
         # feature checks
 print("Terra CLI OK")
