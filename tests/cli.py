@@ -108,5 +108,8 @@ with tempfile.TemporaryDirectory() as tmp:
         v = run("seo", "update", pid, v, "--title", "SEO")
         assert run("page", "get", pid)["page"]["seo"]["title"] == "SEO"
         assert run("revision", "list", pid)
+        state = run("review", "read", 2)
+        run("review", "save", 2, state["live"]["base"], "Review title", "Draft only")
+        assert run("review", "read", 2)["draft"]["title"] == "Review title"
         # feature checks
 print("Terra CLI OK")
