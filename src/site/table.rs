@@ -38,6 +38,7 @@ impl Filter {
         &self,
         site: &Site,
         visible: &'a [usize],
+        window: Option<(usize, usize)>,
     ) -> Result<std::borrow::Cow<'a, [usize]>, Code> {
         use std::borrow::Cow;
         if self.template.len() > 256 {
@@ -83,7 +84,17 @@ impl Filter {
             }
             if let Some(index) = cache.0.get(&self.tv) {
                 if let Some(matches) = index.get(&self.value) {
-                    rows.to_mut().retain(|i| matches.binary_search(i).is_ok())
+                    if matches.len() < rows.len() {
+                        rows = Cow::Owned(
+                            matches
+                                .iter()
+                                .copied()
+                                .filter(|i| rows.binary_search(i).is_ok())
+                                .collect(),
+                        )
+                    } else {
+                        rows.to_mut().retain(|i| matches.binary_search(i).is_ok())
+                    }
                 } else {
                     rows = Cow::Owned(Vec::new())
                 }
@@ -142,7 +153,7 @@ impl Filter {
                 }
                 keys.push((key, spec.starts_with('-')));
             }
-            rows.to_mut().sort_unstable_by(|a, b| {
+            let compare = |a: &usize, b: &usize| {
                 let a = &site.pages[*a];
                 let b = &site.pages[*b];
                 for &(k, desc) in &keys {
@@ -159,7 +170,20 @@ impl Filter {
                     }
                 }
                 a.id.cmp(&b.id)
-            })
+            };
+            let (start, n) = window.unwrap_or((0, rows.len()));
+            if start < rows.len() {
+                let all = rows.to_mut();
+                if start > 0 {
+                    all.select_nth_unstable_by(start, compare);
+                }
+                let tail = &mut all[start..];
+                if n < tail.len() {
+                    tail.select_nth_unstable_by(n, compare);
+                }
+                let len = n.min(tail.len());
+                tail[..len].sort_unstable_by(compare);
+            }
         }
         Ok(rows)
     }
@@ -317,7 +341,7 @@ pub async fn views(s: Session, Json(req): Json<View>) -> Response {
     let done = if let Some(filter) = req.filter {
         let data = serde_json::to_string(&filter).unwrap();
         let site = crate::site();
-        if data.len() > 8192 || filter.rows(&site, &[]).is_err() {
+        if data.len() > 8192 || filter.rows(&site, &[], None).is_err() {
             return Code::BAD_REQUEST.into_response();
         }
         sqlx::query("INSERT INTO manager_preferences(owner,attribute,choice) VALUES($1,$2,$3) ON CONFLICT(owner,attribute) DO UPDATE SET choice=excluded.choice").bind(u.name).bind(attr).bind(data).execute(pool).await
@@ -365,7 +389,10 @@ pub async fn list(s: Session, Json(req): Json<Query>) -> Response {
     }
     let offset = req.offset.unwrap_or_default();
     let index = site.branch_index(&u.role);
-    let rows = match req.filter.rows(&site, &index.visible) {
+    let rows = match req
+        .filter
+        .rows(&site, &index.visible, Some((offset, limit)))
+    {
         Ok(v) => v,
         Err(e) => return e.into_response(),
     };

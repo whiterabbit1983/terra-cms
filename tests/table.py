@@ -77,6 +77,12 @@ with tempfile.TemporaryDirectory() as work:
         assert ids(published=False) == [5]
         assert ids(template="Missing") == []
         assert ids(sort=["published", "-id"]) == [5, 4, 3, 2, 1]
+        for i in range(6):
+            partial = post(
+                "table",
+                {"offset": i, "limit": 2, "filter": {"sort": ["published", "-id"]}},
+            )
+            assert [p["id"] for p in partial["pages"]] == [5, 4, 3, 2, 1][i : i + 2]
         assert ids(sort=["parent", "id"]) == [1, 2, 3, 5, 4]
         post("table", {"filter": {"sort": ["id", "-id"]}}, 400)
 

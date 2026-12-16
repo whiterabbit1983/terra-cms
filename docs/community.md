@@ -8,4 +8,8 @@ A page is copy-on-write. Cloning the site copies references, not every title, so
 
 The commit path checks IDs and order, parent, slug, domain, format, suffix, resource targets, publication flags and windows, audiences and contexts before sharing derived routes and stable links. Other lookup caches remain snapshot scoped.
 
+## A3 · Partition sorted windows and intersect sparse TV postings
+
+Server table queries select the requested rank boundaries and sort only the returned window with a deterministic ID tie breaker. Small TV posting lists probe sorted role positions, not the reverse. Whole-selection operations still obtain all ordered matches. Counts and broad filters can still scan candidates.
+
 <!-- next -->

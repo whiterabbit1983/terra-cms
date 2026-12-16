@@ -262,7 +262,7 @@ async fn execute(user: &crate::User, mut req: Request) -> Response {
             return Code::BAD_REQUEST.into_response();
         }
         let index = old.branch_index(&user.role);
-        let rows = match filter.rows(&old, &index.visible) {
+        let rows = match filter.rows(&old, &index.visible, None) {
             Ok(v) => v,
             Err(e) => return e.into_response(),
         };
