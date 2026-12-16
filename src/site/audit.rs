@@ -26,6 +26,9 @@ fn changed<V: PartialEq>(
 impl Site {
     pub fn audit_changes(&self, next: &Site) -> Events {
         let mut events = Events::new();
+        if self.slug_rules != next.slug_rules {
+            events.push(("element.slug_rules", "URL".into()))
+        }
         let mut previous: HashMap<_, _> = self.pages.iter().map(|p| (p.id, p)).collect();
         for p in &next.pages {
             let target = format!("#{}", p.id);

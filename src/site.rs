@@ -168,6 +168,8 @@ pub struct Site {
     setting_specs: BTreeMap<String, SettingSpec>,
     #[serde(default)]
     redirects: BTreeMap<String, routes::Redirect>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    slug_rules: Option<routes::SlugRules>,
     #[serde(default)]
     error_pages: BTreeMap<String, u32>,
     #[serde(default)]
@@ -321,6 +323,7 @@ impl Site {
             && self.plugins == other.plugins
             && self.settings == other.settings
             && self.setting_specs == other.setting_specs
+            && self.slug_rules == other.slug_rules
             && self.redirects == other.redirects
             && self.error_pages == other.error_pages
             && self.element_files == other.element_files

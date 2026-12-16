@@ -17,6 +17,14 @@ pub(crate) enum Format {
     Xml,
     Json,
 }
+#[derive(Serialize, Deserialize, PartialEq, Clone)]
+#[serde(deny_unknown_fields)]
+pub(super) struct SlugRules {
+    pub enabled: bool,
+    pub separator: String,
+    pub length: u8,
+    pub append_id: bool,
+}
 impl Format {
     pub(super) fn suffix(self) -> &'static str {
         match self {
@@ -103,6 +111,11 @@ impl Site {
                 .is_some_and(|c| c.isolated)
     }
     pub(super) fn validate_routes(&self) -> Result<(), &'static str> {
+        if self.slug_rules.as_ref().is_some_and(|r| {
+            !matches!(r.separator.as_str(), "-" | "_") || !(12..=96).contains(&r.length)
+        }) {
+            return Err("Проверьте правила адреса: 12–96 символов и разделитель - или _.");
+        }
         let mut names = std::collections::HashSet::new();
         for (root, c) in &self.contexts {
             if c.name.trim().is_empty()

@@ -1,4 +1,5 @@
 function routeTools(reload) {
+  slugControls();
   const panel = row("Индексация · sitemap.xml и robots.txt");
   panel.insertAdjacentHTML(
     "beforeend",

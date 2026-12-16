@@ -22,4 +22,8 @@ hide_search removes a page from both Search modes without changing indexing. hid
 
 Add a page in the full workspace and type a title to suggest a lowercase Latin segment. Handles Russian, Ukrainian and common Latin accents. Sibling collisions and reserved names receive numeric suffixes. Editing the slug stops automation. Saved pages, imports, copies and API clients keep their existing behavior. Server path validation remains authoritative.
 
+## 231 · Configure address suggestions for new workspace pages
+
+Administrators can disable suggestions, select a separator, limit the stem to 12–96 characters or append the new ID. Apply under Addresses and errors, then Save all. Rules affect suggestions only; explicit aliases remain valid.
+
 <!-- next -->

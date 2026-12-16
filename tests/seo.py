@@ -91,4 +91,14 @@ with tempfile.TemporaryDirectory() as work:
         assert "<article>" not in html("/about?q=ForestToken")
         assert "FOLDER3:" not in html() and ">ForestToken</a>" in html()
         assert "ForestToken" in html("/routes")
+        site["slug_rules"] = {
+            "enabled": True,
+            "separator": "/",
+            "append_id": True,
+            "length": 32,
+        }
+        save(422)
+        site["slug_rules"]["separator"] = "_"
+        save()
+        assert snapshot()["slug_rules"] == site["slug_rules"]
 print("SEO OK")
