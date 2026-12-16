@@ -261,6 +261,7 @@ function resourceGrid() {
   suffix.placeholder = "Суффикс корней";
   suffix.value = "-copy";
   moveRow.append(suffix);
+  const unique = gridInput(moveRow, "Подбирать свободные адреса", "checkbox");
   const children = gridInput(
     moveRow,
     "Потомки: все (*), нет (-) или ID через запятую",
@@ -277,6 +278,7 @@ function resourceGrid() {
       parent: destination.valueAsNumber,
       suffix: suffix.value,
       preserve: preserve.checked,
+      unique: unique.checked,
       descendants:
         children.value.trim() === "*"
           ? undefined

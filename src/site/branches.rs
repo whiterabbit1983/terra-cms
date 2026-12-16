@@ -40,6 +40,8 @@ pub(super) struct CopyOptions {
     #[serde(default)]
     preserve: bool,
     descendants: Option<Vec<u32>>,
+    #[serde(default)]
+    unique: bool,
 }
 pub(super) fn duplicate(
     site: &Site,
@@ -56,9 +58,41 @@ pub(super) fn duplicate(
         return Err("Проверьте суффикс копии");
     }
     let mut bundle = export(site, ids, options.descendants.as_deref())?;
+    let mut used = HashSet::new();
+    if options.unique {
+        for p in &site.pages {
+            if p.parent == parent {
+                used.insert(p.slug.clone());
+            }
+        }
+    }
     for p in &mut bundle.pages {
         if p.parent == 0 {
-            p.slug.push_str(suffix)
+            p.slug.push_str(suffix);
+            if options.unique {
+                let base = p.slug.clone();
+                let mut probe = p.clone();
+                probe.parent = parent;
+                let candidate = (1..=10000)
+                    .find_map(|i| {
+                        let slug = if i == 1 {
+                            base.clone()
+                        } else {
+                            format!("{base}-{i}")
+                        };
+                        if matches!(slug.as_str(), "admin" | "files" | "media" | "account")
+                            || used.contains(&slug)
+                        {
+                            return None;
+                        }
+                        probe.slug.clone_from(&slug);
+                        let path = site.path(&probe, true)?;
+                        (!site.redirects.contains_key(&path)).then_some(slug)
+                    })
+                    .ok_or("Не удалось подобрать свободный адрес")?;
+                used.insert(candidate.clone());
+                p.slug = candidate;
+            }
         }
     }
     let (mut next, map) = plan(site, parent, bundle)?;

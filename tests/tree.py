@@ -40,5 +40,7 @@ with tempfile.TemporaryDirectory() as work:
         assert len(root) == 8 and root[-1]["slug"] == "routes-copy"
         branch = copy([3], descendants=[4], suffix="-branch")
         assert len(branch) == 10 and branch[-1]["parent"] == branch[-2]["id"]
+        assert copy([2], unique=True)[-1]["slug"] == "about-copy-2"
+        assert copy([2], unique=True)[-1]["slug"] == "about-copy-3"
         # next
 print("Reviewed tree changes OK")

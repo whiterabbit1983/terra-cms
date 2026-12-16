@@ -8,4 +8,8 @@ The administrator grid accepts preserve:true to copy stored publication flags an
 
 Omit descendants to include the full branch, send [] for roots only, or list exact connected descendant IDs including intermediate parents. Reject overlaps, duplicates, unrelated IDs and broken typed references. In the grid use *, - or comma-separated IDs. Branch export remains complete.
 
+## 348 · Resolve copied root alias collisions deterministically
+
+With unique:true try the requested root slug first, then -2 through -10000. Reserve destination sibling slugs (including trash), newly assigned aliases, reserved segments and redirect paths. Full validation remains authoritative; review actual paths before confirming. Default collisions still fail.
+
 <!-- next -->
