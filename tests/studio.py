@@ -123,7 +123,57 @@ with tempfile.TemporaryDirectory() as tmp:
                 "--confirm",
             )
         public()
-        # concurrency
+        second = cli("agent", "create", "second", "--role", "editor", "--confirm")[
+            "token"
+        ]
+        work = cli("draft", "create", "Together", "together", v, token=agent)
+        pid, v = work["id"], work["version"]
+        _, rows = session(
+            [call("draft.edit", id=pid, version=v, content="Accepted")],
+            "draft.edit",
+            env=worker,
+            cwd=home,
+        )
+        current = data(rows[0])
+        cli(
+            "draft",
+            "edit",
+            pid,
+            v,
+            "Conflicting",
+            token=second,
+            error="VERSION_CONFLICT",
+        )
+        assert cli("page", "get", pid)["page"]["content"] == "Accepted"
+        # Independent checkouts: the server must reject B's plan after A commits.
+        for actor, key in [("a", agent), ("b", second)]:
+            cli("pull", "--directory", actor, token=key)
+            page = home / actor / f"pages/{pid}.md"
+            page.write_text(page.read_text() + " by " + actor)
+            cli("plan", "--directory", actor, "--output", actor + ".plan", token=key)
+        cli(
+            "apply",
+            "a.plan",
+            "--directory",
+            "a",
+            "--confirm",
+            token=second,
+            error="WRONG_PROJECT",
+        )
+        cli("apply", "a.plan", "--directory", "a", "--confirm", token=agent)
+        cli(
+            "apply",
+            "b.plan",
+            "--directory",
+            "b",
+            "--confirm",
+            token=second,
+            error="VERSION_CONFLICT",
+        )
+        assert cli("page", "get", pid)["page"]["content"] == "Accepted by a"
+        cli("agent", "revoke", "agent:studio", "--confirm")
+        cli("whoami", token=agent, error="UNAUTHENTICATED")
+        cli("agent", "revoke", "agent:second", "--confirm")
     with serve(home) as url:
         public()
     print("New site, MCP drafts, operator publication and restart OK")
