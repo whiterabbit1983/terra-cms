@@ -18,4 +18,8 @@ An explicit logical folder can be empty, keeps its own URL and renders normally.
 
 hide_search removes a page from both Search modes without changing indexing. hide_list omits it from Resources and Catalog. Both are per-page presentation, not security. Existing menu, noindex, publication and access checks remain in force.
 
+## 230 · Suggest transliterated slugs while creating new documents
+
+Add a page in the full workspace and type a title to suggest a lowercase Latin segment. Handles Russian, Ukrainian and common Latin accents. Sibling collisions and reserved names receive numeric suffixes. Editing the slug stops automation. Saved pages, imports, copies and API clients keep their existing behavior. Server path validation remains authoritative.
+
 <!-- next -->

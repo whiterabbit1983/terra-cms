@@ -333,6 +333,7 @@
           input.oninput = () => {
             if (k === "template") switchTemplate(p, input.value);
             else p[k] = k === "parent" ? Number(input.value) : input[attr];
+            updateNewSlug(p,k);
             $("#title").textContent = p.title;
             changed();
             if (k === "template" || k === "parent") draw();
@@ -431,6 +432,7 @@
             audience: [],
           });
           newPageDefaults(site.pages.at(-1));
+          slugDrafts.add(site.pages.at(-1));
         } else {
           const name = ask(site[tab]);
           if (!name) return;
