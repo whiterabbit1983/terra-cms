@@ -660,6 +660,44 @@ async function mediaPanel(reload, cursors = [], q = "") {
       button(r, "Заменить файл", () =>
         replaceMedia(file, reload),
       ).dataset.replaceImage = file.id;
+    if (role === "admin")
+      button(r, "Версии файла", async () => {
+        const items = await library("history", { id: file.id });
+        if (!items.length) return alert("Нет предыдущих версий");
+        list.replaceChildren();
+        button(list, "Назад", reload);
+        for (const item of items)
+          button(
+            list,
+            "Вернуть №" +
+              item.revision +
+              " · " +
+              new Date(item.created * 1000).toLocaleString() +
+              " · " +
+              item.actor,
+            async () => {
+              const request = { id: file.id, revision: item.revision };
+              const plan = await library("restore", request);
+              if (
+                !confirm(
+                  "Изменить файл во всех публикациях? " +
+                    plan.width +
+                    "×" +
+                    plan.height +
+                    " · " +
+                    plan.bytes +
+                    " Б\n" +
+                    plan.before +
+                    " → " +
+                    plan.after,
+                )
+              )
+                return;
+              await library("restore", { ...request, approval: plan.approval });
+              await reload();
+            },
+          );
+      });
     button(r, "Адрес", () => prompt("Путь к файлу", url));
     button(r, "Оптимизированный адрес", () =>
       prompt("WebP, если меньше, иначе оригинал", url + "/optimized"),

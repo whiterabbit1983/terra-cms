@@ -44,4 +44,8 @@ Compose, reorder, duplicate and delete nested sections, containers and two-colum
 
 Each confirmed replacement archives the exact outgoing bytes, MIME, digest, actor and timestamp under a per-image sequence in media_history. The approval includes the sequence to distinguish repeated content. Administrator history lists the newest 50 metadata entries; binary history is not served publicly. Deleting the public image does not erase the archive. Plan for database and backup growth.
 
+## 327 · Restore reviewed originals through the image replacement pipeline
+
+Administrators can select a previous revision from Versions in the image library. The server verifies bytes and binds review to the archive revision, live sequence, before/after hashes, focal point and presets. Confirmation preserves the public identity and current metadata, rebuilds derivatives, archives the outgoing original and audits media.restore. Missing or incompatible images cannot be restored.
+
 <!-- next -->

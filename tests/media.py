@@ -201,6 +201,16 @@ with tempfile.TemporaryDirectory() as work:
             and "bytes" not in history[0]
         )
         assert "Studio/Кружки" in command("folders")
+        recovery = {"id": image_id, "revision": 1}
+        command("restore", 404, id=image_id, revision=9)
+        review = command("restore", **recovery)
+        command("restore", 409, **recovery, approval=plan["approval"])
+        command("restore", **recovery, approval=review["approval"])
+        assert requests.get(
+            base + f"/media/{image_id}", timeout=10
+        ).content == base64.b64decode(data)
+        assert len(command("history", id=image_id)) == 2
+        command("replace", 409, **args, approval=plan["approval"])
         action("delete", id=ids[1])
         command("move", ids=[image_id], folder="")
         command("remove", path="Studio/Кружки")

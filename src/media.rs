@@ -19,6 +19,11 @@ pub enum Command {
         data: String,
         approval: Option<String>,
     },
+    Restore {
+        id: i64,
+        revision: i64,
+        approval: Option<String>,
+    },
     History {
         id: i64,
     },
@@ -91,6 +96,7 @@ async fn replace(
     id: i64,
     data: String,
     approval: Option<String>,
+    restore: Option<i64>,
 ) -> sqlx::Result<Response> {
     use base64::{Engine, engine::general_purpose::STANDARD};
     let Some((name, mime, old)) = sqlx::query_as::<_, (String, String, Vec<u8>)>(
@@ -146,8 +152,10 @@ async fn replace(
             .await?
             + 1;
     let token = crate::store::digest(
-        &serde_json::to_string(&("replace", id, revision, &before, &after, focus, presets))
-            .unwrap(),
+        &serde_json::to_string(&(
+            "replace", id, revision, restore, &before, &after, focus, presets,
+        ))
+        .unwrap(),
     );
     let Some(approval) = approval else {
         return Ok(reply(
@@ -204,7 +212,18 @@ async fn replace(
                 .await?;
         }
     }
-    audit::record(&mut tx, actor, "media.replace", &format!("#{id}"), 0).await?;
+    audit::record(
+        &mut tx,
+        actor,
+        if restore.is_some() {
+            "media.restore"
+        } else {
+            "media.replace"
+        },
+        &format!("#{id}"),
+        0,
+    )
+    .await?;
     tx.commit().await?;
     Ok(reply(json!(true)))
 }
@@ -214,6 +233,35 @@ async fn execute(actor: &str, cmd: Command) -> sqlx::Result<Response> {
         .fetch_all(&mut *tx)
         .await?;
     let (event, target) = match cmd {
+        Command::Restore {
+            id,
+            revision,
+            approval,
+        } => {
+            use base64::Engine;
+            let Some((hash, bytes)) = sqlx::query_as::<_, (String, Vec<u8>)>(
+                "SELECT checksum,bytes FROM media_history WHERE id=$1 AND revision=$2",
+            )
+            .bind(id)
+            .bind(revision)
+            .fetch_optional(&mut *tx)
+            .await?
+            else {
+                return Ok(Code::NOT_FOUND.into_response());
+            };
+            tx.rollback().await?;
+            if crate::store::checksum(&bytes) != hash {
+                return Ok(Code::CONFLICT.into_response());
+            }
+            return replace(
+                actor,
+                id,
+                base64::engine::general_purpose::STANDARD.encode(bytes),
+                approval,
+                Some(revision),
+            )
+            .await;
+        }
         Command::History { id } => {
             let revisions=sqlx::query_as::<_,(i64,String,i64,String,String)>("SELECT revision,actor,created,mime,checksum FROM media_history WHERE id=$1 ORDER BY revision DESC LIMIT 50").bind(id).fetch_all(&mut *tx).await?;
             return Ok(reply(json!(revisions.into_iter().map(|(revision,actor,created,mime,checksum)|json!({"revision":revision,"actor":actor,"created":created,"mime":mime,"checksum":checksum})).collect::<Vec<_>>())));
@@ -247,7 +295,7 @@ async fn execute(actor: &str, cmd: Command) -> sqlx::Result<Response> {
         }
         Command::Replace { id, data, approval } => {
             tx.rollback().await?;
-            return replace(actor, id, data, approval).await;
+            return replace(actor, id, data, approval, None).await;
         }
         Command::Folders => return Ok(reply(json!(folders))),
         Command::Create { path } => {
