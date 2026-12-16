@@ -422,6 +422,7 @@ fn web(r: &mut Router) {
     site::management::routes(r);
     r.post("/admin/v1/document", site::table::save)
         .middleware(LimitBody::megabytes(2));
+    r.post("/admin/v1/views", site::table::views);
     r.post("/admin/v1/table", site::table::list)
         .middleware(LimitBody::megabytes(1));
     r.post("/admin/v1/grid", site::grid::manage)

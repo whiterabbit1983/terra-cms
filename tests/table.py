@@ -174,5 +174,20 @@ with tempfile.TemporaryDirectory() as work:
             post("elements", {"action": "read", "key": keys["keys"][0]})["source"]
             == "Value"
         )
+        post(
+            "views", {"slot": 1, "filter": {"parent": 1, "q": "page", "sort": ["-id"]}}
+        )
+        stored = post("views", {"slot": 1})
+        assert ids(**stored) == [2]
+        post("views", {"slot": 0}, 400)
+        limited = owner.post(
+            base + "/admin/action",
+            json={"action": "create", "name": "reader", "role": "viewer"},
+            timeout=10,
+        ).json()
+        reader = login(limited["key"])
+        post("views", {"slot": 1}, 404, reader)
+        post("views", {"slot": 1, "clear": True})
+        post("views", {"slot": 1}, 404)
         # next
 print("Server table OK")

@@ -36,4 +36,8 @@ The SEO section updates title, description, menu label, long title, summary, int
 
 Opening Elements and settings requests the first 50 accessible names. Search by key prefix or substring and request one source explicitly. Reuses element permissions, excludes bindings and displays source as text. No site snapshot is fetched.
 
+## 280 · Store five private server query definitions per account
+
+POST /admin/v1/views with slot 1–5. Add filter to save, omit to read, or set clear:true. Validated definitions (up to 8192 serialized bytes) use existing account preference storage. They store criteria, not results or permissions. Reopening runs against current access and revision.
+
 <!-- next -->

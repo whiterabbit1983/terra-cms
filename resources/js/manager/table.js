@@ -256,5 +256,37 @@ $("#sourceRead").onclick = async () => {
     $("#sourceText").textContent = e.message;
   }
 };
+for (const [id, op] of [
+  ["saveView", "save"],
+  ["loadView", "load"],
+  ["clearView", "clear"],
+]) {
+  $("#" + id).onclick = async () => {
+    try {
+      const data = await api("views", {
+        slot: Number($("#slot").value, 10),
+        filter: op === "save" ? criteria() : undefined,
+        clear: op === "clear",
+      });
+      if (op !== "load") {
+        $("#status").textContent =
+          op === "save" ? "Выборка сохранена" : "Выборка удалена";
+        return;
+      }
+      for (const k of ["parent", "template", "q", "tv", "value"])
+        $("#" + k).value = data[k] ?? "";
+      for (const k of ["menu", "published"])
+        $("#" + k).value = data[k] == null ? "" : Number(data[k]);
+      $("#body").checked = data.body;
+      $("#sort1").value = data.sort[0] || "";
+      $("#sort2").value = data.sort[1] || "";
+      filter = data;
+      version = undefined;
+      await load();
+    } catch (e) {
+      message(e);
+    }
+  };
+}
 // next
 load();

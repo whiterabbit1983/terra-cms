@@ -295,6 +295,61 @@ pub async fn save(s: Session, Json(req): Json<Edit>) -> Response {
     }
     crate::commit(&u, &old, next, false).await
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct View {
+    slot: u8,
+    filter: Option<Filter>,
+    #[serde(default)]
+    clear: bool,
+}
+pub async fn views(s: Session, Json(req): Json<View>) -> Response {
+    let _accounts = crate::recovery::LOCK.lock().await;
+    let Some(u) = crate::user(&s).await else {
+        return Code::UNAUTHORIZED.into_response();
+    };
+    if !(1..=5).contains(&req.slot) || req.clear && req.filter.is_some() {
+        return Code::BAD_REQUEST.into_response();
+    }
+    let attr = format!("table{}", req.slot);
+    let pool = &crate::db().0;
+    let done = if let Some(filter) = req.filter {
+        let data = serde_json::to_string(&filter).unwrap();
+        let site = crate::site();
+        if data.len() > 8192 || filter.rows(&site, &[]).is_err() {
+            return Code::BAD_REQUEST.into_response();
+        }
+        sqlx::query("INSERT INTO manager_preferences(owner,attribute,choice) VALUES($1,$2,$3) ON CONFLICT(owner,attribute) DO UPDATE SET choice=excluded.choice").bind(u.name).bind(attr).bind(data).execute(pool).await
+    } else if req.clear {
+        sqlx::query("DELETE FROM manager_preferences WHERE owner=$1 AND attribute=$2")
+            .bind(u.name)
+            .bind(attr)
+            .execute(pool)
+            .await
+    } else {
+        return match sqlx::query_scalar::<_, String>(
+            "SELECT choice FROM manager_preferences WHERE owner=$1 AND attribute=$2",
+        )
+        .bind(u.name)
+        .bind(attr)
+        .fetch_optional(pool)
+        .await
+        {
+            Ok(Some(raw)) => (
+                [("cache-control", "no-store")],
+                Json(serde_json::from_str::<Filter>(&raw).ok()),
+            )
+                .into_response(),
+            Ok(None) => Code::NOT_FOUND.into_response(),
+            Err(_) => Code::INTERNAL_SERVER_ERROR.into_response(),
+        };
+    };
+    if done.is_ok() {
+        Json(true).into_response()
+    } else {
+        Code::INTERNAL_SERVER_ERROR.into_response()
+    }
+}
 pub async fn list(s: Session, Json(req): Json<Query>) -> Response {
     let Some(u) = crate::user(&s).await else {
         return Code::UNAUTHORIZED.into_response();
