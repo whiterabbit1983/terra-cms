@@ -269,6 +269,52 @@ impl Store {
         Ok(summaries(rows))
     }
 
+    // Partial snapshot for selected rollback only. Never publish or validate it as a site.
+    pub(crate) async fn revision_subset(&self, version: u64, selected: &[u32]) -> Result<Site> {
+        if selected.is_empty() || selected.len() > 256 {
+            return Err(Error::Protocol("Invalid history selection".into()));
+        }
+        let mut tx = self.0.begin().await?;
+        let (raw, order): (String, String) =
+            query_as("SELECT metadata,page_order FROM site_commits WHERE version=$1")
+                .bind(version as i64)
+                .fetch_one(&mut *tx)
+                .await?;
+        let mut subset: Site = decode(&raw)?;
+        let mut expected: std::collections::HashSet<_> = selected.iter().copied().collect();
+        let ids: Vec<u32> = decode(&order)?;
+        let included = ids
+            .into_iter()
+            .filter(|id| expected.contains(id))
+            .collect::<Vec<_>>();
+        expected = included.iter().copied().collect();
+        if !expected.is_empty() {
+            let slots = (2..=included.len() + 1)
+                .map(|i| format!("${i}"))
+                .collect::<Vec<_>>()
+                .join(",");
+            let sql = format!(
+                "SELECT r.resource_id,r.data FROM resource_versions r JOIN (SELECT resource_id,MAX(version) AS last_version FROM resource_versions WHERE version<=$1 AND resource_id IN ({slots}) GROUP BY resource_id) latest ON latest.resource_id=r.resource_id AND latest.last_version=r.version WHERE r.data<>''"
+            );
+            let mut query = query_as::<_, (i64, String)>(&sql).bind(version as i64);
+            for id in included {
+                query = query.bind(i64::from(id))
+            }
+            for (id, data) in query.fetch_all(&mut *tx).await? {
+                let p: Page = decode(&data)?;
+                if i64::from(p.id) != id || !expected.remove(&p.id) {
+                    return Err(Error::Protocol("History ID mismatch".into()));
+                }
+                subset.pages.push(p)
+            }
+            if !expected.is_empty() {
+                return Err(Error::Protocol("Missing history".into()));
+            }
+        }
+        tx.commit().await?;
+        Ok(subset)
+    }
+
     pub async fn revision(&self, id: u64) -> Result<Site> {
         let mut tx = self.0.begin().await?;
         let site = Self::assemble(&mut tx, id as i64).await?;

@@ -177,7 +177,7 @@ async fn plan(old: &Site, req: &Request) -> Result<Site, &'static str> {
         }
         Change::Undo => {
             let previous = crate::db()
-                .revision(old.version.saturating_sub(1))
+                .revision_subset(old.version.saturating_sub(1), &req.ids)
                 .await
                 .map_err(|_| "Нет предыдущей версии")?;
             if !old.same_elements(&previous) {

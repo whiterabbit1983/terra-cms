@@ -242,5 +242,8 @@ with tempfile.TemporaryDirectory() as work:
         assert states()[cancel_id] == "cancelled"
         post("tasks", {"cancel": cancel_id}, 409)
         assert detail()["page"]["content"] == "Queued content"
+        post("grid", payload)
+        assert detail()["page"]["content"] == "Inline content"
+        assert detail()["page"]["seo"]["noindex"]
         # next
 print("Server table OK")

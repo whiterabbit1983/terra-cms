@@ -52,4 +52,8 @@ POST /admin/v1/queue takes the confirmed grid request. Receipt of an ID means qu
 
 The table offers immediate or queued confirmation. My background operations polls while active. POST /admin/v1/tasks with {} lists the latest 25 for this administrator, or pass cancel:id to stop a queued request. An atomic state check returns 409 once claimed. Progress is phase-based, not an estimated percentage. Refresh the table after completion.
 
+## 284 · Read only selected historical resources during grid recovery
+
+Undo reads the preceding metadata, page order and latest immutable rows for selected IDs in one transaction. Historical membership distinguishes a new ID from missing data. Validates identity and completeness, then still checks the entire proposed site. Ordinary full history remains unchanged.
+
 <!-- next -->
