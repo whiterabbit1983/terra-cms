@@ -131,9 +131,24 @@ impl Site {
             let tv = self.variables.get(key)?;
             if !matches!(
                 tv.kind.as_str(),
-                "text" | "textarea" | "number" | "checkbox" | "date" | "time" | "color"
+                "text"
+                    | "textarea"
+                    | "number"
+                    | "checkbox"
+                    | "date"
+                    | "time"
+                    | "color"
+                    | "blocks"
+                    | "gallery"
+                    | "repeater"
             ) || (!tv.template.is_empty() && tv.template != old.template)
-                || page.fields.get(key).is_some_and(|v| !tv.accepts(v))
+                || page.fields.get(key).is_some_and(|v| {
+                    if tv.kind == "blocks" {
+                        self.resolved_rows(key, tv, v).is_none()
+                    } else {
+                        !tv.accepts(v)
+                    }
+                })
             {
                 return None;
             }

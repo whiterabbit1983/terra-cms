@@ -8,4 +8,8 @@ A lazy writer reads the selected source after access and revision checks. The lo
 
 Calendar queries read headers. Draft work resolves only the eligible page before fingerprinting and checking the proposed edit. Publication still loads the authoritative full site. The isolation fixture checks draft creation and live text separation.
 
+## 333 · Validate nested block and collection edits in isolation
+
+Local replacements use the same recursive block resolver and gallery/repeater constraints as full saves. Linked sets are expanded for validation, not copied into the page. Models, custom validators and unsupported fields retain the full path.
+
 <!-- next -->

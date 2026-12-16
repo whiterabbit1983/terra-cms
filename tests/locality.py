@@ -13,6 +13,9 @@ from replica import serve
 with tempfile.TemporaryDirectory() as work:
     folder = Path(work)
     site = json.loads((ROOT / "demo.json").read_text())
+    site["variables"] = {
+        "story": {"kind": "blocks", "template": "", "fallback": "", "options": []}
+    }
     for i in [1, 2]:
         site["pages"][i - 1]["content"] = str(i) * 5000
     (folder / "demo.json").write_text(json.dumps(site))
@@ -71,6 +74,18 @@ with tempfile.TemporaryDirectory() as work:
             post("editorial", {"page": 2, "action": "read"})["draft"]["content"]
             == "Only draft"
         )
+        story = json.dumps([{"type": "paragraph", "text": "Local"}])
+        assert (
+            post(
+                "v1/document",
+                {
+                    "version": 2,
+                    "id": 2,
+                    "patch": {"section": "tv", "name": "story", "value": story},
+                },
+            )
+            == 3
+        )
         # more
         db.execute(
             "UPDATE document_bodies SET source=? WHERE source='bad'", ("1" * 5000,)
@@ -79,5 +94,6 @@ with tempfile.TemporaryDirectory() as work:
     with serve(folder) as base:
         client = login(base, (folder / "storage/admin.key").read_text().strip())
         pages = client.get(base + "/admin/site", timeout=10).json()["pages"]
+        assert pages[1]["fields"]["story"] == story
         assert [p["content"] for p in pages[:2]] == ["1" * 5000, "3" * 5000]
 print("Independent source isolation OK")

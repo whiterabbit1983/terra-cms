@@ -182,6 +182,7 @@ with tempfile.TemporaryDirectory() as work:
             },
             409,
         )
+        patch("tv", 422, name="story", value='[{"type":"@shared","name":"missing"}]')
         patch("tv", 422, name="unknown", value="1")
         patch("tv", 422, name="cost", value="bad")
         assert detail()["page"]["fields"]["cost"] == "20"
