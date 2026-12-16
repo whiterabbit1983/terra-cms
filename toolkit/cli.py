@@ -70,6 +70,7 @@ from . import apply  # noqa: E402,F401
 from . import rebase  # noqa: E402,F401
 from . import brief  # noqa: E402,F401
 from . import manual  # noqa: E402,F401
+from . import summary  # noqa: E402,F401
 # feature modules
 
 

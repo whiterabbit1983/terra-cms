@@ -21,6 +21,7 @@ struct Filter {
     limit: Option<usize>,
     parent: Option<u32>,
     deleted: bool,
+    allocate: bool,
     version: Option<u64>,
 }
 
@@ -68,7 +69,12 @@ async fn list(s: Session, Query(filter): Query<Filter>) -> Response {
         })
         .collect();
     let next = pages.next().map(|_| filter.offset + limit);
-    reply(json!({"version":site.version,"pages":entries,"next":next}))
+    let mut result=json!({"version":site.version,"pages":entries,"next":next});
+    if filter.allocate && u.editor() {
+        let next_id=site.pages.iter().map(|p|p.id).max().unwrap_or_default().checked_add(1);
+        result["next_id"]=json!(next_id);
+    }
+    reply(result)
 }
 
 #[derive(Deserialize, Default)]

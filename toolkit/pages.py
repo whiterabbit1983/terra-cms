@@ -11,6 +11,12 @@ def check(current, expected):
         raise Failure("VERSION_CONFLICT", f"Expected {expected}, found {current}")
 
 
+def project(page, fields):
+    if not fields:
+        return page
+    return {k: page[k] for k in fields.split(",") if k in page}
+
+
 @command("page.list")
 def listing(
     client,
@@ -19,9 +25,10 @@ def listing(
     offset: int = 0,
     version: int = None,
     deleted: bool = False,
+    fields: str = "",
 ):
     """Page summaries, maximum 100. Pin version while paging."""
-    return client.get(
+    data = client.get(
         "v1/pages",
         parent=parent,
         limit=limit,
@@ -29,11 +36,15 @@ def listing(
         version=version,
         deleted=str(deleted).lower(),
     )
+    data["pages"] = [project(p, fields) for p in data["pages"]]
+    return data
 
 
 @command("page.get")
-def get(client, id: int):
-    return client.get(f"v1/pages/{id}")
+def get(client, id: int, fields: str = ""):
+    data = client.get(f"v1/pages/{id}")
+    data["page"] = project(data["page"], fields)
+    return data
 
 
 @command("page.create", "write")
@@ -48,11 +59,11 @@ def create(
     version: int = None,
 ):
     """Create an unpublished resource, never overwrite an allocated ID."""
-    site = client.get("site")
+    site = client.get("v1/pages", limit=1, allocate="true")
     if version is not None:
         check(site["version"], version)
     page = {
-        "id": max(p["id"] for p in site["pages"]) + 1,
+        "id": site["next_id"],
         "title": title,
         "slug": slug,
         "parent": parent,

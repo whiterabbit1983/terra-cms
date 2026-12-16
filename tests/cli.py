@@ -233,5 +233,11 @@ with tempfile.TemporaryDirectory() as tmp:
         assert (second / ".terra/schema/page.create.json").exists()
         assert run("docs", "search", "терра") or run("docs", "search", "шаблон")
         assert "studio" in run("examples", "list")
+        assert list(
+            run("page", "list", "--limit", 1, "--fields", "id")["pages"][0]
+        ) == ["id"]
+        assert "content" not in run("page", "get", 1, "--fields", "title")["page"]
+        run("changes", "list", 0)
+        assert run("site", "summary")["version"] == fresh["version"]
         # feature checks
 print("Terra CLI OK")
