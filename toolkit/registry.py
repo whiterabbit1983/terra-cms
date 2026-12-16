@@ -67,4 +67,13 @@ def execute(client, name, args):
             }[kind]
         ):
             raise ValueError(f"{k} must be {kind}")
+    if op.effect in ("write", "sensitive"):
+        client.bound = client.target()
+        if not client.confirm and (
+            op.effect == "sensitive" or client.bound["production"]
+        ):
+            from .errors import Failure
+
+            raise Failure("CONFIRM_REQUIRED", "Review the target and use --confirm")
+    client.operation = name
     return op.run(client, **args)
