@@ -119,5 +119,37 @@ with tempfile.TemporaryDirectory() as work:
         assert not {3, 4} & set(descendants())
         refs = post("references", {"version": snapshot()["version"], "id": 2})
         assert "page:13" in refs["rows"]
-        # next
+        site = snapshot()
+        site["templates"]["Base"] += "[[Blocks? &field=`story`]]"
+        site["variables"]["story"] = {
+            "kind": "blocks",
+            "options": [],
+            "template": "",
+            "fallback": "",
+        }
+        site["block_library"] = {
+            "Promo": {"field": "story", "data": '[{"type":"paragraph","text":"old"}]'}
+        }
+        site["pages"][1]["fields"]["story"] = '[{"type":"@shared","name":"Promo"}]'
+        client.post(base + "/admin/site", json=site, timeout=10).raise_for_status()
+        change = {
+            "version": snapshot()["version"],
+            "name": "Promo",
+            "field": "story",
+            "data": '[{"type":"paragraph","text":"New promo"}]',
+        }
+        plan = post("shared", change)
+        assert plan["direct"] == 1
+        assert (
+            client.post(
+                base + "/admin/v1/shared", json=change | {"approval": "bad"}, timeout=10
+            ).status_code
+            == 409
+        )
+        post("shared", change | {"approval": plan["approval"]})
+        assert "New promo" in client.get(base + "/about", timeout=10).text
+        assert (
+            client.post(base + "/admin/v1/shared", json=change, timeout=10).status_code
+            == 409
+        )
 print("Reviewed tree changes OK")

@@ -25,7 +25,12 @@ try {
     await p.waitForSelector(selector);
     await p.$eval(selector, (el) => el.click());
   };
+  let sharedReview = false;
   p.on("dialog", async (d) => {
+    if (sharedReview && d.message().startsWith("Изменить общий набор")) {
+      sharedReview = false;
+      return d.accept();
+    }
     console.error(d.message());
     process.exitCode = 1;
     await d.dismiss();
@@ -113,6 +118,15 @@ try {
   assert.equal(
     await p.evaluate(() => JSON.parse(current.fields.story)[0].text),
     "Chapter",
+  );
+  await click('#blockRows [data-shared="Promo"]');
+  await p.type("#sharedDialog textarea:not([hidden])", " updated");
+  sharedReview = true;
+  await p.evaluate(() =>
+    document.querySelector("#sharedDialog > button").click(),
+  );
+  await p.waitForFunction(
+    () => version === 5 && !document.querySelector("#sharedDialog"),
   );
   await click("#close");
   await click("#bulk summary");

@@ -437,6 +437,78 @@ pub async fn incoming(s: Session, Json(req): Json<ReferenceQuery>) -> Response {
     )
         .into_response()
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Shared {
+    version: u64,
+    name: String,
+    field: String,
+    data: String,
+    approval: Option<String>,
+}
+pub async fn shared(s: Session, Json(req): Json<Shared>) -> Response {
+    let _guard = crate::SAVE.lock().await;
+    let Some(user) = crate::user(&s)
+        .await
+        .filter(|u| u.admin() && u.allows("direct"))
+    else {
+        return Code::FORBIDDEN.into_response();
+    };
+    let origin = crate::site();
+    if req.version != origin.version {
+        return Code::CONFLICT.into_response();
+    }
+    if !origin
+        .block_library
+        .get(&req.name)
+        .is_some_and(|set| set.field == req.field)
+    {
+        return Code::NOT_FOUND.into_response();
+    }
+    if req.data.len() > 256000 {
+        return Code::PAYLOAD_TOO_LARGE.into_response();
+    }
+    let Ok(old) = crate::db().materialize(origin).await else {
+        return Code::SERVICE_UNAVAILABLE.into_response();
+    };
+    let mut next = (*old).clone();
+    let set = next.block_library.get_mut(&req.name).unwrap();
+    if set.data == req.data {
+        return Code::UNPROCESSABLE_ENTITY.into_response();
+    }
+    set.data = req.data;
+    let token = crate::store::digest(
+        &serde_json::to_string(&("shared-v1", req.version, &req.name, &req.field, &set.data))
+            .unwrap(),
+    );
+    if let Some(approval) = req.approval {
+        if token != approval {
+            return Code::CONFLICT.into_response();
+        }
+        return crate::commit(&user, &old, next, false).await;
+    }
+    if let Err(e) = crate::prepare_commit(&user, &old, &mut next).await {
+        return e;
+    }
+    let count = old
+        .pages
+        .iter()
+        .filter_map(|p| p.fields.get(&req.field))
+        .filter(|value| {
+            serde_json::from_str::<Vec<super::Fields>>(value).is_ok_and(|rows| {
+                rows.iter().any(|r| {
+                    r.get("type").is_some_and(|k| k == "@shared")
+                        && r.get("name") == Some(&req.name)
+                })
+            })
+        })
+        .count();
+    (
+        [("cache-control", "no-store")],
+        Json(json!({"approval":token,"direct":count})),
+    )
+        .into_response()
+}
 pub async fn composition(s: Session, Json(req): Json<Composition>) -> Response {
     let Some(u) = crate::user(&s)
         .await

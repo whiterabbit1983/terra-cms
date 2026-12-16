@@ -48,4 +48,8 @@ Only the server-built local edit path uses the narrow checks. It proves unchange
 
 Administrator POST /admin/v1/references takes version, id and offset. A snapshot-local lazy reverse index scans nondeleted stored text, templates and chunks for simple Markdown links, quoted hrefs and numeric link tags. Returns up to 100 names per page, not source values. Source budget 64 MB and 500,000 edges. On lazy sites a cold scan may fetch many sources. Static matches can include examples and miss dynamic or domain-specific links; never use as deletion authority.
 
+## 358 · Edit existing shared block sets centrally in the server table
+
+With a clean editor buffer, administrators can open an existing shared set in its own visual dialog. The server validates the replacement and all affected compositions, reports the count of direct local references and binds confirmation to version, name, field and exact data. This changes every live use. Server validation still loads a full snapshot, but the browser never downloads it. HTTP and Firefox tests cover propagation and stale confirmations.
+
 <!-- next -->

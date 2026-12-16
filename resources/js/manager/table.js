@@ -295,9 +295,87 @@ $("#tvKey").oninput =
   $("#tvValue").oninput =
   $("#resetTV").onchange =
     clearRows;
-function editRows(kinds, library) {
-  const box = $("#blockRows"),
-    source = $("#tvValue");
+async function editShared(name, kinds) {
+  if (busy || pending.size) {
+    $("#feedback").textContent = "Сначала сохраните изменения";
+    return;
+  }
+  const page = current,
+    field = $("#tvKey").value,
+    v = version;
+  try {
+    const item = await api("composition", {
+      version: v,
+      id: page.id,
+      field,
+      library: name,
+    });
+    if (
+      page !== current ||
+      version !== v ||
+      busy ||
+      pending.size ||
+      !editor.open ||
+      $("#tvKey").value !== field
+    )
+      return;
+    const dialog = document.createElement("dialog"),
+      box = document.createElement("div"),
+      source = document.createElement("textarea"),
+      title = document.createElement("h3"),
+      notice = document.createElement("p"),
+      save = document.createElement("button"),
+      close = document.createElement("button");
+    dialog.id = "sharedDialog";
+    title.textContent = "Общий набор · " + name;
+    source.value = JSON.stringify(item.rows);
+    source.hidden = true;
+    save.textContent = "Проверить изменения";
+    close.textContent = "Закрыть";
+    dialog.append(title, box, notice, save, close);
+    const initial = source.value;
+    dialog.oncancel = (e) => {
+      e.preventDefault();
+      close.click();
+    };
+    close.onclick = () => {
+      if (source.value === initial || confirm("Отменить правки набора?"))
+        dialog.close();
+    };
+    dialog.onclose = () => dialog.remove();
+    editRows(kinds, [], { box, source });
+    save.onclick = async () => {
+      const payload = { version: v, field, name, data: source.value };
+      dialog.inert = true;
+      try {
+        const plan = await api("shared", payload);
+        if (
+          !confirm(
+            "Изменить общий набор во всех публикациях? Прямых привязок: " +
+              plan.direct,
+          )
+        )
+          return;
+        version = await api("shared", { ...payload, approval: plan.approval });
+        dialog.close();
+        clearProof();
+        await load(offset);
+        $("#feedback").textContent = "Общий набор сохранён";
+      } catch (e) {
+        notice.textContent = e.message;
+      } finally {
+        dialog.inert = false;
+      }
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+  } catch (e) {
+    $("#feedback").textContent = e.message;
+  }
+}
+function editRows(kinds, library, shared) {
+  const box = shared?.box ?? $("#blockRows"),
+    source = shared?.source ?? $("#tvValue");
   const rows = JSON.parse(source.value || "[]");
   if (
     !Array.isArray(rows) ||
@@ -320,7 +398,7 @@ function editRows(kinds, library) {
   function sync() {
     clearProof();
     source.value = JSON.stringify(rows);
-    pending.add($("#tvEdit"));
+    if (!shared) pending.add($("#tvEdit"));
   }
   function button(parent, label, callback) {
     const btn = document.createElement("button");
@@ -494,10 +572,20 @@ function editRows(kinds, library) {
       });
     }
     render(box, rows, 0, () => {});
-    for (const name of library)
+    if (shared) return;
+    for (const name of library) {
       button(box, "Связать: " + name, () =>
         rows.push({ type: "@shared", name }),
       );
+      if (!$("#tasks").hidden) {
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.dataset.shared = name;
+        edit.textContent = "Править общий набор: " + name;
+        edit.onclick = () => editShared(name, kinds);
+        box.append(edit);
+      }
+    }
     const proof = document.createElement("button");
     proof.type = "button";
     proof.id = "blockProof";

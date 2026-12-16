@@ -436,6 +436,7 @@ fn web(r: &mut Router) {
     r.post("/admin/v1/descendants", site::table::descendants);
     r.post("/admin/v1/references", site::references::list);
     r.post("/admin/v1/incoming", site::table::incoming);
+    r.post("/admin/v1/shared", site::table::shared);
     r.post("/admin/v1/composition", site::table::composition);
     r.get("/admin/v1/blocks/{id}", site::table::blocks);
     r.post("/admin/v1/proof", site::table::preview)
