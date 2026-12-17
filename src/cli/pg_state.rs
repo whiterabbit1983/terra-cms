@@ -7,7 +7,7 @@ use std::{
     path::Path,
 };
 #[path = "../runtime/office/schema.rs"]
-mod schema;
+pub(super) mod schema;
 use schema::*;
 
 const MAGIC: &[u8] = b"TERRA-PG-STATE-01";

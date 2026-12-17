@@ -405,7 +405,13 @@ with tempfile.TemporaryDirectory() as tmp:
         policy = ["--directory", slots, "--profile", "operator", *verify]
 
         def switch(file, expect, extra, ok=True):
-            candidate = run("release", "plan", "--app", file, *policy)["candidate"]
+            plan_info = run("release", "plan", "--app", file, *policy)
+            assert plan_info["schema_transition"] == (
+                "initial" if expect == "none" else "same"
+            )
+            assert plan_info["schema_reversible"] == (expect != "none")
+            candidate = plan_info["candidate"]
+            assert len(candidate["state_schema"]) == 6
             return run(
                 "release",
                 "activate",

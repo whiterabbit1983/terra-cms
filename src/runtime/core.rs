@@ -135,6 +135,8 @@ pub struct Release {
     pub site: String,
     pub sequence: u64,
     pub runtime: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub state_schema: Vec<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub forms: BTreeMap<String, serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -177,6 +179,15 @@ impl Release {
                 && self.sequence > 0
                 && matches!(self.profile.as_str(), "strict" | "operator"),
             "Invalid release identity"
+        );
+        ensure!(
+            (self.profile == "operator" || self.state_schema.is_empty())
+                && self.state_schema.len() <= 1024
+                && self
+                    .state_schema
+                    .iter()
+                    .all(|s| s.len() == 64 && HEXLOWER.decode(s.as_bytes()).is_ok()),
+            "Invalid state schema"
         );
         ensure!(
             self.forms.is_empty() || self.profile == "operator" && self.forms.len() <= 64,

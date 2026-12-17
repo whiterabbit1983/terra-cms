@@ -201,6 +201,10 @@ async fn panel() -> Response {
     ([("content-security-policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),("cache-control","no-store"),("referrer-policy","no-referrer"),("x-content-type-options","nosniff")],Html(include_str!("office.html"))).into_response()
 }
 pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -> Result<Router> {
+    ensure!(
+        release.state_schema == schema::contract(crate::core::hash),
+        "Signed state schema differs from Operator"
+    );
     let site = release.site.as_str();
     let schemas = std::mem::take(&mut release.forms);
     let members = release.members;

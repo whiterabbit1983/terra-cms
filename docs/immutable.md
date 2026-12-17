@@ -85,6 +85,10 @@ Only a signed-in buyer can start payment on an accepted order. The server uses t
 
 On the target use `--app https://artifacts.example.org/company/42/app` with release verify, plan, activate or rollout. Optional `--ca /etc/terra/artifacts-ca.pem` adds a trust anchor, not a certificate pin. Supply the site key independently. Application downloads again and compares the reviewed SHA-256. No redirects, HTTP, URL credentials, queries, fragments, manager credentials or environment proxies. Use trusted operator-controlled URLs and restrict egress; there is no network allowlist. Rollback uses an installed local file. This is target-side delivery, not remote shell access.
 
+### Signed schema compatibility
+
+Operator builds record a baseline fingerprint and an ordered chain of migration checksums in `state_schema`. Startup compares this with the compiled schema. Release planning compares the installed and candidate manifests, not a live database. Managed restarts and ordinary code rollback require identical known chains. A forward extension requires an offline upgrade with a rehearsed backup; older releases without a manifest require offline review. Divergent chains and shortening a known chain are refused. This check does not prove that earlier business models can read newer records.
+
 ## PostgreSQL Operator transfer
 
 Stop the service. Supply TERRA_SNAPSHOT_URL securely in the environment. Use a dedicated database, public schema and a role with full table visibility. For recovery, provision a separate empty database and set TERRA_RESTORE_URL to it. The CLI checks the connected database name. Use the same CLI and compatible PostgreSQL versions and encoding for both operations.

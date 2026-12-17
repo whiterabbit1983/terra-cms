@@ -1,4 +1,18 @@
 //! Shared, immutable Operator schema. Never execute SQL from an archive.
+pub fn contract(hash: fn(&[u8]) -> String) -> Vec<String> {
+    let baseline = [IDENTITY, LEDGER]
+        .into_iter()
+        .chain(INBOX.iter().chain(SHOP).chain(MEMBERS).copied())
+        .collect::<Vec<_>>()
+        .join("\n");
+    std::iter::once(hash(baseline.as_bytes()))
+        .chain(
+            MIGRATIONS
+                .iter()
+                .map(|steps| hash(steps.join("\n").as_bytes())),
+        )
+        .collect()
+}
 pub const INBOX: &[&str] = &[
     "CREATE TABLE IF NOT EXISTS terra_inbox(id TEXT PRIMARY KEY,created BIGINT NOT NULL,contact TEXT NOT NULL,message TEXT NOT NULL,closed BIGINT NOT NULL,revision BIGINT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS terra_inbox_actors(id TEXT NOT NULL,revision BIGINT NOT NULL,actor TEXT NOT NULL,PRIMARY KEY(id,revision))",

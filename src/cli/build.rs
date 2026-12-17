@@ -79,7 +79,7 @@ pub(super) async fn inspect(a: &V) -> Result<(Vec<u8>, Release)> {
     Ok((bytes, data))
 }
 pub(super) fn report(bytes: &[u8], r: &Release) -> V {
-    json!({"site":r.site,"sequence":r.sequence,"profile":r.profile,"runtime_sha256":r.runtime,"sha256":sealed::hash(bytes),"bytes":bytes.len(),"routes":r.resources.keys().collect::<Vec<_>>()})
+    json!({"site":r.site,"sequence":r.sequence,"profile":r.profile,"runtime_sha256":r.runtime,"state_schema":r.state_schema,"sha256":sealed::hash(bytes),"bytes":bytes.len(),"routes":r.resources.keys().collect::<Vec<_>>()})
 }
 #[cfg(feature = "bundle-linux")]
 fn prefix(profile: &str) -> Result<Vec<u8>> {
@@ -286,6 +286,11 @@ pub(super) async fn run(n: &str, a: &V) -> Result<V> {
         site: string(a, "site")?.into(),
         sequence: a["sequence"].as_u64().context("Positive sequence")?,
         runtime: sealed::hash(&bytes),
+        state_schema: if profile == "operator" {
+            pg_state::schema::contract(sealed::hash)
+        } else {
+            Vec::new()
+        },
         resources: BTreeMap::new(),
         forms: BTreeMap::new(),
         inventory: inventory(&root)?,

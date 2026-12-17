@@ -1,5 +1,34 @@
 //! Offline deployer. Never run this as the public server's OS user.
 use super::*;
+
+// Only identical ledgers guarantee that both runtimes can open the same migrated DB.
+#[cfg(any(target_os = "linux", test))]
+fn transition(current: Option<&[String]>, next: &[String]) -> (&'static str, bool, bool) {
+    match current {
+        None => ("initial", true, false),
+        Some(old) if old.is_empty() || next.is_empty() => ("unknown", true, false),
+        Some(old) if old == next => ("same", true, true),
+        Some(old) if next.starts_with(old) => ("upgrade", true, false),
+        Some(_) => ("incompatible", false, false),
+    }
+}
+#[cfg(test)]
+#[test]
+fn operator_schema_transitions() {
+    let a = ["base".into(), "first".into()];
+    assert_eq!(transition(None, &a), ("initial", true, false));
+    assert_eq!(transition(Some(&a), &a), ("same", true, true));
+    assert_eq!(transition(Some(&a[..1]), &a), ("upgrade", true, false));
+    assert_eq!(
+        transition(Some(&a), &a[..1]),
+        ("incompatible", false, false)
+    );
+    assert_eq!(
+        transition(Some(&a), &["other".into()]),
+        ("incompatible", false, false)
+    );
+    assert_eq!(transition(Some(&[]), &a), ("unknown", true, false));
+}
 pub(super) async fn snapshot(opts: &Options, a: &V, restore: bool) -> Result<V> {
     use sqlx::{Connection, SqliteConnection, sqlite::SqliteConnectOptions};
     use std::path::Path;
@@ -170,6 +199,7 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     ensure!(!store.is_symlink(), "Unsafe release folder");
     let mut highest = 0;
     let mut known = BTreeMap::new();
+    let mut contracts = BTreeMap::new();
     if store.try_exists()? {
         for item in fs::read_dir(&store)? {
             let path = item?.path();
@@ -197,6 +227,7 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
             ensure!(sealed::hash(&raw) == leaf, "Changed installed release");
             let data = sealed::verify(&raw, &key, site)?;
             ensure!(data.profile == profile, "Incompatible profile");
+            contracts.insert(leaf.to_owned(), data.state_schema);
             highest = highest.max(data.sequence);
             known.insert(leaf.to_owned(), data.sequence);
         }
@@ -218,6 +249,7 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     }
     let mut info =
         json!({"site":site,"profile":profile,"current":active,"highest":highest,"installed":known});
+    info["active_schema"] = json!(contracts.get(&active));
     if n == "release.status" {
         return Ok(info);
     }
@@ -237,9 +269,20 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     ensure!(next.profile == profile, "Profile mismatch");
     let id = sealed::hash(&raw);
     let installed = known.contains_key(&id);
-    let forward =
-        next.sequence > highest || installed && next.sequence == highest && active == "none";
-    let back = installed && known.get(&active).is_some_and(|seq| *seq > next.sequence);
+    let (change, compatible, reversible) = if profile == "operator" {
+        transition(
+            contracts.get(&active).map(Vec::as_slice),
+            &next.state_schema,
+        )
+    } else {
+        ("stateless", true, true)
+    };
+    info["schema_transition"] = json!(change);
+    info["schema_reversible"] = json!(reversible);
+    let forward = compatible
+        && (next.sequence > highest || installed && next.sequence == highest && active == "none");
+    let back =
+        reversible && installed && known.get(&active).is_some_and(|seq| *seq > next.sequence);
     info["candidate"] = build::report(&raw, &next);
     info["can_activate"] = json!(forward);
     info["can_rollback"] = json!(back);
@@ -264,6 +307,10 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     );
     let service = if n == "release.rollout" {
         if profile == "operator" {
+            ensure!(
+                reversible,
+                "Managed rollout needs an identical signed state schema; use an offline upgrade after recovery rehearsal"
+            );
             let path = Path::new(string(a, "backup")?);
             ensure!(
                 path.is_absolute()
