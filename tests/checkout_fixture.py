@@ -18,6 +18,31 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
+    def refund(self):
+        assert self.headers["Authorization"] == "Bearer sk_test_terra_fixture_only"
+        params = parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode())
+        assert params == {"amount": ["3400"], "charge": ["ch_fixture"]}
+        assert self.headers["Idempotency-Key"] == self.server.references[0].replace(
+            "terra:", "terra:refund:"
+        )
+        self.server.refunds += 1
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(
+            json.dumps(
+                {
+                    "id": "re_test",
+                    "object": "refund",
+                    "charge": "ch_fixture",
+                    "amount": 3400
+                    if "TERRA_TEST_DATABASE_URL" not in os.environ
+                    else 10,
+                    "currency": "rub",
+                    "status": "pending",
+                }
+            ).encode()
+        )
+
     def do_GET(self):
         path, query = self.path.split("?")
         assert path == "/v1/checkout/sessions/cs_test_fixture"
@@ -59,6 +84,8 @@ class Handler(BaseHTTPRequestHandler):
         )
 
     def do_POST(self):
+        if self.path == "/v1/refunds":
+            return self.refund()
         assert self.path == "/v1/checkout/sessions"
         assert self.headers["Authorization"] == "Bearer sk_test_terra_fixture_only"
         params = parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode())
@@ -76,12 +103,14 @@ class Handler(BaseHTTPRequestHandler):
 def start():
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     server.references = []
+    server.refunds = 0
     server.charge = {}
     threading.Thread(target=server.serve_forever, daemon=True).start()
     atexit.register(server.server_close)
     atexit.register(server.shutdown)
     secret = "whsec_" + secrets.token_hex(32)
     return server, {
+        "TERRA_ALLOW_REFUNDS": "full",
         "TERRA_STRIPE_KEY": "sk_test_terra_fixture_only",
         "TERRA_STRIPE_WEBHOOK_SECRET": secret,
         "TERRA_TEST_CHECKOUT_PORT": str(server.server_port),
@@ -172,6 +201,24 @@ def exercise(server, env, addr, order, post, get):
     row = get("/office/orders", "reader")[0]
     assert row["disputed"] and row["refunded_minor"] == 500 and row["observed"] > 0
     assert get("/api/member", "alice")["orders"][0]["refunded_minor"] == 500
+    refund = "/office/payments/" + order + "/refund"
+    approval = {"confirm_order": order, "amount_minor": 3400, "currency": "RUB"}
+    assert post(refund, approval, "agent").status_code == 403
+    assert post(refund, approval, "owner").status_code == 409
+    server.charge = {}
+    assert post(refund, dict(approval, amount_minor=1), "owner").status_code == 409
+    assert (
+        post(refund, dict(approval, confirm_order="other"), "owner").status_code == 409
+    )
+    assert server.refunds == 0
+    ambiguous = "TERRA_TEST_DATABASE_URL" in os.environ
+    assert post(refund, approval, "owner").status_code == (502 if ambiguous else 202)
+    row = get("/office/orders", "owner")[0]
+    assert not row["refundable"] and row["refund_request"] == (
+        "unconfirmed" if ambiguous else "pending"
+    )
+    assert post(refund, approval, "owner").status_code == 409
+    assert server.refunds == 1
     server.charge = {"amount_refunded": 3400, "disputed": False}
     print("Mock checkout: replay, amount, linked charge, refund and dispute checks OK")
 

@@ -99,6 +99,12 @@ Optional TERRA_RECONCILE_SECONDS=900 (300–86400) starts a bounded reconciliati
 
 Order history in Office accepts a status filter and exact order ID. GET /office/orders returns up to 100 newest matches. Pass the response header x-terra-before as the next before parameter with unchanged filters. Ordering uses creation time and ID; this is not a frozen snapshot during concurrent decisions.
 
+### Full refund requests (off by default)
+
+Migration 8. Both `"refunds":true` in the signed runtime.json and TERRA_ALLOW_REFUNDS=full in the service are required, in addition to Stripe checkout. **Enabling this with live credentials allows actual money movement.** Keep it disabled until the integration has passed provider sandbox and operational review. The owner sees Full refund in Office and must type the order ID. POST /office/payments/{id}/refund accepts confirm_order, amount_minor and currency. The server verifies the stored paid quote, fetches the provider charge again and refuses disputes, partial or completed refunds and repeat requests.
+
+A unique claim containing the operator is committed before the provider call. The provider receives a stable per-order idempotency key. A 202 response acknowledges processing, not a successful bank transfer. The initial result may be pending, failed or require action; check the provider and reconcile the charge separately. A timeout, mismatch or crash leaves an unconfirmed claim and blocks retries. Do not delete it to force another request. A database restore may predate the claim: leave refunds disabled until all outstanding requests have been reconciled. No automatic inventory changes.
+
 ## Pull from a release server
 
 On the target use `--app https://artifacts.example.org/company/42/app` with release verify, plan, activate or rollout. Optional `--ca /etc/terra/artifacts-ca.pem` adds a trust anchor, not a certificate pin. Supply the site key independently. Application downloads again and compares the reviewed SHA-256. No redirects, HTTP, URL credentials, queries, fragments, manager credentials or environment proxies. Use trusted operator-controlled URLs and restrict egress; there is no network allowlist. Rollback uses an installed local file. This is target-side delivery, not remote shell access.

@@ -100,6 +100,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 "gallery": True,
                 "mail": True,
                 "stripe": "--packaged" not in sys.argv,
+                "refunds": "--packaged" not in sys.argv,
                 "models": {"events": model, "notes": {"fields": model["fields"]}},
             }
         )
@@ -118,6 +119,7 @@ with tempfile.TemporaryDirectory() as tmp:
         if version == 2:
             if stripe:
                 pay_env["TERRA_RECONCILE_SECONDS"] = "300"
+                pay_env.pop("TERRA_ALLOW_REFUNDS")
             products[0].update(price_minor=1500, initial_stock=100)
             inventory(products)
         cli(
@@ -411,6 +413,12 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert mine[0]["paid"] == (stripe is not None)
                 if stripe:
                     checkout_fixture.scheduled(get)
+                    assert (
+                        post(
+                            "/office/payments/" + mine[0]["id"] + "/refund", {}, "owner"
+                        ).status_code
+                        == 405  # only the public GET fallback remains
+                    )
                 assert (
                     len(mine) == 1
                     and mine[0]["status"] == "accepted"

@@ -262,7 +262,7 @@ async fn orders(
             .ok_or(StatusCode::BAD_REQUEST)?;
         (ts.parse::<i64>().map_err(|_| StatusCode::BAD_REQUEST)?, id)
     };
-    let mut rows=sqlx::query_as::<_,(String,i64,String,String,String,String,i64,i64,i64,i64,i64,i64)>("SELECT id,terra_orders.created,contact,quote,status,actor,changed,COALESCE(paid,0),CAST(CASE WHEN session IS NULL THEN 0 ELSE 1 END AS BIGINT),COALESCE(s.refunded,0),COALESCE(s.disputed,0),COALESCE(s.observed,0) FROM terra_orders LEFT JOIN terra_checkouts c ON c.order_id=id LEFT JOIN terra_charge_state s ON s.order_id=id WHERE (terra_orders.created,id)<($1,$2) AND ($3='' OR status=$3) AND ($4='' OR id=$4) ORDER BY terra_orders.created DESC,id DESC LIMIT 101").bind(time).bind(cursor).bind(&filter.status).bind(&filter.order).fetch_all(&o.pool).await.map_err(unavailable)?;
+    let mut rows=sqlx::query_as::<_,(String,i64,String,String,String,String,i64,i64,String,i64,i64,i64)>("SELECT id,terra_orders.created,contact,quote,status,terra_orders.actor,changed,COALESCE(paid,0),CASE WHEN session IS NULL THEN '' ELSE COALESCE(r.state,'ready') END,COALESCE(s.refunded,0),COALESCE(s.disputed,0),COALESCE(s.observed,0) FROM terra_orders LEFT JOIN terra_checkouts c ON c.order_id=id LEFT JOIN terra_charge_state s ON s.order_id=id LEFT JOIN terra_refund_requests r ON r.order_id=id WHERE (terra_orders.created,id)<($1,$2) AND ($3='' OR status=$3) AND ($4='' OR id=$4) ORDER BY terra_orders.created DESC,id DESC LIMIT 101").bind(time).bind(cursor).bind(&filter.status).bind(&filter.order).fetch_all(&o.pool).await.map_err(unavailable)?;
     let more = rows.len() > 100;
     rows.truncate(100);
     let next = rows
@@ -287,7 +287,7 @@ async fn orders(
     {
         let quote: Quote =
             serde_json::from_str(&quote).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        items.push(json!({"id":id,"created":created,"contact":contact,"quote":quote,"status":status,"actor":actor,"changed":changed,"paid":paid!=0,"reconcile":owner&&started==1,"refunded_minor":refunded,"disputed":disputed!=0,"observed":observed}));
+        items.push(json!({"id":id,"created":created,"contact":contact,"quote":quote,"status":status,"actor":actor,"changed":changed,"paid":paid!=0,"reconcile":owner&&!started.is_empty(),"refundable":owner&&o.refunds&&started=="ready"&&paid!=0&&refunded==0&&disputed==0,"refund_request":if started=="ready"{""}else{&started},"refunded_minor":refunded,"disputed":disputed!=0,"observed":observed}));
     }
     let mut response = data(json!(items));
     if let Some(cursor) = next {

@@ -64,6 +64,7 @@ pub struct Features {
     pub gallery: bool,
     pub mail: bool,
     pub stripe: bool,
+    pub refunds: bool,
     pub models: BTreeMap<String, Model>,
 }
 #[derive(Deserialize, Serialize)]
@@ -215,6 +216,10 @@ impl Release {
             "Uploads and comments require invited accounts"
         );
         self.features.validate()?;
+        ensure!(
+            !self.features.refunds || self.features.stripe,
+            "Full refunds require Stripe checkout"
+        );
         ensure!(
             !self.features.stripe || self.members && self.inventory.is_some(),
             "Checkout needs inventory and member accounts"

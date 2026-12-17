@@ -35,6 +35,7 @@ struct Office {
     gallery: bool,
     relay: Option<Arc<members::mail::Relay>>,
     stripe: Option<Arc<payments::Stripe>>,
+    refunds: bool,
     models: Arc<BTreeMap<String, crate::core::Model>>,
     discussions: Arc<std::collections::BTreeSet<u32>>,
     forms: Arc<BTreeMap<String, Definition>>,
@@ -273,6 +274,8 @@ pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -
         models: Arc::new(std::mem::take(&mut release.features.models)),
         relay,
         stripe,
+        refunds: release.features.refunds
+            && env::var("TERRA_ALLOW_REFUNDS").as_deref() == Ok("full"),
         inventory: inventory.map(Arc::new),
         discussions: Arc::new(std::mem::take(&mut release.discussions)),
         members,
@@ -284,6 +287,11 @@ pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -
     payments::schedule(&office)?;
     let panel_routes = Router::new()
         .merge(commerce::routes())
+        .merge(if office.refunds {
+            payments::refunds::routes()
+        } else {
+            Router::new()
+        })
         .merge(if office.stripe.is_some() {
             payments::routes()
         } else {

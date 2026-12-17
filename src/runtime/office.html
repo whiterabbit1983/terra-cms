@@ -126,6 +126,22 @@ async function load(id,change,before=""){
     if(item.refunded_minor)message.textContent+=" · "+t("Refunded: ","Возвращено: ")+money.format(item.refunded_minor/100);
     if(item.disputed)message.textContent+=t(" · Dispute flagged"," · Отметка о споре");
     if(item.observed)message.textContent+="\n"+t("Checked: ","Сверено: ")+new Date(item.observed*1000).toISOString();
+    if(item.refund_request)message.textContent+="\n"+t("Initial refund response: ","Первый ответ на возврат: ")+item.refund_request;
+    if(item.refundable)button(row,t("Full refund","Полный возврат"),async()=>{
+     if(busy)return;
+     const confirmed=prompt(t("Refund the full charge? Enter the order ID: ","Вернуть всю сумму? Введите номер заказа: ")+item.id+" · "+money.format(q.total_minor/100));
+     if(confirmed!==item.id)return;
+     busy=true;
+     let result;
+     try{
+      const response=await fetch("/office/payments/"+encodeURIComponent(item.id)+"/refund",{method:"POST",headers,body:JSON.stringify({confirm_order:confirmed,amount_minor:q.total_minor,currency:q.currency})});
+      if(!response.ok)throw Error();
+      result=(await response.json()).request_status;
+     }catch{
+      result=t("Check provider before further action. Do not retry blindly.","Проверьте состояние у провайдера. Не повторяйте операцию вслепую.");
+     }finally{busy=false}
+     if(section.value==="orders"){await load();notice.textContent=result}
+    });
     if(item.reconcile)button(row,t("Check payment","Сверить оплату"),async()=>{
      try{
       const response=await fetch("/office/payments/"+encodeURIComponent(item.id)+"/reconcile",{method:"POST",headers,body:"{}"});
