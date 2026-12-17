@@ -22,7 +22,7 @@ async fn home(State(app): State<Arc<Editor>>, headers: HeaderMap) -> Response {
     if !allowed(&headers, "host", &app.host) {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    ([("content-security-policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"),("cache-control","no-store"),("referrer-policy","no-referrer")],Html(include_str!("../../resources/views/source-editor.html"))).into_response()
+    ([("content-security-policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'"),("cache-control","no-store"),("referrer-policy","no-referrer")],Html(include_str!("../../resources/views/source-editor.html"))).into_response()
 }
 fn draft(
     root: &std::path::Path,
@@ -142,7 +142,10 @@ fn update(app: &Editor, input: V) -> Result<V> {
         };
         return Ok(json!({"text":previous,"hash":hash,"page":page}));
     }
-    ensure!(input["op"] == "save", "Unknown operation");
+    ensure!(
+        input["op"] == "save" || input["op"] == "preview",
+        "Unknown operation"
+    );
     ensure!(input["hash"] == hash, "VERSION_CONFLICT: reload file");
     let rendered;
     let text = if input["page"].is_object() {
@@ -167,7 +170,19 @@ fn update(app: &Editor, input: V) -> Result<V> {
     }
     ensure!(text.len() <= 2_000_000, "File too large");
     files.insert(key.to_owned(), text.to_owned());
-    starter::validated(source::assemble(&files, &state["project"])?)?;
+    let site = starter::validated(source::assemble(&files, &state["project"])?)?;
+    if input["op"] == "preview" {
+        ensure!(key.starts_with("pages/"), "Expected a page");
+        let id = u32::try_from(plans::parse(text)?["id"].as_u64().context("Page id")?)?;
+        let page = site.by_id(id).context("Unknown page")?;
+        let output = tokio::runtime::Handle::current()
+            .block_on(site.output(page, true))
+            .map_err(anyhow::Error::msg)?;
+        let crate::site::Output::Html { body, .. } = output else {
+            bail!("Cannot preview redirects")
+        };
+        return Ok(json!({"html":ammonia::clean(&body)}));
+    }
     let path = root.join(key);
     let history = root.join(".terra/history");
     project::mkdir(&history)?;

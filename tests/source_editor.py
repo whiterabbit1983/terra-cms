@@ -72,6 +72,21 @@ with tempfile.TemporaryDirectory() as tmp:
         doc = draft.json()
         edit = post("read", path=doc["path"]).json()
         page_data = edit["page"]
+        preview = post(
+            "preview",
+            path=doc["path"],
+            hash=edit["hash"],
+            page={
+                **page_data,
+                "content": "## Before saving\n\n<script>alert(1)</script>",
+            },
+        )
+        assert (
+            preview.ok
+            and "Before saving" in preview.json()["html"]
+            and "<script" not in preview.json()["html"]
+        )
+        assert "Before saving" not in (path / doc["path"]).read_text()
         assert page_data["id"] == doc["id"]
         assert post(
             "save",

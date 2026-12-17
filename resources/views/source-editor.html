@@ -4,11 +4,18 @@
 body{margin:2vw;font:1rem system-ui;color:#172135}header,#fields:not([hidden]){display:flex;align-items:center;gap:.7em;flex-wrap:wrap}
 textarea{display:block;width:100%;height:68vh;box-sizing:border-box;font:1rem/1.5 monospace;padding:1rem;margin:1rem auto}
 button,select,input{font:inherit;padding:.45rem;max-width:95%}output{color:#804000;overflow-wrap:anywhere;display:block;margin:1rem 0}#title{width:24rem}
+#work:has(iframe:not([hidden])){display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+iframe{width:100%;height:68vh;border:1px solid #cad6df;margin-top:1rem}
+#canvas{max-height:68vh;overflow:auto;margin-top:1rem;padding:1rem;border:1px solid #cad6df}
+article{border:1px solid #d5e0e8;margin-bottom:.6rem;padding:.7rem}article div{display:flex;flex-wrap:wrap;gap:.3rem;cursor:grab}
+article [contenteditable]{white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.6em;margin:.6rem}
+article div button,article div select{font-size:.85rem}
+@media(max-width:720px){#work:has(iframe:not([hidden])){display:block}}
 </style>
-<header><strong>Terra · Dev</strong><select id="files" aria-label="Source file"></select><button id="draft">New draft</button><button id="mode" hidden>Page</button><button id="save">Validate &amp; save</button><button id="reload">Reload</button><button id="historyButton">History</button><select id="revisions" aria-label="Revision" hidden></select></header>
+<header><strong>Terra · Dev</strong><select id="files" aria-label="Source file"></select><button id="draft">New draft</button><button id="mode" hidden>Page</button><button id="visual" hidden>Visual blocks</button><button id="preview" hidden>Preview</button><button id="save">Validate &amp; save</button><button id="reload">Reload</button><button id="historyButton">History</button><select id="revisions" aria-label="Revision" hidden></select></header>
 <output role="status"></output>
 <div id="fields" hidden><label>Title <input id="title"></label><label>Slug <input id="slug"></label><span id="identity"></span></div>
-<textarea spellcheck="false" aria-label="Source"></textarea>
+<section id="work"><textarea spellcheck="false" aria-label="Source"></textarea><div id="canvas" hidden></div><iframe hidden sandbox="" title="Preview"></iframe></section>
 <script>
 'use strict';
 const token=location.hash.slice(1),$=q=>document.querySelector(q),box=$('textarea'),files=$('#files'),statusLine=$('output'),mode=$('#mode'),fields=$('#fields'),titleField=$('#title'),slug=$('#slug'),revisions=$('#revisions');
@@ -20,6 +27,66 @@ if(ru){
  titleField.parentElement.firstChild.data='Название ';slug.parentElement.firstChild.data='Адрес ';
 }
 let path,data,base,structured=false;
+const visual=$('#visual'),canvas=$('#canvas'),preview=$('#preview'),frame=$('iframe');
+function resetCanvas(){
+ canvas.hidden=true;canvas.replaceChildren();box.hidden=false;frame.hidden=true;frame.srcdoc='';
+ visual.hidden=preview.hidden=!structured;
+ visual.textContent=t("Visual blocks","Визуальные блоки");
+ preview.textContent=t("Preview","Предпросмотр");
+}
+function sync(){
+ box.value=[...canvas.querySelectorAll('article')].map(row=>row.dataset.prefix+row.querySelector('[contenteditable]').innerText.replace(/\n$/,'')).join("\n\n");
+ frame.hidden=true;
+}
+function block(raw){
+ const row=document.createElement("article"),bar=document.createElement("div");
+ const format=document.createElement("select"),prefix=/^(#{1,3} |\x3e |- )/.exec(raw)?.[1]||"";
+ row.dataset.prefix=prefix;format.setAttribute("aria-label",t("Format","Формат"));
+ for(const [key,label] of [["",t("Paragraph","Абзац")],["# ","H1"],["## ","H2"],["### ","H3"],["> ",t("Quote","Цитата")],["- ",t("List item","Пункт списка")]])format.add(new Option(label,key));
+ format.value=prefix;
+ bar.append(format);row.append(bar);
+ function action(label,fn){
+  const button=document.createElement("button");button.textContent=label;button.onclick=()=>{fn();sync()};bar.append(button);
+ }
+ function body(text){
+  const tag=({"# ":"h1","## ":"h2","### ":"h3","> ":"blockquote","- ":"li"})[format.value]||"p";
+  const el=document.createElement(tag);el.contentEditable="plaintext-only";el.textContent=text;el.setAttribute('role','textbox');
+  el.setAttribute('aria-label',t("Block text","Текст блока"));el.oninput=sync;row.append(el);
+ }
+ body(raw.slice(prefix.length));
+ format.onchange=()=>{
+  const el=row.lastElementChild,text=el.innerText;el.remove();row.dataset.prefix=format.value;body(text);sync();
+ };
+ action("↑",()=>{const before=row.previousElementSibling;if(before)before.before(row)});
+ action("↓",()=>{const after=row.nextElementSibling;if(after)after.after(row)});
+ action(t("Add","Добавить"),()=>{const next=block("");row.after(next);next.lastElementChild.focus()});
+ action(t("Duplicate","Дублировать"),()=>row.after(block(row.dataset.prefix+row.lastElementChild.innerText)));
+ action(t("Remove","Удалить"),()=>{if(confirm(t("Remove block?","Удалить блок?"))){if(canvas.childElementCount===1)row.after(block(""));row.remove()}});
+ bar.draggable=true;bar.ondragstart=e=>e.dataTransfer.setData('application/x-terra-position',String([...canvas.children].indexOf(row)));
+ row.ondragover=e=>{if(e.dataTransfer.types.includes('application/x-terra-position'))e.preventDefault()};
+ row.ondrop=e=>{
+  e.preventDefault();const pos=e.dataTransfer.getData('application/x-terra-position');
+  if(!/^\d+$/.test(pos))return;
+  const source=canvas.children[Number(pos)];if(!source||source===row)return;
+  if(e.clientY<row.getBoundingClientRect().top+row.offsetHeight/2)row.before(source);else row.after(source);sync();
+ };
+ return row;
+}
+visual.onclick=()=>{
+ if(canvas.hidden){
+  const parts=box.value.split("\n\n");
+  if(parts.length>300||box.value.includes("\x60\x60\x60")||box.value.includes("~~~")){statusLine.textContent=t("Use source for large documents and fenced code.","Для больших документов и кода используйте исходник.");return}
+  canvas.replaceChildren(...parts.map(block));canvas.hidden=false;box.hidden=true;visual.textContent="Markdown";
+ }else{canvas.hidden=true;canvas.replaceChildren();box.hidden=false;visual.textContent=t("Visual blocks","Визуальные блоки")}
+};
+preview.onclick=()=>busy(async()=>{
+ if(!frame.hidden){frame.hidden=true;return}
+ const result=await request("preview",{path,hash:data.hash,page:{title:titleField.value,slug:slug.value,content:box.value}});
+ frame.srcdoc='<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; form-action \'none\'; base-uri \'none\'">'+result.html;
+ frame.hidden=false;
+});
+for(const el of [box,titleField,slug])el.addEventListener("input",()=>frame.hidden=true);
+
 const values=()=>JSON.stringify([box.value,structured?titleField.value:'',structured?slug.value:'']);
 const dirty=()=>data&&base!==values();
 const discard=()=>!dirty()||confirm(t('Discard unsaved edits?','Отменить несохранённые изменения?'));
@@ -29,16 +96,17 @@ async function request(op,extra={}){
  return r.json();
 }
 async function busy(task){
+ canvas.inert=true;
  const controls=document.querySelectorAll('input,button,textarea,select');controls.forEach(c=>c.disabled=true);statusLine.textContent='';
  try{await task()}catch(e){statusLine.textContent=e.message;if(path)files.value=path}
- finally{controls.forEach(c=>c.disabled=false)}
+ finally{canvas.inert=false;controls.forEach(c=>c.disabled=false)}
 }
 function show(useFields){
  structured=Boolean(useFields&&data.page);fields.hidden=!structured;mode.hidden=!data.page;
  mode.textContent=structured?t('Source','Исходник'):t('Page','Страница');
  box.value=structured?data.page.content:data.text;
  if(structured){titleField.value=data.page.title;slug.value=data.page.slug;$('#identity').textContent='ID '+data.page.id}
- base=values();revisions.hidden=true;
+ resetCanvas();base=values();revisions.hidden=true;
 }
 async function load(key){const next=await request('read',{path:key});data=next;path=key;files.value=key;show(true)}
 async function refresh(key){const names=await request('list');files.replaceChildren(...names.map(name=>new Option(name,name)));await load(names.includes(key)?key:names[0])}
