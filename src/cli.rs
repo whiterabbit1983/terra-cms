@@ -6,6 +6,7 @@ mod collections;
 mod http;
 mod manager;
 mod pages;
+mod tree;
 static OPS: LazyLock<BTreeMap<String, V>> = LazyLock::new(|| {
     serde_json::from_str::<Vec<V>>(include_str!("cli/commands.json"))
         .unwrap()
@@ -204,6 +205,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
         )
     ) {
         return manager::run(&mut api, n, a).await;
+    }
+    if n.starts_with("tree.") || n.starts_with("bulk.") || n.starts_with("trash.") {
+        return tree::run(&mut api, n, a).await;
     }
     bail!("Not ported: {n}")
 }
