@@ -1,11 +1,11 @@
 //! Offline deployer. Never run this as the public server's OS user.
 use super::*;
-pub(super) async fn snapshot(opts: &Options, a: &V) -> Result<V> {
+pub(super) async fn snapshot(opts: &Options, a: &V, restore: bool) -> Result<V> {
     use sqlx::{Connection, SqliteConnection, sqlite::SqliteConnectOptions};
     use std::path::Path;
     ensure!(
         opts.confirm && opts.remote.is_none() && a["stopped"] == true,
-        "Confirm offline SQLite snapshot"
+        "Confirm offline SQLite operation"
     );
     let db = Path::new(string(a, "database")?);
     let target = Path::new(string(a, "output")?);
@@ -13,6 +13,15 @@ pub(super) async fn snapshot(opts: &Options, a: &V) -> Result<V> {
         db.is_file() && !db.is_symlink() && !target.try_exists()? && !target.is_symlink(),
         "Expected a database file and new backup path"
     );
+    for suffix in ["-wal", "-shm", "-journal"] {
+        let mut name = target.as_os_str().to_os_string();
+        name.push(suffix);
+        let sidecar = Path::new(&name);
+        ensure!(
+            !sidecar.is_symlink() && !sidecar.try_exists()?,
+            "Stale SQLite sidecar at destination"
+        );
+    }
     let tmp = tempfile::Builder::new()
         .prefix(".snapshot")
         .tempdir_in(target.parent().unwrap())?;
@@ -22,18 +31,30 @@ pub(super) async fn snapshot(opts: &Options, a: &V) -> Result<V> {
         std::fs::set_permissions(tmp.path(), std::fs::Permissions::from_mode(0o700))?;
     }
     let copy = tmp.path().join("state.sqlite");
-    let mut conn =
-        SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(db).read_only(true))
-            .await?;
-    sqlx::query("VACUUM INTO ?")
-        .bind(copy.to_str().context("Backup path")?)
-        .execute(&mut conn)
+    if restore {
+        std::fs::copy(db, &copy)?;
+        ensure!(
+            backup::checksum(&copy)? == a["sha256"],
+            "Snapshot checksum mismatch"
+        );
+    } else {
+        let mut conn = SqliteConnection::connect_with(
+            &SqliteConnectOptions::new().filename(db).read_only(true),
+        )
         .await?;
-    conn.close().await?;
+        sqlx::query("VACUUM INTO ?")
+            .bind(copy.to_str().context("Backup path")?)
+            .execute(&mut conn)
+            .await?;
+        conn.close().await?;
+    }
     let mut conn = SqliteConnection::connect_with(
         &SqliteConnectOptions::new().filename(&copy).read_only(true),
     )
     .await?;
+    sqlx::query("PRAGMA trusted_schema=OFF")
+        .execute(&mut conn)
+        .await?;
     let (site, version) = sqlx::query_as::<_, (String, i64)>(
         "SELECT site,schema_version FROM terra_identity WHERE singleton=1",
     )
@@ -50,6 +71,12 @@ pub(super) async fn snapshot(opts: &Options, a: &V) -> Result<V> {
             == "ok",
         "Database integrity check failed"
     );
+    for sql in [
+        "SELECT id,created,contact,message,closed,revision FROM terra_inbox LIMIT 0",
+        "SELECT id,revision,closed,changed FROM terra_inbox_events LIMIT 0",
+    ] {
+        sqlx::query(sql).execute(&mut conn).await?;
+    }
     conn.close().await?;
     #[cfg(unix)]
     {
@@ -58,16 +85,27 @@ pub(super) async fn snapshot(opts: &Options, a: &V) -> Result<V> {
     }
     std::fs::File::open(&copy)?.sync_all()?;
     let hash = backup::checksum(&copy)?;
+    if restore {
+        ensure!(hash == a["sha256"], "Changed snapshot")
+    }
     std::fs::hard_link(&copy, target)?;
+    #[cfg(unix)]
+    {
+        let parent = target
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        std::fs::File::open(parent)?.sync_all()?;
+    }
     Ok(json!({"site":site,"schema":version,"sha256":hash}))
 }
 #[cfg(not(target_os = "linux"))]
-pub(super) fn run(_: &Options, _: &str, _: &V) -> Result<V> {
+pub(super) async fn run(_: &Options, _: &str, _: &V) -> Result<V> {
     bail!("Requires Linux")
 }
 
 #[cfg(target_os = "linux")]
-pub(super) fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
+pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     use crate::sealed;
     use std::{
         fs,
@@ -196,6 +234,16 @@ pub(super) fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
         },
         "Release order violation"
     );
+    let snapshot = if a.get("database").is_some() || a.get("backup").is_some() {
+        ensure!(
+            profile == "operator",
+            "SQLite backup only applies to Operator"
+        );
+        let args = json!({"site":site,"database":string(a,"database")?,"output":string(a,"backup")?,"stopped":true});
+        snapshot(opts, &args, false).await?
+    } else {
+        V::Null
+    };
     if !store.try_exists()? {
         fs::create_dir(&store)?;
     }
@@ -220,5 +268,7 @@ pub(super) fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     symlink(Path::new("releases").join(&id), &pending)?;
     fs::rename(pending, link)?;
     lock.sync_all()?;
-    Ok(json!({"previous":active,"current":id,"sequence":next.sequence,"ready":false}))
+    Ok(
+        json!({"previous":active,"current":id,"sequence":next.sequence,"ready":false,"snapshot":snapshot}),
+    )
 }

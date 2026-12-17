@@ -337,8 +337,89 @@ with tempfile.TemporaryDirectory() as tmp:
             "--stopped",
             "--confirm",
         ]
-        run(*args)
+        snap = run(*args)
         run(*args, ok=False)
+
+        def restore(pin, site="company", ok=False):
+            return run(
+                "release",
+                "restore",
+                "--database",
+                "backup.sqlite",
+                "--output",
+                "restored.sqlite",
+                "--site",
+                site,
+                "--sha256",
+                pin,
+                "--confirm",
+                "--stopped",
+                ok=ok,
+            )
+
+        restore("0" * 64)
+        restore(snap["sha256"], site="other")
+        stale = root / "restored.sqlite-wal"
+        stale.touch()
+        restore(snap["sha256"])
+        stale.unlink()
+        assert not (root / "restored.sqlite").exists()
+        assert restore(snap["sha256"], ok=True) == snap
+        restore(snap["sha256"])
+        proc = serve(
+            "office2",
+            TERRA_STATE_URL=f"sqlite://{root}/restored.sqlite",
+            TERRA_OFFICE_USERS=json.dumps(users),
+        )
+        try:
+            addr = proc.stderr.readline().strip().split()[-1]
+            rows = requests.get(
+                addr + "/office/inbox", headers=access["reader"], timeout=5
+            ).json()
+            assert len(rows) == 2 and all(r["closed"] for r in rows)
+            log = requests.get(
+                addr + "/office/audit", headers=access["auditor"], timeout=5
+            ).json()
+            assert len(log) == 2
+        finally:
+            proc.terminate()
+            proc.wait(timeout=10)
+        slots = root / "operator-slots"
+        slots.mkdir(mode=0o700)
+        policy = ["--directory", slots, "--profile", "operator", *verify]
+
+        def switch(file, expect, extra, ok=True):
+            candidate = run("release", "plan", "--app", file, *policy)["candidate"]
+            return run(
+                "release",
+                "activate",
+                "--app",
+                file,
+                *policy,
+                "--sha256",
+                candidate["sha256"],
+                "--expect",
+                expect,
+                "--stopped",
+                "--confirm",
+                *extra,
+                ok=ok,
+            )
+
+        first = switch("office1", "none", [])["current"]
+        switch(
+            "office2",
+            first,
+            ["--database", "state.sqlite", "--backup", "backup.sqlite"],
+            ok=False,
+        )
+        assert run("release", "status", *policy)["current"] == first
+        result = switch(
+            "office2",
+            first,
+            ["--database", "state.sqlite", "--backup", "before-upgrade.sqlite"],
+        )
+        assert result["snapshot"]["sha256"] == snap["sha256"]
         import sqlite3
 
         with sqlite3.connect(root / "backup.sqlite") as db:

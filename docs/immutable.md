@@ -39,7 +39,7 @@ Add ``[[Form? &name=`lead`]]`` to a template and build with the operator profile
 
 ## Offline deployment
 
-Create an installer-owned directory (0750, group terra-company), never writable by the runtime. Use a protected installer host or management namespace, not a public-facing CMS process. Stop the service and back up state before switching. For SQLite use `terra release snapshot --site company --database /absolute/inbox.sqlite --output backup.sqlite --stopped --confirm`; for PostgreSQL use native backup tools. Test restoration separately. Stopped is an operator assertion, not a service control command.
+Create an installer-owned directory (0750, group terra-company), never writable by the runtime. Use a protected installer host or management namespace, not a public-facing CMS process. Stop the service and back up state before switching. For SQLite use `terra release snapshot --site company --database /absolute/inbox.sqlite --output backup.sqlite --stopped --confirm`; for PostgreSQL use native backup tools. For a stopped SQLite service pass both `--database /absolute/inbox.sqlite --backup /private/before.sqlite` to release activate or rollback to create a checked snapshot before switching. If backup fails, the selected slot is unchanged. Record the SHA-256 separately. Rehearse recovery with `terra release restore --site company --database backup.sqlite --sha256 "$HASH" --output restored.sqlite --stopped --confirm`. Use a new destination in a protected directory; this command never replaces the live database. Start an isolated instance against the restored path and verify submissions and audit records before changing the service configuration. Stopped is an operator assertion, not a service control command.
 
 ```sh
 base=/opt/terra/company

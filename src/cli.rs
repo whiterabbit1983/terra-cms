@@ -195,11 +195,11 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
         crate::installation::private_file(string(&a, "output")?, token.as_bytes())?;
         return Ok(json!({"sha256":crate::sealed::hash(token.as_bytes())}));
     }
-    if n == "release.snapshot" {
-        return releases::snapshot(opts, &a).await;
+    if matches!(n, "release.snapshot" | "release.restore") {
+        return releases::snapshot(opts, &a, n == "release.restore").await;
     }
     if n.starts_with("release.") {
-        return releases::run(opts, n, &a);
+        return releases::run(opts, n, &a).await;
     }
     if n.starts_with("remote.") {
         return http::remote(n, &a);
