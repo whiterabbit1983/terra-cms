@@ -7,6 +7,7 @@ mod backup;
 mod blocks;
 mod brief;
 mod collections;
+mod dev;
 mod history;
 mod http;
 mod install;
@@ -227,6 +228,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     }
     if n == "starter.list" {
         return Ok(json!(["blank", "demo", "studio", "club", "walks"]));
+    }
+    if n == "dev" {
+        return dev::serve(&a).await;
     }
     let mut api = http::Api::login(opts, n).await?;
     if matches!(n, "doctor" | "whoami") {
