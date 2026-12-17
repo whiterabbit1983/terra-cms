@@ -10,6 +10,7 @@ mod history;
 mod http;
 mod manager;
 mod manual;
+mod mcp;
 mod pages;
 mod plans;
 mod project;
@@ -155,6 +156,10 @@ async fn parse(mut args: Vec<String>) -> Result<V> {
             serde_json::from_str(&raw)?
         };
     }
+    if n == "mcp.serve" {
+        validate(op, &mut a)?;
+        return mcp::serve(&opts, &a).await;
+    }
     execute(&opts, &n, a).await
 }
 async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
@@ -279,12 +284,18 @@ pub fn dispatch() -> Option<ExitCode> {
         }
         _ => {}
     }
+    let stdio = args
+        .iter()
+        .any(|a| matches!(a.as_str(), "mcp" | "mcp.serve"));
     let machine = flag(&mut args, "--json");
     let result = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .unwrap()
         .block_on(parse(args));
+    if stdio && matches!(result, Ok(V::Null)) {
+        return Some(ExitCode::SUCCESS);
+    }
     let (ok, out) = match result {
         Ok(data) => (true, json!({"ok":true,"data":data,"meta":{"format":1}})),
         Err(e) => (false, json!({"ok":false,"error":failure(e)})),
