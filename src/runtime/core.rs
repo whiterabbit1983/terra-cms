@@ -61,6 +61,7 @@ pub struct Resource {
 #[serde(default)]
 pub struct Features {
     pub uploads: bool,
+    pub gallery: bool,
     pub mail: bool,
     pub stripe: bool,
     pub models: BTreeMap<String, Model>,
@@ -207,7 +208,10 @@ impl Release {
         );
         ensure!(
             self.members
-                || (!self.features.uploads && !self.features.mail && self.discussions.is_empty()),
+                || (!self.features.gallery
+                    && !self.features.uploads
+                    && !self.features.mail
+                    && self.discussions.is_empty()),
             "Uploads and comments require invited accounts"
         );
         self.features.validate()?;

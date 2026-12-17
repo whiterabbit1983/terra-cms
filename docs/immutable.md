@@ -81,6 +81,12 @@ Define models in runtime.json (merge with uploads if needed):
 
 Choose Records in /office. A reader can inspect records; agents and owners can create, publish, update and archive them. Use ``[[Records? &model=`events`]]`` in a template. The build fixes the public columns and tags. Only published values from view are sent to /api/records/events; internal stays private. Empty view means no public feed. Never add private fields to view without reviewing existing content. Types: text, integer, boolean and choice with options. Up to 32 models with 32 fields each; feeds list the latest 100. Lists are rendered with JavaScript and textContent, not server-side HTML. There is no arbitrary script, SQL or relation language. Incompatible active records block a new startup.
 
+### Moderated public gallery
+
+Enable invited accounts and `"gallery":true` in runtime.json, then place `[[Gallery]]` on a public page. This is separate from private uploads. In /account members explicitly submit still PNGs for publication. Up to eight images per member, 512 × 512 pixels and 256 KiB per image before and after processing. Operator decodes the pixels and writes a new PNG without the original filename, metadata or trailing bytes. Animated images, SVG and other formats are refused. Metadata removal cannot hide information visible in the pixels.
+
+An agent or owner previews the pending image under Office → Gallery before publishing or hiding it. Decisions use a revision and record the actor. GET /api/gallery lists the latest 100 published IDs; /api/gallery/{id} returns only published images. A member can withdraw their own submission, including a published one. Hiding or withdrawing prevents new downloads but cannot erase copies already obtained. Limit requests at the proxy, monitor disk usage and define your review and retention policy. Migration 6 requires offline activation from a previous schema.
+
 ### Hosted payment preview
 
 Set `"stripe":true` in runtime.json with invited accounts and inventory. Provide TERRA_STRIPE_KEY, TERRA_STRIPE_WEBHOOK_SECRET and TERRA_CHECKOUT_ORIGIN (canonical HTTPS origin without trailing slash) outside the project. Each site needs separate credentials. Allow restricted HTTPS egress to api.stripe.com; the default network-isolated service does not allow this. Register /api/payments/stripe for checkout.session.completed and checkout.session.async_payment_succeeded. Preserve the request body and Stripe-Signature, use accurate time and separate proxy quotas for webhook traffic.

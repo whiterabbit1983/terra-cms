@@ -2,6 +2,7 @@
 use crate::access::Access;
 mod commerce;
 mod discussion;
+mod gallery;
 mod members;
 mod migrations;
 mod payments;
@@ -31,6 +32,7 @@ struct Office {
     pool: AnyPool,
     inventory: Option<Arc<crate::core::Inventory>>,
     members: bool,
+    gallery: bool,
     relay: Option<Arc<members::mail::Relay>>,
     stripe: Option<Arc<payments::Stripe>>,
     models: Arc<BTreeMap<String, crate::core::Model>>,
@@ -198,7 +200,7 @@ async fn audit(State(o): State<Office>, headers: HeaderMap) -> Reply {
         .into_response())
 }
 async fn panel() -> Response {
-    ([("content-security-policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),("cache-control","no-store"),("referrer-policy","no-referrer"),("x-content-type-options","nosniff")],Html(include_str!("office.html"))).into_response()
+    ([("content-security-policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),("cache-control","no-store"),("referrer-policy","no-referrer"),("x-content-type-options","nosniff")],Html(include_str!("office.html"))).into_response()
 }
 pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -> Result<Router> {
     ensure!(
@@ -274,6 +276,7 @@ pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -
         inventory: inventory.map(Arc::new),
         discussions: Arc::new(std::mem::take(&mut release.discussions)),
         members,
+        gallery: release.features.gallery,
         forms: Arc::new(forms),
         pool,
         auth,
@@ -314,6 +317,11 @@ pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -
         .layer(DefaultBodyLimit::max(16_384))
         .merge(if release.features.uploads {
             uploads::routes()
+        } else {
+            Router::new()
+        })
+        .merge(if release.features.gallery {
+            gallery::routes()
         } else {
             Router::new()
         })

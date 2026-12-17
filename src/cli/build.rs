@@ -209,6 +209,10 @@ async fn compile(root: &Path, release: &mut Release) -> Result<()> {
                 "Missing public model: {name}"
             );
         }
+        ensure!(
+            !body.contains("data-terra-gallery") || release.features.gallery,
+            "Gallery requires runtime.json gallery and member accounts"
+        );
         if body.contains(&query.comments) {
             release.discussions.insert(page.id);
         }
@@ -219,6 +223,13 @@ async fn compile(root: &Path, release: &mut Release) -> Result<()> {
             "/assets/terra-records.js".into(),
             "text/javascript; charset=utf-8",
             include_bytes!("../../resources/js/public/records.js"),
+        )?;
+    }
+    if release.features.gallery {
+        add(
+            "/assets/terra-gallery.js".into(),
+            "text/javascript; charset=utf-8",
+            include_bytes!("../../resources/js/public/gallery.js"),
         )?;
     }
     if !release.discussions.is_empty() {

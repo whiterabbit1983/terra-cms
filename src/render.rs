@@ -257,6 +257,9 @@ impl Renderer<'_> {
                         self.render(source, depth + 1, params)?
                     }
                 }
+                "Gallery" if self.listing.is_some_and(|l| l.query.sealed) => {
+                    self.push(r#"<section data-terra-gallery></section><script defer src="/assets/terra-gallery.js"></script>"#)?;
+                }
                 "Records" if self.listing.is_some_and(|l| l.query.sealed) => {
                     let model = args.get("model").ok_or("Missing model")?;
                     if !crate::sealed::identifier(model) {

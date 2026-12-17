@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import checkout_fixture
+import gallery_fixture
 import mailbox_fixture
 import order_load
 import requests
@@ -96,6 +97,7 @@ with tempfile.TemporaryDirectory() as tmp:
         json.dumps(
             {
                 "uploads": True,
+                "gallery": True,
                 "mail": True,
                 "stripe": "--packaged" not in sys.argv,
                 "models": {"events": model, "notes": {"fields": model["fields"]}},
@@ -103,7 +105,7 @@ with tempfile.TemporaryDirectory() as tmp:
         )
     )
     with (folder / "shop/templates/Base.html").open("a") as template:
-        template.write("[[Comments]][[Records? &model=`events`]]")
+        template.write("[[Gallery]][[Comments]][[Records? &model=`events`]]")
     stripe = None
     pay_env = {}
     if "--packaged" not in sys.argv:
@@ -271,6 +273,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert post(comment, review, "agent").status_code == 204
                 assert post(comment, review, "agent").status_code == 409
                 assert get(discussion)[0]["body"] == body
+                gallery = gallery_fixture.submit(addr, auth, get, post)
                 files = "/api/member/files"
                 payload = b"<script>bad()</script>"
 
@@ -381,6 +384,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     == 204
                 )
                 assert get(discussion) == []
+                gallery_fixture.remove(addr, auth, post, gallery)
                 download = requests.get(
                     addr + url_file, headers=auth["alice"], timeout=5
                 )

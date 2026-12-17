@@ -30,7 +30,9 @@ pub(super) fn routes() -> Router<Office> {
         .route("/api/member", get(profile))
         .route(
             "/api/member/features",
-            get(|State(o): State<Office>| async move { data(json!({"mail":o.relay.is_some()})) }),
+            get(|State(o): State<Office>| async move {
+                data(json!({"mail":o.relay.is_some(),"gallery":o.gallery}))
+            }),
         )
 }
 async fn panel() -> Response {

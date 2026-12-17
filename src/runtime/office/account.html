@@ -17,14 +17,14 @@ output{display:block;margin:1rem 0}output:empty{margin:0}
 <form id="register"><label><span>Display name</span><input required maxlength="120" autocomplete="nickname"></label>
 <label><span>Invitation</span><input type="password" autocomplete="off" maxlength="64" required></label>
 <button>Register</button></form><div id="recovery" hidden></div></section>
-<section hidden id="profile"><button>Sign out</button><form id="security"><label><input type="password" maxlength="64" required autocomplete="current-password"></label><button id="everywhere"></button><button id="rotate"></button></form><div id="binding" hidden></div><aside hidden><input type="file" aria-label="Private file"><button type="button">Upload</button><div></div></aside><h2>Orders</h2><main></main></section>
+<section hidden id="profile"><button>Sign out</button><form id="security"><label><input type="password" maxlength="64" required autocomplete="current-password"></label><button id="everywhere"></button><button id="rotate"></button></form><div id="binding" hidden></div><aside hidden><input type="file" aria-label="Private file"><button type="button">Upload</button><div></div></aside><section id="gallery" hidden><label><span></span><input type="file" accept="image/png"></label><button type="button"></button><div></div></section><h2>Orders</h2><main></main></section>
 <script>
 "use strict";
 const ru=navigator.language.startsWith("ru"),t=(en,local)=>ru?local:en;
 const $=q=>document.querySelector(q),notice=$("output"),heading=$("h1"),accessBox=$("#access"),profileBox=$("#profile");
 if(ru){
  document.documentElement.lang="ru";heading.textContent="Личный кабинет";$("h2").textContent="Заказы";
- document.querySelectorAll("span").forEach((el,i)=>el.textContent=["Ключ доступа","Отображаемое имя","Приглашение"][i]);
+ document.querySelectorAll("#access span").forEach((el,i)=>el.textContent=["Ключ доступа","Отображаемое имя","Приглашение"][i]);
  document.querySelectorAll("button").forEach((el,i)=>el.textContent=["Войти","Регистрация","Выйти","","","Загрузить"][i]);
 }
 async function request(action,data){
@@ -76,11 +76,37 @@ $("aside button").onclick=()=>work(async()=>{
  const r=await fetch("/api/member/files",{method:"POST",headers:{"X-File-Name":file.name},body:file});
  if(!r.ok)throw Error(String(r.status));$("aside input").value="";await files();
 });
+let galleryEnabled=false;
+const galleryBox=$("#gallery");
+$("#gallery span").textContent=t("Public gallery · PNG up to 512 × 512 and 256 KiB","Публичная галерея · PNG до 512 × 512 и 256 КиБ");
+$("#gallery button").textContent=t("Submit for publication","Отправить на публикацию");
+async function gallery(){
+ const list=$("#gallery div");list.replaceChildren();
+ for(const item of await request("/gallery")){
+  const row=document.createElement("p"),remove=document.createElement("button");
+  remove.textContent=t("Withdraw","Отозвать");
+  remove.onclick=()=>work(async()=>{
+   const r=await fetch("/api/member/gallery/"+encodeURIComponent(item.id),{method:"DELETE"});
+   if(!r.ok)throw Error(String(r.status));await gallery();
+  });
+  row.append(item.id.slice(0,8)+" · "+item.status+" ",remove);list.append(row);
+ }
+}
+$("#gallery button").onclick=()=>work(async()=>{
+ const input=$("#gallery input"),file=input.files[0];
+ if(!file||file.size>262144)throw Error(t("Select a small PNG","Выберите небольшой PNG"));
+ if(!confirm(t("Allow public display after moderation?","Разрешить публичный показ после модерации?")))return;
+ const r=await fetch("/api/member/gallery",{method:"POST",headers:{"Content-Type":"image/png"},body:file});
+ if(!r.ok)throw Error(String(r.status));
+ input.value="";await gallery();
+});
 async function refresh(){
  const me=await request("");
  accessBox.hidden=!!me;profileBox.hidden=!me;
  heading.textContent=me?me.display:t("Account","Личный кабинет");$("main").replaceChildren();
  $("aside").hidden=true;$("aside div").replaceChildren();$("aside input").value="";
+ galleryBox.hidden=!me||!galleryEnabled;$("#gallery input").value="";$("#gallery div").replaceChildren();
+ if(!galleryBox.hidden)await gallery();
  if(me)await files();
  if(me)for(const order of me.orders){
   const row=document.createElement("article");
@@ -133,11 +159,11 @@ security.onsubmit=e=>{
     if(rotating)notice.textContent=t("Save your new key now:\n","Сохраните новый ключ:\n")+result.key;
     // Do not lose the one-time key if a subsequent refresh would fail.
     profileBox.hidden=true;accessBox.hidden=false;heading.textContent=t("Account","Личный кабинет");
-    $("main").replaceChildren();$("aside div").replaceChildren();
+    $("main").replaceChildren();$("aside div").replaceChildren();$("#gallery input").value="";$("#gallery div").replaceChildren();
     for(const f of document.querySelectorAll("#profile form"))f.reset();
  });
 };
 $("#profile button").onclick=()=>work(async()=>{await request("/logout",{});for(const f of document.querySelectorAll("#profile form"))f.reset();await refresh()});
 window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
-work(async()=>{if((await request("/features")).mail)mailForms();await refresh()});
+work(async()=>{const features=await request("/features");galleryEnabled=features.gallery;if(features.mail)mailForms();await refresh()});
 </script></html>

@@ -60,6 +60,12 @@ pub const MIGRATIONS: &[&[&str]] = &[
         "CREATE TABLE terra_checkouts(order_id TEXT PRIMARY KEY,created BIGINT NOT NULL,amount BIGINT NOT NULL,currency TEXT NOT NULL,session TEXT UNIQUE,url TEXT NOT NULL,paid BIGINT NOT NULL)",
         "CREATE TABLE terra_payment_events(event_id TEXT PRIMARY KEY,order_id TEXT NOT NULL,received BIGINT NOT NULL)",
     ],
+    &[
+        "CREATE TABLE terra_gallery(id TEXT PRIMARY KEY,member TEXT NOT NULL,created BIGINT NOT NULL,status TEXT NOT NULL,revision BIGINT NOT NULL,checksum TEXT NOT NULL,payload TEXT NOT NULL)",
+        "CREATE INDEX terra_gallery_feed ON terra_gallery(status,created,id)",
+        "CREATE INDEX terra_gallery_owner ON terra_gallery(member)",
+        "CREATE TABLE terra_gallery_events(id TEXT NOT NULL,revision BIGINT NOT NULL,status TEXT NOT NULL,actor TEXT NOT NULL,changed BIGINT NOT NULL,PRIMARY KEY(id,revision))",
+    ],
 ];
 pub const IDENTITY: &str = "CREATE TABLE IF NOT EXISTS terra_identity(singleton BIGINT PRIMARY KEY,site TEXT NOT NULL,schema_version BIGINT NOT NULL)";
 pub const LEDGER: &str = "CREATE TABLE IF NOT EXISTS terra_migrations(version BIGINT PRIMARY KEY,digest TEXT NOT NULL,applied BIGINT NOT NULL)";
