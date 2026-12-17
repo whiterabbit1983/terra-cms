@@ -6,6 +6,7 @@ mod members;
 mod migrations;
 mod payments;
 mod records;
+mod schema;
 mod uploads;
 use crate::contract::{Definition, Values};
 use anyhow::{Context, Result, ensure};
@@ -238,7 +239,7 @@ pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -
         .await
         .context("Operator database unavailable")?;
     let mut tx = pool.begin().await?;
-    sqlx::query("CREATE TABLE IF NOT EXISTS terra_identity(singleton BIGINT PRIMARY KEY,site TEXT NOT NULL,schema_version BIGINT NOT NULL)").execute(&mut *tx).await?;
+    sqlx::query(schema::IDENTITY).execute(&mut *tx).await?;
     sqlx::query("INSERT INTO terra_identity VALUES(1,$1,1) ON CONFLICT(singleton) DO NOTHING")
         .bind(site)
         .execute(&mut *tx)
@@ -252,12 +253,7 @@ pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -
         identity.0 == site && identity.1 == 1,
         "Operator database identity or schema mismatch"
     );
-    for sql in [
-        "CREATE TABLE IF NOT EXISTS terra_inbox(id TEXT PRIMARY KEY,created BIGINT NOT NULL,contact TEXT NOT NULL,message TEXT NOT NULL,closed BIGINT NOT NULL,revision BIGINT NOT NULL)",
-        "CREATE TABLE IF NOT EXISTS terra_inbox_actors(id TEXT NOT NULL,revision BIGINT NOT NULL,actor TEXT NOT NULL,PRIMARY KEY(id,revision))",
-        "CREATE INDEX IF NOT EXISTS terra_inbox_recent ON terra_inbox(created,id)",
-        "CREATE TABLE IF NOT EXISTS terra_inbox_events(id TEXT NOT NULL,revision BIGINT NOT NULL,closed BIGINT NOT NULL,changed BIGINT NOT NULL,PRIMARY KEY(id,revision))",
-    ] {
+    for &sql in schema::INBOX {
         sqlx::query(sql).execute(&mut *tx).await?;
     }
     migrations::apply(&mut tx).await?;

@@ -7,12 +7,7 @@ pub(super) async fn migrate(
     db: &mut sqlx::AnyConnection,
     inventory: Option<&Inventory>,
 ) -> Result<()> {
-    for sql in [
-        "CREATE TABLE IF NOT EXISTS terra_stock(sku TEXT PRIMARY KEY,quantity BIGINT NOT NULL CHECK(quantity>=0),revision BIGINT NOT NULL)",
-        "CREATE TABLE IF NOT EXISTS terra_stock_events(sku TEXT NOT NULL,revision BIGINT NOT NULL,quantity BIGINT NOT NULL,actor TEXT NOT NULL,source TEXT NOT NULL,changed BIGINT NOT NULL,PRIMARY KEY(sku,revision))",
-        "CREATE TABLE IF NOT EXISTS terra_orders(id TEXT PRIMARY KEY,request_key TEXT NOT NULL UNIQUE,fingerprint TEXT NOT NULL,created BIGINT NOT NULL,contact TEXT NOT NULL,quote TEXT NOT NULL,status TEXT NOT NULL,actor TEXT NOT NULL,changed BIGINT NOT NULL)",
-        "CREATE INDEX IF NOT EXISTS terra_orders_recent ON terra_orders(created,id)",
-    ] {
+    for &sql in super::schema::SHOP {
         sqlx::query(sql).execute(&mut *db).await?;
     }
     if let Some(items) = inventory {

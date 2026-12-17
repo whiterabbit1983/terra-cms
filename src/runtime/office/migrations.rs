@@ -1,33 +1,7 @@
 //! Additive Operator migrations. Versions from shipped binaries are immutable.
 //! Only constant SQL is accepted. The caller owns a single transaction through startup.
+use super::schema::MIGRATIONS;
 use super::*;
-const MIGRATIONS: &[&[&str]] = &[
-    &[
-        "CREATE TABLE terra_comments(id TEXT PRIMARY KEY,page BIGINT NOT NULL,member TEXT NOT NULL,body TEXT NOT NULL,created BIGINT NOT NULL,status TEXT NOT NULL,revision BIGINT NOT NULL)",
-        "CREATE INDEX terra_comments_public ON terra_comments(page,status,created,id)",
-        "CREATE INDEX terra_comments_pending ON terra_comments(status,created,id)",
-        "CREATE TABLE terra_comment_events(id TEXT NOT NULL,revision BIGINT NOT NULL,actor TEXT NOT NULL,status TEXT NOT NULL,changed BIGINT NOT NULL,PRIMARY KEY(id,revision))",
-    ],
-    &[
-        "CREATE TABLE terra_private_files(id TEXT PRIMARY KEY,member TEXT NOT NULL,created BIGINT NOT NULL,name TEXT NOT NULL,size_bytes BIGINT NOT NULL,checksum TEXT NOT NULL,payload TEXT NOT NULL)",
-        "CREATE INDEX terra_private_owner ON terra_private_files(member,created,id)",
-        "CREATE TABLE terra_upload_limits(member TEXT PRIMARY KEY,bytes_used BIGINT NOT NULL CHECK(bytes_used>=0),files_used BIGINT NOT NULL CHECK(files_used>=0))",
-    ],
-    &[
-        "CREATE TABLE terra_records(model TEXT NOT NULL,id TEXT NOT NULL,revision BIGINT NOT NULL,body TEXT NOT NULL,published BIGINT NOT NULL,changed BIGINT NOT NULL,PRIMARY KEY(model,id))",
-        "CREATE INDEX terra_record_feed ON terra_records(model,published,changed,id)",
-        "CREATE TABLE terra_record_events(model TEXT NOT NULL,id TEXT NOT NULL,revision BIGINT NOT NULL,actor TEXT NOT NULL,changed BIGINT NOT NULL,action TEXT NOT NULL,PRIMARY KEY(model,id,revision))",
-    ],
-    &[
-        "CREATE TABLE terra_member_mail(member TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE)",
-        "CREATE TABLE terra_member_proofs(member TEXT NOT NULL,purpose TEXT NOT NULL,email TEXT NOT NULL,digest TEXT NOT NULL UNIQUE,expires BIGINT NOT NULL,PRIMARY KEY(member,purpose))",
-        "CREATE INDEX terra_proof_expiry ON terra_member_proofs(expires)",
-    ],
-    &[
-        "CREATE TABLE terra_checkouts(order_id TEXT PRIMARY KEY,created BIGINT NOT NULL,amount BIGINT NOT NULL,currency TEXT NOT NULL,session TEXT UNIQUE,url TEXT NOT NULL,paid BIGINT NOT NULL)",
-        "CREATE TABLE terra_payment_events(event_id TEXT PRIMARY KEY,order_id TEXT NOT NULL,received BIGINT NOT NULL)",
-    ],
-];
 fn checksum(steps: &[&str]) -> String {
     crate::core::hash(steps.join("\n").as_bytes())
 }
@@ -36,7 +10,7 @@ pub(super) async fn apply(db: &mut sqlx::AnyConnection) -> Result<()> {
     sqlx::query("UPDATE terra_identity SET schema_version=schema_version WHERE singleton=1")
         .execute(&mut *db)
         .await?;
-    sqlx::query("CREATE TABLE IF NOT EXISTS terra_migrations(version BIGINT PRIMARY KEY,digest TEXT NOT NULL,applied BIGINT NOT NULL)").execute(&mut *db).await?;
+    sqlx::query(super::schema::LEDGER).execute(&mut *db).await?;
     let rows = sqlx::query_as::<_, (i64, String)>(
         "SELECT version,digest FROM terra_migrations ORDER BY version",
     )

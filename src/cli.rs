@@ -20,6 +20,7 @@ mod manager;
 mod manual;
 mod mcp;
 mod pages;
+mod pg_state;
 mod plans;
 mod project;
 mod rebase;

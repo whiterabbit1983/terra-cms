@@ -13,15 +13,7 @@ fn secret(value: &str) -> bool {
     value.len() == 64 && data_encoding::HEXLOWER.decode(value.as_bytes()).is_ok()
 }
 pub(super) async fn migrate(db: &mut sqlx::AnyConnection) -> Result<()> {
-    for sql in [
-        "CREATE TABLE IF NOT EXISTS terra_invites(digest TEXT PRIMARY KEY,expires BIGINT NOT NULL,issuer TEXT NOT NULL)",
-        "CREATE TABLE IF NOT EXISTS terra_members(id TEXT PRIMARY KEY,display TEXT NOT NULL,secret TEXT NOT NULL UNIQUE,created BIGINT NOT NULL,disabled BIGINT NOT NULL,issuer TEXT NOT NULL)",
-        "CREATE TABLE IF NOT EXISTS terra_member_sessions(digest TEXT PRIMARY KEY,member TEXT NOT NULL,expires BIGINT NOT NULL)",
-        "CREATE INDEX IF NOT EXISTS terra_member_expiry ON terra_member_sessions(expires)",
-        "CREATE INDEX IF NOT EXISTS terra_member_logins ON terra_member_sessions(member,expires)",
-        "CREATE TABLE IF NOT EXISTS terra_member_orders(order_id TEXT PRIMARY KEY,member TEXT NOT NULL)",
-        "CREATE INDEX IF NOT EXISTS terra_member_history ON terra_member_orders(member)",
-    ] {
+    for &sql in super::schema::MEMBERS {
         sqlx::query(sql).execute(&mut *db).await?;
     }
     Ok(())

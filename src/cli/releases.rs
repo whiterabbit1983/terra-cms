@@ -5,8 +5,11 @@ pub(super) async fn snapshot(opts: &Options, a: &V, restore: bool) -> Result<V> 
     use std::path::Path;
     ensure!(
         opts.confirm && opts.remote.is_none() && a["stopped"] == true,
-        "Confirm offline SQLite operation"
+        "Confirm offline state operation"
     );
+    if string(a, if restore { "output" } else { "database" })?.starts_with("postgres:") {
+        return pg_state::run(a, restore).await;
+    }
     let db = Path::new(string(a, "database")?);
     let target = Path::new(string(a, "output")?);
     ensure!(
