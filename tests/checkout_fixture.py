@@ -4,6 +4,7 @@ import atexit
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import threading
 import time
@@ -16,6 +17,27 @@ import requests
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
+
+    def do_GET(self):
+        assert self.path == "/v1/checkout/sessions/cs_test_fixture"
+        assert self.headers["Authorization"] == "Bearer sk_test_terra_fixture_only"
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(
+            json.dumps(
+                {
+                    "id": "cs_test_fixture",
+                    "mode": "payment",
+                    "livemode": False,
+                    "status": "complete",
+                    "client_reference_id": self.server.references[0],
+                    "currency": "rub",
+                    "amount_total": 3400,
+                    "payment_status": "paid",
+                    **self.server.override,
+                }
+            ).encode()
+        )
 
     def do_POST(self):
         assert self.path == "/v1/checkout/sessions"
@@ -91,6 +113,27 @@ def exercise(server, env, addr, order, post, get):
     assert deliver(3400, delay=3600) == 401
     assert deliver(1) == 409
     assert not get("/office/orders", "reader")[0]["paid"]
+    path = "/office/payments/" + order + "/reconcile"
+    assert post(path, {}, "agent").status_code == 403
+    assert get("/office/orders", "owner")[0]["reconcile"]
+    for field, value in [
+        ("amount_total", 1),
+        ("currency", "usd"),
+        ("livemode", True),
+        ("payment_status", "unpaid"),
+        ("id", "cs_other"),
+        ("client_reference_id", "terra:other:" + order),
+    ]:
+        server.override = {field: value}
+        assert post(path, {}, "owner").status_code == 409
+    assert not get("/office/orders", "reader")[0]["paid"]
+    server.override = {}
+    if "TERRA_TEST_DATABASE_URL" in os.environ:
+        assert deliver(3400) == 204
+        assert get("/office/orders", "reader")[0]["paid"]
+    assert post(path, {"amount": 1}, "owner").status_code == 204
+    assert get("/office/orders", "reader")[0]["paid"]
+    assert post(path, {}, "owner").status_code == 204
     assert deliver(3400) == 204
     assert deliver(3400) == 204
     assert get("/office/orders", "reader")[0]["paid"]

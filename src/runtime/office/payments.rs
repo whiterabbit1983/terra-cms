@@ -79,6 +79,7 @@ pub(super) fn routes() -> Router<Office> {
     Router::new()
         .route("/api/member/checkout/{id}", post(checkout))
         .route("/api/payments/stripe", post(event))
+        .route("/office/payments/{id}/reconcile", post(reconcile))
 }
 fn redirect(url: String) -> Reply {
     let parsed = reqwest::Url::parse(&url).map_err(|_| StatusCode::BAD_GATEWAY)?;
@@ -141,7 +142,7 @@ async fn checkout(
         ),
         ("line_items[0][quantity]", "1".into()),
     ];
-    let mut response = stripe
+    let response = stripe
         .http
         .post(stripe.endpoint())
         .bearer_auth(&stripe.secret)
@@ -150,6 +151,20 @@ async fn checkout(
         .send()
         .await
         .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let session = provider_json(response).await?;
+    let sid = session["id"]
+        .as_str()
+        .filter(|v| session_id(v))
+        .ok_or(StatusCode::BAD_GATEWAY)?;
+    let url = session["url"].as_str().ok_or(StatusCode::BAD_GATEWAY)?;
+    let reply = redirect(url.into())?;
+    let updated=sqlx::query("UPDATE terra_checkouts SET session=$1,url=$2 WHERE order_id=$3 AND paid=0 AND (session IS NULL OR session=$1)").bind(sid).bind(url).bind(id).execute(&o.pool).await.map_err(unavailable)?;
+    if updated.rows_affected() != 1 {
+        return Err(StatusCode::CONFLICT);
+    }
+    Ok(reply)
+}
+async fn provider_json(mut response: reqwest::Response) -> Result<Value, StatusCode> {
     if !response.status().is_success() {
         return Err(StatusCode::BAD_GATEWAY);
     }
@@ -164,18 +179,58 @@ async fn checkout(
         }
         raw.extend_from_slice(&bytes);
     }
-    let session: Value = serde_json::from_slice(&raw).map_err(|_| StatusCode::BAD_GATEWAY)?;
-    let sid = session["id"]
-        .as_str()
-        .filter(|v| v.starts_with("cs_"))
-        .ok_or(StatusCode::BAD_GATEWAY)?;
-    let url = session["url"].as_str().ok_or(StatusCode::BAD_GATEWAY)?;
-    let reply = redirect(url.into())?;
-    let updated=sqlx::query("UPDATE terra_checkouts SET session=$1,url=$2 WHERE order_id=$3 AND paid=0 AND (session IS NULL OR session=$1)").bind(sid).bind(url).bind(id).execute(&o.pool).await.map_err(unavailable)?;
-    if updated.rows_affected() != 1 {
+    serde_json::from_slice(&raw).map_err(|_| StatusCode::BAD_GATEWAY)
+}
+fn session_id(value: &str) -> bool {
+    value.starts_with("cs_")
+        && value.len() <= 255
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+async fn reconcile(
+    State(o): State<Office>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+    Json(_): Json<Value>,
+) -> Reply {
+    let actor = o.auth.actor(&h, now())?;
+    if !actor.owner() {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let stripe = o.stripe.as_ref().ok_or(StatusCode::NOT_FOUND)?;
+    let sid = sqlx::query_scalar::<_, String>(
+        "SELECT session FROM terra_checkouts WHERE order_id=$1 AND session IS NOT NULL",
+    )
+    .bind(&id)
+    .fetch_optional(&o.pool)
+    .await
+    .map_err(unavailable)?
+    .filter(|s| session_id(s))
+    .ok_or(StatusCode::NOT_FOUND)?;
+    let response = stripe
+        .http
+        .get(format!("{}/{sid}", stripe.endpoint()))
+        .bearer_auth(&stripe.secret)
+        .send()
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let session = provider_json(response).await?;
+    if session["id"] != sid
+        || session["livemode"] != stripe.live
+        || session["client_reference_id"] != format!("terra:{}:{id}", stripe.site)
+        || session["payment_status"] != "paid"
+        || session["status"] != "complete"
+    {
         return Err(StatusCode::CONFLICT);
     }
-    Ok(reply)
+    settle(
+        &o,
+        stripe,
+        &session,
+        &format!("reconcile:{}:{sid}", actor.name),
+    )
+    .await
 }
 async fn event(State(o): State<Office>, headers: HeaderMap, raw: Bytes) -> Reply {
     let stripe = o.stripe.as_ref().ok_or(StatusCode::NOT_FOUND)?;
@@ -198,14 +253,20 @@ async fn event(State(o): State<Office>, headers: HeaderMap, raw: Bytes) -> Reply
     {
         return Ok(StatusCode::NO_CONTENT.into_response());
     }
-    let sid = session["id"].as_str().ok_or(StatusCode::BAD_REQUEST)?;
-    let reference = session["client_reference_id"]
-        .as_str()
-        .and_then(|s| s.strip_prefix(&format!("terra:{}:", stripe.site)))
-        .ok_or(StatusCode::BAD_REQUEST)?;
     let event = e["id"]
         .as_str()
         .filter(|s| s.starts_with("evt_"))
+        .ok_or(StatusCode::BAD_REQUEST)?;
+    settle(&o, stripe, session, event).await
+}
+async fn settle(o: &Office, stripe: &Stripe, session: &Value, event: &str) -> Reply {
+    let sid = session["id"]
+        .as_str()
+        .filter(|v| session_id(v))
+        .ok_or(StatusCode::BAD_REQUEST)?;
+    let reference = session["client_reference_id"]
+        .as_str()
+        .and_then(|s| s.strip_prefix(&format!("terra:{}:", stripe.site)))
         .ok_or(StatusCode::BAD_REQUEST)?;
     let mut tx = o.pool.begin().await.map_err(unavailable)?;
     let (amount, currency) = sqlx::query_as::<_, (i64, String)>(
