@@ -2,7 +2,7 @@
 
 [Русский](runtime-acceptance.ru.md) · [Deployment guide](immutable.md)
 
-This is a capability review of the preview through 4e12dec. It is not a checklist certifying all numbered roadmap stages, or the release record for the classic server. Each test uses disposable data. Run from a trusted checkout; never point the fixtures at an installation.
+This is a capability review of the preview, including the Development changes through 073a07c. It is not a checklist certifying all numbered roadmap stages, or the release record for the classic server. Each test uses disposable data. Run from a trusted checkout; never point the fixtures at an installation.
 
 | Boundary | What was exercised | Still outside this evidence |
 |---|---|---|
@@ -44,6 +44,16 @@ Run the schema grants while connected to the correct database. The Operator role
 ### Offline upgrade rehearsal
 
 Run `python3 tests/operator_upgrade.py --previous /trusted/builder-8 --current /trusted/builder-9` on Linux with the two trusted standalone builders (migration levels, not product versions). The tested transition 8 → 9 used a fresh invited member and temporary SQLite database. An ordinary upgrade retained the account and session. A code-only rollback was rejected without moving the active link. Restoring the pre-upgrade backup into a second database allowed login on the old binary but rejected the old session cookie. This does not restore orders written after the snapshot.
+
+## Two-site TLS proxy rehearsal
+
+`python3 tests/immutable_proxy.py` starts two signed Operators on private Unix sockets and a non-root Nginx container bound to a temporary loopback port. It uses disposable certificates with hostname verification and the deployment template for two virtual hosts. Both deliver the correct compressed file; mismatched SNI and Host return 421, Office is denied, health and manager routes are hidden, oversized contact requests return 413 and each site's separate rate limit returns 429. Keep the SNI and Host checks in sync when replacing example.org. This is not a public DNS, certificate renewal or VPN test. The shared proxy remains trusted.
+
+## Further local checks
+
+- The editor browser suite covers moved IDs, separate line edits, disabled form creation, field ordering, public model projection and missing dictionary entries. Conditional HTTP tests cover identity and gzip variants.
+- SQLite and PostgreSQL exercise simultaneous cancellation and stock return, existing checkout refusal, live backup scheduling, interval skips, locking, retention and rejection of unsafe backup files. System timer installation remains a host check.
+- The packaged upgrade rehearsal also passed for migration 9 → 10. The Linux plan now checks signed record compatibility separately from migration history.
 
 ## Optional SELinux reference policy
 

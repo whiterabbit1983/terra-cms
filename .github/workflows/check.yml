@@ -92,6 +92,7 @@ jobs:
         run: |
           bash tests/deploy.sh
           python3 tests/site_isolation.py
+          python3 tests/immutable_proxy.py
       - name: RustSec lockfile audit
         run: |
           cargo install cargo-audit --version 0.22.1 --locked
