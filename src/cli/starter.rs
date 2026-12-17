@@ -31,7 +31,7 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     });
     let mut raw = match string(a, "starter")? {
         "blank" => {
-            json!({"version":1,"pages":[{"id":1,"parent":0,"title":title,"slug":"","fields":{},"template":"Base","content":title,"published":true,"menu":true}],"templates":{"Base":format!("<!doctype html><html lang=\"{lang}\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">[[Seo]]<nav>[[Menu]]</nav><main>[[*content]]</main></html>")}})
+            json!({"version":1,"chunks":{},"pages":[{"id":1,"parent":0,"title":title,"slug":"","fields":{},"template":"Base","content":title,"published":true,"menu":true}],"templates":{"Base":format!("<!doctype html><html lang=\"{lang}\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">[[Seo]]<nav>[[Menu]]</nav><main>[[*content]]</main></html>")}})
         }
         "demo" => serde_json::from_str(include_str!("../../demo.json"))?,
         key => manual::run("examples.show", &json!({"name":key}))?,

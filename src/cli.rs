@@ -21,6 +21,7 @@ mod scan;
 mod slots;
 mod starter;
 mod tree;
+mod wizard;
 static OPS: LazyLock<BTreeMap<String, V>> = LazyLock::new(|| {
     serde_json::from_str::<Vec<V>>(include_str!("cli/commands.json"))
         .unwrap()
@@ -220,6 +221,12 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     }
     if matches!(n, "new" | "validate") {
         return starter::run(opts, n, &a).await;
+    }
+    if n == "wizard" {
+        return wizard::run(opts, &a).await;
+    }
+    if n == "starter.list" {
+        return Ok(json!(["blank", "demo", "studio", "club", "walks"]));
     }
     let mut api = http::Api::login(opts, n).await?;
     if matches!(n, "doctor" | "whoami") {
