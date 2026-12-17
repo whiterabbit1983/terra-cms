@@ -37,8 +37,16 @@ try{
    await page.getByLabel("Contact").fill("<b>Customer</b>");
    await page.getByRole("button",{name:"Send order"}).click();
    await page.getByText(/Request received:/).waitFor();
+   await page.goto(base+"/");
+   await page.locator("[data-terra-model] h3").filter({hasText:"<b>Event</b>"}).waitFor();
+   assert.equal(await page.locator("[data-terra-model] b").count(),0);
+   assert.ok(!(await page.locator("[data-terra-model]").innerText()).includes("Private text"));
    await page.goto(base+"/office");
    await page.getByLabel("Office token").fill(token);
+   await page.getByLabel("Section").selectOption("models");
+   await page.getByRole("button",{name:"Load"}).click();
+   await page.locator("section").filter({hasText:"events"}).getByRole("button",{name:"Open"}).click();
+   await page.waitForFunction(()=>[...document.querySelectorAll("article input")].some(el=>el.value==="Private text"));
    await page.getByLabel("Section").selectOption("orders");
    await page.getByRole("button",{name:"Load"}).click();
    const row=page.locator("article").filter({hasText:"<b>Customer</b>"});

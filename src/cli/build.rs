@@ -142,10 +142,28 @@ async fn compile(root: &Path, release: &mut Release) -> Result<()> {
         else {
             bail!("Nonstatic page {}", page.id)
         };
+        for fragment in body.split("data-terra-model=\"").skip(1) {
+            let name = fragment.split('"').next().unwrap_or_default();
+            ensure!(
+                release
+                    .features
+                    .models
+                    .get(name)
+                    .is_some_and(|m| !m.view.is_empty()),
+                "Missing public model: {name}"
+            );
+        }
         if body.contains(&query.comments) {
             release.discussions.insert(page.id);
         }
         add(path, page.format.mime(), body.as_bytes())?;
+    }
+    if release.features.models.values().any(|m| !m.view.is_empty()) {
+        add(
+            "/assets/terra-records.js".into(),
+            "text/javascript; charset=utf-8",
+            include_bytes!("../../resources/js/public/records.js"),
+        )?;
     }
     if !release.discussions.is_empty() {
         add(

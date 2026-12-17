@@ -8,7 +8,7 @@ input,button,select{padding:.6rem;font:inherit;margin:.2rem;max-width:95%}
 </style>
 <h1>Terra · Office</h1>
 <form><input type="password" placeholder="Office token" autocomplete="off" aria-label="Office token" required>
-<select aria-label="Section"><option value="inbox">Inbox</option><option value="orders">Orders</option><option value="stock">Inventory</option><option value="audit">Audit</option><option value="comments">Comments</option></select>
+<select aria-label="Section"><option value="inbox">Inbox</option><option value="orders">Orders</option><option value="stock">Inventory</option><option value="audit">Audit</option><option value="comments">Comments</option><option value="models">Records</option></select>
 <button>Load</button></form>
 <button id="invite" hidden>Invite member</button>
 <output role="status"></output><main></main>
@@ -19,7 +19,7 @@ const ru=navigator.language.startsWith("ru"),t=(en,local)=>ru?local:en;
 if(ru){
  document.documentElement.lang="ru";form.querySelector("button").textContent="Загрузить";
  form.querySelector("input").placeholder="Ключ оператора";
- [...section.options].forEach((opt,i)=>opt.textContent=["Заявки","Заказы","Остатки","Аудит","Комментарии"][i]);
+ [...section.options].forEach((opt,i)=>opt.textContent=["Заявки","Заказы","Остатки","Аудит","Комментарии","Записи"][i]);
 }
 let busy=false;
 const invite=document.querySelector("#invite");
@@ -39,6 +39,54 @@ invite.onclick=async()=>{
 function button(row,title,handler){
  const action=document.createElement("button");action.textContent=title;action.onclick=handler;row.append(action);
 }
+function models(data,headers){
+ for(const [name,model] of Object.entries(data.models)){
+  const area=document.createElement("section"),title=document.createElement("h2"),list=document.createElement("div");
+  title.textContent=name;area.append(title,list);main.append(area);
+  const url="/office/records/"+encodeURIComponent(name);
+  async function fetchRows(){
+   const r=await fetch(url,{headers});if(!r.ok)throw Error(String(r.status));
+   const records=await r.json();list.replaceChildren();
+   if(data.write)records.unshift({version:0,fields:{},published:false});
+   for(const record of records){
+    const row=document.createElement("article"),inputs=[];
+    const caption=document.createElement("p");caption.textContent=record.id||t("New record","Новая запись");row.append(caption);
+    for(const [field,spec] of Object.entries(model.fields)){
+     const label=document.createElement("label"),choice=spec.kind==="choice"||spec.kind==="boolean";
+     const input=document.createElement(choice?"select":"input");
+     if(choice){input.add(new Option("—",""));for(const value of spec.options.length?spec.options:["true","false"])input.add(new Option(value,value))}
+     if(spec.kind==="integer")input.type="number";
+     label.textContent=field+" ";input.value=Object.hasOwn(record.fields,field)?String(record.fields[field]):"";
+     input.disabled=!data.write;input.required=spec.required;label.append(input);row.append(label);
+     inputs.push({input,field,kind:spec.kind});
+    }
+    const label=document.createElement("label"),published=document.createElement("input");
+    published.type="checkbox";published.checked=record.published;published.disabled=!data.write||!model.view.length;
+    label.append(published,t("Published","Опубликовано"));row.append(label);
+    async function commit(archive){
+     const fields=Object.create(null);
+     for(const {input,field,kind} of inputs){
+      if(!input.reportValidity())return;
+      if(input.value!=="")fields[field]=kind==="integer"?input.valueAsNumber:kind==="boolean"?input.value==="true":input.value;
+     }
+     if(!confirm(t("Save and reload this collection?","Сохранить и перечитать коллекцию?")))return;
+     row.querySelectorAll("button").forEach(el=>el.disabled=true);
+     try{
+      const response=await fetch(url,{method:"POST",headers,body:JSON.stringify({id:record.id,version:record.version,fields,published:!archive&&published.checked,archive})});
+      if(!response.ok)throw Error(t("Update refused: ","Изменение отклонено: ")+response.status);
+      await fetchRows();
+     }catch(e){notice.textContent=e.message}
+    }
+    if(data.write){
+     button(row,t("Save","Сохранить"),()=>commit(false));
+     if(record.id)button(row,t("Archive","В архив"),()=>commit(true));
+    }
+    list.append(row);
+   }
+  }
+  button(area,t("Open","Открыть"),()=>fetchRows().catch(e=>notice.textContent=e.message));
+ }
+}
 async function load(id,change){
  if(busy)return;
  busy=true;invite.hidden=true;main.replaceChildren();notice.textContent="";
@@ -54,6 +102,7 @@ async function load(id,change){
   if(!r.ok)throw Error(t("Access refused: ","Доступ запрещён: ")+r.status);
   invite.hidden=r.headers.get("x-terra-can-invite")!=="yes";
   const data=await r.json(),items=key==="stock"?data.items:data;
+  if(key==="models"){models(data,headers);return}
   const edit=r.headers.get("x-terra-can-change")==="yes";
   for(const item of items){
    const row=document.createElement("article"),message=document.createElement("p");

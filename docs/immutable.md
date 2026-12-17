@@ -63,6 +63,16 @@ With accounts enabled add `[[Comments]]` to an HTML template. Only compiled publ
 
 Add `{"uploads":true}` to runtime.json to enable /account private storage. Up to 32 files and 2 MiB per member, 256 KiB per file, ASCII filenames. Files are opaque database records, not paths. Downloads force attachment, application/octet-stream and sandboxing. There is no malware scan; treat downloads as untrusted. Set an overall database quota and align proxy limits. Removing either feature stops its endpoints, not its stored data.
 
+### Business records
+
+Define models in runtime.json (merge with uploads if needed):
+
+```json
+{"models":{"events":{"fields":{"title":{"kind":"text","required":true},"seats":{"kind":"integer"},"internal":{"kind":"text"}},"view":[{"field":"title","tag":"h3"},{"field":"seats","tag":"p"}]}}}
+```
+
+Choose Records in /office. A reader can inspect records; agents and owners can create, publish, update and archive them. Use ``[[Records? &model=`events`]]`` in a template. The build fixes the public columns and tags. Only published values from view are sent to /api/records/events; internal stays private. Empty view means no public feed. Never add private fields to view without reviewing existing content. Types: text, integer, boolean and choice with options. Up to 32 models with 32 fields each; feeds list the latest 100. Lists are rendered with JavaScript and textContent, not server-side HTML. There is no arbitrary script, SQL or relation language. Incompatible active records block a new startup.
+
 ## Offline deployment
 
 Create an installer-owned directory (0750, group terra-company), never writable by the runtime. Use a protected installer host or management namespace, not a public-facing CMS process. Stop the service and back up state before switching. For SQLite use `terra release snapshot --site company --database /absolute/inbox.sqlite --output backup.sqlite --stopped --confirm`; for PostgreSQL use native backup tools. For a stopped SQLite service pass both `--database /absolute/inbox.sqlite --backup /private/before.sqlite` to release activate or rollback to create a checked snapshot before switching. If backup fails, the selected slot is unchanged. Record the SHA-256 separately. Rehearse recovery with `terra release restore --site company --database backup.sqlite --sha256 "$HASH" --output restored.sqlite --stopped --confirm`. Use a new destination in a protected directory; this command never replaces the live database. Start an isolated instance against the restored path and verify submissions and audit records before changing the service configuration. Stopped is an operator assertion, not a service control command.

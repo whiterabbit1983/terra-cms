@@ -13,6 +13,11 @@ const MIGRATIONS: &[&[&str]] = &[
         "CREATE INDEX terra_private_owner ON terra_private_files(member,created,id)",
         "CREATE TABLE terra_upload_limits(member TEXT PRIMARY KEY,bytes_used BIGINT NOT NULL CHECK(bytes_used>=0),files_used BIGINT NOT NULL CHECK(files_used>=0))",
     ],
+    &[
+        "CREATE TABLE terra_records(model TEXT NOT NULL,id TEXT NOT NULL,revision BIGINT NOT NULL,body TEXT NOT NULL,published BIGINT NOT NULL,changed BIGINT NOT NULL,PRIMARY KEY(model,id))",
+        "CREATE INDEX terra_record_feed ON terra_records(model,published,changed,id)",
+        "CREATE TABLE terra_record_events(model TEXT NOT NULL,id TEXT NOT NULL,revision BIGINT NOT NULL,actor TEXT NOT NULL,changed BIGINT NOT NULL,action TEXT NOT NULL,PRIMARY KEY(model,id,revision))",
+    ],
 ];
 fn checksum(steps: &[&str]) -> String {
     crate::core::hash(steps.join("\n").as_bytes())

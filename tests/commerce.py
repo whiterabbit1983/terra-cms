@@ -80,9 +80,24 @@ with tempfile.TemporaryDirectory() as tmp:
             preview.terminate()
             preview.wait(timeout=10)
     (folder / "shop/accounts.json").write_text('{"registration":"invite"}')
-    (folder / "shop/runtime.json").write_text('{"uploads":true}')
+    model = {
+        "fields": {
+            "title": {"kind": "text", "required": True},
+            "slots": {"kind": "integer"},
+            "internal": {"kind": "text"},
+        },
+        "view": [{"field": "title", "tag": "h3"}, {"field": "slots", "tag": "p"}],
+    }
+    (folder / "shop/runtime.json").write_text(
+        json.dumps(
+            {
+                "uploads": True,
+                "models": {"events": model, "notes": {"fields": model["fields"]}},
+            }
+        )
+    )
     with (folder / "shop/templates/Base.html").open("a") as template:
-        template.write("[[Comments]]")
+        template.write("[[Comments]][[Records? &model=`events`]]")
     for version in [1, 2]:
         if version == 2:
             products[0].update(price_minor=1500, initial_stock=100)
@@ -159,6 +174,40 @@ with tempfile.TemporaryDirectory() as tmp:
                     'data-terra-discussion="1"'
                     in requests.get(addr + "/", timeout=5).text
                 )
+                record_url = "/office/records/events"
+                record = {
+                    "version": 0,
+                    "published": False,
+                    "fields": {
+                        "title": "<b>Event</b>",
+                        "internal": "Private text",
+                        "slots": 3,
+                    },
+                }
+                assert post(record_url, record, "reader").status_code == 403
+                assert (
+                    post(
+                        record_url, {**record, "fields": {"slots": "3"}}, "agent"
+                    ).status_code
+                    == 422
+                )
+                assert (
+                    post(
+                        record_url,
+                        {**record, "fields": {"title": "test", "extra": 42}},
+                        "agent",
+                    ).status_code
+                    == 422
+                )
+                saved = post(record_url, record, "agent").json()
+                assert get("/api/records/events")["items"] == []
+                assert (
+                    requests.get(addr + "/api/records/notes", timeout=5).status_code
+                    == 404
+                )
+                update = {**record, **saved, "published": True}
+                assert post(record_url, update, "agent").ok
+                assert post(record_url, update, "agent").status_code == 409
                 discussion = "/api/comments/1"
                 body = "<img src=x onerror=alert(1)> [[!raw]]"
                 assert post(discussion, {"body": body}).status_code == 401
@@ -273,6 +322,11 @@ with tempfile.TemporaryDirectory() as tmp:
                     == 204
                 )
                 assert get(files, "alice") == []
+                feed = get("/api/records/events")
+                assert feed == {"tags": ["h3", "p"], "items": [["<b>Event</b>", 3]]}
+                assert (
+                    get(record_url, "reader")[0]["fields"]["internal"] == "Private text"
+                )
                 mine = get("/api/member", "alice")["orders"]
                 assert (
                     len(mine) == 1

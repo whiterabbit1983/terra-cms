@@ -257,6 +257,13 @@ impl Renderer<'_> {
                         self.render(source, depth + 1, params)?
                     }
                 }
+                "Records" if self.listing.is_some_and(|l| l.query.sealed) => {
+                    let model = args.get("model").ok_or("Missing model")?;
+                    if !crate::sealed::identifier(model) {
+                        return Err("Invalid model name");
+                    }
+                    self.push(&format!(r#"<section data-terra-model="{model}"></section><script defer src="/assets/terra-records.js"></script>"#))?;
+                }
                 "Comments" => {
                     if !self.listing.is_some_and(|l| l.query.sealed) {
                         self.cacheable = false;

@@ -61,6 +61,68 @@ pub struct Resource {
 #[serde(default)]
 pub struct Features {
     pub uploads: bool,
+    pub models: BTreeMap<String, Model>,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Model {
+    pub fields: BTreeMap<String, Field>,
+    #[serde(default)]
+    pub view: Vec<Column>,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Field {
+    pub kind: String,
+    #[serde(default)]
+    pub required: bool,
+    #[serde(default)]
+    pub options: Vec<String>,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Column {
+    pub field: String,
+    pub tag: String,
+}
+impl Features {
+    pub fn validate(&self) -> Result<()> {
+        ensure!(self.models.len() <= 32, "Too many models");
+        for (name, model) in &self.models {
+            ensure!(
+                identifier(name)
+                    && (1..=32).contains(&model.fields.len())
+                    && model.view.len() <= 32,
+                "Invalid record model"
+            );
+            for (key, field) in &model.fields {
+                ensure!(
+                    identifier(key)
+                        && match field.kind.as_str() {
+                            "text" | "integer" | "boolean" => field.options.is_empty(),
+                            "choice" =>
+                                (1..=32).contains(&field.options.len())
+                                    && field.options.iter().all(|s| !s.trim().is_empty()
+                                        && s.len() <= 128
+                                        && !s.chars().any(char::is_control)),
+                            _ => false,
+                        },
+                    "Invalid record field: {name}.{key}"
+                );
+            }
+            for col in &model.view {
+                ensure!(
+                    model.fields.contains_key(&col.field)
+                        && matches!(
+                            col.tag.as_str(),
+                            "h2" | "h3" | "p" | "strong" | "span" | "small"
+                        ),
+                    "Invalid public view column"
+                );
+            }
+        }
+        Ok(())
+    }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -125,6 +187,11 @@ impl Release {
         ensure!(
             self.members || (!self.features.uploads && self.discussions.is_empty()),
             "Uploads and comments require invited accounts"
+        );
+        self.features.validate()?;
+        ensure!(
+            self.features.models.is_empty() || self.profile == "operator",
+            "Records require Operator"
         );
         if let Some(inv) = &self.inventory {
             ensure!(

@@ -95,7 +95,7 @@ pub(super) fn assemble(files: &Files, descriptor: &V) -> Result<V> {
             continue;
         }
         if path == "runtime.json" {
-            serde_json::from_str::<crate::sealed::Features>(raw)?;
+            serde_json::from_str::<crate::sealed::Features>(raw)?.validate()?;
             continue;
         }
         if path == "inventory.json" {

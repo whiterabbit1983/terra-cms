@@ -4,6 +4,7 @@ mod commerce;
 mod discussion;
 mod members;
 mod migrations;
+mod records;
 mod uploads;
 use crate::contract::{Definition, Values};
 use anyhow::{Context, Result, ensure};
@@ -28,6 +29,7 @@ struct Office {
     pool: AnyPool,
     inventory: Option<Arc<crate::core::Inventory>>,
     members: bool,
+    models: Arc<BTreeMap<String, crate::core::Model>>,
     discussions: Arc<std::collections::BTreeSet<u32>>,
     forms: Arc<BTreeMap<String, Definition>>,
     auth: Arc<Access>,
@@ -250,8 +252,10 @@ pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -
     if members {
         members::migrate(&mut tx).await?;
     }
+    records::check(&mut tx, &release.features.models).await?;
     tx.commit().await?;
     let office = Office {
+        models: Arc::new(std::mem::take(&mut release.features.models)),
         inventory: inventory.map(Arc::new),
         discussions: Arc::new(std::mem::take(&mut release.discussions)),
         members,
@@ -261,6 +265,11 @@ pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -
     };
     let panel_routes = Router::new()
         .merge(commerce::routes())
+        .merge(if office.models.is_empty() {
+            Router::new()
+        } else {
+            records::routes()
+        })
         .merge(if members {
             members::routes()
         } else {
