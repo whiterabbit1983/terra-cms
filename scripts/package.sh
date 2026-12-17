@@ -11,16 +11,13 @@ mkdir -p target/dist
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 out="$tmp/$name"
-mkdir -p "$out"/{deploy,scripts}
+mkdir -p "$out/deploy"
 install -m 755 "$bin" "$out/"
 install -m 644 README{,.ru}.md CHANGELOG.md SECURITY.md Cargo.lock demo.json "$out/"
-install -m 755 setup.sh terra "$out/"
-install -d "$out/toolkit"
-install -m 644 toolkit/*.py "$out/toolkit/"
+ln "$out/terra-cms" "$out/terra"
 "$out/terra" schema page.get --json >/dev/null
 install -d "$out/examples"
 install -m 644 examples/{walks,club,studio}.json "$out/examples/"
-install -m 644 scripts/{archive_check,backup,release}.py "$out/scripts/"
 install -m 644 deploy/{terra.service,terra-backup.service,terra-backup.timer,nginx.conf} "$out/deploy/"
 while IFS= read -r -d '' f; do
     install -D -m 644 "$f" "$out/$f"
