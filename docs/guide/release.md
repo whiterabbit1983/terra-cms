@@ -2,7 +2,7 @@
 
 [Русский](release.ru.md) · [Recovery](operations.md) · [Change log](../../CHANGELOG.md) · [Security](../../SECURITY.md)
 
-**Terra CMS 1.0.0.** Upgrading from the first release candidate adds the `agent-expiry` table. Stop the writer, verify a backup and run `schema plan`, `schema apply` and `schema check` before restarting. The optional CLI and MCP tools are in preview. Use a fresh Linux environment. Choose either a native writer or Compose, never both for one database. Do not copy a production database or real secrets into test directories. All examples below assume the default SQLite layout.
+**Terra CMS 1.1.0-alpha.1.** Upgrading from the first release candidate adds the `agent-expiry` table. Stop the writer, verify a backup and run `schema plan`, `schema apply` and `schema check` before restarting. The optional CLI and MCP tools are in preview. Use a fresh Linux environment. Choose either a native writer or Compose, never both for one database. Do not copy a production database or real secrets into test directories. All examples below assume the default SQLite layout.
 
 ## Install from an archive
 
@@ -23,7 +23,7 @@ Open `http://127.0.0.1:8000/admin`. Read the owner password privately from `stor
 
 ## Native production staging
 
-Use a dedicated non-login user and group `terra`. In a **fresh** `/srv/terra` stage the binary and scripts. Run the following as the service user, replacing the domain with your canonical HTTPS origin. Give the service write access only to `storage` afterwards; make the binary and scripts root-owned and keep secrets readable only by the service account. Keep any additional environment in `/etc/terra/writer.env` and supply the same values to offline commands.
+Use a dedicated non-login user and group `terra`. In a **fresh** `/srv/terra` stage the binary. Run the following as the service user, replacing the domain with your canonical HTTPS origin. Give the service write access only to `storage` afterwards; make the binary root-owned and keep secrets readable only by the service account. Keep any additional environment in `/etc/terra/writer.env` and supply the same values to offline commands.
 
 ```sh
 ./terra-cms init https://example.org
@@ -54,7 +54,7 @@ dc logs --tail 30 cms
 dc stop
 ```
 
-The non-root process uses `/var/lib/terra` in the volume. Read the owner key there privately. Bind Nginx on the host as above. Override `TERRA_PORT` for the loopback binding if needed and update the proxy. The in-container port remains 8000. Never run `down -v` on a real installation. Back up the stopped volume and secure keys separately. The runtime image has no Python backup tooling; use the host or a dedicated backup runner with the correct volume and database.
+The non-root process uses `/var/lib/terra` in the volume. Read the owner key there privately. Bind Nginx on the host as above. Override `TERRA_PORT` for the loopback binding if needed and update the proxy. The in-container port remains 8000. Never run `down -v` on a real installation. Back up the stopped volume and secure keys separately. Use `terra backup` on the host.
 
 ## Monitoring and data retention
 

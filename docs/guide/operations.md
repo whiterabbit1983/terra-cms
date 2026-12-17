@@ -28,10 +28,10 @@ cargo build --release --locked
 Wait for jobs to finish or cancel those still waiting. Stop all nodes and freeze external writes. Use Python 3.11+ on Linux. Export the same storage variables as the server: the backup utility does not read `.env`. Choose a new backup path and a separate empty destination in a private location. These commands illustrate the default SQLite layout.
 
 ```sh
-python3 scripts/backup.py create /private/site-01
-python3 scripts/backup.py verify /private/site-01
-python3 scripts/backup.py rehearse /private/site-01 --scratch /private/test
-python3 scripts/backup.py restore /private/site-01 /private/rehearsal
+terra backup create /private/site-01 --confirm
+terra backup verify /private/site-01 --confirm
+terra backup rehearse /private/site-01 --scratch /private/test --confirm
+terra backup restore /private/site-01 /private/rehearsal --confirm
 ```
 
 Keep the matching executable, configuration, owner key, certificates, MFA key and other secrets separately. Protect and encrypt backups. External object storage requires a separately frozen mirror. For PostgreSQL use the [dedicated procedure](../operations.md#offline-backups), with a new destination database. Verification checks integrity, not trust or business correctness.

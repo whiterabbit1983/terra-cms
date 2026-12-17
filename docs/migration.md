@@ -4,20 +4,15 @@ Use a backup or read-only account. The converter reads **one context** and creat
 
 ## Convert an export
 
-Provide a JSON object whose keys are unprefixed table names and values are arrays of row objects. Required: site_content. Optional: content_type, site_templates, site_htmlsnippets, site_tmplvars, site_tmplvar_contentvalues and site_tmplvar_templates. See [the column list](../scripts/import_modx.py) and [fixture](../tests/smoke.py). A raw SQL dump is not accepted.
+Provide a JSON object whose keys are unprefixed table names and values are arrays of row objects. Required: site_content. Optional: content_type, site_templates, site_htmlsnippets, site_tmplvars, site_tmplvar_contentvalues and site_tmplvar_templates. See [the column list](../tests/reference/scripts/import_modx.py) and [fixture](../tests/smoke.py). A raw SQL dump is not accepted.
 
 ```sh
-python3 scripts/import_modx.py --export tables.json --home 1 --context web --out converted.json
+terra import modx tables.json converted.json --home 1 --context web
 ```
 
-## Read a database
+## Database access
 
-Install PyMySQL in an isolated Python environment. Supply MODX_PASSWORD through a private environment variable. Use a local database copy or a protected tunnel. Specify the actual home resource ID, table prefix and context:
-
-```sh
-python3 scripts/import_modx.py --database example --user modx_reader \
-  --prefix modx_ --context web --home 1 --out converted.json
-```
+Export the listed tables from a read-only database copy using your database administration tools. The native importer accepts an offline JSON export only; it never opens a live MODX connection.
 
 ## Review and apply
 

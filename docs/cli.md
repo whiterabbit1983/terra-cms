@@ -1,6 +1,6 @@
 # Terra developer CLI
 
-Use Python 3.11+ with Requests installed for the interpreter. Run `./terra commands --json`, `./terra capabilities` and `./terra schema agent.create`. Use a trusted installation of the executable and its adjacent toolkit. Run `python3 tests/cli.py` against a debug build.
+The CLI, local preview, MCP server and writer are one Rust executable. Build `cargo build --release --locked` and use `./terra` on Unix or `target/release/terra-cms.exe` on Windows. The binary can be renamed. No Python runtime is needed. See [local project quick start](guide/agents.md).
 
 Configure `TERRA_URL` (HTTPS, or loopback HTTP for development), `TERRA_TOKEN` from a secret manager and, if enrolled, `TERRA_MFA_CODE`. Do not put secrets in command arguments, sites or project files. Each invocation signs in with the normal CSRF flow and creates a manager session; staff session caps apply. A command label in the audit log records intent only.
 

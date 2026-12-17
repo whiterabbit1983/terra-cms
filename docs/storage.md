@@ -50,7 +50,7 @@ Administrators can select a previous revision from Versions in the image library
 
 ## 328 · Verify SQLite archives and review unreachable source cleanup
 
-Stop every node and back up first. Run `python3 scripts/archive_check.py /absolute/path/to/terra.sqlite`. This offline exclusive transaction scans all document versions (including those outside retained site snapshots), verifies source digests, all archived images and checksummed originals, and proposes at most 100 unreferenced document bodies. Repeat with `--delete-reviewed TOKEN` to recheck and remove that exact set. No media history, missing references or public assets are collected. SQLite backup checks also verify archived originals. For PostgreSQL see the [later archive command](scaling.md).
+Stop every node and back up first. Run `terra archive sqlite /absolute/path/to/terra.sqlite --confirm`. This offline exclusive transaction scans all document versions (including those outside retained site snapshots), verifies source digests, all archived images and checksummed originals, and proposes at most 100 unreferenced document bodies. Repeat with `--approval TOKEN` to recheck and remove that exact set. No media history, missing references or public assets are collected. SQLite backup checks also verify archived originals. For PostgreSQL see the [later archive command](scaling.md).
 
 ## 329 · Measure sustained reads and edits with large externalized documents
 

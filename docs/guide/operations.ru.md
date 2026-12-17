@@ -28,10 +28,10 @@ cargo build --release --locked
 Дождитесь окончания заданий или отмените ещё ожидающие. Остановите все узлы и внешнюю запись. Используйте Python 3.11+ на Linux. Экспортируйте те же переменные хранилища, что у сервера: утилита копирования не читает `.env`. Выберите новый путь для копии и отдельное пустое место восстановления в закрытом каталоге. Команды показывают стандартную установку SQLite.
 
 ```sh
-python3 scripts/backup.py create /private/site-01
-python3 scripts/backup.py verify /private/site-01
-python3 scripts/backup.py rehearse /private/site-01 --scratch /private/test
-python3 scripts/backup.py restore /private/site-01 /private/rehearsal
+terra backup create /private/site-01 --confirm
+terra backup verify /private/site-01 --confirm
+terra backup rehearse /private/site-01 --scratch /private/test --confirm
+terra backup restore /private/site-01 /private/rehearsal --confirm
 ```
 
 Отдельно сохраните соответствующую программу, конфигурацию, ключ владельца, сертификаты, ключ MFA и другие секреты. Защитите и зашифруйте копии. Внешнему объектному хранилищу нужно отдельное неизменяемое на время копирования зеркало. Для PostgreSQL используйте [отдельную процедуру](../operations.md#offline-backups) с новой целевой БД. Проверка целостности не гарантирует доверенность копии и корректность бизнес-данных.

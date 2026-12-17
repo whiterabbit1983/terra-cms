@@ -167,17 +167,17 @@ The server polls a database-backed queue every two seconds. Up to 100 active tas
 
 ## Offline backups
 
-Stop Terra and freeze writes to all sources. Run from the site root with Python 3.11+ on Linux. Export the same storage variables used by the server; the utility does not parse .env. Use a private destination outside the project, all served roots and all source directories.
+Stop Terra and freeze writes to all sources. Run the trusted native executable from the stopped site root. Export the same storage variables used by the server; the utility does not parse .env. Use a private destination outside the project, all served roots and all source directories.
 
 ```sh
-python3 scripts/backup.py create /private/site-01
-python3 scripts/backup.py verify /private/site-01
-python3 scripts/backup.py restore /private/site-01 /private/rehearsal
+terra backup create /private/site-01 --confirm
+terra backup verify /private/site-01 --confirm
+terra backup restore /private/site-01 /private/rehearsal --confirm
 ```
 
 Default: storage/terra.sqlite; use --sqlite PATH for other local databases. For PostgreSQL use create PATH --postgres with matching pg_dump, pg_restore and createdb in PATH and standard libpq PGHOST, PGPORT, PGUSER, PGDATABASE and protected password file. Set PGDATABASE explicitly to the source during creation and to a **new** simple database name for restore. Use a dedicated database with Terra tables in public. Restore creates a fresh database and imports as the connecting user without original ownership or grants. A failed operation may leave a database requiring manual review. Never restore an untrusted dump.
 
-The directory includes database content (accounts, packages, media, private files, recovery copies and jobs, but not active logins or pending mail codes), storage/public, file-backed elements, configured catalog and filesystem sources. For each S3 source freeze and sync a separate local mirror first, then supply --mirror NAME=PATH. Remote completeness is the operator's responsibility. Symlinks and special files are rejected. The SHA-256 manifest detects accidental file changes, not malicious replacements. Encrypt and authenticate backups separately. Keep application release, configuration, owner key, certificates and secrets separately in secure storage.
+The directory includes database content (accounts, packages, media, private files, recovery copies and jobs, but not active logins or pending mail codes), storage/public, file-backed elements, configured catalog and filesystem sources. For each S3 source freeze and sync a separate local mirror first, then supply --mirrors '{"NAME":"/private/mirror"}'. Remote completeness is the operator's responsibility. Symlinks and special files are rejected. The SHA-256 manifest detects accidental file changes, not malicious replacements. Encrypt and authenticate backups separately. Keep application release, configuration, owner key, certificates and secrets separately in secure storage.
 
 Reinstall the matching release into the new directory, run setup.sh for fresh secrets, reconnect the restored database and remap sources/NAME, storage/elements and catalog before serving. Upload mirrors to new private test infrastructure, not live buckets. Isolate outbound traffic; review jobs, extensions and accounts (including potentially reactivated old passwords) before startup. Check admin login, history, private downloads, page rendering and tasks on loopback before switching over. Rotate credentials and reinstate production controls before exposing the restored site.
 
@@ -197,7 +197,7 @@ On a separate signing host with OpenSSL 3, keep the private key offline:
 ```sh
 umask 077
 openssl genpkey -algorithm ED25519 -out publisher.pem
-python3 scripts/sign_catalog.py publisher.pem index.json reviewed/*.json
+terra catalog sign publisher.pem index.json '["reviewed/stamp.json"]' --confirm
 ```
 
 Pin the printed raw Base64 public key via TERRA_REPOSITORY_KEY over an independent channel. Publish only index.json and set TERRA_REPOSITORY_URL to its absolute HTTPS URL. The remote catalog replaces the local one; no fallback or redirects. Plain HTTP is permitted only on 127.0.0.1 for testing. Listing and selecting both fetch and verify the full signed payload (10 seconds, 8 MB, 64 packages). Each embedded package is covered by the signature and selected by SHA-256. A changed package requires fresh selection. The builder creates a new file valid for 24 hours; republish before expiry. Servers reject future issues and lifetimes over seven days. Maintain accurate clocks. Replay of a still-valid catalog is possible. Revocation and key rotation are manual. Direct administrator uploads and local catalogs remain trusted unsigned channels, not a signature-enforcement policy.
@@ -434,11 +434,11 @@ Configure a backed-up `TERRA_MFA_KEY` first. Set `TERRA_MFA_ROLES=editor,secure`
 
 ## Scheduled backups
 
-Adapt `deploy/terra-backup.{service,timer}` for a single Linux installation with local flock support. Create a private 0700 destination outside all sources, owned by the service user. Populate the protected EnvironmentFile with the same storage settings as Terra; add `--postgres` and libpq variables where applicable. Install both units, reload systemd, enable and start the timer. `python3 scripts/backup.py scheduled /var/backups/terra --hours 24` creates one verified bundle per UTC epoch interval. Hourly retries verify an existing interval instead of overwriting it. Monitor failures, free space and off-host retention; no automatic deletion. An exclusive `storage/.backup.lock` blocks manager file and bound source writes (503); active file writes defer backup. DB writes continue using native snapshots. Do not mix with older binaries or external writers. S3 mirrors must be separately refreshed and frozen; no atomic remote snapshot.
+Adapt `deploy/terra-backup.{service,timer}` for a single Linux installation with local flock support. Create a private 0700 destination outside all sources, owned by the service user. Populate the protected EnvironmentFile with the same storage settings as Terra; add `--postgres` and libpq variables where applicable. Install both units, reload systemd, enable and start the timer. `terra backup scheduled /var/backups/terra --hours 24 --confirm` creates one verified bundle per UTC epoch interval. Hourly retries verify an existing interval instead of overwriting it. Monitor failures, free space and off-host retention; no automatic deletion. An exclusive `storage/.backup.lock` blocks manager file and bound source writes (503); active file writes defer backup. DB writes continue using native snapshots. Do not mix with older binaries or external writers. S3 mirrors must be separately refreshed and frozen; no atomic remote snapshot.
 
 ## Restore rehearsal
 
-For trusted SQLite bundles run `python3 scripts/backup.py rehearse /private/site-01 --scratch /private/test` using a private scratch directory outside the backup. Allow room for the complete restore plus temporary database files. It checks transient tables, metadata, ordered IDs and latest non-tombstone page identities for every retained snapshot before and after REINDEX, ANALYZE and VACUUM. Sizes and commit count are printed. Only the scratch database changes; the rehearsal is removed. This is not a full application validation. For PostgreSQL use the isolated restore procedure and test the restored site.
+For trusted SQLite bundles run `terra backup rehearse /private/site-01 --scratch /private/test --confirm` using a private scratch directory outside the backup. Allow room for the complete restore plus temporary database files. It checks transient tables, metadata, ordered IDs and latest non-tombstone page identities for every retained snapshot before and after REINDEX, ANALYZE and VACUUM. Sizes and commit count are printed. Only the scratch database changes; the rehearsal is removed. This is not a full application validation. For PostgreSQL use the isolated restore procedure and test the restored site.
 
 ## Large-site operational review
 
@@ -482,7 +482,7 @@ Check installed packages and use **Проверить совместный от�
 
 ## Offline release management
 
-Use a dedicated operator-owned directory inaccessible for writes by the service user, e.g. `/opt/terra`. Obtain trusted binaries and SHA-256 pins independently. Run `python3 scripts/release.py /opt/terra stage ./terra-cms v1 --sha256 HASH` then `status` in place of `stage ...`. Stop all nodes, take an offline backup and run `python3 scripts/release.py /opt/terra activate v1 --sha256 HASH --expect none --backup /private/site-01 --stopped`. Subsequent activations require the current label instead of `none`. Point your service at `/opt/terra/current serve` with the original working directory. Rehearse upgrades first. The flag is an operator assertion, not process detection. Inspect startup and HTTP health before reopening. To roll back, restore compatible data, files and configuration before switching to the old slot. `start.sh` remains a development command.
+Use a dedicated operator-owned directory inaccessible for writes by the service user, e.g. `/opt/terra`. Obtain trusted binaries and SHA-256 pins independently. Run `terra upgrade stage /opt/terra ./terra-cms v1 --sha256 HASH --confirm` then `terra upgrade status /opt/terra --confirm`. Stop all nodes, take an offline backup and run `terra upgrade activate /opt/terra v1 --sha256 HASH --expect none --backup /private/site-01 --stopped --confirm`. Subsequent activations require the current label instead of `none`. Point your service at `/opt/terra/current serve` with the original working directory. Rehearse upgrades first. The flag is an operator assertion, not process detection. Inspect startup and HTTP health before reopening. To roll back, restore compatible data, files and configuration before switching to the old slot. `start.sh` remains a development command.
 
 ## Audit exports and retention
 
