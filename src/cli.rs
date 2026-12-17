@@ -2,6 +2,7 @@
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value as V, json};
 use std::{collections::BTreeMap, env, io::Read, process::ExitCode, sync::LazyLock};
+mod archive;
 mod assets;
 mod backup;
 mod blocks;
@@ -275,6 +276,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     }
     if n == "deploy.install" {
         return deploy::install(&a);
+    }
+    if n == "archive.sqlite" {
+        return archive::run(&a).await;
     }
     let mut api = http::Api::login(opts, n).await?;
     if matches!(n, "doctor" | "whoami") {

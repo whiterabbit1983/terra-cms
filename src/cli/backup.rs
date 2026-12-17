@@ -50,7 +50,7 @@ fn tree(p: &Path, to: Option<&Path>) -> Result<V> {
     walk(p, p, to, &mut files)?;
     Ok(files)
 }
-async fn db(p: &Path, writable: bool) -> Result<Db> {
+pub(super) async fn db(p: &Path, writable: bool) -> Result<Db> {
     use sqlx::Connection;
     ensure!(p.is_file() && !p.is_symlink(), "No SQLite file");
     Ok(Db::connect_with(&SqliteConnectOptions::new().filename(p).read_only(!writable)).await?)
