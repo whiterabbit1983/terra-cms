@@ -4,7 +4,7 @@ import json
 import subprocess
 from pathlib import Path
 
-TERRA = Path(__file__).resolve().parents[1] / "terra"
+TERRA = Path(__file__).resolve().parents[1] / "target/debug/terra-cms"
 
 
 def call(name, **arguments):

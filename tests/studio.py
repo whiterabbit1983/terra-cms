@@ -13,7 +13,7 @@ from replica import ROOT, serve
 
 def cli(*args, token=None, error=None):
     cmd = subprocess.run(
-        [ROOT / "terra", *map(str, args), "--json"],
+        [ROOT / "target/debug/terra-cms", *map(str, args), "--json"],
         env=env | {"TERRA_TOKEN": token or owner},
         cwd=home,
         capture_output=True,

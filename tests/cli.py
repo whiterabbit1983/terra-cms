@@ -12,7 +12,7 @@ from replica import ROOT, serve
 
 def run(*args, token=None, error=None, body=None, cwd=None):
     result = subprocess.run(
-        [ROOT / "terra", *map(str, args), "--json"],
+        [ROOT / "target/debug/terra-cms", *map(str, args), "--json"],
         env=env | {"TERRA_TOKEN": token or owner},
         cwd=cwd or home,
         input=json.dumps(body) if body is not None else None,

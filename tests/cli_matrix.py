@@ -99,8 +99,8 @@ def matrix():
 
 if __name__ == "__main__":
     assert (ROOT / "docs/cli-matrix.md").read_text() == "\n".join(matrix()) + "\n"
-    names = json.loads(subprocess.check_output([ROOT / "terra", "commands", "--json"]))[
-        "data"
-    ]
+    names = json.loads(
+        subprocess.check_output([ROOT / "target/debug/terra-cms", "commands", "--json"])
+    )["data"]
     assert set(COMMANDS.values()) | {"context.set", "page.update"} <= set(names)
     print(len(list(routes())), "manager routes inventoried")
