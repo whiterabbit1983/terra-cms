@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Terra Operator snapshot schedule for %i
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5min
+Persistent=yes
+Unit=terra-snapshot@%i.service
+
+[Install]
+WantedBy=timers.target

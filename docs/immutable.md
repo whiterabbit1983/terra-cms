@@ -161,6 +161,19 @@ terra release restore --site company --database state.pg --sha256 "$HASH" --outp
 
 Record the returned SHA-256 separately. The Rust client streams binary COPY from a repeatable read transaction. No pg_dump or pg_restore required. Restore uses compiled DDL, not archive SQL; identity, migration history and checksum must match before commit. The format covers the current Operator schema, not roles, other schemas, server configuration or point-in-time recovery. Protect the unencrypted file, rehearse on an isolated instance, rotate compromised credentials and reconcile payment events before reopening traffic.
 
+## Scheduled live snapshots (Linux)
+
+```sh
+terra release scheduled --site company --database /var/lib/terra-company/inbox.sqlite \
+  --directory /var/lib/terra-copy-company --hours 24 --keep 14 --confirm --json
+```
+
+Run periodically as a dedicated backup user, not root or the site user. Create a private 0700 destination owned by that account per database. Grant read access only to the source and required SQLite sidecars. PostgreSQL uses `--database postgres:company` and TERRA_SNAPSHOT_URL. This is a point-in-time database copy via VACUUM INTO or a repeatable-read transaction; do not overlap migrations. No application files or temporary login credentials are included.
+
+One invocation checks the interval (1–8760 hours; default 24) under a directory lock. Keep defaults to 0 (no deletion); 2–10000 retains that many copies after the next successful snapshot. Reserve the terra-state. filename prefix. Store the reported path and SHA-256 independently. Hash mismatch, foreign history and unsafe paths require investigation. Monitor failures, free space and snapshot age. Keep encrypted off-host copies and rehearse restore. Do not rely on this timer for a stopped pre-upgrade backup.
+
+The optional deploy/terra-snapshot@.timer checks hourly. Review the matching service before enabling it: create terra-copy-company and a root-only /etc/terra/company/snapshot setting TERRA_SNAPSHOT_DATABASE to the absolute SQLite path. The default private network and AF_UNIX policy exclude TCP. Verify access on the actual host, including WAL mode, without granting the Runtime access to backups.
+
 ## Offline deployment
 
 Create an installer-owned directory (0750, group terra-company), never writable by the runtime. Use a protected installer host or management namespace, not a public-facing CMS process. Stop the service and back up state before switching. For SQLite use `terra release snapshot --site company --database /absolute/inbox.sqlite --output backup.sqlite --stopped --confirm`; for PostgreSQL see the transfer below. For a stopped SQLite service pass both `--database /absolute/inbox.sqlite --backup /private/before.sqlite` to release activate or rollback to create a checked snapshot before switching. If backup fails, the selected slot is unchanged. Record the SHA-256 separately. Rehearse recovery with `terra release restore --site company --database backup.sqlite --sha256 "$HASH" --output restored.sqlite --stopped --confirm`. Use a new destination in a protected directory; this command never replaces the live database. Start an isolated instance against the restored path and verify submissions and audit records before changing the service configuration. Stopped is an operator assertion, not a service control command.

@@ -1,0 +1,28 @@
+[Unit]
+Description=Terra Operator snapshot for %i
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=terra-copy-%i
+Group=terra-copy-%i
+EnvironmentFile=/etc/terra/%i/snapshot
+StateDirectory=terra-copy-%i
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/local/bin/terra release scheduled --site %i --directory /var/lib/terra-copy-%i --database ${TERRA_SNAPSHOT_DATABASE} --hours 24 --keep 14 --confirm --json
+TimeoutStartSec=30min
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+LockPersonality=yes

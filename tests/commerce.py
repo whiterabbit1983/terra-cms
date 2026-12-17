@@ -489,6 +489,8 @@ with tempfile.TemporaryDirectory() as tmp:
                     == 401
                 )
             if version == 1:
+                if sys.platform == "linux":
+                    restore_shop.schedule(exe, folder, url)
                 expected = {
                     (route, role): get(route, role)
                     for route, role in [

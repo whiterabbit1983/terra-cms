@@ -3,8 +3,83 @@
 import json
 import subprocess
 import time
+from pathlib import Path
 
 import requests
+
+
+def schedule(exe, folder, url):
+    import fcntl
+
+    root = folder / "schedule"
+    root.mkdir(mode=0o700)
+    db = "postgres:commerce" if url.startswith("postgres:") else "shop.sqlite"
+
+    def run(*extra, ok=True, confirm=True):
+        flags = ["--confirm"] if confirm else []
+        r = subprocess.run(
+            [
+                exe,
+                "release",
+                "scheduled",
+                "--directory",
+                root,
+                "--site",
+                "shop",
+                "--database",
+                db,
+                "--json",
+                *flags,
+                *extra,
+            ],
+            env={"PATH": "", "TERRA_SNAPSHOT_URL": url},
+            cwd=folder,
+            timeout=30,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        assert (r.returncode == 0) == ok, (r.stdout[:300], r.stderr[:300])
+        if ok:
+            return json.loads(r.stdout)["data"]
+
+    def age(report, stamp):
+        file = Path(report["path"])
+        prefix, _, digest = file.name.rsplit(".", 2)
+        past = root / f"{prefix}.{stamp:020}.{digest}"
+        file.rename(past)
+        return past
+
+    run(confirm=False, ok=False)
+    run("--keep", "1", ok=False)
+    root.chmod(0o755)
+    run(ok=False)
+    root.chmod(0o700)
+    first = run()
+    assert first["created"] and not run()["created"]
+    old = age(first, 1)
+    with (root / "unrelated").open("w") as other:
+        other.write("keep")
+    import os
+
+    lock = os.open(root, os.O_RDONLY)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        run(ok=False)
+    finally:
+        os.close(lock)
+    recent = age(run(), 2)
+    result = run("--keep", "2")
+    assert result["removed"] == 1 and not old.exists() and recent.is_file()
+    assert (root / "unrelated").read_text() == "keep"
+    latest = Path(result["path"])
+    latest.write_bytes(b"damaged")
+    run(ok=False)
+    latest.unlink()
+    latest.symlink_to(recent)
+    run(ok=False)
+    assert recent.is_file()
+    print(f"{db}: live snapshots, lock, interval, retention and tamper refusal OK")
 
 
 def rehearse(

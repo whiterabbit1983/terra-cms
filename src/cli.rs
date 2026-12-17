@@ -199,6 +199,10 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
         crate::installation::private_file(string(&a, "output")?, token.as_bytes())?;
         return Ok(json!({"sha256":crate::sealed::hash(token.as_bytes())}));
     }
+    #[cfg(target_os = "linux")]
+    if n == "release.scheduled" {
+        return releases::scheduled::run(opts, &a).await;
+    }
     if matches!(n, "release.snapshot" | "release.restore") {
         return releases::snapshot(opts, &a, n == "release.restore").await;
     }

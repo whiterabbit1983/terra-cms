@@ -2,6 +2,8 @@
 use super::*;
 #[cfg(any(target_os = "linux", test))]
 mod models;
+#[cfg(target_os = "linux")]
+pub(super) mod scheduled;
 
 // Only identical ledgers guarantee that both runtimes can open the same migrated DB.
 #[cfg(any(target_os = "linux", test))]
@@ -32,12 +34,16 @@ fn operator_schema_transitions() {
     assert_eq!(transition(Some(&[]), &a), ("unknown", true, false));
 }
 pub(super) async fn snapshot(opts: &Options, a: &V, restore: bool) -> Result<V> {
-    use sqlx::{Connection, SqliteConnection, sqlite::SqliteConnectOptions};
-    use std::path::Path;
     ensure!(
         opts.confirm && opts.remote.is_none() && a["stopped"] == true,
         "Confirm offline state operation"
     );
+    transfer(a, restore).await
+}
+
+async fn transfer(a: &V, restore: bool) -> Result<V> {
+    use sqlx::{Connection, SqliteConnection, sqlite::SqliteConnectOptions};
+    use std::path::Path;
     if string(a, if restore { "output" } else { "database" })?.starts_with("postgres:") {
         return pg_state::run(a, restore).await;
     }
