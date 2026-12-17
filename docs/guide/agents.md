@@ -56,7 +56,7 @@ The allowlist limits this process, not the credential itself. Isolate the client
 
 ## Acceptance scope
 
-The preview registers 328 commands across 60 manager routes and offline tasks. The route inventory checks transport coverage, not every form, permission combination or browser workflow. MCP exposes 14 read tools by default, 6 optional diagnostics and 2 optional draft writes. This is not a stable release or a claim of full editor parity.
+The preview registers 328 commands across 60 manager routes and offline tasks. The route inventory checks transport coverage, not every form, permission combination or browser workflow. MCP exposes 14 read tools by default, 6 optional diagnostics and 2 optional draft writes. The toolkit remains in preview; full editor parity has not been verified.
 
 Run the following on a development checkout. The integration suites use disposable sites. The last one starts with only a home page, creates a template, shared fragment and drafts, verifies operator publication, two agents competing for one revision and restart.
 

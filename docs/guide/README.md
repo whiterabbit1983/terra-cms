@@ -15,7 +15,7 @@
 | Set permissions, configure forms, moderate comments, manage a site | [Administrator guide](admin.md) |
 | Register, enter a private area or download a restricted file | [Visitor guide](visitors.md) |
 | Install, upgrade, back up or restore Terra | [Operator checklist](operations.md) |
-| Deploy with systemd or Compose, monitor, configure retention | [Release candidate](release.md) |
+| Deploy with systemd or Compose, monitor, configure retention | [Deployment](release.md) |
 | Fix a problem or report an error | [Troubleshooting](help.md) |
 
 [Develop from the terminal or connect an agent](agents.md)

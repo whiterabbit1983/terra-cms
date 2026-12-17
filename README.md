@@ -6,7 +6,7 @@ Terra is a Rust CMS for sites organized as a tree of pages. Editors can prepare 
 
 Terra uses familiar MODX concepts, but is not a drop-in replacement. The [migration tool](docs/migration.md) does not automatically transfer extensions or access policies. See [scenario coverage](docs/product-parity.md), the [live MODX comparison](docs/modx-live.md) and [the latest replay](docs/review-375.md).
 
-**1.0.0-rc.1 · Private release candidate.** [Install the binary or container](docs/guide/release.md) · [Acceptance results](docs/acceptance.md) · [Change log](CHANGELOG.md) · [Security](SECURITY.md)
+**Terra CMS 1.0.0 · Developer Toolkit Preview.** [Install the binary or container](docs/guide/release.md) · [RC acceptance record](docs/acceptance.md) · [Change log](CHANGELOG.md) · [Security](SECURITY.md)
 
 ## Run locally
 
@@ -85,6 +85,9 @@ Public files stay public even on restricted pages. Use **Private files** for gro
 Run with a clean test environment. Never point `TERRA_TEST_DATABASE_URL` at a working database. The HTTP test needs Python 3 and `requests`.
 
 ```sh
+rustup target add wasm32-unknown-unknown
+bash extensions/build.sh stamp
+cargo build --locked
 cargo test --locked
 cargo clippy --locked --all-targets -- -D warnings
 python3 tests/smoke.py

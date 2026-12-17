@@ -1,8 +1,8 @@
-# Deploy and verify the release candidate
+# Deploy and verify Terra CMS
 
 [Русский](release.ru.md) · [Recovery](operations.md) · [Change log](../../CHANGELOG.md) · [Security](../../SECURITY.md)
 
-**1.0.0-rc.1 is for private evaluation.** Use a fresh Linux environment. Choose either a native writer or Compose, never both for one database. Do not copy a production database or real secrets into test directories. All examples below assume the default SQLite layout.
+**Terra CMS 1.0.0.** Upgrading from the first release candidate adds the `agent-expiry` table. Stop the writer, verify a backup and run `schema plan`, `schema apply` and `schema check` before restarting. The optional CLI and MCP tools are in preview. Use a fresh Linux environment. Choose either a native writer or Compose, never both for one database. Do not copy a production database or real secrets into test directories. All examples below assume the default SQLite layout.
 
 ## Install from an archive
 
@@ -66,4 +66,4 @@ The non-root process uses `/var/lib/terra` in the volume. Read the owner key the
 
 ## Release gate
 
-See the [acceptance record](../acceptance.md). For updates use the [offline upgrade checklist](operations.md). Do not apply a schema change until a backup has been verified. Roll back to a **separate restored copy** with the corresponding previous binary and secrets; reconcile changes made since backup first.
+See the [earlier RC acceptance record](../acceptance.md). For updates use the [offline upgrade checklist](operations.md). Do not apply a schema change until a backup has been verified. Roll back to a **separate restored copy** with the corresponding previous binary and secrets; reconcile changes made since backup first.

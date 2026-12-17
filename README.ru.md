@@ -6,7 +6,7 @@ Terra — CMS на Rust для сайтов с деревом страниц. Р
 
 В Terra используются знакомые по MODX принципы, но это не прямая замена MODX. [Средство переноса](docs/migration.md) не переносит автоматически расширения и политики доступа. См. [покрытие сценариев](docs/product-parity.md), [сравнение с работающей MODX](docs/modx-live.md) и [повторную проверку](docs/review-375.md).
 
-**1.0.0-rc.1 · Кандидат для закрытого тестирования.** [Установка программы или контейнера](docs/guide/release.ru.md) · [Результаты приёмки](docs/acceptance.ru.md) · [История изменений](CHANGELOG.md) · [Безопасность](SECURITY.md)
+**Terra CMS 1.0.0 · Инструменты разработчика в статусе Preview.** [Установка программы или контейнера](docs/guide/release.ru.md) · [Протокол приёмки RC](docs/acceptance.ru.md) · [История изменений](CHANGELOG.md) · [Безопасность](SECURITY.md)
 
 ## Локальный запуск
 
@@ -85,6 +85,9 @@ cd terra-cms
 Используйте чистое тестовое окружение. Никогда не направляйте `TERRA_TEST_DATABASE_URL` на рабочую базу. Для проверки HTTP нужны Python 3 и `requests`.
 
 ```sh
+rustup target add wasm32-unknown-unknown
+bash extensions/build.sh stamp
+cargo build --locked
 cargo test --locked
 cargo clippy --locked --all-targets -- -D warnings
 python3 tests/smoke.py

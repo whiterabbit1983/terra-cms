@@ -6,7 +6,7 @@ cargo build --locked --release
 bin=target/release/terra-cms
 version=$(env -i PATH="$PATH" "$bin" --version | cut -d' ' -f2)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+([-][a-z0-9.]+)?$ ]]
-name="terra-cms-$version-toolkit-preview-linux-$(uname -m)"
+name="terra-cms-$version-linux-$(uname -m)"
 mkdir -p target/dist
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
