@@ -4,6 +4,7 @@ use serde_json::{Value as V, json};
 use std::{collections::BTreeMap, env, io::Read, process::ExitCode, sync::LazyLock};
 mod assets;
 mod blocks;
+mod brief;
 mod collections;
 mod history;
 mod http;
@@ -175,6 +176,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     }
     if n.starts_with("docs.") || n.starts_with("examples.") {
         return manual::run(n, &a);
+    }
+    if n == "agent.init" || n.starts_with("checkpoint.") {
+        return brief::run(opts, n, &a).await;
     }
     let mut api = http::Api::login(opts, n).await?;
     if matches!(n, "doctor" | "whoami") {
