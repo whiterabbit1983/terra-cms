@@ -23,6 +23,7 @@ mod project;
 mod rebase;
 mod scan;
 mod setup;
+mod sign;
 mod slots;
 mod starter;
 mod tree;
@@ -279,6 +280,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     }
     if n == "archive.sqlite" {
         return archive::run(&a).await;
+    }
+    if n == "catalog.sign" {
+        return sign::run(&a);
     }
     let mut api = http::Api::login(opts, n).await?;
     if matches!(n, "doctor" | "whoami") {
