@@ -2,6 +2,7 @@
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value as V, json};
 use std::{collections::BTreeMap, env, io::Read, process::ExitCode, sync::LazyLock};
+mod blocks;
 mod collections;
 mod http;
 mod manager;
@@ -208,6 +209,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     }
     if n.starts_with("tree.") || n.starts_with("bulk.") || n.starts_with("trash.") {
         return tree::run(&mut api, n, a).await;
+    }
+    if n.starts_with("block.") || n == "tv.assign" {
+        return blocks::run(&mut api, n, a).await;
     }
     bail!("Not ported: {n}")
 }
