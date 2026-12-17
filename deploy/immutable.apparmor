@@ -1,0 +1,29 @@
+# Linux AppArmor 4 example. Substitute one validated site ID for company
+# everywhere. Do not combine sites into a single wildcard profile.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile terra-company /opt/terra/company/releases/*/app flags=(mediate_deleted) {
+  # Only the deployed ELF and system dynamic loader / libraries may be mapped.
+  /opt/terra/company/releases/*/app mr,
+  /etc/ld.so.cache r,
+  /{,usr/}lib{,32,64}/**.so* mr,
+  /etc/localtime r,
+  /usr/share/zoneinfo/** r,
+  /dev/{null,zero} rw,
+  /dev/{random,urandom} r,
+  owner @{PROC}/@{pid}/{exe,maps,stat,status} r,
+  owner @{PROC}/@{pid}/task/@{tid}/comm rw,
+  /sys/devices/system/cpu/online r,
+
+  # No inet/inet6, executable helpers, capabilities or general writable tree.
+  network unix stream,
+  signal (receive) set=(term,int,kill,hup,quit) peer=unconfined,
+  signal (send, receive) peer=terra-company,
+  /run/terra-company/http.sock rw,
+  /run/terra-company.sock rw,
+
+  # SQLite only. Remove the following two rules entirely for Strict.
+  owner /var/lib/terra-company/ r,
+  owner /var/lib/terra-company/inbox.sqlite{,-shm,-wal,-journal} rwk,
+}
