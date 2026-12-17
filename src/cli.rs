@@ -17,6 +17,7 @@ mod plans;
 mod project;
 mod rebase;
 mod scan;
+mod slots;
 mod tree;
 static OPS: LazyLock<BTreeMap<String, V>> = LazyLock::new(|| {
     serde_json::from_str::<Vec<V>>(include_str!("cli/commands.json"))
@@ -194,6 +195,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
         if n == "backup.verify" {
             return backup::verify(std::path::Path::new(string(&a, "bundle")?)).await;
         }
+    }
+    if n.starts_with("upgrade.") {
+        return slots::run(n, &a).await;
     }
     let mut api = http::Api::login(opts, n).await?;
     if matches!(n, "doctor" | "whoami") {
