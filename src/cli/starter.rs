@@ -30,6 +30,9 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
         "My website"
     });
     let mut raw = match string(a, "starter")? {
+        kind @ ("business" | "blog" | "catalog" | "portfolio") => {
+            components::site(kind, lang, title)
+        }
         "blank" => {
             json!({"version":1,"chunks":{},"pages":[{"id":1,"parent":0,"title":title,"slug":"","fields":{},"template":"Base","content":title,"published":true,"menu":true}],"templates":{"Base":format!("<!doctype html><html lang=\"{lang}\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">[[Seo]]<nav>[[Menu]]</nav><main>[[*content]]</main></html>")}})
         }

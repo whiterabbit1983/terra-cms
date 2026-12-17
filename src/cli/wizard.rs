@@ -22,7 +22,10 @@ pub(super) async fn run(opts: &Options, a: &V) -> Result<V> {
     } else {
         ask("Project folder / Каталог", "my-site")?
     };
-    let starter = ask("Starter / Сайт (blank, demo, studio, club, walks)", "blank")?;
+    let starter = ask(
+        "Starter / Сайт (blank, demo, studio, club, walks, business, blog, catalog, portfolio)",
+        "blank",
+    )?;
     let lang = ask("Language / Язык (en, ru)", "en")?;
     let title = ask(
         "Title / Название",

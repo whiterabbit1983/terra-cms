@@ -7,6 +7,7 @@ mod backup;
 mod blocks;
 mod brief;
 mod collections;
+mod components;
 mod dev;
 mod history;
 mod http;
@@ -229,7 +230,17 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
         return wizard::run(opts, &a).await;
     }
     if n == "starter.list" {
-        return Ok(json!(["blank", "demo", "studio", "club", "walks"]));
+        return Ok(json!([
+            "blank",
+            "demo",
+            "studio",
+            "club",
+            "walks",
+            "business",
+            "blog",
+            "catalog",
+            "portfolio"
+        ]));
     }
     if n == "dev" {
         return dev::serve(&a).await;
@@ -244,6 +255,12 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     }
     if n == "agent.setup" {
         return setup::run(&a);
+    }
+    if n == "starter.component" {
+        return components::write(&a);
+    }
+    if n == "starter.components" {
+        return Ok(components::list());
     }
     let mut api = http::Api::login(opts, n).await?;
     if matches!(n, "doctor" | "whoami") {
