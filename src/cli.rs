@@ -4,6 +4,7 @@ use serde_json::{Value as V, json};
 use std::{collections::BTreeMap, env, io::Read, process::ExitCode, sync::LazyLock};
 mod collections;
 mod http;
+mod pages;
 static OPS: LazyLock<BTreeMap<String, V>> = LazyLock::new(|| {
     serde_json::from_str::<Vec<V>>(include_str!("cli/commands.json"))
         .unwrap()
@@ -171,6 +172,19 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     }
     if op["collection"].is_string() {
         return collections::run(&mut api, op, n, &a).await;
+    }
+    if n.starts_with("page.")
+        || matches!(
+            n,
+            "draft.create"
+                | "draft.edit"
+                | "bulk.batch"
+                | "translation.link"
+                | "schedule.window"
+                | "seo.update"
+        )
+    {
+        return pages::run(&mut api, n, a, opts.confirm).await;
     }
     bail!("Not ported: {n}")
 }

@@ -25,7 +25,7 @@ pub(crate) fn origin(url: &str, production: bool) -> bool {
     })
 }
 
-fn private_file(path: &str, bytes: &[u8]) -> io::Result<()> {
+pub(crate) fn private_file(path: &str, bytes: &[u8]) -> io::Result<()> {
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
