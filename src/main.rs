@@ -20,6 +20,8 @@ mod registration;
 mod render;
 mod replica;
 mod schema;
+#[path = "runtime/core.rs"]
+mod sealed;
 mod sessions;
 mod site;
 mod staff;

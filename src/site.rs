@@ -767,6 +767,27 @@ impl Site {
         }
     }
 
+    pub(crate) fn check_sealed(&self) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            self.element_files.is_empty() && self.webforms.is_empty(),
+            "Mounted sources and live CMS forms cannot be frozen"
+        );
+        Ok(())
+    }
+    pub(crate) fn sealed_path(&self, p: &Page) -> anyhow::Result<Option<String>> {
+        if !p.published || p.deleted {
+            return Ok(None);
+        }
+        anyhow::ensure!(
+            p.start == 0
+                && p.end == 0
+                && p.domain.is_empty()
+                && matches!(p.resource, Resource::Document),
+            "Unsupported schedule, domain or resource: {}",
+            p.id
+        );
+        Ok(self.path(p, false))
+    }
     pub(crate) fn account_path(&self, login: bool) -> Option<String> {
         let id = if login {
             self.community.after_login

@@ -1,0 +1,170 @@
+use super::*;
+use crate::sealed::{self, Release, Resource};
+use data_encoding::{BASE64, HEXLOWER};
+use ring::signature::{Ed25519KeyPair, KeyPair};
+use std::{fs, io::Write, path::Path};
+fn keygen(a: &V) -> Result<V> {
+    let der = Ed25519KeyPair::generate_pkcs8(&ring::rand::SystemRandom::new())
+        .map_err(|_| anyhow::anyhow!("Key generation failed"))?;
+    let pair = Ed25519KeyPair::from_pkcs8(der.as_ref()).unwrap();
+    let key = string(a, "key")?;
+    crate::installation::private_file(key, der.as_ref())?;
+    Ok(json!({"verify_key":HEXLOWER.encode(pair.public_key().as_ref())}))
+}
+pub(super) fn inspect(a: &V) -> Result<(Vec<u8>, Release)> {
+    let path = Path::new(string(a, "app")?);
+    ensure!(
+        path.is_file() && !path.is_symlink() && path.metadata()?.len() <= sealed::MAX,
+        "Invalid application"
+    );
+    let bytes = fs::read(path)?;
+    let key = HEXLOWER.decode(string(a, "verify_key")?.as_bytes())?;
+    let data = sealed::verify(&bytes, &key, string(a, "site")?)?;
+    Ok((bytes, data))
+}
+pub(super) fn report(bytes: &[u8], r: &Release) -> V {
+    json!({"site":r.site,"sequence":r.sequence,"profile":r.profile,"runtime_sha256":r.runtime,"sha256":sealed::hash(bytes),"bytes":bytes.len(),"routes":r.resources.keys().collect::<Vec<_>>()})
+}
+#[cfg(feature = "bundle-linux")]
+fn prefix(profile: &str) -> Result<Vec<u8>> {
+    let bytes: &[u8] = if profile == "strict" {
+        include_bytes!(env!("TERRA_STRICT_BIN"))
+    } else {
+        include_bytes!(env!("TERRA_OPERATOR_BIN"))
+    };
+    Ok(bytes.to_vec())
+}
+#[cfg(not(feature = "bundle-linux"))]
+fn prefix(profile: &str) -> Result<Vec<u8>> {
+    // Developer builds use siblings from the trusted Cargo target directory, never PATH or project files.
+    let path = env::current_exe()?.with_file_name(format!("terra-{profile}"));
+    ensure!(
+        path.is_file() && !path.is_symlink(),
+        "Missing runtime; build all Cargo binaries"
+    );
+    Ok(fs::read(path)?)
+}
+struct Restore(std::path::PathBuf);
+impl Drop for Restore {
+    fn drop(&mut self) {
+        let _ = env::set_current_dir(&self.0);
+    }
+}
+async fn compile(root: &Path) -> Result<BTreeMap<String, Resource>> {
+    ensure!(
+        scan::load(&root.join("terra.yaml"))?["local"] == true,
+        "Build a local project only"
+    );
+    let initial = starter::load(root)?;
+    let mut resources = BTreeMap::new();
+    let mut budget = 0;
+    let mut add = |path: String, mime: &str, data: &[u8]| -> Result<()> {
+        budget += data.len() + path.len() + 128;
+        ensure!(budget <= 88_000_000, "Release budget exceeded");
+        ensure!(
+            resources
+                .insert(
+                    path,
+                    Resource {
+                        mime: mime.into(),
+                        body: BASE64.encode(data)
+                    }
+                )
+                .is_none(),
+            "Route collision"
+        );
+        Ok(())
+    };
+    for (path, (mime, bytes)) in static_files::load(root)? {
+        add(path, mime, &bytes)?
+    }
+    let scratch = tempfile::tempdir()?;
+    let _restore = Restore(env::current_dir()?);
+    env::set_current_dir(scratch.path())?;
+    let site = initial.public_view(None);
+    site.check_sealed()?;
+    for page in &site.pages {
+        let Some(path) = site.sealed_path(page)? else {
+            continue;
+        };
+        let output = site.output(page, false).await.map_err(anyhow::Error::msg)?;
+        let crate::site::Output::Html {
+            body,
+            cacheable: true,
+        } = output
+        else {
+            bail!("Nonstatic page {}", page.id)
+        };
+        add(path, page.format.mime(), body.as_bytes())?;
+    }
+    Ok(resources)
+}
+pub(super) async fn run(n: &str, a: &V) -> Result<V> {
+    if n == "release.keygen" {
+        return keygen(a);
+    }
+    if n == "release.verify" {
+        let (bytes, data) = inspect(a)?;
+        return Ok(report(&bytes, &data));
+    }
+    ensure!(
+        cfg!(target_os = "linux"),
+        "Only Linux ELF releases are supported"
+    );
+    let root = Path::new(string(a, "directory")?).canonicalize()?;
+    let profile = string(a, "profile")?;
+    ensure!(
+        matches!(profile, "strict" | "operator"),
+        "Invalid production profile"
+    );
+    let key = Path::new(string(a, "key")?);
+    ensure!(
+        !key.is_symlink()
+            && key.is_file()
+            && key.metadata()?.len() < 4096
+            && !key.canonicalize()?.starts_with(&root),
+        "Keep private signing keys outside the project"
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        ensure!(
+            key.metadata()?.permissions().mode() & 0o077 == 0,
+            "Private key permissions"
+        );
+    }
+    let pair = Ed25519KeyPair::from_pkcs8(&fs::read(key)?)
+        .map_err(|_| anyhow::anyhow!("Invalid Ed25519 key"))?;
+    let mut bytes = prefix(profile)?;
+    ensure!(
+        bytes.starts_with(b"\x7fELF") && !bytes.ends_with(sealed::MAGIC),
+        "Expected a clean ELF runtime"
+    );
+    let data = Release {
+        format: 1,
+        profile: profile.into(),
+        site: string(a, "site")?.into(),
+        sequence: a["sequence"].as_u64().context("Positive sequence")?,
+        runtime: sealed::hash(&bytes),
+        resources: compile(&root).await?,
+    };
+    data.validate()?;
+    let payload = serde_json::to_vec(&data)?;
+    bytes.extend(&payload);
+    bytes.extend(pair.sign(&payload).as_ref());
+    bytes.extend((payload.len() as u64).to_le_bytes());
+    bytes.extend(sealed::MAGIC);
+    sealed::verify(&bytes, pair.public_key().as_ref(), &data.site)?;
+    let dest = Path::new(string(a, "output")?);
+    let mut tmp = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
+    tmp.write_all(&bytes)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        tmp.as_file()
+            .set_permissions(fs::Permissions::from_mode(0o750))?;
+    }
+    tmp.as_file().sync_all()?;
+    tmp.persist_noclobber(dest)?;
+    Ok(report(&bytes, &data))
+}

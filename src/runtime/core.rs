@@ -63,7 +63,7 @@ impl Release {
                         | "text/css; charset=utf-8"
                         | "text/javascript; charset=utf-8"
                         | "application/json"
-                        | "application/xml"
+                        | "application/xml; charset=utf-8"
                         | "image/png"
                         | "image/jpeg"
                         | "image/webp"

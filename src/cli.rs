@@ -7,6 +7,7 @@ mod assets;
 mod backup;
 mod blocks;
 mod brief;
+mod build;
 mod collections;
 mod components;
 mod deploy;
@@ -185,6 +186,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
         return Ok(x);
     }
 
+    if matches!(n, "build" | "release.keygen" | "release.verify") {
+        return build::run(n, &a).await;
+    }
     if n.starts_with("remote.") {
         return http::remote(n, &a);
     }

@@ -2,7 +2,8 @@
 # Build a private candidate from an explicit allowlist, not the deployment directory.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-cargo build --locked --release
+cargo build --locked --release --bin terra-strict --bin terra-operator
+TERRA_STRICT_BIN="$PWD/target/release/terra-strict" TERRA_OPERATOR_BIN="$PWD/target/release/terra-operator" cargo build --locked --release --bin terra-cms --features bundle-linux
 bin=target/release/terra-cms
 version=$(env -i PATH="$PATH" "$bin" --version | cut -d' ' -f2)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+([-][a-z0-9.]+)?$ ]]

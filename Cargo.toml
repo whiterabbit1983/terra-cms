@@ -13,6 +13,9 @@ path = "src/runtime/strict.rs"
 name = "terra-operator"
 path = "src/runtime/operator.rs"
 
+[features]
+bundle-linux = []
+
 [dependencies]
 anyhow = "1"
 tempfile = "3"

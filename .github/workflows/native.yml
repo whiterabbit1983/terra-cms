@@ -16,6 +16,8 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install 1.100.1 --profile minimal
       - run: cargo +1.100.1 build --release --locked
+      - if: runner.os == 'Linux'
+        run: TERRA_STRICT_BIN="$PWD/target/release/terra-strict" TERRA_OPERATOR_BIN="$PWD/target/release/terra-operator" cargo +1.100.1 build --release --locked --bin terra-cms --features bundle-linux
       - name: Check standalone entry points
         shell: bash
         run: |
