@@ -8,6 +8,7 @@ mod blocks;
 mod brief;
 mod collections;
 mod components;
+mod deploy;
 mod dev;
 mod history;
 mod http;
@@ -261,6 +262,13 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     }
     if n == "starter.components" {
         return Ok(components::list());
+    }
+    if n == "deploy.bundle" {
+        return deploy::bundle(&a);
+    }
+    if n == "deploy.verify" {
+        let site = deploy::verify(&a)?;
+        return Ok(json!({"valid":true,"pages":site.pages.len()}));
     }
     let mut api = http::Api::login(opts, n).await?;
     if matches!(n, "doctor" | "whoami") {
