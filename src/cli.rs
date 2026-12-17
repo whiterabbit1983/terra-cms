@@ -17,6 +17,7 @@ mod install;
 mod manager;
 mod manual;
 mod mcp;
+mod modx;
 mod pages;
 mod plans;
 mod project;
@@ -283,6 +284,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     }
     if n == "catalog.sign" {
         return sign::run(&a);
+    }
+    if n == "import.modx" {
+        return modx::run(&a);
     }
     let mut api = http::Api::login(opts, n).await?;
     if matches!(n, "doctor" | "whoami") {
