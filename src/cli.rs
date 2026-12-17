@@ -19,6 +19,7 @@ mod plans;
 mod project;
 mod rebase;
 mod scan;
+mod setup;
 mod slots;
 mod starter;
 mod tree;
@@ -240,6 +241,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
             false,
         )
         .await;
+    }
+    if n == "agent.setup" {
+        return setup::run(&a);
     }
     let mut api = http::Api::login(opts, n).await?;
     if matches!(n, "doctor" | "whoami") {
