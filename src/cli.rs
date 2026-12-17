@@ -24,6 +24,8 @@ mod plans;
 mod project;
 mod rebase;
 mod releases;
+#[cfg(target_os = "linux")]
+mod rollout;
 mod scan;
 mod setup;
 mod sign;

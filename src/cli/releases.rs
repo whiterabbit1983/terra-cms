@@ -142,16 +142,7 @@ pub(super) async fn run(_: &Options, _: &str, _: &V) -> Result<V> {
 #[cfg(target_os = "linux")]
 pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     use crate::sealed;
-    use std::{
-        fs,
-        io::{Read, Write},
-        os::unix::{
-            fs::{PermissionsExt, symlink},
-            net::UnixStream,
-        },
-        path::Path,
-        time::Duration,
-    };
+    use std::{fs, io::Write, os::unix::fs::PermissionsExt, path::Path};
     let root = Path::new(string(a, "directory")?);
     ensure!(
         root.is_dir() && !root.is_symlink() && root.metadata()?.permissions().mode() & 0o022 == 0,
@@ -224,19 +215,7 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     }
     if n == "release.probe" {
         ensure!(active != "none", "Not deployed");
-        let mut stream = UnixStream::connect(string(a, "socket")?)?;
-        stream.set_read_timeout(Some(Duration::from_secs(3)))?;
-        stream
-            .write_all(b"GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")?;
-        let mut response = String::new();
-        stream.take(8192).read_to_string(&mut response)?;
-        ensure!(
-            response.starts_with("HTTP/1.1 204 ")
-                && response
-                    .lines()
-                    .any(|line| line == format!("x-terra-release: {active}")),
-            "Selected release is not ready"
-        );
+        rollout::probe(Path::new(string(a, "socket")?), &active)?;
         info["ready"] = json!(true);
         return Ok(info);
     }
@@ -254,8 +233,8 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
         return Ok(info);
     }
     ensure!(
-        opts.confirm && a["stopped"] == true && opts.remote.is_none(),
-        "Stop service, back up data and confirm offline activation"
+        opts.confirm && (n == "release.rollout" || a["stopped"] == true) && opts.remote.is_none(),
+        "Confirm managed rollout or stopped offline activation"
     );
     ensure!(
         a["expect"] == active && a["sha256"] == id,
@@ -269,6 +248,11 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
         },
         "Release order violation"
     );
+    let service = if n == "release.rollout" {
+        Some(rollout::Service::checked(root, site, &active, profile)?)
+    } else {
+        None
+    };
     let snapshot = if a.get("database").is_some() || a.get("backup").is_some() {
         ensure!(
             profile == "operator",
@@ -296,14 +280,12 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
         fs::rename(temp.path(), store.join(&id))?;
         fs::File::open(&store)?.sync_all()?;
     }
-    let tmp = tempfile::Builder::new()
-        .prefix(".switch")
-        .tempdir_in(root)?;
-    let pending = tmp.path().join("pending");
-    symlink(Path::new("releases").join(&id), &pending)?;
-    fs::rename(pending, link)?;
-    lock.sync_all()?;
+    if let Some(unit) = &service {
+        unit.upgrade(root, &active, &id)?;
+    } else {
+        rollout::select(root, &id)?;
+    }
     Ok(
-        json!({"previous":active,"current":id,"sequence":next.sequence,"ready":false,"snapshot":snapshot}),
+        json!({"previous":active,"current":id,"sequence":next.sequence,"ready":service.is_some(),"snapshot":snapshot}),
     )
 }

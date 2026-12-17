@@ -171,6 +171,21 @@ with tempfile.TemporaryDirectory() as tmp:
         assert sock.stat().st_mode & 0o777 == 0o660
         assert run("release", "probe", "--socket", sock, *deploy_args)["ready"]
         build("newer", 2)
+        reviewed = plan("newer")
+        run(
+            "release",
+            "rollout",
+            *deploy_args,
+            "--app",
+            "newer",
+            "--expect",
+            reviewed["current"],
+            "--sha256",
+            reviewed["candidate"]["sha256"],
+            "--confirm",
+            ok=False,
+        )
+        assert plan("newer") == reviewed
         activate("newer", plan("newer"))
         run("release", "probe", "--socket", sock, *deploy_args, ok=False)
         activate("app", plan("app"), ok=False)
