@@ -9,6 +9,7 @@ mod history;
 mod http;
 mod manager;
 mod pages;
+mod project;
 mod tree;
 static OPS: LazyLock<BTreeMap<String, V>> = LazyLock::new(|| {
     serde_json::from_str::<Vec<V>>(include_str!("cli/commands.json"))
@@ -220,6 +221,15 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     }
     if n.starts_with("revision.") || matches!(n, "seo.audit" | "changes.list") {
         return history::run(&mut api, n, &a).await;
+    }
+    if n == "pull" {
+        let site = api.get("site", json!({})).await?;
+        return project::checkout(
+            &api,
+            std::path::Path::new(string(&a, "directory")?),
+            site,
+            BTreeMap::new(),
+        );
     }
     bail!("Not ported: {n}")
 }
