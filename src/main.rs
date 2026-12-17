@@ -1,5 +1,6 @@
 mod archive;
 mod audit;
+mod cli;
 mod comments;
 mod dashboard;
 mod delivery;
@@ -515,6 +516,9 @@ fn web(r: &mut Router) {
 }
 
 fn main() -> ExitCode {
+    if let Some(code) = cli::dispatch() {
+        return code;
+    }
     let _ = dotenvy::dotenv();
     if let Some(result) = installation::command() {
         return result;

@@ -1,0 +1,201 @@
+//! Native commands run before loading site environment or storage.
+use anyhow::{Context, Result, bail, ensure};
+use serde_json::{Value as V, json};
+use std::{collections::BTreeMap, env, io::Read, process::ExitCode, sync::LazyLock};
+static OPS: LazyLock<BTreeMap<String, V>> = LazyLock::new(|| {
+    serde_json::from_str::<Vec<V>>(include_str!("cli/commands.json"))
+        .unwrap()
+        .into_iter()
+        .map(|v| (v["name"].as_str().unwrap().to_owned(), v))
+        .collect()
+});
+fn schema(op: &V) -> V {
+    json!({"name":op["name"],"description":op["description"],"effect":op["effect"],"inputSchema":op["inputSchema"]})
+}
+fn discovery(n: &str, a: &V) -> Result<Option<V>> {
+    Ok(Some(match n {
+        "commands" => json!(OPS.keys().collect::<Vec<_>>()),
+        "schema" => schema(OPS.get(string(a, "name")?).context("Unknown command")?),
+        "capabilities" => {
+            json!({"protocol":1,"commands":OPS.values().map(schema).collect::<Vec<_>>()})
+        }
+        "help" => {
+            let t = string(a, "topic")?;
+            if let Some(op) = OPS.get(t) {
+                schema(op)
+            } else {
+                json!(OPS.keys().filter(|n| n.starts_with(t)).collect::<Vec<_>>())
+            }
+        }
+        _ => return Ok(None),
+    }))
+}
+fn string<'a>(a: &'a V, k: &str) -> Result<&'a str> {
+    a[k].as_str()
+        .with_context(|| format!("Expected string: {k}"))
+}
+fn validate(op: &V, a: &mut V) -> Result<()> {
+    let sc = &op["inputSchema"];
+    let props = &sc["properties"];
+    for (k, v) in a.as_object().context("Expected object")? {
+        ensure!(
+            match props[k]["type"].as_str() {
+                Some("integer") => v.is_i64() || v.is_u64(),
+                Some("string") => v.is_string(),
+                Some("array") => v.is_array(),
+                Some("boolean") => v.is_boolean(),
+                Some("object") => v.is_object(),
+                _ => false,
+            },
+            "Invalid argument: {k}"
+        );
+    }
+    for k in sc["required"].as_array().unwrap() {
+        let k = k.as_str().unwrap();
+        ensure!(a.get(k).is_some(), "Required: {k}");
+    }
+    for (k, s) in props.as_object().unwrap() {
+        if a.get(k).is_none() && !s["default"].is_null() {
+            a[k] = s["default"].clone()
+        }
+    }
+    Ok(())
+}
+#[derive(Default)]
+struct Options {
+    remote: Option<String>,
+    confirm: bool,
+}
+fn take(args: &mut Vec<String>, flag: &str) -> Result<Option<String>> {
+    if let Some(i) = args.iter().position(|v| v == flag) {
+        ensure!(i + 1 < args.len(), "Value required");
+        args.remove(i);
+        return Ok(Some(args.remove(i)));
+    }
+    Ok(None)
+}
+fn flag(args: &mut Vec<String>, key: &str) -> bool {
+    if let Some(i) = args.iter().position(|x| x == key) {
+        args.remove(i);
+        true
+    } else {
+        false
+    }
+}
+async fn parse(mut args: Vec<String>) -> Result<V> {
+    let opts = Options {
+        remote: take(&mut args, "--remote")?,
+        confirm: flag(&mut args, "--confirm"),
+    };
+    let mut a = if let Some(mut raw) = take(&mut args, "--input")? {
+        if raw == "-" {
+            raw.clear();
+            std::io::stdin().take(64000001).read_to_string(&mut raw)?;
+        }
+        serde_json::from_str(&raw)?
+    } else {
+        json!({})
+    };
+    ensure!(a.is_object(), "Expected object");
+    let mut args = args.into_iter().peekable();
+    let mut n = args.next().unwrap_or_default();
+    if matches!(n.as_str(), "" | "-h" | "--help") {
+        n = "commands".into()
+    }
+    if !OPS.contains_key(&n)
+        && let Some(sub) = args.next()
+    {
+        n.push('.');
+        n.push_str(&sub)
+    }
+    let op = OPS.get(&n).context("Unknown command")?;
+    let sc = &op["inputSchema"];
+    while let Some(x) = args.next() {
+        let (key, raw) = if let Some(key) = x.strip_prefix("--") {
+            let key = key.replace('-', "_");
+            let raw = if sc["properties"][&key]["type"] == "boolean"
+                && args.peek().is_none_or(|v| v.starts_with("--"))
+            {
+                "true".into()
+            } else {
+                args.next().context("Missing argument")?
+            };
+            (key, raw)
+        } else {
+            (
+                sc["required"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter_map(V::as_str)
+                    .find(|k| a.get(*k).is_none())
+                    .context("Unexpected argument")?
+                    .to_owned(),
+                x,
+            )
+        };
+        ensure!(a.get(&key).is_none(), "Duplicate argument");
+        a[&key] = if sc["properties"][&key]["type"] == "string" {
+            V::String(raw)
+        } else {
+            serde_json::from_str(&raw)?
+        };
+    }
+    execute(&opts, &n, a).await
+}
+async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
+    let op = OPS.get(n).context("Unknown command")?;
+    validate(op, &mut a)?;
+    if let Some(x) = discovery(n, &a)? {
+        return Ok(x);
+    }
+    let _ = (&opts.remote, opts.confirm);
+    bail!("Not ported: {n}")
+}
+fn failure(e: anyhow::Error) -> V {
+    let message = e.to_string();
+    let code = message
+        .split(':')
+        .next()
+        .filter(|s| s.contains('_') && s.chars().all(|c| c == '_' || c.is_ascii_uppercase()))
+        .unwrap_or("INVALID_INPUT");
+    json!({"code":code,"message":message,"retryable":false})
+}
+pub fn dispatch() -> Option<ExitCode> {
+    let mut args: Vec<_> = env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        None | Some("init" | "probe" | "--version" | "serve" | "archive") => return None,
+        Some("schema")
+            if matches!(
+                args.get(1).map(String::as_str),
+                Some("plan" | "check" | "apply")
+            ) && args.len() == 2 =>
+        {
+            return None;
+        }
+        Some("doctor") if args.len() == 1 || args.get(1).is_some_and(|x| x == "--production") => {
+            return None;
+        }
+        _ => {}
+    }
+    let machine = flag(&mut args, "--json");
+    let result = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(parse(args));
+    let (ok, out) = match result {
+        Ok(data) => (true, json!({"ok":true,"data":data,"meta":{"format":1}})),
+        Err(e) => (false, json!({"ok":false,"error":failure(e)})),
+    };
+    if machine {
+        println!("{out}")
+    } else {
+        println!("{out:#}")
+    }
+    Some(if ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(2)
+    })
+}

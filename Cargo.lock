@@ -4208,6 +4208,7 @@ name = "terra-cms"
 version = "1.0.0"
 dependencies = [
  "ammonia",
+ "anyhow",
  "axum",
  "base64 0.22.1",
  "cap-std",
