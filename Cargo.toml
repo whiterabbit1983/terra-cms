@@ -6,6 +6,7 @@ rust-version = "1.99"
 
 [dependencies]
 anyhow = "1"
+tempfile = "3"
 laravel = { package = "laravel-rust", version = "=0.3.0", default-features = false }
 serde = { version = "1", features = ["derive","rc"] }
 serde_json = "1"

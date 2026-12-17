@@ -3,6 +3,7 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value as V, json};
 use std::{collections::BTreeMap, env, io::Read, process::ExitCode, sync::LazyLock};
 mod assets;
+mod backup;
 mod blocks;
 mod brief;
 mod collections;
@@ -184,6 +185,15 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     }
     if n == "agent.init" || n.starts_with("checkpoint.") {
         return brief::run(opts, n, &a).await;
+    }
+    if n.starts_with("backup.") || n.starts_with("upgrade.") {
+        ensure!(
+            opts.confirm && opts.remote.is_none(),
+            "CONFIRM_REQUIRED: offline maintenance"
+        );
+        if n == "backup.verify" {
+            return backup::verify(std::path::Path::new(string(&a, "bundle")?)).await;
+        }
     }
     let mut api = http::Api::login(opts, n).await?;
     if matches!(n, "doctor" | "whoami") {
