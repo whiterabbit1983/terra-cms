@@ -21,7 +21,8 @@ required-features = ["native-site"]
 [features]
 native-site = []
 native-operator = ["native-site"]
-bundle-linux = []
+bundle-runtime = []
+bundle-linux = ["bundle-runtime"]
 
 [dependencies]
 anyhow = "1"

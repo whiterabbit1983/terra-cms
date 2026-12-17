@@ -23,6 +23,12 @@ Optional `--agent codex,claude` on new. Format 2 is file-authoritative. Commit t
 
 **New component** creates a folder with component.json and template.html. The card designer edits a heading and plain text, escaping HTML and tag syntax. Creation writes the initial files; subsequent edits require Save. Open a shared template with one `[[*content]]` slot and choose Design to insert, drag, reorder or remove component references immediately beside it. Preview the unsaved layout on a page using that template by ID. Saving changes all pages using the template. Custom markup stays in the source editor, not in the visual card designer.
 
+### Windows PE preview
+
+The Windows builder targets a matching 64-bit Windows host. Use a private working directory with restricted NTFS permissions for the project, signing key and output. Run the same build command with `--output app.exe`. The PE32+ loader checks reject DLLs, wrong machine types, truncated sections and an existing certificate table. Verification reports `windows-pe` or `linux-elf`. Terra signatures do not replace Authenticode. Do not edit or sign the resulting executable again. Only use binaries obtained through a trusted channel.
+
+Use a separate non-administrator account per application, read-only application ACLs, private writable state and a loopback port behind HTTPS. Do not share the deployment user or signing key. The Linux systemd, socket, AppArmor and slot commands do not configure Windows. The Windows CI check exercises standalone builds, tamper rejection and serving both profiles, not service installation or Windows host isolation. macOS remains a development tool target only.
+
 ### Optional site-specific compilation (Linux)
 
 The normal standalone builder requires no toolchain. On a trusted build machine only, add `--native --runtime-source /trusted/terra-cms` to the same build command. Use a matching reviewed Terra checkout **outside** the project with Rust, Cargo and dependencies already cached. Cargo runs offline with the lockfile. Never select a checkout or build environment supplied by an untrusted project. Isolate the build cache per trust domain: intermediate files can contain public site content.

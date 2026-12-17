@@ -79,9 +79,81 @@ pub(super) async fn inspect(a: &V) -> Result<(Vec<u8>, Release)> {
     Ok((bytes, data))
 }
 pub(super) fn report(bytes: &[u8], r: &Release) -> V {
-    json!({"site":r.site,"sequence":r.sequence,"profile":r.profile,"native":r.embedded.is_some(),"runtime_sha256":r.runtime,"state_schema":r.state_schema,"sha256":sealed::hash(bytes),"bytes":bytes.len(),"routes":r.resources.keys().collect::<Vec<_>>()})
+    json!({"site":r.site,"sequence":r.sequence,"profile":r.profile,"platform":if bytes.starts_with(b"MZ"){"windows-pe"}else{"linux-elf"},"native":r.embedded.is_some(),"runtime_sha256":r.runtime,"state_schema":r.state_schema,"sha256":sealed::hash(bytes),"bytes":bytes.len(),"routes":r.resources.keys().collect::<Vec<_>>()})
 }
-#[cfg(feature = "bundle-linux")]
+// PE32+ only. Signing an Authenticode image with an appended overlay would
+// invalidate its OS signature, so reject pre-signed inputs rather than strip it.
+fn pe_machine(raw: &[u8]) -> Option<u16> {
+    if !raw.starts_with(b"MZ") {
+        return None;
+    }
+    let start = u32::from_le_bytes(raw.get(60..64)?.try_into().ok()?) as usize;
+    let header = raw.get(start..)?;
+    if start < 64 || !header.starts_with(b"PE\0\0") {
+        return None;
+    }
+    let word = |i: usize| Some(u16::from_le_bytes(header.get(i..i + 2)?.try_into().ok()?));
+    let sections = usize::from(word(6)?);
+    let len = usize::from(word(20)?);
+    let flags = word(22)?;
+    if !(1..=96).contains(&sections) || len < 152 || word(24)? != 0x20b || flags & 0x2002 != 2 {
+        return None;
+    }
+    let table = header.get(24 + len..24 + len + 40 * sections)?;
+    if header.get(168..176)? != [0; 8] {
+        return None;
+    }
+    for section in table.as_chunks::<40>().0 {
+        let size = u32::from_le_bytes(section[16..20].try_into().ok()?);
+        let offset = u32::from_le_bytes(section[20..24].try_into().ok()?);
+        if u64::from(offset) + u64::from(size) > raw.len() as u64 {
+            return None;
+        }
+    }
+    word(4)
+}
+pub(super) fn host_image(raw: &[u8]) -> bool {
+    if cfg!(windows) {
+        return matches!(
+            (std::env::consts::ARCH, pe_machine(raw)),
+            ("x86_64", Some(0x8664)) | ("aarch64", Some(0xaa64))
+        );
+    }
+    if !cfg!(target_os = "linux") || !raw.starts_with(b"\x7fELF") || raw.len() < 64 {
+        return false;
+    }
+    use std::io::Read;
+    let mut host = [0u8; 20];
+    std::fs::File::open("/proc/self/exe")
+        .and_then(|mut f| f.read_exact(&mut host))
+        .is_ok()
+        && raw[4..7] == host[4..7]
+        && raw[18..20] == host[18..20]
+}
+#[cfg(test)]
+#[test]
+fn pe_header_bounds_and_signatures() {
+    let mut image = vec![0u8; 512];
+    image[..2].copy_from_slice(b"MZ");
+    image[60] = 64;
+    let header = &mut image[64..];
+    header[..4].copy_from_slice(b"PE\0\0");
+    header[4..6].copy_from_slice(&0x8664_u16.to_le_bytes());
+    header[6] = 1;
+    header[20] = 240;
+    header[22] = 2;
+    header[24..26].copy_from_slice(&0x20b_u16.to_le_bytes());
+    assert_eq!(pe_machine(&image), Some(0x8664));
+    assert_eq!(pe_machine(&image[..300]), None);
+    image[64 + 168] = 1;
+    assert_eq!(pe_machine(&image), None);
+    image[64 + 168] = 0;
+    image[64 + 23] = 0x20;
+    assert_eq!(pe_machine(&image), None);
+    image[60..64].fill(0xff);
+    assert_eq!(pe_machine(&image), None);
+}
+#[cfg(feature = "bundle-runtime")]
 fn prefix(profile: &str) -> Result<Vec<u8>> {
     let bytes: &[u8] = if profile == "strict" {
         include_bytes!(env!("TERRA_STRICT_BIN"))
@@ -90,10 +162,11 @@ fn prefix(profile: &str) -> Result<Vec<u8>> {
     };
     Ok(bytes.to_vec())
 }
-#[cfg(not(feature = "bundle-linux"))]
+#[cfg(not(feature = "bundle-runtime"))]
 fn prefix(profile: &str) -> Result<Vec<u8>> {
     // Developer builds use siblings from the trusted Cargo target directory, never PATH or project files.
-    let path = env::current_exe()?.with_file_name(format!("terra-{profile}"));
+    let path = env::current_exe()?
+        .with_file_name(format!("terra-{profile}{}", std::env::consts::EXE_SUFFIX));
     ensure!(
         path.is_file() && !path.is_symlink(),
         "Missing runtime; build all Cargo binaries"
@@ -251,9 +324,17 @@ pub(super) async fn run(n: &str, a: &V) -> Result<V> {
         return Ok(report(&bytes, &data));
     }
     ensure!(
-        cfg!(target_os = "linux"),
-        "Only Linux ELF releases are supported"
+        cfg!(any(target_os = "linux", windows)),
+        "Only Linux ELF and Windows PE releases are supported"
     );
+    let dest = Path::new(string(a, "output")?);
+    if cfg!(windows) {
+        ensure!(
+            dest.extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("exe")),
+            "Windows output must end in .exe"
+        );
+    }
     let root = Path::new(string(a, "directory")?).canonicalize()?;
     let profile = string(a, "profile")?;
     ensure!(
@@ -315,8 +396,8 @@ pub(super) async fn run(n: &str, a: &V) -> Result<V> {
         prefix(profile)?
     };
     ensure!(
-        bytes.starts_with(b"\x7fELF") && !bytes.ends_with(sealed::MAGIC),
-        "Expected a clean ELF runtime"
+        host_image(&bytes) && !bytes.ends_with(sealed::MAGIC),
+        "Expected an unsigned runtime for this OS and CPU"
     );
     data.runtime = sealed::hash(&bytes);
     let payload = serde_json::to_vec(&data)?;
@@ -325,7 +406,6 @@ pub(super) async fn run(n: &str, a: &V) -> Result<V> {
     bytes.extend((payload.len() as u64).to_le_bytes());
     bytes.extend(sealed::MAGIC);
     sealed::verify(&bytes, pair.public_key().as_ref(), &data.site)?;
-    let dest = Path::new(string(a, "output")?);
     let mut tmp = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
     tmp.write_all(&bytes)?;
     #[cfg(unix)]

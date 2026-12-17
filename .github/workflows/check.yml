@@ -9,6 +9,24 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  windows-release:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - run: cargo +1.100.1 build --locked --bin terra-strict --bin terra-operator
+      - shell: pwsh
+        run: |
+          $env:TERRA_STRICT_BIN = (Resolve-Path target/debug/terra-strict.exe).Path
+          $env:TERRA_OPERATOR_BIN = (Resolve-Path target/debug/terra-operator.exe).Path
+          cargo +1.100.1 build --locked --bin terra-cms --features bundle-runtime
+      - run: python tests/portable_release.py --debug
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 90

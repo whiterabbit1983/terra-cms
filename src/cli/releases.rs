@@ -321,6 +321,10 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     }
     let (raw, next) = build::inspect(a).await?;
     ensure!(next.profile == profile, "Profile mismatch");
+    ensure!(
+        build::host_image(&raw),
+        "Application does not match the deployment OS or CPU"
+    );
     let id = sealed::hash(&raw);
     let installed = known.contains_key(&id);
     let (change, compatible, reversible) = if profile == "operator" {

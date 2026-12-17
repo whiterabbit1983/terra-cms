@@ -13,8 +13,16 @@ pub(super) fn compile(source: &Path, project: &Path, data: &mut Release) -> Resu
         "Provide a trusted Terra checkout outside the project"
     );
     // Cargo unlocks target/ before we read its output. Serialize Terra builds
-    // through the read-only checkout manifest until the executable is captured.
-    let lock = std::fs::File::open(source.join("Cargo.toml"))?;
+    // until the executable is captured. Don't lock Cargo.toml on Windows:
+    // Windows file locks also prevent Cargo from reading the manifest.
+    let target = source.join("target");
+    std::fs::create_dir_all(&target)?;
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(target.join(".terra-native.lock"))?;
     lock.try_lock()
         .context("Another native build is using this checkout")?;
     let mut blob = tempfile::NamedTempFile::new()?;
