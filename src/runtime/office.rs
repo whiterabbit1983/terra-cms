@@ -124,6 +124,14 @@ async fn list(State(o): State<Office>, headers: HeaderMap) -> Reply {
                 "x-terra-can-change",
                 if actor.write() { "yes" } else { "no" },
             ),
+            (
+                "x-terra-can-invite",
+                if actor.owner() && o.members {
+                    "yes"
+                } else {
+                    "no"
+                },
+            ),
         ],
         Json(items),
     )

@@ -10,6 +10,7 @@ input,button,select{padding:.6rem;font:inherit;margin:.2rem;max-width:95%}
 <form><input type="password" placeholder="Office token" autocomplete="off" aria-label="Office token" required>
 <select aria-label="Section"><option value="inbox">Inbox</option><option value="orders">Orders</option><option value="stock">Inventory</option><option value="audit">Audit</option></select>
 <button>Load</button></form>
+<button id="invite" hidden>Invite member</button>
 <output role="status"></output><main></main>
 <script>
 const main=document.querySelector("main"),notice=document.querySelector("output");
@@ -21,12 +22,26 @@ if(ru){
  [...section.options].forEach((opt,i)=>opt.textContent=["Заявки","Заказы","Остатки","Аудит"][i]);
 }
 let busy=false;
+const invite=document.querySelector("#invite");
+invite.textContent=t("Invite member","Пригласить посетителя");
+invite.onclick=async()=>{
+ if(busy)return;
+ busy=true;invite.disabled=true;notice.textContent="";
+ for(const el of form.elements)el.disabled=true;
+ try{
+  const headers={"Authorization":"Bearer "+form.querySelector("input").value};
+  const r=await fetch("/office/invitations",{method:"POST",headers});
+  if(!r.ok)throw Error(t("Access refused: ","Доступ запрещён: ")+r.status);
+  notice.textContent=t("Private invitation (24h): ","Личное приглашение (24 ч): ")+(await r.json()).invitation;
+ }catch(e){notice.textContent=e.message}
+ finally{for(const el of form.elements)el.disabled=false;busy=false;invite.disabled=false}
+};
 function button(row,title,handler){
  const action=document.createElement("button");action.textContent=title;action.onclick=handler;row.append(action);
 }
 async function load(id,change){
  if(busy)return;
- busy=true;main.replaceChildren();notice.textContent="";
+ busy=true;invite.hidden=true;main.replaceChildren();notice.textContent="";
  const headers={"Authorization":"Bearer "+form.querySelector("input").value,"Content-Type":"application/json"};
  const key=section.value,url="/office/"+key;
  for(const el of form.elements)el.disabled=true;
@@ -37,6 +52,7 @@ async function load(id,change){
   }
   const r=await fetch(url,{headers});
   if(!r.ok)throw Error(t("Access refused: ","Доступ запрещён: ")+r.status);
+  invite.hidden=r.headers.get("x-terra-can-invite")!=="yes";
   const data=await r.json(),items=key==="stock"?data.items:data;
   const edit=r.headers.get("x-terra-can-change")==="yes";
   for(const item of items){
@@ -68,5 +84,5 @@ async function load(id,change){
  finally{busy=false;for(const el of form.elements)el.disabled=false}
 }
 form.onsubmit=e=>{e.preventDefault();load()};
-form.oninput=()=>{main.replaceChildren();notice.textContent=""};
+form.oninput=()=>{invite.hidden=true;main.replaceChildren();notice.textContent=""};
 </script></html>

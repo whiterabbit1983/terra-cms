@@ -233,14 +233,17 @@ with tempfile.TemporaryDirectory() as tmp:
             "--confirm",
             "--stopped",
         )
+        extra = int("--browser" in sys.argv)
         with sqlite3.connect(folder / "clean.sqlite") as db:
             assert db.execute(
                 "SELECT COUNT(*) FROM terra_member_sessions"
             ).fetchone() == (0,)
-            assert db.execute("SELECT COUNT(*) FROM terra_members").fetchone() == (2,)
+            assert db.execute("SELECT COUNT(*) FROM terra_members").fetchone() == (
+                2 + extra,
+            )
             assert db.execute(
                 "SELECT COUNT(*) FROM terra_member_orders"
-            ).fetchone() == (1,)
+            ).fetchone() == (1 + extra,)
         with sqlite3.connect(folder / "shop.sqlite") as db:
             assert db.execute(
                 "SELECT COUNT(*) FROM terra_member_sessions"

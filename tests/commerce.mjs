@@ -16,11 +16,29 @@ try{
    assert.ok(await page.locator("button").isDisabled());
    assert.match(await page.locator("output").innerText(),/Preview only/);
  }else{
+   const token=readFileSync(0,"utf8");
+   await page.goto(base+"/office");
+   await page.getByLabel("Office token").fill(token);
+   await page.getByRole("button",{name:"Load"}).click();
+   await page.getByRole("button",{name:"Invite member"}).click();
+   await page.getByText(/Private invitation/).waitFor();
+   const invitation=(await page.locator("output").innerText()).split(" ").at(-1);
+   await page.goto(base+"/account");
+   await page.getByLabel("Display name").fill("Customer");
+   await page.getByLabel("Invitation").fill(invitation);
+   await page.getByRole("button",{name:"Register"}).click();
+   await page.getByText(/Save your key/).waitFor();
+   const key=(await page.locator("output").innerText()).split("\n").at(-1);
+   await page.getByLabel("Access key").fill(key);
+   await page.getByRole("button",{name:"Sign in"}).click();
+   await page.getByRole("heading",{name:"Customer"}).waitFor();
+   await page.goto(base+"/shop");
+   await page.getByRole("spinbutton",{name:/Tea/}).fill("1");
    await page.getByLabel("Contact").fill("<b>Customer</b>");
    await page.getByRole("button",{name:"Send order"}).click();
    await page.getByText(/Request received:/).waitFor();
    await page.goto(base+"/office");
-   await page.getByLabel("Office token").fill(readFileSync(0,"utf8"));
+   await page.getByLabel("Office token").fill(token);
    await page.getByLabel("Section").selectOption("orders");
    await page.getByRole("button",{name:"Load"}).click();
    const row=page.locator("article").filter({hasText:"<b>Customer</b>"});
@@ -31,6 +49,11 @@ try{
    await page.getByRole("button",{name:"Load"}).click();
    await page.getByLabel("a",{exact:true}).waitFor();
    assert.equal(await page.getByLabel("a",{exact:true}).inputValue(),"1");
+   await page.goto(base+"/account");
+   await page.locator("article").filter({hasText:"accepted"}).waitFor();
+   assert.equal(await page.locator("article").count(),1);
+   await page.getByRole("button",{name:"Sign out"}).click();
+   await page.getByRole("button",{name:"Sign in"}).waitFor();
  }
  assert.deepEqual(errors,[]);
  console.log("Chromium shop and office OK",process.argv[3]||"operator");

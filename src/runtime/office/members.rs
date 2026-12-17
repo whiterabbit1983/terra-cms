@@ -27,11 +27,15 @@ pub(super) async fn migrate(db: &mut sqlx::AnyConnection) -> Result<()> {
 }
 pub(super) fn routes() -> Router<Office> {
     Router::new()
+        .route("/account", get(panel))
         .route("/office/invitations", post(invite))
         .route("/api/member/register", post(register))
         .route("/api/member/login", post(login))
         .route("/api/member/logout", post(logout))
         .route("/api/member", get(profile))
+}
+async fn panel() -> Response {
+    ([("content-security-policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),("cache-control","private, no-store"),("referrer-policy","no-referrer"),("x-content-type-options","nosniff")],Html(include_str!("account.html"))).into_response()
 }
 fn data(value: serde_json::Value) -> Response {
     (
