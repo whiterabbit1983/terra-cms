@@ -1,0 +1,40 @@
+name: Native Terra binaries
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portable:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - run: cargo +1.100.1 build --release --locked
+      - name: Check standalone entry points
+        shell: bash
+        run: |
+          set -eu
+          ext=""
+          if [[ "$RUNNER_OS" == Windows ]]; then ext=".exe"; fi
+          mkdir artifact
+          cp "target/release/terra-cms$ext" "artifact/terra$ext"
+          cd artifact
+          "./terra$ext" --version
+          "./terra$ext" schema page.create --json
+          "./terra$ext" docs show guide/agents --limit 3
+          if command -v sha256sum >/dev/null; then
+            sha256sum "terra$ext" > SHA256SUMS
+          else
+            shasum -a 256 "terra$ext" > SHA256SUMS
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: terra-${{ matrix.os }}-${{ runner.arch }}
+          path: artifact/
+          if-no-files-found: error
