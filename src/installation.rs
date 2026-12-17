@@ -9,7 +9,7 @@ use std::{
     time::Duration,
 };
 
-fn origin(url: &str, production: bool) -> bool {
+pub(crate) fn origin(url: &str, production: bool) -> bool {
     reqwest::Url::parse(url).is_ok_and(|u| {
         u.host().is_some()
             && u.username().is_empty()

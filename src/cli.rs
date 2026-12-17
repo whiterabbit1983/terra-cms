@@ -2,6 +2,7 @@
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value as V, json};
 use std::{collections::BTreeMap, env, io::Read, process::ExitCode, sync::LazyLock};
+mod http;
 static OPS: LazyLock<BTreeMap<String, V>> = LazyLock::new(|| {
     serde_json::from_str::<Vec<V>>(include_str!("cli/commands.json"))
         .unwrap()
@@ -149,7 +150,24 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     if let Some(x) = discovery(n, &a)? {
         return Ok(x);
     }
-    let _ = (&opts.remote, opts.confirm);
+
+    if n.starts_with("remote.") {
+        return http::remote(n, &a);
+    }
+    ensure!(
+        opts.confirm || op["effect"] != "sensitive",
+        "CONFIRM_REQUIRED: review operation"
+    );
+    let mut api = http::Api::login(opts, n).await?;
+    if matches!(n, "doctor" | "whoami") {
+        return Ok(api.user);
+    }
+    if let Some(route) = op["route"].as_str() {
+        if op["action"].is_string() {
+            a["action"] = op["action"].clone()
+        }
+        return api.post(route, a).await;
+    }
     bail!("Not ported: {n}")
 }
 fn failure(e: anyhow::Error) -> V {
