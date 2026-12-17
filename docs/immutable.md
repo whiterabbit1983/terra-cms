@@ -68,6 +68,21 @@ Use a separate non-administrator account per application, read-only application 
 
 Windows service mode is reserved for the Service Control Manager. Set TERRA_WINDOWS_SERVICE=1 only in the per-service environment for Terra-SITE. A direct launch with this variable must fail rather than start as a console server. Running is reported after binding the loopback socket. Stop and shutdown drain requests for up to 20 seconds.
 
+### Native service registration (experimental, macOS and Windows)
+
+Use a trusted administrator account on a disposable host first. Choose a unique lowercase alphanumeric site ID (1–20 characters) and loopback port (1024–65535). Stage the **verified** application at the fixed path below. The first command only plans; replace PIN and HASH with the independent trust pin and approved application digest. For Operator use `--profile operator --owner-sha256 DIGEST` throughout; use the **sha256** from release credential, never the token itself. This initial service profile targets local SQLite, not provider integrations.
+
+```text
+terra release service --site company --profile strict --port 8081 --verify-key PIN
+terra release service --site company --profile strict --port 8081 --verify-key PIN --action install --sha256 HASH --confirm
+terra release service --site company --profile strict --port 8081 --verify-key PIN --action remove --sha256 HASH --confirm
+```
+
+- macOS: provision a separate non-login user _terra_company. Use /Library/Terra/company/site.app with root-owned directories and files. Only grant the service traversal, read and executable access. The installer refuses group/other writes and requires the Operator sibling state directory owned by the service user, mode 0700. Install creates a new org.terra.site.company launch daemon and bootstraps it. Removal checks the exact plist before bootout.
+- Windows: stage C:\ProgramData\Terra\terra-company\app.exe in an administrator-protected hierarchy **before** installation. For Operator create the sibling state directory. Review NTFS ACLs separately: this command checks reparse points, not effective permissions. Installation registers Terra-company on demand as NT SERVICE\Terra-company and sets per-service environment values. Grant that identity read/execute only for the application, modify only for its own state; exclude other site identities. Then use `sc.exe start Terra-company`. Stop and wait for STOPPED before removal.
+
+Neither installation creates users, manages firewall rules nor grants ACLs. Check the actual service identity, readiness digest, private state and restart on target. Removal requires the original application and matching options; it never deletes the site files or data. No automatic update or rollback is implied.
+
 ### Optional site-specific compilation (Linux)
 
 The normal standalone builder requires no toolchain. On a trusted build machine only, add `--native --runtime-source /trusted/terra-cms` to the same build command. Use a matching reviewed Terra checkout **outside** the project with Rust, Cargo and dependencies already cached. Cargo runs offline with the lockfile. Never select a checkout or build environment supplied by an untrusted project. Isolate the build cache per trust domain: intermediate files can contain public site content.

@@ -29,6 +29,7 @@ mod releases;
 #[cfg(target_os = "linux")]
 mod rollout;
 mod scan;
+mod service;
 mod setup;
 mod sign;
 mod slots;
@@ -205,6 +206,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     }
     if matches!(n, "release.snapshot" | "release.restore") {
         return releases::snapshot(opts, &a, n == "release.restore").await;
+    }
+    if n == "release.service" {
+        return service::run(opts, &a).await;
     }
     if n.starts_with("release.") {
         return releases::run(opts, n, &a).await;
