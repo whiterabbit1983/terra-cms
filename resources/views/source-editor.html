@@ -265,42 +265,107 @@ function cardDesigner(){
 }
 function layoutDesigner(){
  const anchor="[[*content]]",source=box.value;
- let start=source.indexOf(anchor),end=start+anchor.length;
- if(start<0||source.lastIndexOf(anchor)!==start)throw Error(t("Expected one content slot.","Нужна одна область содержимого."));
+ const open="<!--terra-layout-->",close="<!--/terra-layout-->";
+ const groups=new Map([
+  ["row",['<div data-terra-layout="row" style="display:flex;flex-wrap:wrap;gap:1rem">',t("Row","Строка")]],
+  ["column",['<div data-terra-layout="column" style="flex:1 1 16rem;min-width:0">',t("Column","Колонка")]],
+  ["stack",['<div data-terra-layout="stack" style="display:grid;gap:1rem">',t("Stack","Стопка")]]
+ ]);
+ const unsupported=()=>{throw Error(t("Custom or invalid layout: use source mode.","Нестандартный или ошибочный макет: используйте исходник."))};
  const keys=[...files.options].flatMap(o=>{const m=/^components\/([a-zA-Z][a-zA-Z0-9_-]*)\/template\.html$/.exec(o.value);return m?[m[1]]:[]});
- const parts=[anchor],ref=name=>"[[$"+name+"]]";
- for(;;){
-  const found=keys.find(k=>source.endsWith(ref(k),start));if(!found)break;
-  if(parts.length>=300)throw Error(t("Layout too large","Слишком большой макет"));
-  parts.unshift(found);start-=ref(found).length;
+ const ref=name=>"[[$"+name+"]]";
+ let start=source.indexOf(anchor),end=start+anchor.length;
+ if(start<0||source.lastIndexOf(anchor)!==start)unsupported();
+ const root=[],structured=source.includes(open)||source.includes(close);
+ if(structured){
+  start=source.indexOf(open);end=source.indexOf(close);
+  if(start<0||end<start||start!==source.lastIndexOf(open)||end!==source.lastIndexOf(close))unsupported();
+  let pos=start+open.length,count=0;
+  const stack=[root];
+  while(pos<end){
+   const current=stack.at(-1);
+   if(source.startsWith("</div>",pos)){
+    if(stack.length===1)unsupported();
+    stack.pop();pos+=6;continue;
+   }
+   if(++count>300)unsupported();
+   const group=[...groups].find(([,v])=>source.startsWith(v[0],pos));
+   if(group){
+    if(stack.length>8)unsupported();
+    const children=[];current.push({kind:group[0],children});stack.push(children);pos+=group[1][0].length;
+   }else if(source.startsWith(anchor,pos)){current.push({name:anchor});pos+=anchor.length}
+   else{
+    const token=/^\[\[\$([A-Za-z][A-Za-z0-9_-]*)\]\]/.exec(source.slice(pos,pos+72));
+    if(!token||!keys.includes(token[1]))unsupported();
+    current.push({name:token[1]});pos+=token[0].length;
+   }
+  }
+  if(pos!==end||stack.length!==1||!source.slice(start,end).includes(anchor))unsupported();
+  end+=close.length;
+ }else{
+  root.push({name:anchor});
+  for(;;){
+   const found=keys.find(k=>source.endsWith(ref(k),start));if(!found)break;
+   if(root.length>=300)unsupported();
+   root.unshift({name:found});start-=ref(found).length;
+  }
+  for(;;){
+   const found=keys.find(k=>source.startsWith(ref(k),end));if(!found)break;
+   if(root.length>=300)unsupported();
+   root.push({name:found});end+=ref(found).length;
+  }
  }
- for(;;){
-  const found=keys.find(k=>source.startsWith(ref(k),end));if(!found)break;
-  if(parts.length>=300)throw Error(t("Layout too large","Слишком большой макет"));
-  parts.push(found);end+=ref(found).length;
- }
- const list=document.createElement("div"),pick=document.createElement("select");
+ const list=document.createElement("div"),pick=document.createElement("select"),kind=document.createElement("select"),note=document.createElement("p");
  for(const key of keys)pick.add(new Option(key,key));
+ for(const [key,[,label]] of groups)kind.add(new Option(label,key));
+ pick.setAttribute("aria-label",t("Component","Компонент"));kind.setAttribute("aria-label",t("Container","Контейнер"));
+ function render(items){return items.map(item=>item.children?groups.get(item.kind)[0]+render(item.children)+"</div>":item.name===anchor?anchor:ref(item.name)).join("")}
+ function edit(change){
+  const before=structuredClone(root);
+  change();
+  let count=0;
+  function check(nodes,depth){return depth<=8&&nodes.every(n=>++count<=300&&(!n.children||check(n.children,depth+1)))}
+  if(!check(root,0)){
+   root.splice(0,root.length,...before);
+   note.textContent=t("Maximum 8 levels and 300 items.","Не более 8 уровней и 300 элементов.");
+  }else note.textContent="";
+  draw();
+ }
  function draw(){
   list.replaceChildren();
-  parts.forEach((name,i)=>{
-   const row=document.createElement("article");row.append(name===anchor?t("Page body","Текст страницы"):name);
-   function move(to){if(to>=0&&to<parts.length){parts.splice(to,0,parts.splice(i,1)[0]);draw()}}
-   row.draggable=true;
-   row.ondragstart=e=>e.dataTransfer.setData("application/x-terra-layout",String(i));
-   row.ondragover=e=>{if(e.dataTransfer.types.includes("application/x-terra-layout"))e.preventDefault()};
-   row.ondrop=e=>{
-    e.preventDefault();const pos=e.dataTransfer.getData("application/x-terra-layout");
-    if(!/^\d+$/.test(pos)||Number(pos)>=parts.length)return;
-    parts.splice(i,0,parts.splice(Number(pos),1)[0]);draw();
-   };
-   row.append(control("↑",()=>move(i-1)),control("↓",()=>move(i+1)));
-   if(name!==anchor)row.append(control(t("Remove","Удалить"),()=>{parts.splice(i,1);draw()}));
-   list.append(row);
-  });
+  let drag=null;
+  function rows(container,items,parent,owner){
+   items.forEach((item,i)=>{
+    const row=document.createElement("article"),bar=document.createElement("div");
+    bar.append(item.children?groups.get(item.kind)[1]:item.name===anchor?t("Page body","Текст страницы"):item.name);
+    row.append(bar);container.append(row);
+    function move(to){if(to>=0&&to<items.length)edit(()=>items.splice(to,0,items.splice(i,1)[0]))}
+    bar.draggable=true;
+    bar.ondragstart=e=>{drag={items,item,row};e.dataTransfer.setData("application/x-terra-layout","move")};
+    bar.ondragend=()=>drag=null;
+    bar.ondragover=e=>{if(drag&&!drag.row.contains(row))e.preventDefault()};
+    bar.ondrop=e=>{
+     e.preventDefault();if(!drag||drag.row.contains(row))return;
+     edit(()=>{drag.items.splice(drag.items.indexOf(drag.item),1);items.splice(i,0,drag.item)});
+    };
+    bar.append(control("↑",()=>move(i-1)),control("↓",()=>move(i+1)));
+    bar.append(control(t("Wrap","Обернуть"),()=>edit(()=>items[i]={kind:kind.value,children:[item]})));
+    if(items[i-1]?.children)bar.append(control(t("Indent","Вложить"),()=>edit(()=>items[i-1].children.push(...items.splice(i,1)))));
+    if(parent)bar.append(control(t("Outdent","Вынести"),()=>edit(()=>parent.splice(parent.indexOf(owner)+1,0,...items.splice(i,1)))));
+    if(item.children){
+     bar.append(control(t("Unwrap","Развернуть"),()=>edit(()=>items.splice(i,1,...item.children))));
+     bar.append(control(t("Add inside","Добавить внутрь"),()=>{if(pick.value)edit(()=>item.children.push({name:pick.value}))}));
+     rows(row,item.children,items,item);
+    }else if(item.name!==anchor)bar.append(control(t("Remove","Удалить"),()=>edit(()=>items.splice(i,1))));
+   });
+  }
+  rows(list,root);
  }
- draw();builder.append(list,pick,control(t("Insert component","Вставить компонент"),()=>{if(pick.value&&parts.length<300){parts.push(pick.value);draw()}}),
- control(t("Apply layout","Применить макет"),()=>applyDesign(source.slice(0,start)+parts.map(p=>p===anchor?p:ref(p)).join("")+source.slice(end))));
+ draw();builder.append(list,pick,control(t("Insert component","Вставить компонент"),()=>{if(pick.value)edit(()=>root.push({name:pick.value}))}),kind,note,
+ control(t("Apply layout","Применить макет"),()=>{
+  const text=render(root);
+  applyDesign(source.slice(0,start)+(root.some(i=>i.children)?open+text+close:text)+source.slice(end));
+ }));
 }
 function formDesigner(){
  const form=JSON.parse(box.value);
