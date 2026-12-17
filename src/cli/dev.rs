@@ -11,6 +11,10 @@ async fn preview(uri: Uri, headers: HeaderMap, host: String) -> Response {
     if headers.get("host").and_then(|v| v.to_str().ok()) != Some(host.as_str()) {
         return StatusCode::BAD_REQUEST.into_response();
     }
+    let generation = watch::GENERATION.load(std::sync::atomic::Ordering::Relaxed);
+    if uri.path() == "/_terra/revision" {
+        return ([("cache-control", "no-store")], generation.to_string()).into_response();
+    }
     let site = crate::site();
     let p = if let Some(id) = uri
         .path()
@@ -26,7 +30,12 @@ async fn preview(uri: Uri, headers: HeaderMap, host: String) -> Response {
         return StatusCode::NOT_FOUND.into_response();
     };
     match site.output(page,true).await{
- Ok(crate::site::Output::Html{body,..})=>([("cache-control","no-store"),("x-content-type-options","nosniff"),("content-security-policy","default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")],Html(body)).into_response(),
+ Ok(crate::site::Output::Html{body,..})=>([("cache-control","no-store"),("x-content-type-options","nosniff"),("content-security-policy","default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")],Html(format!(r#"{body}<script>
+setInterval(async()=>{{try{{
+ const r=await fetch('/_terra/revision',{{cache:'no-store'}});
+ if(r.ok && await r.text() !== '{generation}') location.reload();
+}}catch{{}}}}, 900);
+</script>"#))).into_response(),
  Ok(crate::site::Output::Redirect(code,dest))=>format!("{code}: {dest}").into_response(),
  Err(e)=>(StatusCode::UNPROCESSABLE_ENTITY,e).into_response()
  }
