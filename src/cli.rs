@@ -10,6 +10,7 @@ mod http;
 mod manager;
 mod pages;
 mod project;
+mod scan;
 mod tree;
 static OPS: LazyLock<BTreeMap<String, V>> = LazyLock::new(|| {
     serde_json::from_str::<Vec<V>>(include_str!("cli/commands.json"))
@@ -166,6 +167,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
         opts.confirm || op["effect"] != "sensitive",
         "CONFIRM_REQUIRED: review operation"
     );
+    if matches!(n, "project.info" | "status" | "diff") {
+        return scan::inspect(n, &a);
+    }
     let mut api = http::Api::login(opts, n).await?;
     if matches!(n, "doctor" | "whoami") {
         return Ok(api.user);
