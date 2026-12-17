@@ -21,6 +21,8 @@ jobs:
       - run: TERRA_STRICT_BIN="$PWD/target/debug/terra-strict" TERRA_OPERATOR_BIN="$PWD/target/debug/terra-operator" cargo +1.100.1 build --locked --bin terra-cms --features bundle-runtime
       - run: python3 tests/portable_release.py --debug
       - run: python3 tests/host_service.py
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
   windows-release:
     runs-on: windows-2025
@@ -41,6 +43,8 @@ jobs:
           cargo +1.100.1 build --locked --bin terra-cms --features bundle-runtime
       - run: python tests/portable_release.py --debug
       - run: python tests/host_service.py
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
   verify:
     runs-on: ubuntu-24.04
@@ -88,6 +92,9 @@ jobs:
           for suite in runtime immutable immutable_sites release_https native dev clients transfer contracts cli_matrix cli mcp studio docs layout guide installation checkpoint tree tree_jobs table grid staff seo community editorial crash replica operations smoke; do
             python3 "tests/$suite.py"
           done
+      - name: System Operator rollout and deployer crash on disposable runner
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: sudo -n env RUNNER_ENVIRONMENT="${{ runner.environment }}" python3 tests/system_rollout.py
       - name: Disposable PostgreSQL and browsers
         run: |
           bash tests/postgres.sh
