@@ -141,7 +141,7 @@ with tempfile.TemporaryDirectory() as work:
             subprocess.run(
                 [
                     "python3",
-                    ROOT / "scripts/import_modx.py",
+                    ROOT / "tests/reference/scripts/import_modx.py",
                     "--export",
                     source,
                     "--home",

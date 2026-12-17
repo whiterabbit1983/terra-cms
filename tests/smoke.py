@@ -62,8 +62,8 @@ def import_check(root, folder):
     source = folder / "export.json"
     dest = folder / "imported.json"
     source.write_text(json.dumps(fixture))
-    subprocess.run(["python3", ROOT / "scripts/import_modx.py", "--export", source,
-                    "--home", "5", "--out", dest], check=True)
+    subprocess.run([ROOT / "target/debug/terra-cms", "import", "modx", source, dest,
+                    "--home", "5"], check=True)
     preview = root.post(BASE + "/admin/preview", json=dict(id=1, site=json.loads(dest.read_text())))
     assert preview.text == "Start 19 /other", preview.text[:100]
     url = BASE + "/admin/site"
@@ -1427,7 +1427,7 @@ def backup_check(folder, env):
     if pg and not env.get("TERRA_TEST_PG_BACKUP"):
         return
     env = env.copy()
-    tool = ["python3", ROOT/"scripts/backup.py"]
+    tool = ["python3", ROOT/"tests/reference/scripts/backup.py"]
     def run(*args, fail=False):
         result = subprocess.run(tool + list(args), cwd=folder, env=env,
                                 stderr=subprocess.PIPE if fail else None)
@@ -1467,7 +1467,7 @@ def backup_check(folder, env):
         slots=folder/"releases"
         slots.mkdir(mode=0o755)
         def release(*args, fail=False):
-            r=subprocess.run(["python3",ROOT/"scripts/release.py",slots,*args],cwd=folder,
+            r=subprocess.run(["python3",ROOT/"tests/reference/scripts/release.py",slots,*args],cwd=folder,
                              stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env)
             assert bool(r.returncode)==fail, r.stderr
             if not fail:
@@ -1533,11 +1533,11 @@ def repository(folder,env):
     key = folder/"signing.pem"
     subprocess.run(["openssl","genpkey","-algorithm","ED25519","-out",key],check=True)
     env["TERRA_REPOSITORY_KEY"] = subprocess.check_output([
-        "python3",ROOT/"scripts/sign_catalog.py",key,directory/"index.json",
+        "python3",ROOT/"tests/reference/scripts/sign_catalog.py",key,directory/"index.json",
         folder/"catalog/update.json"],text=True).strip()
     other=folder/"second.pem"
     subprocess.run(["openssl","genpkey","-algorithm","ED25519","-out",other],check=True)
-    second=subprocess.check_output(["python3",ROOT/"scripts/sign_catalog.py",other,directory/"addons.json",
+    second=subprocess.check_output(["python3",ROOT/"tests/reference/scripts/sign_catalog.py",other,directory/"addons.json",
         *sorted((folder/"catalog").glob("?.json"))],text=True).strip()
     handler = functools.partial(http.server.SimpleHTTPRequestHandler,directory=directory)
     server = http.server.ThreadingHTTPServer(("127.0.0.1",0),handler)

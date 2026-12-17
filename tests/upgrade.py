@@ -17,7 +17,6 @@ parser.add_argument("--candidate", default=ROOT / "target/release/terra-cms", ty
 args = parser.parse_args()
 old, new = args.previous.resolve(strict=True), args.candidate.resolve(strict=True)
 assert old != new
-backup = ROOT / "scripts/backup.py"
 safe = {
     k: v
     for k, v in os.environ.items()
@@ -51,8 +50,8 @@ with tempfile.TemporaryDirectory() as tmp:
     with serve(live, binary=old) as base:
         write_page(live, base, "PREVIOUS_REVISION")
         original = requests.get(base + "/about", timeout=10).content
-    run(live, "python3", backup, "create", bundle)
-    run(live, "python3", backup, "rehearse", bundle, "--scratch", root)
+    run(live, new, "backup", "create", "--confirm", bundle)
+    run(live, new, "backup", "rehearse", "--confirm", bundle, "--scratch", root)
     for step in ("plan", "apply", "check"):
         run(live, new, "schema", step)
     with serve(live, binary=new, extra={"TERRA_SCHEMA_MODE": "check"}) as base:
@@ -60,7 +59,7 @@ with tempfile.TemporaryDirectory() as tmp:
         write_page(live, base, "AFTER_UPGRADE")
     with serve(live, binary=new, extra={"TERRA_SCHEMA_MODE": "check"}) as base:
         assert "AFTER_UPGRADE" in requests.get(base + "/about", timeout=10).text
-    run(live, "python3", backup, "restore", bundle, recovery)
+    run(live, new, "backup", "restore", "--confirm", bundle, recovery)
     for f in (".env", "storage/admin.key", "storage/site.json"):
         shutil.copy(live / f, recovery / f)
     with serve(recovery, binary=old) as base:

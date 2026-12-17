@@ -12,8 +12,8 @@ import requests
 from replica import ROOT, serve
 
 BIN = ROOT / "target/release/terra-cms"
-BACKUP = ROOT / "scripts/backup.py"
-RELEASE = ROOT / "scripts/release.py"
+BACKUP = ROOT / "tests/reference/scripts/backup.py"
+RELEASE = ROOT / "tests/reference/scripts/release.py"
 STRICT = {"TERRA_SCHEMA_MODE": "check"}
 ENV = {
     k: v

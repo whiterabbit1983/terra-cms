@@ -9,7 +9,7 @@ from unittest import TestCase
 
 from replica import ROOT
 
-api = runpy.run_path(str(ROOT / "scripts/archive_check.py"))
+api = runpy.run_path(str(ROOT / "tests/reference/scripts/archive_check.py"))
 inspect, digest = api["inspect"], api["digest"]
 with tempfile.TemporaryDirectory() as work:
     db = Path(work) / "test.sqlite"
