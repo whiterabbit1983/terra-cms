@@ -190,6 +190,27 @@ with tempfile.TemporaryDirectory() as tmp:
                     in requests.get(addr + "/", timeout=5).text
                 )
                 account_key = registration.json()["key"]
+                old = {"key": account_key}
+                assert post("/api/member/rotate", old, "alice").status_code == 401
+                extra_login = post("/api/member/login", old)
+                sibling = {"Cookie": extra_login.headers["set-cookie"].split(";")[0]}
+                assert post("/api/member/logout-all", old, "bob").status_code == 204
+                assert (
+                    requests.get(
+                        addr + "/api/member", headers=sibling, timeout=5
+                    ).status_code
+                    == 401
+                )
+                assert post("/api/member/rotate", old, "bob").status_code == 401
+                login = post("/api/member/login", old)
+                auth["bob"] = {"Cookie": login.headers["set-cookie"].split(";")[0]}
+                rotated = post("/api/member/rotate", old, "bob")
+                assert rotated.status_code == 200
+                assert post("/api/member/login", old).status_code == 401
+                account_key = rotated.json()["key"]
+                login = post("/api/member/login", rotated.json())
+                auth["bob"] = {"Cookie": login.headers["set-cookie"].split(";")[0]}
+
                 mail = "/api/member/mail/"
                 email = "reader@example.test"
                 verify = {"key": account_key, "email": email}

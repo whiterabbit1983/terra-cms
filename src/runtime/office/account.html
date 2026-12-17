@@ -17,7 +17,7 @@ output{display:block;margin:1rem 0}output:empty{margin:0}
 <form id="register"><label><span>Display name</span><input required maxlength="120" autocomplete="nickname"></label>
 <label><span>Invitation</span><input type="password" autocomplete="off" maxlength="64" required></label>
 <button>Register</button></form><div id="recovery" hidden></div></section>
-<section hidden id="profile"><button>Sign out</button><div id="binding" hidden></div><aside hidden><input type="file" aria-label="Private file"><button type="button">Upload</button><div></div></aside><h2>Orders</h2><main></main></section>
+<section hidden id="profile"><button>Sign out</button><form id="security"><label><input type="password" maxlength="64" required autocomplete="current-password"></label><button id="everywhere"></button><button id="rotate"></button></form><div id="binding" hidden></div><aside hidden><input type="file" aria-label="Private file"><button type="button">Upload</button><div></div></aside><h2>Orders</h2><main></main></section>
 <script>
 "use strict";
 const ru=navigator.language.startsWith("ru"),t=(en,local)=>ru?local:en;
@@ -25,7 +25,7 @@ const $=q=>document.querySelector(q),notice=$("output"),heading=$("h1"),accessBo
 if(ru){
  document.documentElement.lang="ru";heading.textContent="Личный кабинет";$("h2").textContent="Заказы";
  document.querySelectorAll("span").forEach((el,i)=>el.textContent=["Ключ доступа","Отображаемое имя","Приглашение"][i]);
- document.querySelectorAll("button").forEach((el,i)=>el.textContent=["Войти","Регистрация","Выйти"][i]);
+ document.querySelectorAll("button").forEach((el,i)=>el.textContent=["Войти","Регистрация","Выйти","","","Загрузить"][i]);
 }
 async function request(action,data){
  const r=await fetch("/api/member"+action,data?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)}:{cache:"no-store"});
@@ -119,7 +119,25 @@ $("#login").onsubmit=e=>{
  if(!accessBox.hidden)throw Error(t("HTTPS and cookies required","Нужны HTTPS и cookie"));
  });
 };
-$("#profile button").onclick=()=>work(async()=>{await request("/logout",{});await refresh()});
+const security=$("#security");
+$("#security label").prepend(t("Confirm access key","Подтвердите ключ доступа"));
+$("#everywhere").textContent=t("End all sessions","Завершить все сеансы");
+$("#rotate").textContent=t("Replace key","Заменить ключ");
+security.onsubmit=e=>{
+ e.preventDefault();
+ const rotating=e.submitter?.id==="rotate";
+ if(!confirm(rotating?t("Replace your key and end all sessions?","Заменить ключ и завершить все сеансы?"):t("Sign out everywhere?","Завершить все сеансы?")))return;
+ work(async()=>{
+    const key=$("#security input").value;security.reset();
+    const result=await request(rotating?"/rotate":"/logout-all",{key});
+    if(rotating)notice.textContent=t("Save your new key now:\n","Сохраните новый ключ:\n")+result.key;
+    // Do not lose the one-time key if a subsequent refresh would fail.
+    profileBox.hidden=true;accessBox.hidden=false;heading.textContent=t("Account","Личный кабинет");
+    $("main").replaceChildren();$("aside div").replaceChildren();
+    for(const f of document.querySelectorAll("#profile form"))f.reset();
+ });
+};
+$("#profile button").onclick=()=>work(async()=>{await request("/logout",{});for(const f of document.querySelectorAll("#profile form"))f.reset();await refresh()});
 window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 work(async()=>{if((await request("/features")).mail)mailForms();await refresh()});
 </script></html>

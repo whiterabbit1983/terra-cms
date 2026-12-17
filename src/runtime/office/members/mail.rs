@@ -62,25 +62,14 @@ struct Proof {
 }
 async fn verify(State(o): State<Office>, h: HeaderMap, Json(input): Json<Verify>) -> Reply {
     same_origin(&h)?;
-    let id = current(&o, &h).await?.ok_or(StatusCode::UNAUTHORIZED)?;
-    let ok = sqlx::query_scalar::<_, i64>(
-        "SELECT COUNT(*) FROM terra_members WHERE id=$1 AND secret=$2 AND disabled=0",
-    )
-    .bind(&id)
-    .bind(digest("key", &input.key))
-    .fetch_one(&o.pool)
-    .await
-    .map_err(unavailable)?;
-    if ok != 1 {
-        return Err(StatusCode::UNAUTHORIZED);
-    }
-    issue(o, input.email, Some(id)).await
+    let token = session(&h)?.ok_or(StatusCode::UNAUTHORIZED)?;
+    issue(o, input.email, Some((token, input.key))).await
 }
 async fn recover(State(o): State<Office>, h: HeaderMap, Json(input): Json<Recover>) -> Reply {
     same_origin(&h)?;
     issue(o, input.email, None).await
 }
-async fn issue(o: Office, email: String, member: Option<String>) -> Reply {
+async fn issue(o: Office, email: String, member: Option<(String, String)>) -> Reply {
     let relay = o.relay.clone().ok_or(StatusCode::NOT_FOUND)?;
     let permit = relay
         .limit
@@ -102,6 +91,10 @@ async fn issue(o: Office, email: String, member: Option<String>) -> Reply {
     };
     let code = data_encoding::HEXLOWER.encode(&rand::random::<[u8; 16]>());
     let mut tx = o.pool.begin().await.map_err(unavailable)?;
+    let member = match member {
+        Some((token, key)) => Some(lock_session(&mut tx, &token, &key).await?),
+        None => None,
+    };
     sqlx::query("DELETE FROM terra_member_proofs WHERE expires<=$1")
         .bind(time)
         .execute(&mut *tx)
@@ -165,6 +158,8 @@ async fn confirm(State(o): State<Office>, h: HeaderMap, Json(input): Json<Proof>
 async fn reset(State(o): State<Office>, h: HeaderMap, Json(input): Json<Proof>) -> Reply {
     same_origin(&h)?;
     let mut tx = o.pool.begin().await.map_err(unavailable)?;
+    // Same lock order as credential rotation. Recheck the proof after waiting.
+    sqlx::query("UPDATE terra_members SET disabled=disabled WHERE id=(SELECT member FROM terra_member_proofs WHERE purpose='recover' AND digest=$1 AND expires>$2)").bind(digest("recover",&input.code)).bind(now()).execute(&mut *tx).await.map_err(unavailable)?;
     let (id,email)=sqlx::query_as::<_,(String,String)>("DELETE FROM terra_member_proofs WHERE purpose='recover' AND digest=$1 AND expires>$2 RETURNING member,email").bind(digest("recover",&input.code)).bind(now()).fetch_optional(&mut *tx).await.map_err(unavailable)?.ok_or(StatusCode::FORBIDDEN)?;
     let key = random();
     let changed=sqlx::query("UPDATE terra_members SET secret=$1 WHERE id=$2 AND disabled=0 AND EXISTS (SELECT 1 FROM terra_member_mail WHERE member=$2 AND email=$3)").bind(digest("key",&key)).bind(&id).bind(email).execute(&mut *tx).await.map_err(unavailable)?;

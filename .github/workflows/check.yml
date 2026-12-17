@@ -41,7 +41,9 @@ jobs:
           cargo build --release --locked
           python3 tests/native_site.py
           for f in tests/*.cjs; do node "$f"; done
-          python3 tests/commerce.py --browser
+          for engine in chromium firefox webkit; do
+            TERRA_BROWSER=$engine python3 tests/commerce.py --browser
+          done
           for engine in chromium firefox webkit; do
             TERRA_BROWSER=$engine python3 tests/source_editor.py --browser
           done

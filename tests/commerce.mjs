@@ -1,12 +1,39 @@
 import {createRequire} from "node:module";
-import {readFileSync} from "node:fs";
+import {readFileSync,mkdtempSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {execFileSync} from "node:child_process";
+import {createServer} from "node:tls";
+import {connect} from "node:net";
 import assert from "node:assert/strict";
-const {chromium}=createRequire(import.meta.url)("playwright");
-const base=process.argv[2];
+const engine=process.env.TERRA_BROWSER||"chromium";
+const launcher=createRequire(import.meta.url)("playwright")[engine];
+let base=process.argv[2];
 assert.match(base,/^http:\/\/127\.0\.0\.1:\d+$/);
-const browser=await chromium.launch({executablePath:process.env.PW_CHROMIUM || undefined});
+// Exercise Secure __Host- cookies over actual TLS, including engines that
+// decline to store them on plain HTTP loopback.
+let proxy;
+const peers=new Set();
+if(process.argv[3]!=="preview"){
+ const dir=mkdtempSync(join(tmpdir(),"terra-https-"));
+ try{
+  execFileSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=localhost","-addext","subjectAltName=IP:127.0.0.1","-keyout","key","-out","cert"],{cwd:dir,stdio:"ignore"});
+  const port=Number(new URL(base).port);
+  proxy=createServer({key:readFileSync(join(dir,"key")),cert:readFileSync(join(dir,"cert"))},client=>{
+    const server=connect(port,"127.0.0.1");
+    peers.add(client);
+    client.on("close",()=>{peers.delete(client);server.destroy()});
+    client.on("error",()=>server.destroy());
+    server.on("error",()=>client.destroy());
+    client.pipe(server).pipe(client);
+  });
+  await new Promise((resolve,reject)=>proxy.once("error",reject).listen(0,"127.0.0.1",resolve));
+  base="https://127.0.0.1:"+proxy.address().port;
+ }finally{rmSync(dir,{recursive:true,force:true})}
+}
+const browser=await launcher.launch({executablePath:process.env["PW_"+engine.toUpperCase()] || undefined});
 try{
- const page=await browser.newPage({locale:"en-US"});
+ const page=await browser.newPage({locale:"en-US",ignoreHTTPSErrors:true});
  page.setDefaultTimeout(5000);
  const errors=[];
  page.on("pageerror",e=>errors.push(e.message));
@@ -60,9 +87,18 @@ try{
    await page.goto(base+"/account");
    await page.locator("article").filter({hasText:"accepted"}).waitFor();
    assert.equal(await page.locator("article").count(),1);
+   page.on("dialog",dialog=>dialog.accept());
+   await page.getByLabel("Confirm access key").fill(key);
+   await page.getByRole("button",{name:"Replace key"}).click();
+   await page.getByText(/Save your new key/).waitFor();
+   const replacement=(await page.locator("output").innerText()).split("\n").at(-1);
+   assert.notEqual(key,replacement);
+   await page.getByLabel("Access key",{exact:true}).fill(replacement);
+   await page.getByRole("button",{name:"Sign in"}).click();
+   await page.getByRole("heading",{name:"Customer"}).waitFor();
    await page.getByRole("button",{name:"Sign out"}).click();
    await page.getByRole("button",{name:"Sign in"}).waitFor();
  }
  assert.deepEqual(errors,[]);
- console.log("Chromium shop and office OK",process.argv[3]||"operator");
-}finally{await browser.close()}
+ console.log(engine,"shop and office OK",process.argv[3]||"operator");
+}finally{await browser.close();for(const peer of peers)peer.destroy();proxy?.close()}

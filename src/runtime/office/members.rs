@@ -25,6 +25,8 @@ pub(super) fn routes() -> Router<Office> {
         .route("/api/member/register", post(register))
         .route("/api/member/login", post(login))
         .route("/api/member/logout", post(logout))
+        .route("/api/member/logout-all", post(logout_all))
+        .route("/api/member/rotate", post(rotate))
         .route("/api/member", get(profile))
         .route(
             "/api/member/features",
@@ -195,6 +197,75 @@ async fn logout(State(o): State<Office>, h: HeaderMap, Json(_): Json<serde_json:
             .map_err(unavailable)?;
     }
     Ok(cookie("", 0))
+}
+async fn logout_all(State(o): State<Office>, h: HeaderMap, Json(input): Json<Login>) -> Reply {
+    revoke(&o, &h, input, false).await
+}
+async fn rotate(State(o): State<Office>, h: HeaderMap, Json(input): Json<Login>) -> Reply {
+    revoke(&o, &h, input, true).await
+}
+async fn lock_session(
+    tx: &mut sqlx::AnyConnection,
+    session: &str,
+    key: &str,
+) -> Result<String, StatusCode> {
+    if !secret(key) {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    // Serialize with login and reset. Re-check the session after acquiring the member lock.
+    let id = sqlx::query_scalar::<_, String>(
+        "UPDATE terra_members SET disabled=disabled WHERE secret=$1 AND disabled=0 RETURNING id",
+    )
+    .bind(digest("key", key))
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(unavailable)?
+    .ok_or(StatusCode::UNAUTHORIZED)?;
+    let valid = sqlx::query_scalar::<_, i64>(
+        "SELECT COUNT(*) FROM terra_member_sessions WHERE digest=$1 AND member=$2 AND expires>$3",
+    )
+    .bind(session)
+    .bind(&id)
+    .bind(now())
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(unavailable)?;
+    if valid != 1 {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    Ok(id)
+}
+async fn revoke(o: &Office, h: &HeaderMap, input: Login, rotate: bool) -> Reply {
+    same_origin(h)?;
+    let session = session(h)?.ok_or(StatusCode::UNAUTHORIZED)?;
+    let mut tx = o.pool.begin().await.map_err(unavailable)?;
+    let id = lock_session(&mut tx, &session, &input.key).await?;
+    let mut response = cookie("", 0);
+    if rotate {
+        let key = random();
+        sqlx::query("UPDATE terra_members SET secret=$1 WHERE id=$2")
+            .bind(digest("key", &key))
+            .bind(&id)
+            .execute(&mut *tx)
+            .await
+            .map_err(unavailable)?;
+        response = data(json!({"key":key}));
+        response
+            .headers_mut()
+            .insert("set-cookie", cookie("", 0).headers()["set-cookie"].clone());
+    }
+    for sql in [
+        "DELETE FROM terra_member_sessions WHERE member=$1",
+        "DELETE FROM terra_member_proofs WHERE member=$1",
+    ] {
+        sqlx::query(sql)
+            .bind(&id)
+            .execute(&mut *tx)
+            .await
+            .map_err(unavailable)?;
+    }
+    tx.commit().await.map_err(unavailable)?;
+    Ok(response)
 }
 async fn profile(State(o): State<Office>, h: HeaderMap) -> Reply {
     let id = current(&o, &h).await?.ok_or(StatusCode::UNAUTHORIZED)?;
