@@ -180,6 +180,13 @@ fn update(app: &Editor, input: V) -> Result<V> {
     if input["op"] == "list" {
         return Ok(json!(files.keys().collect::<Vec<_>>()));
     }
+    if input["op"] == "models" {
+        let key = "runtime.json";
+        if !files.contains_key(key) {
+            create_file(root, &mut files, &state["project"], key, "{}\n")?;
+        }
+        return Ok(json!({"path":key}));
+    }
     if input["op"] == "form" {
         let name = string(&input, "name")?;
         ensure!(

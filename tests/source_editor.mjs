@@ -136,6 +136,28 @@ try{
  assert.deepEqual(saved.fields.map(f=>f.key),["choice","email"]);
  assert.deepEqual(saved.fields[0].options,["A","B"]);
  console.log("Created a disabled form and reviewed, reordered and saved typed fields");
+ prompts.push("events","capacity");
+ await page.getByText("Models",{exact:true}).click();
+ await form.getByText("New model",{exact:true}).click();
+ await form.getByText("Add field",{exact:true}).click();
+ await form.locator("fieldset").last().getByLabel("Type").selectOption("integer");
+ await form.getByLabel("Private field").selectOption("title");
+ await form.getByText("Make public",{exact:true}).click();
+ await form.getByLabel("Tag",{exact:true}).selectOption("h2");
+ await form.getByText("Apply models",{exact:true}).click();
+ const policy=process.argv[2]+"/runtime.json";
+ assert.deepEqual(JSON.parse(readFileSync(policy,"utf8")),{});
+ await page.locator("#save").click();
+ await page.getByText("Saved",{exact:true}).waitFor();
+ const model=JSON.parse(readFileSync(policy,"utf8")).models.events;
+ assert.equal(model.fields.capacity.kind,"integer");
+ assert.deepEqual(model.view,[{field:"title",tag:"h2"}]);
+ await page.locator("#design").click();
+ await form.getByText("Hide",{exact:true}).click();
+ await form.getByText("Private model",{exact:true}).waitFor();
+ await form.getByText("Cancel",{exact:true}).click();
+ assert.deepEqual(JSON.parse(await page.locator("#work textarea").inputValue()).models.events,model);
+ console.log("Created a typed model, published only its title and cancelled a projection change");
  assert.deepEqual(errors,[]);
  console.log(engine,"draft creation, structured edit and history restore OK");
 }finally{await browser.close()}

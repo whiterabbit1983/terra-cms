@@ -25,6 +25,8 @@ Optional `--agent codex,claude` on new. Format 2 is file-authoritative. Commit t
 
 **New form** creates a disabled webforms/NAME.json with one email field and the trim handler. Use Design to edit labels, the success message, required flags and field types, add or reorder up to 16 fields and enter select options one per line. Apply form updates the editor buffer only. Review the JSON and save before placing the displayed Form tag in a template. Enabled forms require Operator. Use raw source for advanced handlers or conditional fields; editing them does not make them supported by the immutable compiler.
 
+**Models** opens runtime.json, creating an empty object only if missing. New models start with a required title and no public fields. Add typed fields, require values, set choices one per line and arrange the public projection separately. Make public requires confirmation because it can disclose previously stored data. Hide removes a projection entry, not data. Apply models only prepares JSON for review; save explicitly, then build Operator and inspect the release plan. This does not edit production records or migrate data.
+
 ### macOS (experimental)
 
 Use a matching thin arm64 or x86_64 builder. To preserve the Mach-O executable's existing signature, build a directory ending in .app instead of appending bytes to the executable. Launch the server from the terminal, not Finder.

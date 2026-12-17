@@ -13,7 +13,7 @@ article div button,article div select{font-size:.85rem}
 @media(max-width:720px){#work:has(iframe:not([hidden])){display:block}}
 dialog{max-width:min(90vw,60rem);max-height:80vh}dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:12rem;overflow:auto;background:#eee;color:#222;padding:.6rem}dialog fieldset{min-width:0}
 </style>
-<header><strong>Terra · Dev</strong><select id="files" aria-label="Source file"></select><button id="draft">New draft</button><button id="component">New component</button><button id="formNew">New form</button><button id="design" hidden>Design</button><button id="mode" hidden>Page</button><button id="visual" hidden>Visual blocks</button><button id="preview" hidden>Preview</button><button id="save">Validate &amp; save</button><button id="compare"></button><button id="reload">Reload</button><button id="historyButton">History</button><select id="revisions" aria-label="Revision" hidden></select></header>
+<header><strong>Terra · Dev</strong><select id="files" aria-label="Source file"></select><button id="draft">New draft</button><button id="component">New component</button><button id="formNew">New form</button><button id="models">Models</button><button id="design" hidden>Design</button><button id="mode" hidden>Page</button><button id="visual" hidden>Visual blocks</button><button id="preview" hidden>Preview</button><button id="save">Validate &amp; save</button><button id="compare"></button><button id="reload">Reload</button><button id="historyButton">History</button><select id="revisions" aria-label="Revision" hidden></select></header>
 <dialog id="builder"></dialog><dialog id="review"></dialog>
 <output role="status"></output>
 <div id="fields" hidden><label>Title <input id="title"></label><label>Slug <input id="slug"></label><span id="identity"></span></div>
@@ -25,7 +25,7 @@ history.replaceState(null,'','/');
 const ru=navigator.language.startsWith('ru'),t=(en,local)=>ru?local:en;
 if(ru){
  document.documentElement.lang='ru';
- for(const [id,label] of Object.entries({component:'Новый компонент',formNew:'Новая форма',design:'Конструктор',draft:'Новый черновик',save:'Проверить и сохранить',reload:'Перечитать',historyButton:'История'}))$('#'+id).textContent=label;
+ for(const [id,label] of Object.entries({component:'Новый компонент',formNew:'Новая форма',models:'Модели',design:'Конструктор',draft:'Новый черновик',save:'Проверить и сохранить',reload:'Перечитать',historyButton:'История'}))$('#'+id).textContent=label;
  titleField.parentElement.firstChild.data='Название ';slug.parentElement.firstChild.data='Адрес ';
 }
 let path,data,base,structured=false;
@@ -34,7 +34,7 @@ function resetCanvas(){
  canvas.hidden=true;canvas.replaceChildren();box.hidden=false;frame.hidden=true;frame.srcdoc='';
  visual.hidden=!structured;
  const layout=path?.startsWith("templates/"),component=path?.startsWith("components/")&&path.endsWith("/template.html");
- $("#design").hidden=!layout&&!component&&!path?.startsWith("webforms/");
+ $("#design").hidden=!layout&&!component&&!path?.startsWith("webforms/")&&path!=="runtime.json";
  preview.hidden=!structured&&!layout&&!component&&!path?.startsWith("chunks/");
  visual.textContent=t("Visual blocks","Визуальные блоки");
  preview.textContent=t("Preview","Предпросмотр");
@@ -346,9 +346,81 @@ $("#formNew").onclick=()=>busy(async()=>{
  const name=prompt(t("Form name","Имя формы"));if(!name)return;
  const created=await request("form",{name,ru});await refresh(created.path);design();
 });
+$("#models").onclick=()=>busy(async()=>{
+ if(path!=="runtime.json"){
+  if(!discard())return;
+  const target=await request("models");await refresh(target.path);
+ }
+ design();
+});
+function modelDesigner(){
+ const settings=JSON.parse(box.value);
+ const models=settings.models??={};
+ const pick=document.createElement("select"),list=document.createElement("section"),summary=document.createElement("p");
+ pick.setAttribute("aria-label",t("Model","Модель"));
+ const valid=name=>/^[a-zA-Z0-9_-]{1,64}$/.test(name);
+ const error=()=>summary.textContent=t("Use a unique identifier (1–64 letters, digits, - or _).","Нужен уникальный ключ (1–64 латинских буквы, цифры, - или _).");
+ function refreshModels(name){
+  pick.replaceChildren(...Object.keys(models).map(k=>new Option(k,k)));
+  if(name)pick.value=name;
+  draw();
+ }
+ function draw(){
+  list.replaceChildren();summary.textContent="";
+  if(!pick.value)return;
+  const model=models[pick.value],fields=model.fields,view=model.view??=[];
+  const snippet=document.createElement("pre");
+  snippet.textContent=view.length?"[[Records? &model=`"+pick.value+"`]]":t("Private model","Закрытая модель");
+  list.append(snippet);
+  for(const [key,f] of Object.entries(fields)){
+   const row=document.createElement("fieldset"),legend=document.createElement("legend");
+   legend.textContent=key;row.append(legend);
+   const kind=document.createElement("select");
+   kind.setAttribute("aria-label",t("Type","Тип"));
+   for(const name of ["text","integer","boolean","choice"])kind.add(new Option(name,name));
+   kind.value=f.kind;kind.onchange=()=>{f.kind=kind.value;if(f.kind!=="choice")delete f.options;draw()};
+   const required=document.createElement("input"),label=document.createElement("label");
+   required.type="checkbox";required.checked=!!f.required;required.onchange=()=>f.required=required.checked;
+   label.append(required,t("Required","Обязательно"));row.append(kind,label);
+   if(f.kind==="choice"){
+    const values=document.createElement("textarea");values.setAttribute("aria-label",t("Choices","Варианты"));
+    values.value=(f.options||[]).join("\n");values.oninput=()=>f.options=values.value.split("\n");row.append(values);
+   }
+   list.append(row);
+  }
+  list.append(control(t("Add field","Добавить поле"),()=>{
+   const key=prompt(t("Field key","Ключ поля"));if(key===null)return;
+   if(!valid(key)||Object.hasOwn(fields,key))return error();
+   model.fields=Object.fromEntries([...Object.entries(fields),[key,{kind:"text"}]]);draw();
+  }));
+  const caption=document.createElement("h3");caption.textContent=t("Public fields in display order","Публичные поля в порядке вывода");list.append(caption);
+  view.forEach((column,i)=>{
+   const row=document.createElement("p"),tag=document.createElement("select");
+   for(const name of ["h2","h3","p","strong","span","small"])tag.add(new Option(name,name));
+   tag.value=column.tag;tag.setAttribute("aria-label",t("Tag","Тег"));tag.onchange=()=>column.tag=tag.value;
+   row.append(column.field+" ",tag,control(t("Hide","Скрыть"),()=>{view.splice(i,1);draw()}));
+   if(i)row.append(control("↑",()=>{view.splice(i-1,0,...view.splice(i,1));draw()}));
+   list.append(row);
+  });
+  const reveal=document.createElement("select");reveal.setAttribute("aria-label",t("Private field","Закрытое поле"));
+  for(const k of Object.keys(fields))if(!view.some(c=>c.field===k))reveal.add(new Option(k,k));
+  if(reveal.length)list.append(reveal,control(t("Make public","Сделать публичным"),()=>{
+   if(confirm(t("Publish existing values of ","Открыть имеющиеся значения поля ")+pick.value+"."+reveal.value+"?")){
+    view.push({field:reveal.value,tag:"p"});draw();
+   }
+  }));
+ }
+ pick.onchange=draw;
+ builder.append(pick,control(t("New model","Новая модель"),()=>{
+  const name=prompt(t("Model name","Имя модели"));if(name===null)return;
+  if(!valid(name)||Object.hasOwn(models,name))return error();
+  Object.defineProperty(models,name,{value:{fields:{title:{kind:"text",required:true}},view:[]},enumerable:true});refreshModels(name);
+ }),summary,list,control(t("Apply models","Применить модели"),()=>applyDesign(JSON.stringify(settings,null,2)+"\n")));
+ refreshModels();
+}
 function design(){
  builder.replaceChildren();
- if(path.startsWith("webforms/"))formDesigner();else if(path.startsWith("components/"))cardDesigner();else layoutDesigner();
+ if(path==="runtime.json")modelDesigner();else if(path.startsWith("webforms/"))formDesigner();else if(path.startsWith("components/"))cardDesigner();else layoutDesigner();
  builder.append(control(t("Cancel","Отмена"),()=>builder.close()));builder.showModal();
 }
 $("#design").onclick=()=>busy(design);

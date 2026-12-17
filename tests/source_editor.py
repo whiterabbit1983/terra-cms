@@ -136,6 +136,9 @@ with tempfile.TemporaryDirectory() as tmp:
                 timeout=35,
             )
             assert (path / "pages/browser.md").is_file()
+            before_models = (path / "runtime.json").read_bytes()
+            assert post("models").json()["path"] == "runtime.json"
+            assert (path / "runtime.json").read_bytes() == before_models
     finally:
         if proc.poll() is None:
             proc.send_signal(signal.SIGINT)
