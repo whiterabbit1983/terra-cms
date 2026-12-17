@@ -28,9 +28,15 @@ def cmd(*args, check=True):
 
 
 def cli(*args):
-    return json.loads(
-        subprocess.check_output([exe, *args, "--json"], cwd=root, timeout=90)
-    )["data"]
+    result = subprocess.run(
+        [exe, *args, "--json"],
+        cwd=root,
+        timeout=90,
+        stdout=subprocess.PIPE,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout
+    return json.loads(result.stdout)["data"]
 
 
 def probe():
@@ -64,7 +70,18 @@ def traffic():
 thread = threading.Thread(target=traffic)
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
+    # Hosted images can grant write access to /opt. Rehearse the protected
+    # installation layout required by the deployer, never weaken its checks.
+    import atexit
+
+    opt = Path("/opt")
+    mode = opt.stat().st_mode & 0o7777
+    if mode & 0o022:
+        assert opt.stat().st_uid == 0 and not opt.is_symlink()
+        atexit.register(opt.chmod, mode)
+        opt.chmod(mode & ~0o022)
     base.mkdir(parents=True, mode=0o755)
+    cmd("namei", "-l", base)
     conf.mkdir(parents=True, mode=0o700)
     cmd(
         "useradd",
@@ -238,7 +255,7 @@ with tempfile.TemporaryDirectory() as tmp:
         )
     finally:
         stop.set()
-        if errors or not seen:
+        if errors or set(seen) != set(hashes):
             cmd(
                 "journalctl",
                 "--no-pager",

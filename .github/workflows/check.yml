@@ -80,6 +80,11 @@ jobs:
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
           cargo build --locked
+      - name: System Operator rollout and deployer crash on disposable runner
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: sudo -n env RUNNER_ENVIRONMENT="${{ runner.environment }}" python3 tests/system_rollout.py
+      - name: Release build and regression
+        run: |
           cargo build --release --locked
           python3 tests/native_site.py
           for f in tests/*.cjs; do node "$f"; done
@@ -92,9 +97,6 @@ jobs:
           for suite in runtime immutable immutable_sites release_https native dev clients transfer contracts cli_matrix cli mcp studio docs layout guide installation checkpoint tree tree_jobs table grid staff seo community editorial crash replica operations smoke; do
             python3 "tests/$suite.py"
           done
-      - name: System Operator rollout and deployer crash on disposable runner
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: sudo -n env RUNNER_ENVIRONMENT="${{ runner.environment }}" python3 tests/system_rollout.py
       - name: Disposable PostgreSQL and browsers
         run: |
           bash tests/postgres.sh
