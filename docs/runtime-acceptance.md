@@ -22,6 +22,10 @@ This is a capability review of the preview through 4e12dec. It is not a checklis
 - The three-engine shop test additionally moderates public PNGs and checks that suspension suppresses approved images and activation restores visibility. API checks cover quota, malformed input, withdrawal and member administration. PostgreSQL restore exercises migration 9.
 - The local provider double exercises scheduled checks after restart, changed charges, refund amounts, dispute flags, owner confirmation and a mismatched refund response that must not trigger resubmission.
 
+### Offline upgrade rehearsal
+
+Run `python3 tests/operator_upgrade.py --previous /trusted/builder-8 --current /trusted/builder-9` on Linux with the two trusted standalone builders (migration levels, not product versions). The tested transition 8 → 9 used a fresh invited member and temporary SQLite database. An ordinary upgrade retained the account and session. A code-only rollback was rejected without moving the active link. Restoring the pre-upgrade backup into a second database allowed login on the old binary but rejected the old session cookie. This does not restore orders written after the snapshot.
+
 ## Optional AppArmor 4 policy
 
 `deploy/immutable.apparmor` targets the supplied systemd layout on Linux with Unix HTTP and local SQLite only. On a staging host make a separate copy for each site. Replace every occurrence of company with a single short lowercase alphanumeric instance ID, never a wildcard or list. For Strict delete both /var/lib rules. Check library paths for your distribution. Do not grant the service access to /etc/terra: systemd reads its environment before execution.
