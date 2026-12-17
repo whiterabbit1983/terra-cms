@@ -113,7 +113,7 @@ pub(super) async fn verify(p: &Path) -> Result<V> {
     Ok(manifest)
 }
 use std::{path::PathBuf, process::Command};
-fn stage(dest: &Path) -> Result<tempfile::TempDir> {
+pub(super) fn stage(dest: &Path) -> Result<tempfile::TempDir> {
     ensure!(
         !dest.try_exists()? && !dest.is_symlink(),
         "Destination exists"
@@ -122,7 +122,7 @@ fn stage(dest: &Path) -> Result<tempfile::TempDir> {
         dest.parent().context("Missing parent")?,
     )?)
 }
-fn publish(stage: tempfile::TempDir, dest: &Path) -> Result<()> {
+pub(super) fn publish(stage: tempfile::TempDir, dest: &Path) -> Result<()> {
     fs::create_dir(dest)?;
     if let Err(e) = fs::rename(stage.path(), dest) {
         fs::remove_dir(dest)?;

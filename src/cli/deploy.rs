@@ -23,3 +23,34 @@ pub(super) fn verify(a: &V) -> Result<crate::Site> {
     ensure!(data["format"] == "terra-seed-v1", "Unknown seed format");
     starter::validated(data["site"].take())
 }
+pub(super) fn install(a: &V) -> Result<V> {
+    let site = verify(a)?;
+    let dest = std::path::absolute(string(a, "destination")?)?;
+    let stage = backup::stage(&dest)?;
+    let origin = a["origin"].as_str().unwrap_or("http://127.0.0.1:8000");
+    ensure!(
+        crate::installation::origin(origin, false),
+        "Expected loopback HTTP or HTTPS origin"
+    );
+    let binary = env::current_exe()?.canonicalize()?;
+    let run = |args: &[&str]| -> Result<()> {
+        let cmd = std::process::Command::new(&binary)
+            .env_clear()
+            .current_dir(stage.path())
+            .args(args)
+            .output()?;
+        ensure!(cmd.status.success(), "Initialization failed: {}", args[0]);
+        Ok(())
+    };
+    run(&["init", origin])?;
+    std::fs::write(
+        stage.path().join("storage/site.json"),
+        serde_json::to_vec_pretty(&site)?,
+    )?;
+    run(&["schema", "apply"])?;
+    run(&["schema", "check"])?;
+    backup::publish(stage, &dest)?;
+    Ok(
+        json!({"directory":dest,"origin":origin,"pages":site.pages.len(),"owner_key":"storage/admin.key"}),
+    )
+}

@@ -270,6 +270,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
         let site = deploy::verify(&a)?;
         return Ok(json!({"valid":true,"pages":site.pages.len()}));
     }
+    if n == "deploy.install" {
+        return deploy::install(&a);
+    }
     let mut api = http::Api::login(opts, n).await?;
     if matches!(n, "doctor" | "whoami") {
         return Ok(api.user);
