@@ -1,11 +1,12 @@
 """Check the dedicated editor origin, validation, history and concurrent file changes."""
 
 import json
-import sys
 import signal
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
+
 import requests
 from replica import ROOT
 

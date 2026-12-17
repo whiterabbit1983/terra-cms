@@ -1,11 +1,12 @@
 """Exercise builds in separate working directories with no installed development tools."""
 
-from concurrent.futures import ThreadPoolExecutor
 import json
-from pathlib import Path
-import tempfile
 import subprocess
+import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
 import requests
 from replica import ROOT
 
@@ -29,6 +30,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     try:
         hosts = {}
+        previous_key = None
         for i, name in enumerate(["business", "catalog", "blog", "portfolio"]):
             cli("new", name, "--starter", name)
             verify = cli("release", "keygen", "--key", name + ".key")["verify_key"]

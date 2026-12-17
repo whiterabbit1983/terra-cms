@@ -2,12 +2,13 @@
 
 import json
 import os
-import secrets
 import re
+import secrets
 import socket
-from pathlib import Path
 import subprocess
 import tempfile
+from pathlib import Path
+
 import requests
 from replica import ROOT
 
@@ -269,7 +270,7 @@ with tempfile.TemporaryDirectory() as tmp:
             else:
                 assert previous != fingerprint
 
-                def submit(data, **kwargs):
+                def submit(data, addr=addr, **kwargs):
                     return requests.post(
                         addr + "/api/forms/lead", data=data, timeout=5, **kwargs
                     )

@@ -1,8 +1,8 @@
 """Check the production crate boundary, not just HTTP route configuration."""
 
-from pathlib import Path
 import subprocess
 import tempfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 for profile in ("strict", "operator"):

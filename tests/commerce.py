@@ -1,19 +1,24 @@
 """Check prices, idempotency, multi-line atomic stock changes and restart isolation."""
 
-from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
-import tempfile
-import sys
 import json
 import os
 import secrets
+import shutil
 import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
 import requests
 from replica import ROOT
 
 exe = ROOT / "target/debug/terra-cms"
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
+    if "--packaged" in sys.argv:
+        exe = folder / "terra"
+        shutil.copy2(ROOT / "target/release/terra-cms", exe)
 
     def cli(*args, ok=True):
         result = subprocess.run(
@@ -44,8 +49,8 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     stock = folder / "shop/inventory.json"
     products = [
-        dict(sku="a", title="Tea", price_minor=1200, initial_stock=4),
-        dict(sku="b", title="Milk", price_minor=500, initial_stock=1),
+        {"sku": "a", "title": "Tea", "price_minor": 1200, "initial_stock": 4},
+        {"sku": "b", "title": "Milk", "price_minor": 500, "initial_stock": 1},
     ]
 
     def inventory(items):
@@ -106,12 +111,12 @@ with tempfile.TemporaryDirectory() as tmp:
             assert "http://127.0.0.1:" in line, line
             addr = line.split()[-1]
 
-            def get(path, role=None):
+            def get(path, role=None, addr=addr):
                 r = requests.get(addr + path, headers=auth.get(role), timeout=10)
                 assert r.ok, r.text
                 return r.json()
 
-            def post(path, data, role=None):
+            def post(path, data, role=None, addr=addr):
                 return requests.post(
                     addr + path, headers=auth.get(role), json=data, timeout=10
                 )
@@ -147,12 +152,12 @@ with tempfile.TemporaryDirectory() as tmp:
                     )
                     auth[visitor] = {"Cookie": cookie.split(";")[0]}
                     assert get("/api/member", visitor)["display"] == visitor
-                cart = dict(
-                    request_key=secrets.token_hex(16),
-                    contact="person",
-                    items={"a": 2, "b": 2},
-                    version=catalog["version"],
-                )
+                cart = {
+                    "request_key": secrets.token_hex(16),
+                    "contact": "person",
+                    "items": {"a": 2, "b": 2},
+                    "version": catalog["version"],
+                }
                 assert post("/api/orders", dict(cart, price_minor=1)).status_code == 422
                 first = post("/api/orders", cart, "alice")
                 assert first.status_code == 201
@@ -170,13 +175,15 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert post(path, decision, "agent").status_code == 409
                 assert available() == [4, 1]
                 assert get("/office/orders", "reader")[0]["status"] == "pending"
-                update = dict(version=1, quantity=3)
+                update = {"version": 1, "quantity": 3}
                 for role, code in [("agent", 403), ("owner", 204), ("owner", 409)]:
                     assert post("/office/stock/b", update, role).status_code == code
                 with ThreadPoolExecutor(max_workers=2) as pool:
                     codes = list(
                         pool.map(
-                            lambda _: post(path, decision, "agent").status_code,
+                            lambda _, path=path, decision=decision: (
+                                post(path, decision, "agent").status_code
+                            ),
                             range(2),
                         )
                     )
