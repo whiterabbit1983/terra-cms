@@ -24,7 +24,7 @@ pub(super) async fn watch(root: PathBuf, delay: Duration, preview: bool) -> Resu
         let path = root.clone();
         let result = tokio::task::spawn_blocking(move || -> Result<_> {
             let site = starter::load(&path)?;
-            let files = static_files::load(&path)?;
+            let files = static_files::preview(&path)?;
             let hashes = files
                 .iter()
                 .map(|(k, (_, v))| (k, assets::sha(v)))

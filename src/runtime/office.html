@@ -1,24 +1,72 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Terra · Inbox</title>
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Terra · Office</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style>body{margin:4vw auto;max-width:60rem;font:1rem/1.5 system-ui;color:#162739;padding:0 1rem}article{border-top:1px solid #ccc;padding:1rem 0}p{white-space:pre-wrap;overflow-wrap:anywhere}input,button{padding:.6rem;font:inherit}</style>
-<h1>Terra · Inbox</h1>
-<input type="password" placeholder="Office token" autocomplete="off" aria-label="Office token"><button>Load latest 100</button>
+<style>
+body{margin:4vw auto;max-width:60rem;font:1rem/1.5 system-ui;color:#162739;padding:0 1rem}
+article{border-top:1px solid #ccc;padding:1rem 0}p{white-space:pre-wrap;overflow-wrap:anywhere}
+input,button,select{padding:.6rem;font:inherit;margin:.2rem;max-width:95%}
+</style>
+<h1>Terra · Office</h1>
+<form><input type="password" placeholder="Office token" autocomplete="off" aria-label="Office token" required>
+<select aria-label="Section"><option value="inbox">Inbox</option><option value="orders">Orders</option><option value="stock">Inventory</option><option value="audit">Audit</option></select>
+<button>Load</button></form>
 <output role="status"></output><main></main>
 <script>
-const main=document.querySelector('main'),notice=document.querySelector('output');
-async function load(id,change){
- main.replaceChildren();notice.textContent='';
- const headers={'Authorization':'Bearer '+document.querySelector('input').value,'Content-Type':'application/json'};
- try{
- if(id){const r=await fetch('/office/inbox/'+encodeURIComponent(id),{method:'POST',headers,body:JSON.stringify(change)});if(!r.ok)throw Error('Update refused: '+r.status)}
- const r=await fetch('/office/inbox',{headers});if(!r.ok)throw Error('Access refused: '+r.status);
- for(const item of await r.json()){
- const row=document.createElement('article'),message=document.createElement('p'),action=document.createElement('button');
- message.textContent=new Date(item.created*1000).toISOString()+' · '+item.contact+'\n'+item.message;
- action.textContent=item.closed?'Reopen':'Close';action.onclick=()=>load(item.id,{version:item.version,closed:!item.closed});
- row.append(message);if(r.headers.get('x-terra-can-change')==='yes')row.append(action);main.append(row);
- }
- }catch(e){notice.textContent=e.message}
+const main=document.querySelector("main"),notice=document.querySelector("output");
+const form=document.querySelector("form"),section=document.querySelector("select");
+const ru=navigator.language.startsWith("ru"),t=(en,local)=>ru?local:en;
+if(ru){
+ document.documentElement.lang="ru";form.querySelector("button").textContent="Загрузить";
+ form.querySelector("input").placeholder="Ключ оператора";
+ [...section.options].forEach((opt,i)=>opt.textContent=["Заявки","Заказы","Остатки","Аудит"][i]);
 }
-document.querySelector('button').onclick=()=>load();
+let busy=false;
+function button(row,title,handler){
+ const action=document.createElement("button");action.textContent=title;action.onclick=handler;row.append(action);
+}
+async function load(id,change){
+ if(busy)return;
+ busy=true;main.replaceChildren();notice.textContent="";
+ const headers={"Authorization":"Bearer "+form.querySelector("input").value,"Content-Type":"application/json"};
+ const key=section.value,url="/office/"+key;
+ for(const el of form.elements)el.disabled=true;
+ try{
+  if(id){
+   const r=await fetch(url+"/"+encodeURIComponent(id),{method:"POST",headers,body:JSON.stringify(change)});
+   if(!r.ok)throw Error(t("Update refused: ","Изменение отклонено: ")+r.status);
+  }
+  const r=await fetch(url,{headers});
+  if(!r.ok)throw Error(t("Access refused: ","Доступ запрещён: ")+r.status);
+  const data=await r.json(),items=key==="stock"?data.items:data;
+  const edit=r.headers.get("x-terra-can-change")==="yes";
+  for(const item of items){
+   const row=document.createElement("article"),message=document.createElement("p");
+   row.append(message);
+   if(key==="stock"){
+    message.textContent=item.title+" · "+item.sku+" · "+item.quantity;
+    if(edit){
+     const n=document.createElement("input");n.type="number";n.min=0;n.max=1000000000;n.required=true;n.value=item.quantity;n.setAttribute("aria-label",item.sku);
+     row.append(n);button(row,t("Set stock","Изменить остаток"),()=>{if(n.reportValidity())load(item.sku,{version:item.version,quantity:n.valueAsNumber})});
+    }
+   }else if(key==="orders"){
+    const q=item.quote, money=new Intl.NumberFormat(undefined,{style:"currency",currency:q.currency});
+    message.textContent=item.id+" · "+item.status+" · "+item.contact+"\n"+Object.values(q.items).map(p=>p.title+" × "+p.quantity).join("\n")+"\n"+money.format(q.total_minor/100);
+    if(edit&&item.status==="pending"){
+     button(row,t("Accept","Подтвердить"),()=>load(item.id,{status:"accepted"}));
+     button(row,t("Reject","Отклонить"),()=>load(item.id,{status:"rejected"}));
+    }
+   }else if(key==="audit"){
+    message.textContent=new Date(item.changed*1000).toISOString()+" · "+(item.actor||"—")+" · "+item.id+" · "+(item.closed?t("Closed","Закрыто"):t("Open","Открыто"));
+   }else{
+    message.textContent=new Date(item.created*1000).toISOString()+" · "+item.contact+"\n"+item.message;
+    if(edit)button(row,item.closed?t("Reopen","Открыть"):t("Close","Закрыть"),()=>load(item.id,{version:item.version,closed:!item.closed}));
+   }
+   main.append(row);
+  }
+  if(!items.length)notice.textContent=t("No records","Нет записей");
+ }catch(e){notice.textContent=e.message}
+ finally{busy=false;for(const el of form.elements)el.disabled=false}
+}
+form.onsubmit=e=>{e.preventDefault();load()};
+form.oninput=()=>{main.replaceChildren();notice.textContent=""};
 </script></html>

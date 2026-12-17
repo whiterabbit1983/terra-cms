@@ -45,6 +45,8 @@ Put `inventory.json` in the project root and build Operator:
 {"currency":"RUB","items":[{"sku":"tea","title":"Tea","price_minor":1200,"initial_stock":4}]}
 ```
 
+Open /shop in Development for a read-only preview. Operator includes the storefront, quantity selection and order submission at the same path. Reserve /shop and /assets/terra-shop.js for it. In /office choose Orders, Inventory or Audit and press Load. The cart is local to the page. A retry in the same page reuses the request key if the data did not change; after a lost response check the inbox of orders before resubmitting from a new page.
+
 Prices are integer hundredths (RUB, USD, EUR, GBP or CNY). Use permanent unique SKUs; never reuse one for another product. initial_stock only seeds **new** SKUs. GET /api/catalog returns a version and public prices, not quantities. POST /api/orders with JSON `{"version":"…","request_key":"32 lowercase random hex digits","contact":"…","items":{"tea":2}}`. Reuse the key for an identical retry against the same catalog. Changed payloads or old catalog versions return 409. This is a pending request, not a payment or reservation. Protect public endpoints with rate limits.
 
 Readers can GET /office/orders and /office/stock. Agents or owners POST `{"status":"accepted"}` or `{"status":"rejected"}` to /office/orders/{id}. Acceptance deducts every line atomically or returns 409. Old quotes retain the original prices. Only owners may POST `{"version":1,"quantity":5}` to /office/stock/{sku}. Use current versions, not blind retries. The inbox and order views each show at most 100 records.

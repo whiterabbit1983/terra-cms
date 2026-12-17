@@ -76,3 +76,42 @@ pub(super) fn load(root: &Path) -> Result<Assets> {
     )?;
     Ok(files)
 }
+pub(super) fn shop(files: &mut Assets) -> Result<()> {
+    use axum::body::Bytes;
+    ensure!(
+        files
+            .insert(
+                "/assets/terra-shop.js".into(),
+                (
+                    "text/javascript; charset=utf-8",
+                    Bytes::from_static(include_bytes!("../../resources/js/public/commerce.js"))
+                )
+            )
+            .is_none(),
+        "Reserved shop script"
+    );
+    files.insert(
+        "/shop".into(),
+        (
+            "text/html; charset=utf-8",
+            Bytes::from_static(include_bytes!("../../resources/views/shop.html")),
+        ),
+    );
+    Ok(())
+}
+pub(super) fn preview(root: &Path) -> Result<Assets> {
+    let mut files = load(root)?;
+    if let Some(inv) = build::inventory(root)? {
+        shop(&mut files)?;
+        let items:Vec<_>=inv.items.iter().map(|p|json!({"sku":p.sku,"title":p.title,"price_minor":p.price_minor,"available":p.initial_stock>0})).collect();
+        files.insert(
+            "/api/catalog".into(),
+            (
+                "application/json",
+                serde_json::to_vec(&json!({"preview":true,"currency":inv.currency,"items":items}))?
+                    .into(),
+            ),
+        );
+    }
+    Ok(files)
+}

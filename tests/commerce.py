@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import tempfile
+import sys
 import json
 import os
 import secrets
@@ -55,6 +56,24 @@ with tempfile.TemporaryDirectory() as tmp:
     inventory(products)
     common = ["build", "--directory", "shop", "--site", "shop", "--key", "key"]
     cli(*common, "--sequence", "1", "--output", "bad", ok=False)
+    if "--browser" in sys.argv:
+        preview = subprocess.Popen(
+            [exe, "dev", "--directory", "shop", "--port", "0"],
+            cwd=folder,
+            stderr=subprocess.PIPE,
+            text=True,
+            env={"PATH": ""},
+        )
+        try:
+            base = preview.stderr.readline().split()[-1].rstrip("/")
+            subprocess.run(
+                ["node", ROOT / "tests/commerce.mjs", base, "preview"],
+                timeout=30,
+                check=True,
+            )
+        finally:
+            preview.terminate()
+            preview.wait(timeout=10)
     for version in [1, 2]:
         if version == 2:
             products[0].update(price_minor=1500, initial_stock=100)
@@ -144,6 +163,15 @@ with tempfile.TemporaryDirectory() as tmp:
                 )
                 assert orders[0]["quote"]["total_minor"] == 3400
             assert available() == [2, 1]
+            assert requests.get(addr + "/shop", timeout=5).ok
+            if version == 2 and "--browser" in sys.argv:
+                subprocess.run(
+                    ["node", ROOT / "tests/commerce.mjs", addr],
+                    input=(folder / "owner.key").read_text(),
+                    text=True,
+                    timeout=30,
+                    check=True,
+                )
         finally:
             proc.terminate()
             proc.wait(timeout=10)

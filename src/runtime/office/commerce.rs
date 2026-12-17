@@ -49,7 +49,13 @@ async fn stock(State(o): State<Office>, h: HeaderMap) -> Reply {
     if !o.auth.actor(&h, now())?.read() {
         return Err(StatusCode::FORBIDDEN);
     }
-    catalog(&o, true).await
+    let mut response = catalog(&o, true).await?;
+    if o.auth.actor(&h, now())?.inventory() {
+        response
+            .headers_mut()
+            .insert("x-terra-can-change", "yes".parse().unwrap());
+    }
+    Ok(response)
 }
 fn revision(inv: &Inventory) -> String {
     hash(&serde_json::to_vec(inv).expect("product specification"))
@@ -221,7 +227,13 @@ async fn orders(State(o): State<Office>, h: HeaderMap) -> Reply {
             serde_json::from_str(&quote).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
         items.push(json!({"id":id,"created":created,"contact":contact,"quote":quote,"status":status,"actor":actor,"changed":changed}));
     }
-    Ok(data(json!(items)))
+    let mut response = data(json!(items));
+    if o.auth.actor(&h, now())?.write() {
+        response
+            .headers_mut()
+            .insert("x-terra-can-change", "yes".parse().unwrap());
+    }
+    Ok(response)
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -97,7 +97,11 @@ async fn compile(root: &Path, release: &mut Release) -> Result<()> {
         );
         Ok(())
     };
-    for (path, (mime, bytes)) in static_files::load(root)? {
+    let mut assets = static_files::load(root)?;
+    if release.inventory.is_some() {
+        static_files::shop(&mut assets)?;
+    }
+    for (path, (mime, bytes)) in assets {
         add(path, mime, &bytes)?
     }
     let scratch = tempfile::tempdir()?;

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Terra · Shop</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{max-width:48rem;margin:auto;padding:2rem 5%;font:1.05rem/1.5 system-ui;color:#162739}
+label{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 0;border-top:1px solid #ccc;overflow-wrap:anywhere}
+input,button{padding:.6rem;font:inherit;max-width:55%}input[type=number]{width:5rem}
+button{color:white;background:#074e45;border:0;border-radius:.3rem;cursor:pointer}button:disabled{background:#626d72}
+output{display:block;margin:1rem 0;overflow-wrap:anywhere}
+</style>
+<a href="/">Terra</a><h1>Shop</h1>
+<form><section></section><p id="total"></p><label><span>Contact</span><input type="text" required maxlength="250"></label>
+<button disabled>Send order</button></form>
+<output role="status"></output>
+<script src="/assets/terra-shop.js" defer></script></html>

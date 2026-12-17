@@ -20,7 +20,7 @@ async fn preview(uri: Uri, headers: HeaderMap, host: String) -> Response {
             [
                 ("content-type", *mime),
                 ("x-content-type-options", "nosniff"),
-                ("content-security-policy", "default-src 'none'; sandbox"),
+                ("content-security-policy", if uri.path()=="/shop"{"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}else{"default-src 'none'; sandbox"}),
                 ("cache-control", "no-store"),
             ],
             data.clone(),
@@ -55,7 +55,7 @@ setInterval(async()=>{{try{{
 pub(super) async fn serve(a: &V) -> Result<V> {
     let root = Path::new(string(a, "directory")?).canonicalize()?;
     let initial = starter::load(&root)?;
-    *watch::ASSETS.write().unwrap() = static_files::load(&root)?;
+    *watch::ASSETS.write().unwrap() = static_files::preview(&root)?;
     let port = a["port"]
         .as_u64()
         .and_then(|p| u16::try_from(p).ok())
