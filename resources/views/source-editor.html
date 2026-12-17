@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Terra · Source editor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:2vw;font:1rem system-ui;color:#172135}header{display:flex;align-items:center;gap:1em;flex-wrap:wrap}textarea{display:block;width:100%;height:78vh;box-sizing:border-box;font:1rem/1.5 monospace;padding:1rem;margin:1rem auto}button,select{font:inherit;padding:.45rem}output{color:#804000}</style>
+<header><strong>Terra · Dev</strong><select aria-label="Source file"></select><button id="save">Validate &amp; save</button><button id="read">Reload</button><output role="status"></output></header>
+<textarea spellcheck="false" aria-label="Source"></textarea>
+<script>
+const token=location.hash.slice(1),box=document.querySelector('textarea'),files=document.querySelector('select'),statusLine=document.querySelector('output');
+history.replaceState(null,'','/');
+let path,hash,base;
+async function request(op,extra={}) {
+ const r=await fetch('/source',{method:'POST',headers:{'X-Terra-Editor':token,'Content-Type':'application/json'},body:JSON.stringify({op,...extra})});
+ if(!r.ok)throw Error(await r.text()||'Open the private address from your terminal.');
+ return r.json();
+}
+async function busy(task){
+ files.disabled=box.disabled=save.disabled=read.disabled=true;statusLine.textContent='';
+ try{await task()}catch(e){statusLine.textContent=e.message;if(path)files.value=path}
+ finally{files.disabled=box.disabled=save.disabled=read.disabled=false}
+}
+async function load(){
+ if(hash&&box.value!==base&&!confirm('Discard unsaved edits?')){files.value=path;return}
+ const data=await request('read',{path:files.value});path=files.value;hash=data.hash;box.value=data.text;base=box.value;
+}
+files.onchange=read.onclick=()=>busy(load);
+save.onclick=()=>busy(async()=>{if(!hash)return;const data=await request('save',{path,hash,text:box.value});hash=data.hash;base=box.value;statusLine.textContent='Saved'});
+window.onbeforeunload=e=>{if(hash&&base!==box.value){e.preventDefault();e.returnValue=true}};
+busy(async()=>{for(const key of await request('list'))files.add(new Option(key,key));await load()});
+</script></html>

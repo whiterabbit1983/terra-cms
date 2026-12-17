@@ -11,6 +11,7 @@ mod collections;
 mod components;
 mod deploy;
 mod dev;
+mod editor;
 mod history;
 mod http;
 mod install;

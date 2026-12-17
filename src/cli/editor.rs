@@ -1,0 +1,124 @@
+//! Loopback source editor; isolated origin, no serving project HTML on this port.
+use super::*;
+use axum::{
+    Json, Router,
+    body::Bytes,
+    extract::{DefaultBodyLimit, State},
+    http::{HeaderMap, StatusCode},
+    response::{Html, IntoResponse, Response},
+    routing::{get, post},
+};
+use std::{io::Write, path::PathBuf, sync::Arc};
+struct Editor {
+    root: PathBuf,
+    host: String,
+    token: String,
+    lock: tokio::sync::Mutex<()>,
+}
+fn allowed(headers: &HeaderMap, key: &str, value: &str) -> bool {
+    headers.get(key).and_then(|v| v.to_str().ok()) == Some(value)
+}
+async fn home(State(app): State<Arc<Editor>>, headers: HeaderMap) -> Response {
+    if !allowed(&headers, "host", &app.host) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    ([("content-security-policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"),("cache-control","no-store"),("referrer-policy","no-referrer")],Html(include_str!("../../resources/views/source-editor.html"))).into_response()
+}
+fn update(app: &Editor, input: V) -> Result<V> {
+    let root = &app.root;
+    let (state, _, mut files, _) = scan::scan(root)?;
+    ensure!(state["project"]["format"] == 2, "Local projects only");
+    if input["op"] == "list" {
+        return Ok(json!(files.keys().collect::<Vec<_>>()));
+    }
+    let key = string(&input, "path")?;
+    let previous = files.get(key).context("Not an editable source")?.clone();
+    ensure!(previous.len() <= 2_000_000, "File too large");
+    let hash = assets::sha(previous.as_bytes());
+    if input["op"] == "read" {
+        return Ok(json!({"text":previous,"hash":hash}));
+    }
+    ensure!(input["op"] == "save", "Unknown operation");
+    ensure!(input["hash"] == hash, "VERSION_CONFLICT: reload file");
+    let text = string(&input, "text")?;
+    ensure!(text.len() <= 2_000_000, "File too large");
+    files.insert(key.to_owned(), text.to_owned());
+    starter::validated(source::assemble(&files, &state["project"])?)?;
+    let path = root.join(key);
+    let history = root.join(".terra/history");
+    project::mkdir(&history)?;
+    let item = history.join(format!(
+        "{}-{}.json",
+        crate::site::now(),
+        rand::random::<u64>()
+    ));
+    project::write(
+        &item,
+        &json!({"path":key,"text":previous,"hash":hash}).to_string(),
+    )?;
+    let mut tmp = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;
+    tmp.write_all(text.as_bytes())?;
+    tmp.as_file().sync_all()?;
+    ensure!(
+        scan::read(&path)? == previous,
+        "VERSION_CONFLICT: file changed during save"
+    );
+    tmp.persist(path)?;
+    Ok(json!({"hash":assets::sha(text.as_bytes())}))
+}
+async fn edit(State(app): State<Arc<Editor>>, headers: HeaderMap, body: Bytes) -> Response {
+    if !allowed(&headers, "host", &app.host)
+        || !allowed(&headers, "origin", &format!("http://{}", app.host))
+        || !allowed(&headers, "x-terra-editor", &app.token)
+    {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Ok(input) = serde_json::from_slice(&body) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let _lock = app.lock.lock().await;
+    let handle = app.clone();
+    match tokio::task::spawn_blocking(move || update(&handle, input)).await {
+        Ok(Ok(value)) => ([("cache-control", "no-store")], Json(value)).into_response(),
+        Ok(Err(err)) => {
+            let msg = err.to_string();
+            (
+                if msg.starts_with("VERSION_CONFLICT") {
+                    StatusCode::CONFLICT
+                } else {
+                    StatusCode::UNPROCESSABLE_ENTITY
+                },
+                msg,
+            )
+                .into_response()
+        }
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+pub(super) async fn start(root: PathBuf) -> Result<()> {
+    ensure!(
+        scan::load(&root.join("terra.yaml"))?["format"] == 2,
+        "Source editor requires a format 2 starter"
+    );
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?;
+    let host = listener.local_addr()?.to_string();
+    let token = data_encoding::HEXLOWER.encode(&rand::random::<[u8; 32]>());
+    eprintln!("Private editor http://{host}/#{token}");
+    let state = Arc::new(Editor {
+        root,
+        host,
+        token,
+        lock: tokio::sync::Mutex::new(()),
+    });
+    let app = Router::new()
+        .route("/", get(home))
+        .route("/source", post(edit))
+        .layer(DefaultBodyLimit::max(4_000_000))
+        .with_state(state);
+    tokio::spawn(async move {
+        if let Err(e) = axum::serve(listener, app).await {
+            eprintln!("Editor stopped: {e}")
+        }
+    });
+    Ok(())
+}

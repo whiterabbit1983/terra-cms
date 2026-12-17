@@ -84,6 +84,9 @@ pub(super) async fn serve(a: &V) -> Result<V> {
         .set(RwLock::new(Arc::new(initial)))
         .ok()
         .context("Writer already running")?;
+    if a["editor"] == true {
+        editor::start(root.clone()).await?
+    }
     let watcher = tokio::spawn(watch::watch(root, watch::interval(a)?, true));
     eprintln!("Terra preview http://{host}/");
     let app = axum::Router::new().fallback(axum::routing::get(move |uri: Uri, h: HeaderMap| {
