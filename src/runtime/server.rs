@@ -64,7 +64,7 @@ async fn serve_socket(socket: tokio::net::UnixListener, routes: Router) -> Resul
         .await?;
     Ok(())
 }
-pub async fn run() -> Result<()> {
+pub async fn run(assets: Option<&'static [u8]>) -> Result<()> {
     ensure!(env::args_os().count() == 1, "Runtime accepts no commands");
     let key = data_encoding::HEXLOWER.decode(env::var("TERRA_VERIFY_KEY")?.as_bytes())?;
     #[cfg(target_os = "linux")]
@@ -78,6 +78,18 @@ pub async fn run() -> Result<()> {
     let bytes = fs::read(binary)?;
     let checksum = core::hash(&bytes);
     let mut release = core::verify(&bytes, &key, &env::var("TERRA_SITE_ID")?)?;
+    let mut raw = match (&release.embedded, assets) {
+        (Some(blob), Some(raw)) => {
+            ensure!(
+                raw.len() == 15 + blob.sizes.iter().sum::<usize>()
+                    && bytes[blob.offset..].starts_with(raw),
+                "Native asset mismatch"
+            );
+            Some((&raw[15..], blob.sizes.iter()))
+        }
+        (None, None) => None,
+        _ => anyhow::bail!("Native profile mismatch"),
+    };
     drop(bytes);
     ensure!(release.profile == PROFILE, "Runtime profile mismatch");
     if let Some(expected) = env::var_os("TERRA_PROFILE") {
@@ -89,7 +101,13 @@ pub async fn run() -> Result<()> {
             path,
             (
                 r.mime,
-                Bytes::from(data_encoding::BASE64.decode(r.body.as_bytes())?),
+                if let Some((rest, sizes)) = &mut raw {
+                    let (piece, tail) = rest.split_at(*sizes.next().unwrap());
+                    *rest = tail;
+                    Bytes::from_static(piece)
+                } else {
+                    Bytes::from(data_encoding::BASE64.decode(r.body.as_bytes())?)
+                },
             ),
         );
     }

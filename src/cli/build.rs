@@ -79,7 +79,7 @@ pub(super) async fn inspect(a: &V) -> Result<(Vec<u8>, Release)> {
     Ok((bytes, data))
 }
 pub(super) fn report(bytes: &[u8], r: &Release) -> V {
-    json!({"site":r.site,"sequence":r.sequence,"profile":r.profile,"runtime_sha256":r.runtime,"state_schema":r.state_schema,"sha256":sealed::hash(bytes),"bytes":bytes.len(),"routes":r.resources.keys().collect::<Vec<_>>()})
+    json!({"site":r.site,"sequence":r.sequence,"profile":r.profile,"native":r.embedded.is_some(),"runtime_sha256":r.runtime,"state_schema":r.state_schema,"sha256":sealed::hash(bytes),"bytes":bytes.len(),"routes":r.resources.keys().collect::<Vec<_>>()})
 }
 #[cfg(feature = "bundle-linux")]
 fn prefix(profile: &str) -> Result<Vec<u8>> {
@@ -267,10 +267,9 @@ pub(super) async fn run(n: &str, a: &V) -> Result<V> {
     }
     let pair = Ed25519KeyPair::from_pkcs8(&fs::read(key)?)
         .map_err(|_| anyhow::anyhow!("Invalid Ed25519 key"))?;
-    let mut bytes = prefix(profile)?;
     ensure!(
-        bytes.starts_with(b"\x7fELF") && !bytes.ends_with(sealed::MAGIC),
-        "Expected a clean ELF runtime"
+        (a["native"] == true) == a.get("runtime_source").is_some(),
+        "Use --native with --runtime-source TRUSTED_CHECKOUT"
     );
     let settings = root.join("runtime.json");
     ensure!(!settings.is_symlink(), "Unsafe runtime settings");
@@ -285,7 +284,8 @@ pub(super) async fn run(n: &str, a: &V) -> Result<V> {
         profile: profile.into(),
         site: string(a, "site")?.into(),
         sequence: a["sequence"].as_u64().context("Positive sequence")?,
-        runtime: sealed::hash(&bytes),
+        embedded: None,
+        runtime: String::new(),
         state_schema: if profile == "operator" {
             pg_state::schema::contract(sealed::hash)
         } else {
@@ -298,6 +298,16 @@ pub(super) async fn run(n: &str, a: &V) -> Result<V> {
     };
     compile(&root, &mut data).await?;
     data.validate()?;
+    let mut bytes = if a["native"] == true {
+        native_site::compile(Path::new(string(a, "runtime_source")?), &root, &mut data)?
+    } else {
+        prefix(profile)?
+    };
+    ensure!(
+        bytes.starts_with(b"\x7fELF") && !bytes.ends_with(sealed::MAGIC),
+        "Expected a clean ELF runtime"
+    );
+    data.runtime = sealed::hash(&bytes);
     let payload = serde_json::to_vec(&data)?;
     bytes.extend(&payload);
     bytes.extend(pair.sign(&payload).as_ref());

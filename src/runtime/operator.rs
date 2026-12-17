@@ -9,5 +9,5 @@ mod server;
 const PROFILE: &str = "operator";
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    server::run().await
+    server::run(None).await
 }

@@ -13,7 +13,14 @@ path = "src/runtime/strict.rs"
 name = "terra-operator"
 path = "src/runtime/operator.rs"
 
+[[bin]]
+name = "terra-native"
+path = "src/runtime/native.rs"
+required-features = ["native-site"]
+
 [features]
+native-site = []
+native-operator = ["native-site"]
 bundle-linux = []
 
 [dependencies]

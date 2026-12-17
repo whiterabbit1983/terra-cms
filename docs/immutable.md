@@ -21,6 +21,12 @@ Optional `--agent codex,claude` on new. Format 2 is file-authoritative. Commit t
 
 **Compare & merge** compares the version you opened, your unsaved edits and the file on disk. Independent edits to title, slug and body combine in memory. Different edits to the same field require an explicit choice. In source mode the entire file is one field. Cancel preserves your draft. Review and save separately; the server checks the new base hash and validates the project again. A missing file or changed page ID cannot be merged.
 
+### Optional site-specific compilation (Linux)
+
+The normal standalone builder requires no toolchain. On a trusted build machine only, add `--native --runtime-source /trusted/terra-cms` to the same build command. Use a matching reviewed Terra checkout **outside** the project with Rust, Cargo and dependencies already cached. Cargo runs offline with the lockfile. Never select a checkout or build environment supplied by an untrusted project. Isolate the build cache per trust domain: intermediate files can contain public site content.
+
+This mode compiles the chosen Strict or Operator binary with a site-specific byte array using Rust include_bytes!. The signed manifest binds the executable hash and the ordered asset lengths and location. The server serves slices directly from the compiled array without decoding base64. Neither source code nor Cargo is needed to run it. The manifest still carries runtime policies; this is not per-model Rust code generation. Check `native: true` in release verify.
+
 ## Production
 
 Only rendered public static documents and selected assets are included. No manager, project, signing key or site database is needed for Strict. Drafts are not routes. Review generated content for private data. Scheduled pages, mounted sources, forms with server-only handlers, nonstatic output and unsupported resource types are not a supported migration path. Check links and CSP: inline scripts are blocked. Assets and scripts are public. The builder does not provide a general dynamic site compiler, image optimizer or native recompilation.

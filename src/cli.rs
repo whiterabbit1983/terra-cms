@@ -19,6 +19,7 @@ mod install;
 mod manager;
 mod manual;
 mod mcp;
+mod native_site;
 mod pages;
 mod pg_state;
 mod plans;

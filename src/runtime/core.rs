@@ -129,7 +129,15 @@ impl Features {
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+pub struct Embedded {
+    pub offset: usize,
+    pub sizes: Vec<usize>,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct Release {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub embedded: Option<Embedded>,
     pub format: u32,
     pub profile: String,
     pub site: String,
@@ -270,6 +278,25 @@ pub fn verify(bytes: &[u8], key: &[u8], site: &str) -> Result<Release> {
         data.site == site && data.runtime == hash(&bytes[..start]),
         "Site or runtime mismatch"
     );
+    if let Some(blob) = &data.embedded {
+        let prefix = &bytes[..start];
+        ensure!(
+            blob.sizes.len() == data.resources.len()
+                && data.resources.values().all(|r| r.body.is_empty()),
+            "Invalid compiled resource manifest"
+        );
+        let length = blob
+            .sizes
+            .iter()
+            .try_fold(15usize, |sum, n| sum.checked_add(*n))
+            .context("Invalid resource lengths")?;
+        ensure!(
+            prefix
+                .get(blob.offset..)
+                .is_some_and(|s| s.starts_with(b"TERRA-STATIC-01") && length <= s.len()),
+            "Invalid embedded resources"
+        );
+    }
     data.validate()?;
     Ok(data)
 }
