@@ -115,6 +115,12 @@ try{
    await page.getByRole("button",{name:"Sign in"}).waitFor();
    await page.goto(base+"/office");
    await page.getByLabel("Office token").fill(token);
+   await page.getByLabel("Section").selectOption("orders");
+   await page.getByRole("button",{name:"Load"}).click();
+   await row.getByRole("button",{name:"Cancel and restock"}).click();
+   await row.getByText(/cancelled/).waitFor();
+   await row.getByRole("button",{name:"History"}).click();
+   await row.locator("pre").filter({hasText:/pending.*accepted.*cancelled/s}).waitFor();
    await page.getByLabel("Section").selectOption("members");
    await page.getByRole("button",{name:"Load"}).click();
    const customer=page.locator("article").filter({hasText:"Customer"});

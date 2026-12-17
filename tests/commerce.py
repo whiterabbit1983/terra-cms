@@ -435,6 +435,19 @@ with tempfile.TemporaryDirectory() as tmp:
                     and orders[0]["actor"] == "agent"
                 )
                 assert orders[0]["quote"]["total_minor"] == 3400
+                if stripe:
+                    assert not get("/office/orders", "owner")[0]["cancellable"]
+                    assert (
+                        post(
+                            path,
+                            {
+                                "status": "cancelled",
+                                "confirm_order": first.json()["id"],
+                            },
+                            "owner",
+                        ).status_code
+                        == 409
+                    )
                 assert get(discussion)[0]["display"] == "alice"
                 assert (
                     post(
@@ -508,6 +521,41 @@ with tempfile.TemporaryDirectory() as tmp:
                 }
             assert available() == [2, 1]
             assert requests.get(addr + "/shop", timeout=5).ok
+            if version == 2:
+                extra_cart = dict(
+                    cart,
+                    items={"a": 1, "b": 1},
+                    request_key=secrets.token_hex(16),
+                    version=catalog["version"],
+                )
+                extra_id = post("/api/orders", extra_cart).json()["id"]
+                route = "/office/orders/" + extra_id
+                assert post(route, decision, "agent").status_code == 204
+                assert available() == [1, 0]
+                cancel = {"status": "cancelled", "confirm_order": extra_id}
+                assert post(route, cancel, "agent").status_code == 403
+                assert post(route, {"status": "cancelled"}, "owner").status_code == 409
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    results = list(
+                        pool.map(
+                            lambda _, route=route, cancel=cancel: (
+                                post(route, cancel, "owner").status_code
+                            ),
+                            range(2),
+                        )
+                    )
+                assert sorted(results) == [204, 409]
+                assert available() == [2, 1]
+                history = get(route, "reader")
+                assert [e["status"] for e in history] == [
+                    "pending",
+                    "accepted",
+                    "cancelled",
+                ]
+                assert [e["actor"] for e in history[1:]] == ["agent", "owner"]
+                assert (
+                    get("/office/orders?status=cancelled", "owner")[0]["id"] == extra_id
+                )
             if version == 2 and "--browser" in sys.argv:
                 subprocess.run(
                     ["node", ROOT / "tests/commerce.mjs", addr],

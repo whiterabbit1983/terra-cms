@@ -107,7 +107,9 @@ async fn checkout(
     let user = members::current(&o, &h)
         .await?
         .ok_or(StatusCode::UNAUTHORIZED)?;
-    let raw=sqlx::query_scalar::<_,String>("SELECT o.quote FROM terra_orders o JOIN terra_member_orders m ON m.order_id=o.id WHERE o.id=$1 AND m.member=$2 AND o.status='accepted'").bind(&id).bind(user).fetch_optional(&o.pool).await.map_err(unavailable)?.ok_or(StatusCode::NOT_FOUND)?;
+    // Serialize the durable checkout claim with cancellation, never with provider I/O.
+    let mut tx = o.pool.begin().await.map_err(unavailable)?;
+    let raw=sqlx::query_scalar::<_,String>("UPDATE terra_orders SET status=status WHERE id=$1 AND status='accepted' AND EXISTS (SELECT 1 FROM terra_member_orders WHERE order_id=$1 AND member=$2) RETURNING quote").bind(&id).bind(user).fetch_optional(&mut *tx).await.map_err(unavailable)?.ok_or(StatusCode::NOT_FOUND)?;
     let quote: commerce::Quote =
         serde_json::from_str(&raw).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     if !(1..=99_999_999).contains(&quote.total_minor) {
@@ -116,7 +118,8 @@ async fn checkout(
     let amount = quote.total_minor;
     let currency = quote.currency.to_ascii_lowercase();
     let key = format!("terra:{}:{}", stripe.site, id);
-    sqlx::query("INSERT INTO terra_checkouts(order_id,created,amount,currency,session,url,paid) VALUES($1,$2,$3,$4,NULL,'',0) ON CONFLICT(order_id) DO NOTHING").bind(&id).bind(now()).bind(amount).bind(&currency).execute(&o.pool).await.map_err(unavailable)?;
+    sqlx::query("INSERT INTO terra_checkouts(order_id,created,amount,currency,session,url,paid) VALUES($1,$2,$3,$4,NULL,'',0) ON CONFLICT(order_id) DO NOTHING").bind(&id).bind(now()).bind(amount).bind(&currency).execute(&mut *tx).await.map_err(unavailable)?;
+    tx.commit().await.map_err(unavailable)?;
     let (created, paid, url) = sqlx::query_as::<_, (i64, i64, String)>(
         "SELECT created,paid,url FROM terra_checkouts WHERE order_id=$1",
     )

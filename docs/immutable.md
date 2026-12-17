@@ -92,6 +92,10 @@ Prices are integer hundredths (RUB, USD, EUR, GBP or CNY). Use permanent unique 
 
 Readers can GET /office/orders and /office/stock. Agents or owners POST `{"status":"accepted"}` or `{"status":"rejected"}` to /office/orders/{id}. Acceptance deducts every line atomically or returns 409. Old quotes retain the original prices. Only owners may POST `{"version":1,"quantity":5}` to /office/stock/{sku}. Use current versions, not blind retries. The inbox and order views each show at most 100 records.
 
+### Order history and cancellation
+
+Office → Orders → History or `GET /office/orders/{id}` shows status, time and decision actor without contact details. Owners may cancel an accepted, **unfulfilled** order before any checkout claim via Cancel and restock or `POST /office/orders/{id}` with `{"status":"cancelled","confirm_order":"<same id>"}`. Confirm that goods have not shipped; Terra cannot determine physical fulfillment. All quantities return in one transaction with the audit record. Duplicate requests, missing products, exceeding the stock limit or any checkout attempt recorded in the database block cancellation (409). A cancellation is not a payment refund. Rejected and cancelled orders are final. Migration 10 requires an offline upgrade from earlier ledgers.
+
 ### Invitation-only member accounts
 
 In /office load Inbox as an owner, click Invite member and share the invitation privately. Open /account to register, save the one-time display of the permanent key and sign in. Submit an order in /shop on the same origin; /account then shows its status and original quote.
