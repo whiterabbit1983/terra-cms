@@ -158,6 +158,21 @@ try{
  await form.getByText("Cancel",{exact:true}).click();
  assert.deepEqual(JSON.parse(await page.locator("#work textarea").inputValue()).models.events,model);
  console.log("Created a typed model, published only its title and cancelled a projection change");
+ prompts.push("en-gb","shop.other");
+ await page.getByText("Translations",{exact:true}).click();
+ await form.getByLabel("Reference language").selectOption("locales/ru.json");
+ await form.getByText("Missing translation",{exact:true}).waitFor();
+ await form.getByLabel("Translation key").selectOption("shop.title");
+ await form.getByText("Магазин",{exact:true}).waitFor();
+ await form.getByLabel("Translation text").fill("Shop");
+ await form.getByText("Add key",{exact:true}).click();
+ await form.getByLabel("Translation text").fill("Other");
+ await form.getByText("Apply translations",{exact:true}).click();
+ await page.locator("#save").click();
+ await page.getByText("Saved",{exact:true}).waitFor();
+ assert.deepEqual(JSON.parse(readFileSync(process.argv[2]+"/locales/en-gb.json","utf8")),{"shop.title":"Shop","shop.other":"Other"});
+ assert.equal(JSON.parse(readFileSync(process.argv[2]+"/locales/ru.json","utf8"))["shop.title"],"Магазин");
+ console.log("Translated selected dictionary keys without materializing fallback values");
  assert.deepEqual(errors,[]);
  console.log(engine,"draft creation, structured edit and history restore OK");
 }finally{await browser.close()}

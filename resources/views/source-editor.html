@@ -13,7 +13,7 @@ article div button,article div select{font-size:.85rem}
 @media(max-width:720px){#work:has(iframe:not([hidden])){display:block}}
 dialog{max-width:min(90vw,60rem);max-height:80vh}dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:12rem;overflow:auto;background:#eee;color:#222;padding:.6rem}dialog fieldset{min-width:0}
 </style>
-<header><strong>Terra · Dev</strong><select id="files" aria-label="Source file"></select><button id="draft">New draft</button><button id="component">New component</button><button id="formNew">New form</button><button id="models">Models</button><button id="design" hidden>Design</button><button id="mode" hidden>Page</button><button id="visual" hidden>Visual blocks</button><button id="preview" hidden>Preview</button><button id="save">Validate &amp; save</button><button id="compare"></button><button id="reload">Reload</button><button id="historyButton">History</button><select id="revisions" aria-label="Revision" hidden></select></header>
+<header><strong>Terra · Dev</strong><select id="files" aria-label="Source file"></select><button id="draft">New draft</button><button id="component">New component</button><button id="formNew">New form</button><button id="models">Models</button><button id="locale">Translations</button><button id="design" hidden>Design</button><button id="mode" hidden>Page</button><button id="visual" hidden>Visual blocks</button><button id="preview" hidden>Preview</button><button id="save">Validate &amp; save</button><button id="compare"></button><button id="reload">Reload</button><button id="historyButton">History</button><select id="revisions" aria-label="Revision" hidden></select></header>
 <dialog id="builder"></dialog><dialog id="review"></dialog>
 <output role="status"></output>
 <div id="fields" hidden><label>Title <input id="title"></label><label>Slug <input id="slug"></label><span id="identity"></span></div>
@@ -25,7 +25,7 @@ history.replaceState(null,'','/');
 const ru=navigator.language.startsWith('ru'),t=(en,local)=>ru?local:en;
 if(ru){
  document.documentElement.lang='ru';
- for(const [id,label] of Object.entries({component:'Новый компонент',formNew:'Новая форма',models:'Модели',design:'Конструктор',draft:'Новый черновик',save:'Проверить и сохранить',reload:'Перечитать',historyButton:'История'}))$('#'+id).textContent=label;
+ for(const [id,label] of Object.entries({component:'Новый компонент',formNew:'Новая форма',models:'Модели',locale:'Переводы',design:'Конструктор',draft:'Новый черновик',save:'Проверить и сохранить',reload:'Перечитать',historyButton:'История'}))$('#'+id).textContent=label;
  titleField.parentElement.firstChild.data='Название ';slug.parentElement.firstChild.data='Адрес ';
 }
 let path,data,base,structured=false;
@@ -34,7 +34,7 @@ function resetCanvas(){
  canvas.hidden=true;canvas.replaceChildren();box.hidden=false;frame.hidden=true;frame.srcdoc='';
  visual.hidden=!structured;
  const layout=path?.startsWith("templates/"),component=path?.startsWith("components/")&&path.endsWith("/template.html");
- $("#design").hidden=!layout&&!component&&!path?.startsWith("webforms/")&&path!=="runtime.json";
+ $("#design").hidden=!layout&&!component&&!path?.startsWith("webforms/")&&path!=="runtime.json"&&!path?.startsWith("locales/");
  preview.hidden=!structured&&!layout&&!component&&!path?.startsWith("chunks/");
  visual.textContent=t("Visual blocks","Визуальные блоки");
  preview.textContent=t("Preview","Предпросмотр");
@@ -418,9 +418,58 @@ function modelDesigner(){
  }),summary,list,control(t("Apply models","Применить модели"),()=>applyDesign(JSON.stringify(settings,null,2)+"\n")));
  refreshModels();
 }
+$("#locale").onclick=()=>busy(async()=>{
+ if(!discard())return;
+ const lang=prompt(t("Language code (e.g. en-gb)","Код языка (например, en-gb)"));if(!lang)return;
+ const target=await request("locale",{lang});await refresh(target.path);design();
+});
+function translationDesigner(){
+ const values=new Map(Object.entries(JSON.parse(box.value)));
+ const source=document.createElement("select"),pick=document.createElement("select"),previous=document.createElement("pre"),input=document.createElement("textarea"),message=document.createElement("p");
+ source.setAttribute("aria-label",t("Reference language","Язык для сравнения"));
+ pick.setAttribute("aria-label",t("Translation key","Ключ перевода"));
+ input.setAttribute("aria-label",t("Translation text","Текст перевода"));
+ source.add(new Option(t("No reference","Без сравнения"),""));
+ for(const file of files.options){
+  if(file.value.startsWith("locales/")&&file.value!==path)source.add(new Option(file.value.slice(8,-5),file.value));
+ }
+ let reference=new Map();
+ function show(){
+  previous.textContent=reference.get(pick.value)??"";
+  input.value=values.get(pick.value)??"";
+  input.disabled=!pick.value;
+  message.textContent=pick.value&&!values.has(pick.value)?t("Missing translation","Нет перевода"):"";
+ }
+ function keys(selected){
+  pick.replaceChildren(...Array.from(new Set([...values.keys(),...reference.keys()])).sort().map(key=>new Option(key,key)));
+  if(selected&&[...pick.options].some(o=>o.value===selected))pick.value=selected;
+  show();
+ }
+ source.onchange=async()=>{
+  source.disabled=true;
+  try{
+   reference=source.value?new Map(Object.entries(JSON.parse((await request("read",{path:source.value})).text))):new Map();
+   keys(pick.value);
+  }catch(e){source.value="";reference.clear();keys(pick.value);message.textContent=e.message}
+  finally{source.disabled=false}
+ };
+ pick.onchange=show;
+ input.oninput=()=>{values.set(pick.value,input.value);message.textContent=""};
+ const add=control(t("Add key","Добавить ключ"),()=>{
+  const key=prompt(t("Translation key","Ключ перевода"));if(!key)return;
+  if(!/^[A-Za-z0-9._-]{1,100}$/.test(key)||values.has(key)){
+   message.textContent=t("Invalid or duplicate key","Неверный или повторяющийся ключ");return;
+  }
+  values.set(key,"");keys(key);input.focus();
+ });
+ builder.append(path,source,pick,add,previous,input,message,
+  control(t("Remove translation","Убрать перевод"),()=>{values.delete(pick.value);keys(pick.value)}),
+  control(t("Apply translations","Применить переводы"),()=>applyDesign(JSON.stringify(Object.fromEntries(values),null,2)+"\n")));
+ keys();
+}
 function design(){
  builder.replaceChildren();
- if(path==="runtime.json")modelDesigner();else if(path.startsWith("webforms/"))formDesigner();else if(path.startsWith("components/"))cardDesigner();else layoutDesigner();
+ if(path.startsWith("locales/"))translationDesigner();else if(path==="runtime.json")modelDesigner();else if(path.startsWith("webforms/"))formDesigner();else if(path.startsWith("components/"))cardDesigner();else layoutDesigner();
  builder.append(control(t("Cancel","Отмена"),()=>builder.close()));builder.showModal();
 }
 $("#design").onclick=()=>busy(design);

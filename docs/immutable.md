@@ -27,6 +27,8 @@ Optional `--agent codex,claude` on new. Format 2 is file-authoritative. Commit t
 
 **Models** opens runtime.json, creating an empty object only if missing. New models start with a required title and no public fields. Add typed fields, require values, set choices one per line and arrange the public projection separately. Make public requires confirmation because it can disclose previously stored data. Hide removes a projection entry, not data. Apply models only prepares JSON for review; save explicitly, then build Operator and inspect the release plan. This does not edit production records or migrate data.
 
+**Translations** opens or creates a language dictionary such as locales/en-gb.json. Choose a second dictionary as a read-only reference. Missing keys remain absent until edited, so fallback still works; an explicit empty string is different. Remove translation restores fallback for that key. Apply and save affect only the selected dictionary, not the reference or any running installation.
+
 ### macOS (experimental)
 
 Use a matching thin arm64 or x86_64 builder. To preserve the Mach-O executable's existing signature, build a directory ending in .app instead of appending bytes to the executable. Launch the server from the terminal, not Finder.

@@ -36,6 +36,12 @@ with tempfile.TemporaryDirectory() as tmp:
         assert requests.post(url + "source", json={}, timeout=5).status_code == 403
         assert post("read", path="../.env").status_code == 422
         assert post("form", name="../bad").status_code == 422
+        assert post("locale", lang="../ru").status_code == 422
+        assert post("locale", lang="en--gb").status_code == 422
+        assert post("locale", lang="ru").json()["path"] == "locales/ru.json"
+        (path / "locales/ru.json").write_text(
+            json.dumps({"shop.title": "Магазин", "shop.price": "Цена"})
+        )
         new_form = post("form", name="survey").json()["path"]
         assert new_form == "webforms/survey.json"
         initial = post("read", path=new_form).json()

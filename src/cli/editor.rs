@@ -180,6 +180,22 @@ fn update(app: &Editor, input: V) -> Result<V> {
     if input["op"] == "list" {
         return Ok(json!(files.keys().collect::<Vec<_>>()));
     }
+    if input["op"] == "locale" {
+        let lang = string(&input, "lang")?;
+        ensure!(
+            lang.len() <= 16
+                && lang.split('-').all(|part| !part.is_empty()
+                    && part
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())),
+            "Invalid language code"
+        );
+        let key = format!("locales/{lang}.json");
+        if !files.contains_key(&key) {
+            create_file(root, &mut files, &state["project"], &key, "{}\n")?;
+        }
+        return Ok(json!({"path":key}));
+    }
     if input["op"] == "models" {
         let key = "runtime.json";
         if !files.contains_key(key) {
