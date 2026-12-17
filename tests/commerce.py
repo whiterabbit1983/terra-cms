@@ -13,6 +13,7 @@ from pathlib import Path
 
 import checkout_fixture
 import mailbox_fixture
+import order_load
 import requests
 from replica import ROOT
 
@@ -424,6 +425,12 @@ with tempfile.TemporaryDirectory() as tmp:
                     text=True,
                     timeout=30,
                     check=True,
+                )
+            if version == 2 and (
+                "--load" in sys.argv or "TERRA_TEST_DATABASE_URL" in os.environ
+            ):
+                order_load.exercise(
+                    addr, auth["reader"], 1000 if "--load" in sys.argv else 205
                 )
         finally:
             proc.terminate()

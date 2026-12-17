@@ -226,12 +226,49 @@ async fn create(State(o): State<Office>, headers: HeaderMap, Json(cart): Json<Ca
     tx.commit().await.map_err(unavailable)?;
     Ok((code, data(json!({"id":id,"quote":quote}))).into_response())
 }
-async fn orders(State(o): State<Office>, h: HeaderMap) -> Reply {
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct OrderFilter {
+    before: String,
+    status: String,
+    order: String,
+}
+fn order_id(id: &str) -> bool {
+    id.len() == 32 && data_encoding::HEXLOWER.decode(id.as_bytes()).is_ok()
+}
+async fn orders(
+    State(o): State<Office>,
+    h: HeaderMap,
+    axum::extract::Query(filter): axum::extract::Query<OrderFilter>,
+) -> Reply {
     if !o.auth.actor(&h, now())?.read() {
         return Err(StatusCode::FORBIDDEN);
     }
     let owner = o.stripe.is_some() && o.auth.actor(&h, now())?.owner();
-    let rows=sqlx::query_as::<_,(String,i64,String,String,String,String,i64,i64,i64)>("SELECT id,terra_orders.created,contact,quote,status,actor,changed,COALESCE(paid,0),CAST(CASE WHEN session IS NULL THEN 0 ELSE 1 END AS BIGINT) FROM terra_orders LEFT JOIN terra_checkouts ON order_id=id ORDER BY terra_orders.created DESC,id DESC LIMIT 100").fetch_all(&o.pool).await.map_err(unavailable)?;
+    if !matches!(
+        filter.status.as_str(),
+        "" | "pending" | "accepted" | "rejected"
+    ) || (!filter.order.is_empty() && !order_id(&filter.order))
+    {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let (time, cursor) = if filter.before.is_empty() {
+        (i64::MAX, "")
+    } else {
+        let (ts, id) = filter
+            .before
+            .split_once(':')
+            .filter(|(_, id)| order_id(id))
+            .ok_or(StatusCode::BAD_REQUEST)?;
+        (ts.parse::<i64>().map_err(|_| StatusCode::BAD_REQUEST)?, id)
+    };
+    let mut rows=sqlx::query_as::<_,(String,i64,String,String,String,String,i64,i64,i64)>("SELECT id,terra_orders.created,contact,quote,status,actor,changed,COALESCE(paid,0),CAST(CASE WHEN session IS NULL THEN 0 ELSE 1 END AS BIGINT) FROM terra_orders LEFT JOIN terra_checkouts ON order_id=id WHERE (terra_orders.created,id)<($1,$2) AND ($3='' OR status=$3) AND ($4='' OR id=$4) ORDER BY terra_orders.created DESC,id DESC LIMIT 101").bind(time).bind(cursor).bind(&filter.status).bind(&filter.order).fetch_all(&o.pool).await.map_err(unavailable)?;
+    let more = rows.len() > 100;
+    rows.truncate(100);
+    let next = rows
+        .last()
+        .filter(|_| more)
+        .map(|row| format!("{}:{}", row.1, row.0));
     let mut items = Vec::new();
     for (id, created, contact, quote, status, actor, changed, paid, started) in rows {
         let quote: Quote =
@@ -239,6 +276,14 @@ async fn orders(State(o): State<Office>, h: HeaderMap) -> Reply {
         items.push(json!({"id":id,"created":created,"contact":contact,"quote":quote,"status":status,"actor":actor,"changed":changed,"paid":paid!=0,"reconcile":owner&&started==1&&paid==0}));
     }
     let mut response = data(json!(items));
+    if let Some(cursor) = next {
+        response.headers_mut().insert(
+            "x-terra-before",
+            cursor
+                .parse()
+                .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?,
+        );
+    }
     if o.auth.actor(&h, now())?.write() {
         response
             .headers_mut()

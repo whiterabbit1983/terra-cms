@@ -9,6 +9,7 @@ input,button,select{padding:.6rem;font:inherit;margin:.2rem;max-width:95%}
 <h1>Terra · Office</h1>
 <form><input type="password" placeholder="Office token" autocomplete="off" aria-label="Office token" required>
 <select aria-label="Section"><option value="inbox">Inbox</option><option value="orders">Orders</option><option value="stock">Inventory</option><option value="audit">Audit</option><option value="comments">Comments</option><option value="models">Records</option></select>
+<span id="filters" hidden><input id="order" placeholder="Order ID" aria-label="Order ID" maxlength="32"><select id="state" aria-label="Order status"><option value="">All statuses</option><option value="pending">Pending</option><option value="accepted">Accepted</option><option value="rejected">Rejected</option></select></span>
 <button>Load</button></form>
 <button id="invite" hidden>Invite member</button>
 <output role="status"></output><main></main>
@@ -20,6 +21,11 @@ if(ru){
  document.documentElement.lang="ru";form.querySelector("button").textContent="Загрузить";
  form.querySelector("input").placeholder="Ключ оператора";
  [...section.options].forEach((opt,i)=>opt.textContent=["Заявки","Заказы","Остатки","Аудит","Комментарии","Записи"][i]);
+}
+const filters=document.querySelector("#filters"),state=document.querySelector("#state"),order=document.querySelector("#order");
+if(ru){
+ order.placeholder="Номер заказа";
+ [...state.options].forEach((opt,i)=>opt.textContent=["Все статусы","Новые","Подтверждённые","Отклонённые"][i]);
 }
 let busy=false;
 const invite=document.querySelector("#invite");
@@ -87,7 +93,7 @@ function models(data,headers){
   button(area,t("Open","Открыть"),()=>fetchRows().catch(e=>notice.textContent=e.message));
  }
 }
-async function load(id,change){
+async function load(id,change,before=""){
  if(busy)return;
  busy=true;invite.hidden=true;main.replaceChildren();notice.textContent="";
  const headers={"Authorization":"Bearer "+form.querySelector("input").value,"Content-Type":"application/json"};
@@ -98,7 +104,8 @@ async function load(id,change){
    const r=await fetch(url+"/"+encodeURIComponent(id),{method:"POST",headers,body:JSON.stringify(change)});
    if(!r.ok)throw Error(t("Update refused: ","Изменение отклонено: ")+r.status);
   }
-  const r=await fetch(url,{headers});
+  const params=key==="orders"?"?"+new URLSearchParams({before,order:order.value.trim(),status:state.value}):"";
+  const r=await fetch(url+params,{headers});
   if(!r.ok)throw Error(t("Access refused: ","Доступ запрещён: ")+r.status);
   invite.hidden=r.headers.get("x-terra-can-invite")!=="yes";
   const data=await r.json(),items=key==="stock"?data.items:data;
@@ -139,10 +146,15 @@ async function load(id,change){
    }
    main.append(row);
   }
+  if(key==="orders"){
+   const next=r.headers.get("x-terra-before");
+   if(before)button(main,t("Newest","К началу"),()=>load());
+   if(next)button(main,t("Older orders","Ранее"),()=>load(null,null,next));
+  }
   if(!items.length)notice.textContent=t("No records","Нет записей");
  }catch(e){notice.textContent=e.message}
  finally{busy=false;for(const el of form.elements)el.disabled=false}
 }
 form.onsubmit=e=>{e.preventDefault();load()};
-form.oninput=()=>{invite.hidden=true;main.replaceChildren();notice.textContent=""};
+form.oninput=()=>{filters.hidden=section.value!=="orders";invite.hidden=true;main.replaceChildren();notice.textContent=""};
 </script></html>
