@@ -36,6 +36,8 @@ pub fn valid_path(path: &str) -> bool {
     path.len() <= 2048
         && path.starts_with('/')
         && !path.contains("//")
+        && !path.chars().any(|c| c.is_control())
+        && !path.contains('%')
         && !path.contains(['\\', '?', '#', '\0'])
         && !path.split('/').any(|p| p.starts_with('.'))
         && !matches!(

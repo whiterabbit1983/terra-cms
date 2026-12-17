@@ -3,6 +3,7 @@
 import json
 import os
 import secrets
+import socket
 from pathlib import Path
 import subprocess
 import tempfile
@@ -124,6 +125,32 @@ with tempfile.TemporaryDirectory() as tmp:
     print(
         "Signed deterministic build, prefix/payload verification and isolated HTTP routes OK"
     )
+    sock = root / "http.sock"
+    proc = subprocess.Popen(
+        [root / "app"],
+        cwd=root,
+        env={
+            "TERRA_VERIFY_KEY": key,
+            "TERRA_SITE_ID": "company",
+            "TERRA_SOCKET": str(sock),
+            "TERRA_PROFILE": "strict",
+        },
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert "unix:" in proc.stderr.readline()
+        assert sock.stat().st_mode & 0o777 == 0o660
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(3)
+            client.connect(str(sock))
+            client.sendall(
+                b"GET /healthz HTTP/1.1\r\nHost: company\r\nConnection: close\r\n\r\n"
+            )
+            assert b"204 No Content" in client.recv(4096)
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
     token = secrets.token_hex(32)
     url = os.getenv("TERRA_TEST_DATABASE_URL", f"sqlite://{root}/state.sqlite?mode=rwc")
     creds = {"Authorization": "Bearer " + token}

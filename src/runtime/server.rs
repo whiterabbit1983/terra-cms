@@ -19,6 +19,9 @@ async fn page(State(pages): State<Pages>, uri: Uri) -> Response {
 pub async fn run() -> Result<()> {
     ensure!(env::args_os().count() == 1, "Runtime accepts no commands");
     let key = data_encoding::HEXLOWER.decode(env::var("TERRA_VERIFY_KEY")?.as_bytes())?;
+    #[cfg(target_os = "linux")]
+    let binary = std::path::Path::new("/proc/self/exe");
+    #[cfg(not(target_os = "linux"))]
     let binary = env::current_exe()?;
     ensure!(
         binary.metadata()?.len() <= core::MAX,
@@ -26,6 +29,9 @@ pub async fn run() -> Result<()> {
     );
     let release = core::verify(&fs::read(binary)?, &key, &env::var("TERRA_SITE_ID")?)?;
     ensure!(release.profile == PROFILE, "Runtime profile mismatch");
+    if let Some(expected) = env::var_os("TERRA_PROFILE") {
+        ensure!(expected == PROFILE, "Service profile mismatch")
+    }
     let mut pages = BTreeMap::new();
     for (path, r) in release.resources {
         pages.insert(
@@ -41,6 +47,29 @@ pub async fn run() -> Result<()> {
         .fallback(get(page))
         .with_state(Arc::new(pages));
     let routes = crate::extend(routes, &release.site).await?;
+    #[cfg(unix)]
+    if let Some(path) = env::var_os("TERRA_SOCKET") {
+        use std::{os::unix::fs::PermissionsExt, path::Path};
+        let path = Path::new(&path);
+        ensure!(
+            path.is_absolute() && env::var_os("TERRA_PORT").is_none(),
+            "Expected only an absolute Unix socket"
+        );
+        let socket = tokio::net::UnixListener::bind(path)?;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o660))?;
+        eprintln!(
+            "Terra {PROFILE} {} {} unix:{}",
+            release.site,
+            release.sequence,
+            path.display()
+        );
+        axum::serve(socket, routes).await?;
+        return Ok(());
+    }
+    ensure!(
+        env::var_os("TERRA_SOCKET").is_none(),
+        "Unix socket unavailable"
+    );
     let port = env::var("TERRA_PORT")
         .unwrap_or_else(|_| "8000".into())
         .parse::<u16>()?;

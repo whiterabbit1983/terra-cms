@@ -1,0 +1,8 @@
+# /etc/terra/company/environment, owned by root, mode 0600
+TERRA_SITE_ID=company
+TERRA_VERIFY_KEY=replace_with_independently_pinned_public_key
+TERRA_PROFILE=strict
+TERRA_SOCKET=/run/terra-company/http.sock
+# Operator only: change TERRA_PROFILE above and provision:
+# TERRA_OFFICE_TOKEN=unique_64_lowercase_hex_digits
+# TERRA_STATE_URL=sqlite:///var/lib/terra-company/inbox.sqlite?mode=rwc
