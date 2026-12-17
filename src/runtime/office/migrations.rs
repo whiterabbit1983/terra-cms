@@ -18,6 +18,11 @@ const MIGRATIONS: &[&[&str]] = &[
         "CREATE INDEX terra_record_feed ON terra_records(model,published,changed,id)",
         "CREATE TABLE terra_record_events(model TEXT NOT NULL,id TEXT NOT NULL,revision BIGINT NOT NULL,actor TEXT NOT NULL,changed BIGINT NOT NULL,action TEXT NOT NULL,PRIMARY KEY(model,id,revision))",
     ],
+    &[
+        "CREATE TABLE terra_member_mail(member TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE)",
+        "CREATE TABLE terra_member_proofs(member TEXT NOT NULL,purpose TEXT NOT NULL,email TEXT NOT NULL,digest TEXT NOT NULL UNIQUE,expires BIGINT NOT NULL,PRIMARY KEY(member,purpose))",
+        "CREATE INDEX terra_proof_expiry ON terra_member_proofs(expires)",
+    ],
 ];
 fn checksum(steps: &[&str]) -> String {
     crate::core::hash(steps.join("\n").as_bytes())

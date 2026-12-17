@@ -61,6 +61,7 @@ pub struct Resource {
 #[serde(default)]
 pub struct Features {
     pub uploads: bool,
+    pub mail: bool,
     pub models: BTreeMap<String, Model>,
 }
 #[derive(Deserialize, Serialize)]
@@ -185,7 +186,8 @@ impl Release {
             "Member accounts require Operator"
         );
         ensure!(
-            self.members || (!self.features.uploads && self.discussions.is_empty()),
+            self.members
+                || (!self.features.uploads && !self.features.mail && self.discussions.is_empty()),
             "Uploads and comments require invited accounts"
         );
         self.features.validate()?;

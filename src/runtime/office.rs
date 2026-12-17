@@ -29,6 +29,7 @@ struct Office {
     pool: AnyPool,
     inventory: Option<Arc<crate::core::Inventory>>,
     members: bool,
+    relay: Option<Arc<members::mail::Relay>>,
     models: Arc<BTreeMap<String, crate::core::Model>>,
     discussions: Arc<std::collections::BTreeSet<u32>>,
     forms: Arc<BTreeMap<String, Definition>>,
@@ -211,6 +212,11 @@ pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -
         forms.insert(name, form);
     }
     let auth = Arc::new(Access::load()?);
+    let relay = if release.features.mail {
+        Some(Arc::new(members::mail::Relay::load()?))
+    } else {
+        None
+    };
     let url = env::var("TERRA_STATE_URL")?;
     ensure!(
         url.starts_with("postgres://")
@@ -256,6 +262,7 @@ pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -
     tx.commit().await?;
     let office = Office {
         models: Arc::new(std::mem::take(&mut release.features.models)),
+        relay,
         inventory: inventory.map(Arc::new),
         discussions: Arc::new(std::mem::take(&mut release.discussions)),
         members,
@@ -269,6 +276,11 @@ pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -
             Router::new()
         } else {
             records::routes()
+        })
+        .merge(if office.relay.is_some() {
+            members::mail::routes()
+        } else {
+            Router::new()
         })
         .merge(if members {
             members::routes()

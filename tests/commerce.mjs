@@ -29,7 +29,7 @@ try{
    await page.getByRole("button",{name:"Register"}).click();
    await page.getByText(/Save your key/).waitFor();
    const key=(await page.locator("output").innerText()).split("\n").at(-1);
-   await page.getByLabel("Access key").fill(key);
+   await page.getByLabel("Access key",{exact:true}).fill(key);
    await page.getByRole("button",{name:"Sign in"}).click();
    await page.getByRole("heading",{name:"Customer"}).waitFor();
    await page.goto(base+"/shop");

@@ -82,6 +82,11 @@ pub(super) async fn snapshot(opts: &Options, a: &V, restore: bool) -> Result<V> 
     // Never resurrect bearer sessions or unused invitations after a recovery.
     for (table, purge, count_rows) in [
         (
+            "terra_member_proofs",
+            "DELETE FROM terra_member_proofs",
+            "SELECT COUNT(*) FROM terra_member_proofs",
+        ),
+        (
             "terra_member_sessions",
             "DELETE FROM terra_member_sessions",
             "SELECT COUNT(*) FROM terra_member_sessions",

@@ -1,5 +1,6 @@
 """Check prices, idempotency, multi-line atomic stock changes and restart isolation."""
 
+import atexit
 import json
 import os
 import secrets
@@ -10,6 +11,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import mailbox_fixture
 import requests
 from replica import ROOT
 
@@ -92,12 +94,17 @@ with tempfile.TemporaryDirectory() as tmp:
         json.dumps(
             {
                 "uploads": True,
+                "mail": True,
                 "models": {"events": model, "notes": {"fields": model["fields"]}},
             }
         )
     )
     with (folder / "shop/templates/Base.html").open("a") as template:
         template.write("[[Comments]][[Records? &model=`events`]]")
+    smtp_env = {}
+    sink = mailbox_fixture.start(smtp_env)
+    atexit.register(sink.server_close)
+    atexit.register(sink.shutdown)
     for version in [1, 2]:
         if version == 2:
             products[0].update(price_minor=1500, initial_stock=100)
@@ -117,6 +124,7 @@ with tempfile.TemporaryDirectory() as tmp:
             stderr=subprocess.PIPE,
             text=True,
             env={
+                **smtp_env,
                 "TERRA_VERIFY_KEY": key,
                 "TERRA_SITE_ID": "shop",
                 "TERRA_OFFICE_USERS": json.dumps(users),
@@ -174,6 +182,16 @@ with tempfile.TemporaryDirectory() as tmp:
                     'data-terra-discussion="1"'
                     in requests.get(addr + "/", timeout=5).text
                 )
+                account_key = registration.json()["key"]
+                mail = "/api/member/mail/"
+                email = "reader@example.test"
+                verify = {"key": account_key, "email": email}
+                assert post(mail + "verify", verify, "alice").status_code == 401
+                assert post(mail + "verify", verify, "bob").status_code == 202
+                proof = {"code": mailbox_fixture.code(sink, email)}
+                assert post(mail + "confirm", proof, "alice").status_code == 403
+                assert post(mail + "confirm", proof, "bob").status_code == 204
+                assert post(mail + "confirm", proof, "bob").status_code == 403
                 record_url = "/office/records/events"
                 record = {
                     "version": 0,
@@ -290,6 +308,29 @@ with tempfile.TemporaryDirectory() as tmp:
                     )
                 assert sorted(codes) == [204, 409]
             else:
+                assert (
+                    post(
+                        mail + "recover", {"email": "unknown@example.test"}
+                    ).status_code
+                    == 202
+                )
+                assert post(mail + "recover", {"email": email}).status_code == 202
+                code = {"code": mailbox_fixture.code(sink, email)}
+                reset = post(mail + "reset", code)
+                assert reset.ok, reset.text
+                assert post(mail + "reset", code).status_code == 403
+                assert (
+                    requests.get(
+                        addr + "/api/member", headers=auth["bob"], timeout=5
+                    ).status_code
+                    == 401
+                )
+                assert (
+                    post("/api/member/login", {"key": account_key}).status_code == 401
+                )
+                login = post("/api/member/login", reset.json())
+                assert login.status_code == 204
+                auth["bob"] = {"Cookie": login.headers["set-cookie"].split(";")[0]}
                 assert catalog["items"][0]["price_minor"] == 1500
                 assert post("/api/orders", cart).status_code == 409
                 orders = get("/office/orders", "agent")

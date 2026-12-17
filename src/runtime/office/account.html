@@ -16,8 +16,8 @@ output{display:block;margin:1rem 0}output:empty{margin:0}
 <form id="login"><label><span>Access key</span><input type="password" autocomplete="current-password" maxlength="64" required></label><button>Sign in</button></form>
 <form id="register"><label><span>Display name</span><input required maxlength="120" autocomplete="nickname"></label>
 <label><span>Invitation</span><input type="password" autocomplete="off" maxlength="64" required></label>
-<button>Register</button></form></section>
-<section hidden id="profile"><button>Sign out</button><aside hidden><input type="file" aria-label="Private file"><button type="button">Upload</button><div></div></aside><h2>Orders</h2><main></main></section>
+<button>Register</button></form><div id="recovery" hidden></div></section>
+<section hidden id="profile"><button>Sign out</button><div id="binding" hidden></div><aside hidden><input type="file" aria-label="Private file"><button type="button">Upload</button><div></div></aside><h2>Orders</h2><main></main></section>
 <script>
 "use strict";
 const ru=navigator.language.startsWith("ru"),t=(en,local)=>ru?local:en;
@@ -31,7 +31,29 @@ async function request(action,data){
  const r=await fetch("/api/member"+action,data?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)}:{cache:"no-store"});
  if(!action&&r.status===401)return null;
  if(!r.ok)throw Error(t("Request failed: ","Ошибка запроса: ")+r.status);
- return r.status===204?null:r.json();
+ return r.status===204||r.status===202?null:r.json();
+}
+function mailForms(){
+ function add(container,action,fields,label){
+   const f=document.createElement("form"),button=document.createElement("button");
+   for(const name of fields){
+    const l=document.createElement("label"),el=document.createElement("input");
+    l.textContent=({email:"Email",key:t("Current access key","Текущий ключ"),code:t("Code from email","Код из письма")})[name];
+    el.name=name;el.type=name==="email"?"email":"password";el.autocomplete="off";el.required=true;l.append(el);f.append(l);
+   }
+   button.textContent=label;f.append(button);$(container).append(f);$(container).hidden=false;
+   f.onsubmit=e=>{
+    e.preventDefault();work(async()=>{
+     const result=await request("/mail/"+action,Object.fromEntries(new FormData(f)));
+     f.reset();
+     notice.textContent=action==="reset"?t("Save your new key: ","Сохраните новый ключ: ")+result.key:action==="confirm"?t("Verified","Почта подтверждена"):t("If eligible, check your mail.","Если запрос принят, проверьте почту.");
+    });
+   };
+ }
+ add("#binding","verify",["email","key"],t("Verify email","Подтвердить почту"));
+ add("#binding","confirm",["code"],t("Confirm code","Подтвердить код"));
+ add("#recovery","recover",["email"],t("Request recovery code","Получить код восстановления"));
+ add("#recovery","reset",["code"],t("Replace key","Заменить ключ"));
 }
 async function files(){
  const aside=$("aside"),list=$("aside div");
@@ -90,5 +112,5 @@ $("#login").onsubmit=e=>{
 };
 $("#profile button").onclick=()=>work(async()=>{await request("/logout",{});await refresh()});
 window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
-work(refresh);
+work(async()=>{if((await request("/features")).mail)mailForms();await refresh()});
 </script></html>

@@ -1,6 +1,7 @@
 //! Opt-in accounts. The visitor key, sessions and single-use invitations are distinct random capabilities.
 use super::*;
 use crate::core::hash;
+pub(super) mod mail;
 const COOKIE: &str = "__Host-terra_member";
 fn random() -> String {
     data_encoding::HEXLOWER.encode(&rand::random::<[u8; 32]>())
@@ -33,6 +34,10 @@ pub(super) fn routes() -> Router<Office> {
         .route("/api/member/login", post(login))
         .route("/api/member/logout", post(logout))
         .route("/api/member", get(profile))
+        .route(
+            "/api/member/features",
+            get(|State(o): State<Office>| async move { data(json!({"mail":o.relay.is_some()})) }),
+        )
 }
 async fn panel() -> Response {
     ([("content-security-policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),("cache-control","private, no-store"),("referrer-policy","no-referrer"),("x-content-type-options","nosniff")],Html(include_str!("account.html"))).into_response()
@@ -124,7 +129,7 @@ async fn login(State(o): State<Office>, h: HeaderMap, Json(input): Json<Login>) 
     }
     let mut tx = o.pool.begin().await.map_err(unavailable)?;
     let member = sqlx::query_scalar::<_, String>(
-        "SELECT id FROM terra_members WHERE secret=$1 AND disabled=0",
+        "UPDATE terra_members SET disabled=disabled WHERE secret=$1 AND disabled=0 RETURNING id",
     )
     .bind(digest("key", &input.key))
     .fetch_optional(&mut *tx)
