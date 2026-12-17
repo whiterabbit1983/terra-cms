@@ -1,6 +1,8 @@
 """Build, verify and run a sealed application with no development environment."""
 
 import json
+import os
+import secrets
 from pathlib import Path
 import subprocess
 import tempfile
@@ -122,3 +124,47 @@ with tempfile.TemporaryDirectory() as tmp:
     print(
         "Signed deterministic build, prefix/payload verification and isolated HTTP routes OK"
     )
+    token = secrets.token_hex(32)
+    url = os.getenv("TERRA_TEST_DATABASE_URL", f"sqlite://{root}/state.sqlite?mode=rwc")
+    creds = {"Authorization": "Bearer " + token}
+    text = "[[!snippet]] <script>bad()</script>"
+    for number in [1, 2]:
+        name = f"office{number}"
+        build(name, number, "operator")
+        proc = serve(name, TERRA_OFFICE_TOKEN=token, TERRA_STATE_URL=url)
+        try:
+            line = proc.stderr.readline().strip()
+            assert "http://127.0.0.1:" in line, line
+            addr = line.split()[-1]
+            inbox = addr + "/office/inbox"
+            assert get("/office").ok and get("/admin").status_code == 404
+            assert get("/office/inbox").status_code == 401
+            if number == 1:
+                result = requests.post(
+                    addr + "/api/contact",
+                    json={"contact": "reader", "message": text},
+                    timeout=5,
+                )
+                assert result.status_code == 201, result.text
+                item = result.json()["id"]
+            items = requests.get(inbox, headers=creds, timeout=5).json()
+            assert (
+                len(items) == 1
+                and items[0]["message"] == text
+                and items[0]["id"] == item
+            )
+            assert items[0]["closed"] == (number == 2)
+            if number == 1:
+                change = {"version": 1, "closed": True}
+                for expected in [204, 409]:
+                    assert (
+                        requests.post(
+                            inbox + "/" + item, json=change, headers=creds, timeout=5
+                        ).status_code
+                        == expected
+                    )
+            assert text not in get("/").text
+        finally:
+            proc.terminate()
+            proc.wait(timeout=10)
+    print("Operator inbox, conflict and retained data across releases OK")

@@ -8,6 +8,14 @@ ROOT = Path(__file__).resolve().parents[1]
 for profile in ("strict", "operator"):
     exe = ROOT / "target/debug" / f"terra-{profile}"
     image = exe.read_bytes()
+    if profile == "strict":
+        for tag in [
+            b"terra_inbox",
+            b"TERRA_OFFICE_TOKEN",
+            b"/office/inbox",
+            b"/api/contact",
+        ]:
+            assert tag not in image, tag
     for marker in (
         b"/admin/v1/pages",
         b"/admin/site",

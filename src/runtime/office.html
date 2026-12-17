@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Terra · Inbox</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:4vw auto;max-width:60rem;font:1rem/1.5 system-ui;color:#162739;padding:0 1rem}article{border-top:1px solid #ccc;padding:1rem 0}p{white-space:pre-wrap;overflow-wrap:anywhere}input,button{padding:.6rem;font:inherit}</style>
+<h1>Terra · Inbox</h1>
+<input type="password" placeholder="Office token" autocomplete="off" aria-label="Office token"><button>Load latest 100</button>
+<output role="status"></output><main></main>
+<script>
+const main=document.querySelector('main'),notice=document.querySelector('output');
+async function load(id,change){
+ main.replaceChildren();notice.textContent='';
+ const headers={'Authorization':'Bearer '+document.querySelector('input').value,'Content-Type':'application/json'};
+ try{
+ if(id){const r=await fetch('/office/inbox/'+encodeURIComponent(id),{method:'POST',headers,body:JSON.stringify(change)});if(!r.ok)throw Error('Update refused: '+r.status)}
+ const r=await fetch('/office/inbox',{headers});if(!r.ok)throw Error('Access refused: '+r.status);
+ for(const item of await r.json()){
+ const row=document.createElement('article'),message=document.createElement('p'),action=document.createElement('button');
+ message.textContent=new Date(item.created*1000).toISOString()+' · '+item.contact+'\n'+item.message;
+ action.textContent=item.closed?'Reopen':'Close';action.onclick=()=>load(item.id,{version:item.version,closed:!item.closed});
+ row.append(message,action);main.append(row);
+ }
+ }catch(e){notice.textContent=e.message}
+}
+document.querySelector('button').onclick=()=>load();
+</script></html>

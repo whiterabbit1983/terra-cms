@@ -40,6 +40,7 @@ pub async fn run() -> Result<()> {
         .route("/healthz", get(|| async { StatusCode::NO_CONTENT }))
         .fallback(get(page))
         .with_state(Arc::new(pages));
+    let routes = crate::extend(routes, &release.site).await?;
     let port = env::var("TERRA_PORT")
         .unwrap_or_else(|_| "8000".into())
         .parse::<u16>()?;

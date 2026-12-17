@@ -1,0 +1,168 @@
+//! Only linked into Operator. Dynamic input is bound SQL data and returned as JSON, never HTML.
+use anyhow::{Context, Result, ensure};
+use axum::{
+    Json, Router,
+    extract::{DefaultBodyLimit, Path, State},
+    http::{HeaderMap, StatusCode},
+    response::{Html, IntoResponse, Response},
+    routing::{get, post},
+};
+use ring::hmac;
+use serde::Deserialize;
+use serde_json::json;
+use sqlx::{AnyPool, any::AnyPoolOptions};
+use std::{
+    env,
+    sync::Arc,
+    time::{SystemTime, UNIX_EPOCH},
+};
+#[derive(Clone)]
+struct Office {
+    pool: AnyPool,
+    auth: Arc<(hmac::Key, hmac::Tag)>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Submission {
+    contact: String,
+    message: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Change {
+    version: i64,
+    closed: bool,
+}
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs() as i64
+}
+fn allowed(o: &Office, h: &HeaderMap) -> bool {
+    let Some(token) = h
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+    else {
+        return false;
+    };
+    hmac::verify(&o.auth.0, token.as_bytes(), o.auth.1.as_ref()).is_ok()
+}
+type Reply = Result<Response, StatusCode>;
+fn unavailable(_: sqlx::Error) -> StatusCode {
+    StatusCode::SERVICE_UNAVAILABLE
+}
+async fn submit(State(o): State<Office>, Json(entry): Json<Submission>) -> Reply {
+    if !(1..=250).contains(&entry.contact.trim().len())
+        || !(1..=8000).contains(&entry.message.trim().len())
+        || entry.message.contains('\0')
+        || entry.contact.chars().any(char::is_control)
+    {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let id = data_encoding::HEXLOWER.encode(&rand::random::<[u8; 16]>());
+    sqlx::query("INSERT INTO terra_inbox(id,created,contact,message,closed,revision) VALUES($1,$2,$3,$4,0,1)").bind(&id).bind(now()).bind(entry.contact).bind(entry.message).execute(&o.pool).await.map_err(unavailable)?;
+    Ok((StatusCode::CREATED, Json(json!({"id":id}))).into_response())
+}
+async fn list(State(o): State<Office>, headers: HeaderMap) -> Reply {
+    if !allowed(&o, &headers) {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    let items=sqlx::query_as::<_,(String,i64,String,String,i64,i64)>("SELECT id,created,contact,message,closed,revision FROM terra_inbox ORDER BY created DESC,id DESC LIMIT 100").fetch_all(&o.pool).await.map_err(unavailable)?;
+    let items:Vec<_>=items.into_iter().map(|(id,created,contact,message,closed,version)|json!({"id":id,"created":created,"contact":contact,"message":message,"closed":closed!=0,"version":version})).collect();
+    Ok((
+        [
+            ("cache-control", "no-store"),
+            ("x-content-type-options", "nosniff"),
+        ],
+        Json(items),
+    )
+        .into_response())
+}
+async fn change(
+    State(o): State<Office>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(c): Json<Change>,
+) -> Reply {
+    if !allowed(&o, &headers) {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    let mut tx = o.pool.begin().await.map_err(unavailable)?;
+    let closed = i64::from(c.closed);
+    let updated=sqlx::query("UPDATE terra_inbox SET closed=$1,revision=revision+1 WHERE id=$2 AND revision=$3 AND closed<>$1").bind(closed).bind(&id).bind(c.version).execute(&mut *tx).await.map_err(unavailable)?;
+    if updated.rows_affected() != 1 {
+        return Err(StatusCode::CONFLICT);
+    }
+    sqlx::query("INSERT INTO terra_inbox_events(id,revision,closed,changed) VALUES($1,$2,$3,$4)")
+        .bind(id)
+        .bind(c.version + 1)
+        .bind(closed)
+        .bind(now())
+        .execute(&mut *tx)
+        .await
+        .map_err(unavailable)?;
+    tx.commit().await.map_err(unavailable)?;
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+async fn panel() -> Response {
+    ([("content-security-policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),("cache-control","no-store"),("referrer-policy","no-referrer"),("x-content-type-options","nosniff")],Html(include_str!("office.html"))).into_response()
+}
+pub(super) async fn extend(routes: Router, site: &str) -> Result<Router> {
+    let token = env::var("TERRA_OFFICE_TOKEN")?;
+    ensure!(
+        token.len() == 64 && data_encoding::HEXLOWER.decode(token.as_bytes()).is_ok(),
+        "Expected a random 32-byte office token in lowercase hex"
+    );
+    let key = hmac::Key::new(hmac::HMAC_SHA256, &rand::random::<[u8; 32]>());
+    let tag = hmac::sign(&key, token.as_bytes());
+    let url = env::var("TERRA_STATE_URL")?;
+    ensure!(
+        url.starts_with("postgres://")
+            || url.starts_with("postgresql://")
+            || url.starts_with("sqlite:///") && !url.contains("memory"),
+        "Use a dedicated PostgreSQL database or absolute SQLite path"
+    );
+    sqlx::any::install_default_drivers();
+    let pool = AnyPoolOptions::new()
+        .max_connections(if url.starts_with("sqlite:") { 1 } else { 4 })
+        .connect(&url)
+        .await
+        .context("Operator database unavailable")?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("CREATE TABLE IF NOT EXISTS terra_identity(singleton BIGINT PRIMARY KEY,site TEXT NOT NULL,schema_version BIGINT NOT NULL)").execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO terra_identity VALUES(1,$1,1) ON CONFLICT(singleton) DO NOTHING")
+        .bind(site)
+        .execute(&mut *tx)
+        .await?;
+    let identity = sqlx::query_as::<_, (String, i64)>(
+        "SELECT site,schema_version FROM terra_identity WHERE singleton=1",
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    ensure!(
+        identity.0 == site && identity.1 == 1,
+        "Operator database identity or schema mismatch"
+    );
+    for sql in [
+        "CREATE TABLE IF NOT EXISTS terra_inbox(id TEXT PRIMARY KEY,created BIGINT NOT NULL,contact TEXT NOT NULL,message TEXT NOT NULL,closed BIGINT NOT NULL,revision BIGINT NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS terra_inbox_recent ON terra_inbox(created,id)",
+        "CREATE TABLE IF NOT EXISTS terra_inbox_events(id TEXT NOT NULL,revision BIGINT NOT NULL,closed BIGINT NOT NULL,changed BIGINT NOT NULL,PRIMARY KEY(id,revision))",
+    ] {
+        sqlx::query(sql).execute(&mut *tx).await?;
+    }
+    tx.commit().await?;
+    let office = Office {
+        pool,
+        auth: Arc::new((key, tag)),
+    };
+    let panel_routes = Router::new()
+        .route("/office", get(panel))
+        .route("/office/inbox", get(list))
+        .route("/office/inbox/{id}", post(change))
+        .route("/api/contact", post(submit))
+        .layer(DefaultBodyLimit::max(16_384))
+        .with_state(office);
+    Ok(routes.merge(panel_routes))
+}
