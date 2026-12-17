@@ -203,6 +203,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
             )
             .await;
         }
+        if n == "backup.rehearse" {
+            return backup::rehearse(&a).await;
+        }
         if n == "backup.verify" {
             return backup::verify(std::path::Path::new(string(&a, "bundle")?)).await;
         }
@@ -281,7 +284,7 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     if n == "rebase" {
         return rebase::run(&mut api, &a).await;
     }
-    bail!("Not ported: {n}")
+    bail!("Unknown operation: {n}")
 }
 fn failure(e: anyhow::Error) -> V {
     let message = e.to_string();

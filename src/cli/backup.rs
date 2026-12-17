@@ -275,3 +275,61 @@ pub(super) async fn restore(p: &Path, dest: &Path, trial: bool) -> Result<V> {
     publish(stage, dest)?;
     Ok(json!({"destination":dest}))
 }
+async fn revisions(conn: &mut Db) -> Result<usize> {
+    let rows = sqlx::query_as::<_, (i64, String, String)>(
+        "SELECT version,metadata,page_order FROM site_commits",
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    for (ver, meta, order) in &rows {
+        let ids: Vec<i64> = serde_json::from_str(order)?;
+        let mut seen: std::collections::BTreeSet<i64> = ids.iter().copied().collect();
+        ensure!(
+            seen.len() == ids.len()
+                && seen.contains(&1)
+                && serde_json::from_str::<V>(meta)?.is_object(),
+            "Invalid revision"
+        );
+        let pages=sqlx::query_as::<_,(i64,String)>("SELECT r.resource_id,r.data FROM resource_versions r JOIN (SELECT resource_id,MAX(version) v FROM resource_versions WHERE version<=? GROUP BY resource_id) last ON last.resource_id=r.resource_id AND last.v=r.version WHERE r.data<>''").bind(*ver).fetch_all(&mut *conn).await?;
+        for (id, raw) in pages {
+            let page: V = serde_json::from_str(&raw)?;
+            ensure!(seen.remove(&id) && page["id"] == id, "Invalid resource");
+            if let Some(hash) = page["body_hash"].as_str() {
+                let body = sqlx::query_scalar::<_, String>(
+                    "SELECT source FROM document_bodies WHERE hash=?",
+                )
+                .bind(hash)
+                .fetch_one(&mut *conn)
+                .await?;
+                ensure!(
+                    page["content"] == "" && crate::store::digest(&body) == hash,
+                    "Invalid body"
+                );
+            }
+        }
+        ensure!(seen.is_empty(), "Missing resources at {ver}");
+    }
+    Ok(rows.len())
+}
+pub(super) async fn rehearse(a: &V) -> Result<V> {
+    let scratch = tempfile::tempdir_in(string(a, "scratch")?)?;
+    let dest = scratch.path().join("trial");
+    restore(Path::new(string(a, "bundle")?), &dest, true).await?;
+    let path = dest.join("storage/terra.sqlite");
+    let before = path.metadata()?.len();
+    let mut conn = db(&path, true).await?;
+    let sessions = sqlx::query_scalar::<_, i64>(
+        "SELECT (SELECT COUNT(*) FROM active_logins)+(SELECT COUNT(*) FROM mail_codes)",
+    )
+    .fetch_one(&mut conn)
+    .await?;
+    ensure!(sessions == 0, "Transient sessions found");
+    let count = revisions(&mut conn).await?;
+    sqlx::query("REINDEX").execute(&mut conn).await?;
+    sqlx::query("ANALYZE").execute(&mut conn).await?;
+    sqlx::query("VACUUM").execute(&mut conn).await?;
+    check(&mut conn).await?;
+    ensure!(revisions(&mut conn).await? == count, "Commit count changed");
+    sqlx::Connection::close(conn).await?;
+    Ok(json!({"commits":count,"original_bytes":before,"maintained_bytes":path.metadata()?.len()}))
+}
