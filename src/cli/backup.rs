@@ -112,3 +112,166 @@ pub(super) async fn verify(p: &Path) -> Result<V> {
     }
     Ok(manifest)
 }
+use std::{path::PathBuf, process::Command};
+fn stage(dest: &Path) -> Result<tempfile::TempDir> {
+    ensure!(
+        !dest.try_exists()? && !dest.is_symlink(),
+        "Destination exists"
+    );
+    Ok(tempfile::tempdir_in(
+        dest.parent().context("Missing parent")?,
+    )?)
+}
+fn publish(stage: tempfile::TempDir, dest: &Path) -> Result<()> {
+    fs::create_dir(dest)?;
+    if let Err(e) = fs::rename(stage.path(), dest) {
+        fs::remove_dir(dest)?;
+        return Err(e.into());
+    }
+    Ok(())
+}
+fn pg_database() -> Result<String> {
+    let name = env::var("PGDATABASE")?;
+    ensure!(
+        (1..=63).contains(&name.len())
+            && !name.as_bytes()[0].is_ascii_digit()
+            && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'),
+        "Set PGDATABASE to a simple database name"
+    );
+    Ok(name)
+}
+pub(super) async fn create(a: &V) -> Result<V> {
+    let dest = std::path::absolute(string(a, "destination")?)?;
+    let stage = stage(&dest)?;
+    let data = stage.path().join("data");
+    project::mkdir(&data.join("storage"))?;
+    let mut roots = vec![("storage/public".to_owned(), PathBuf::from("storage/public"))];
+    for (key, var, default) in [
+        ("storage/elements", "TERRA_ELEMENT_ROOT", "storage/elements"),
+        ("sources/external", "TERRA_MEDIA_MOUNT", ""),
+        ("catalog", "TERRA_PACKAGE_CATALOG", ""),
+    ] {
+        if let Ok(path) = env::var(var) {
+            if !path.is_empty() {
+                roots.push((key.into(), path.into()))
+            }
+        } else if !default.is_empty() && Path::new(default).exists() {
+            roots.push((key.into(), default.into()))
+        }
+    }
+    let sources: V =
+        serde_json::from_str(&env::var("TERRA_FILE_SOURCES").unwrap_or_else(|_| "{}".into()))?;
+    for (name, cfg) in sources.as_object().context("Invalid source map")? {
+        ensure!(
+            !matches!(name.as_str(), "" | "local" | "external")
+                && name
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b)),
+            "Invalid source ID"
+        );
+        let path = if cfg["s3"].is_null() {
+            string(cfg, "path")?
+        } else {
+            string(&a["mirrors"], name).context("Supply a local mirror of each remote source")?
+        };
+        roots.push((format!("sources/{name}"), path.into()));
+    }
+    for (key, p) in roots {
+        tree(&p, Some(&data.join(key)))?;
+    }
+    let pg = a["postgres"] == true;
+    if pg {
+        pg_database()?;
+        ensure!(
+            Command::new("pg_dump")
+                .args([
+                    "-Fc",
+                    "--exclude-table-data=public.active_logins",
+                    "--exclude-table-data=public.mail_codes"
+                ])
+                .stdout(fs::File::create_new(data.join("database.dump"))?)
+                .status()?
+                .success(),
+            "pg_dump failed"
+        );
+    } else {
+        let url = env::var("TERRA_DATABASE_URL").unwrap_or_default();
+        ensure!(
+            !url.starts_with("postgres")
+                && (url.is_empty()
+                    || url == "sqlite://storage/terra.sqlite?mode=rwc"
+                    || a["sqlite"].is_string()),
+            "Select PostgreSQL or supply explicit SQLite path"
+        );
+        let path = data.join("storage/terra.sqlite");
+        let mut src = db(
+            Path::new(a["sqlite"].as_str().unwrap_or("storage/terra.sqlite")),
+            false,
+        )
+        .await?;
+        sqlx::query("VACUUM INTO ?")
+            .bind(path.to_str().context("Path")?)
+            .execute(&mut src)
+            .await?;
+        let mut conn = db(&path, true).await?;
+        check(&mut conn).await?;
+        sqlx::query("DELETE FROM active_logins")
+            .execute(&mut conn)
+            .await?;
+        sqlx::query("DELETE FROM mail_codes")
+            .execute(&mut conn)
+            .await?;
+        sqlx::query("VACUUM").execute(&mut conn).await?;
+        sqlx::Connection::close(conn).await?;
+    }
+    let manifest = json!({"format":1,"postgres":pg,"files":tree(&data,None)?});
+    project::write(
+        &stage.path().join("manifest.json"),
+        &project::dump(&manifest),
+    )?;
+    verify(stage.path()).await?;
+    publish(stage, &dest)?;
+    Ok(json!({"destination":dest,"postgres":pg}))
+}
+pub(super) async fn restore(p: &Path, dest: &Path, trial: bool) -> Result<V> {
+    let manifest = verify(p).await?;
+    let stage = stage(dest)?;
+    ensure!(
+        !stage.path().canonicalize()?.starts_with(p.canonicalize()?),
+        "Destination inside bundle"
+    );
+    tree(&p.join("data"), Some(stage.path()))?;
+    ensure!(
+        tree(stage.path(), None)? == manifest["files"],
+        "Restore mismatch"
+    );
+    if manifest["postgres"] == true {
+        ensure!(!trial, "Use a separate PostgreSQL database");
+        let name = pg_database()?;
+        ensure!(
+            Command::new("createdb")
+                .args(["--template=template0", &name])
+                .status()?
+                .success(),
+            "New database required"
+        );
+        let file = stage.path().join("database.dump");
+        ensure!(
+            Command::new("pg_restore")
+                .args([
+                    "--single-transaction",
+                    "--no-owner",
+                    "--no-privileges",
+                    "--dbname",
+                    &name
+                ])
+                .stdin(fs::File::open(&file)?)
+                .status()?
+                .success(),
+            "Restore failed; inspect the new database"
+        );
+        fs::remove_file(file)?;
+    }
+    publish(stage, dest)?;
+    Ok(json!({"destination":dest}))
+}

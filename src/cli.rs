@@ -192,6 +192,17 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
             opts.confirm && opts.remote.is_none(),
             "CONFIRM_REQUIRED: offline maintenance"
         );
+        if n == "backup.create" {
+            return backup::create(&a).await;
+        }
+        if n == "backup.restore" {
+            return backup::restore(
+                std::path::Path::new(string(&a, "bundle")?),
+                std::path::Path::new(string(&a, "destination")?),
+                false,
+            )
+            .await;
+        }
         if n == "backup.verify" {
             return backup::verify(std::path::Path::new(string(&a, "bundle")?)).await;
         }
