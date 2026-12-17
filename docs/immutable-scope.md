@@ -1,0 +1,17 @@
+# Immutable Runtime: completion criteria
+
+[Русский](immutable-scope.ru.md) · [Test evidence](runtime-acceptance.md)
+
+Baseline: 503da4d. This is the remaining scope, not a reconstruction of 100 numbered requirements. The repository records group boundaries but no authoritative list of the individual 501–600 items. A commit title is not acceptance evidence.
+
+| Area | Already exercised | Remaining acceptance criterion |
+|---|---|---|
+| Development | Forms, components, models, locales, block and field merging | Edit nested rows, columns and component placement visually, round-trip layouts and preserve custom source. |
+| Collaboration | Two editors, hash conflicts, path changes | Notify editors of concurrent changes, preserve unsaved edits, review changes from a Git branch without overwriting the worktree. |
+| Compiler | Signed static resources and optional native embedding | Generate and execute site-specific record validators with equivalent type, choice, presence and unknown-field checks; reject a mismatched model contract. |
+| Services | Linux units; Windows and macOS application smoke tests | Install isolated Windows and macOS services and verify start, restart, permissions and removal on the target systems. |
+| Payments | Hosted checkout, reconciliation, full refund request and dispute indicator | Review and track disputes and evidence. Test against an authorized provider sandbox and verify SMTP delivery separately. |
+| Operations | Disposable HTTPS proxy, restore drills, user systemd, compiled policies | Verify system rollout and recovery, enforcing host policies, real DNS/TLS renewal and sustained load against agreed objectives on a staging host. |
+| Release | Automated regression and packaging | Independent security review and owner acceptance. Publishing, licensing and version changes are separate decisions. |
+
+Keep product work, host verification and third-party acceptance separate. Do not mark an unexecuted check as passed.

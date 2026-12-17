@@ -1,6 +1,6 @@
 # Immutable Runtime: evidence and remaining work
 
-[Русский](runtime-acceptance.ru.md) · [Deployment guide](immutable.md)
+[Русский](runtime-acceptance.ru.md) · [Deployment guide](immutable.md) · [Completion criteria](immutable-scope.md)
 
 This is a capability review of the preview, including the Development changes through 073a07c. It is not a checklist certifying all numbered roadmap stages, or the release record for the classic server. Each test uses disposable data. Run from a trusted checkout; never point the fixtures at an installation.
 
