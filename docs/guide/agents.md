@@ -22,7 +22,7 @@ terra diff
 terra validate
 ```
 
-Replace `codex` with `claude`, `cursor`, `cline`, `pi` or `mcp`. The final three generate import fragments for a compatible client or adapter. Existing settings are not overwritten. Check the executable path before trusting a project. Give the agent only the project directory and ask it to read `AGENTS.md`. Local project editing requires no token.
+Client setup is optional. At creation use `terra new company --agent codex,claude,cursor`. Without this option a universal `AGENTS.md` is created. `terra agent list` separates project files from manual import fragments; the latter may require a client MCP adapter. Local starters use `--local` to exclude remote operations. Check executable paths before trusting a project. Existing configurations are not overwritten.
 
 ## Install on a new writer
 
@@ -82,7 +82,7 @@ The allowlist limits this process, not the credential itself. Isolate the client
 
 ## Acceptance scope
 
-The preview registers 345 commands across 60 manager routes and offline tasks. The route inventory checks transport coverage, not every form, permission combination or browser workflow. MCP exposes 14 read tools by default, 6 optional diagnostics and 2 optional draft writes. The toolkit remains in preview; full editor parity has not been verified.
+The preview registers 346 commands across 60 manager routes and offline tasks. The route inventory checks transport coverage, not every form, permission combination or browser workflow. MCP exposes 14 read tools by default, 6 optional diagnostics and 2 optional draft writes. The toolkit remains in preview; full editor parity has not been verified.
 
 Run the following on a development checkout. The integration suites use disposable sites. The last one starts with only a home page, creates a template, shared fragment and drafts, verifies operator publication, two agents competing for one revision and restart.
 

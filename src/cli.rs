@@ -267,6 +267,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
         )
         .await;
     }
+    if n == "agent.list" {
+        return Ok(setup::list());
+    }
     if n == "agent.setup" {
         return setup::run(&a);
     }

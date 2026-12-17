@@ -32,6 +32,11 @@ fn error(code: i32, message: &str) -> V {
 }
 pub(super) async fn serve(opts: &Options, a: &V) -> Result<V> {
     ensure!(!opts.confirm, "No blanket confirmation");
+    let local = a["local"] == true;
+    ensure!(
+        !local || a["project"].is_string() && a["allow"] == "" && opts.remote.is_none(),
+        "Local MCP requires only a project"
+    );
     let mut tools = BTreeMap::new();
     for n in READ
         .iter()
@@ -39,7 +44,14 @@ pub(super) async fn serve(opts: &Options, a: &V) -> Result<V> {
         .chain(string(a, "allow")?.split(',').filter(|v| !v.is_empty()))
     {
         ensure!(READ.contains(&n) || EXTRA.contains(&n), "Unsupported tool");
-        tools.insert(format!("terra_{}", n.replace('.', "_")), n);
+        if !local
+            || matches!(
+                n,
+                "commands" | "schema" | "help" | "docs.search" | "docs.show"
+            )
+        {
+            tools.insert(format!("terra_{}", n.replace('.', "_")), n);
+        }
     }
     let project = a["project"]
         .as_str()

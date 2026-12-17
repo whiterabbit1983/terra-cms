@@ -35,10 +35,11 @@ pub(super) async fn run(opts: &Options, a: &V) -> Result<V> {
             "My website"
         },
     )?;
+    let agents = ask("Agents / Агенты (comma separated, optional)", "")?;
     starter::run(
         opts,
         "new",
-        &json!({"directory":dir,"title":title,"language":lang,"starter":starter}),
+        &json!({"directory":dir,"title":title,"language":lang,"starter":starter,"agent":agents}),
     )
     .await
 }

@@ -22,6 +22,7 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
         let site = load(root)?;
         return Ok(json!({"valid":true,"version":site.version,"pages":site.pages.len()}));
     }
+    let clients = setup::select(a["agent"].as_str().unwrap_or(""))?;
     let lang = string(a, "language")?;
     ensure!(matches!(lang, "ru" | "en"), "Language ru or en");
     let title = a["title"].as_str().unwrap_or(if lang == "ru" {
@@ -50,5 +51,8 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
         BTreeMap::new(),
     )?;
     result["agent"] = brief::run(opts, "agent.init", a).await?;
+    if !clients.is_empty() {
+        result["integrations"] = setup::generate(root, &clients, false)?;
+    }
     Ok(result)
 }

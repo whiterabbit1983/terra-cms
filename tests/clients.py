@@ -24,7 +24,27 @@ with tempfile.TemporaryDirectory() as tmp:
             )
         )["data"]
 
-    run("new", "project space")
+    catalog = run("agent", "list")
+    names = [*catalog["project"], *catalog["import"]]
+    result = run("new", "multi", "--agent", ",".join(names + ["codex"]))
+    assert len(result["integrations"]) == len(names)
+    for entry in result["integrations"]:
+        raw = (Path(tmp) / entry["path"]).read_text()
+        assert "--local" in raw and "TERRA_TOKEN" not in raw
+        if entry["client"] == "codex":
+            tomllib.loads(raw)
+        else:
+            json.loads(raw)
+        assert entry["import_required"] == (entry["client"] in catalog["import"])
+    invalid = subprocess.run(
+        [binary, "new", "bad", "--agent", "claude,invalid"],
+        env=env,
+        cwd=tmp,
+        capture_output=True,
+        check=False,
+    )
+    assert invalid.returncode and not (Path(tmp) / "bad").exists()
+    assert "integrations" not in run("new", "project space")
     run("checkpoint", "save", "local", "Check draft", "--directory", "project space")
     state = run("checkpoint", "resume", "local", "--directory", "project space")
     assert not state["local_changed"] and state["server_changed"] is None
@@ -66,7 +86,10 @@ with tempfile.TemporaryDirectory() as tmp:
             timeout=30,
         )
         rows = list(map(json.loads, result.splitlines()))
+        assert "terra_whoami" not in {t["name"] for t in rows[1]["result"]["tools"]}
         assert not rows[2]["result"]["isError"]
         assert rows[3]["result"]["isError"] and rows[4]["error"]["code"] == -32602
         assert all(t["annotations"]["readOnlyHint"] for t in rows[1]["result"]["tools"])
-    print("Six client configurations, bound MCP project and no secret in files OK")
+    print(
+        f"{len(names)} adapters generated, six MCP configurations launched without credentials"
+    )
