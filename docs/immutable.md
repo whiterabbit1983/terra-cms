@@ -23,6 +23,8 @@ Optional `--agent codex,claude` on new. Format 2 is file-authoritative. Commit t
 
 **New component** creates a folder with component.json and template.html. The card designer edits a heading and plain text, escaping HTML and tag syntax. Creation writes the initial files; subsequent edits require Save. Open a shared template with one `[[*content]]` slot and choose Design to insert, drag, reorder or remove component references immediately beside it. Preview the unsaved layout on a page using that template by ID. Saving changes all pages using the template. Custom markup stays in the source editor, not in the visual card designer.
 
+**New form** creates a disabled webforms/NAME.json with one email field and the trim handler. Use Design to edit labels, the success message, required flags and field types, add or reorder up to 16 fields and enter select options one per line. Apply form updates the editor buffer only. Review the JSON and save before placing the displayed Form tag in a template. Enabled forms require Operator. Use raw source for advanced handlers or conditional fields; editing them does not make them supported by the immutable compiler.
+
 ### macOS (experimental)
 
 Use a matching thin arm64 or x86_64 builder. To preserve the Mach-O executable's existing signature, build a directory ending in .app instead of appending bytes to the executable. Launch the server from the terminal, not Finder.

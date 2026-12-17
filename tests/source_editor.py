@@ -35,6 +35,21 @@ with tempfile.TemporaryDirectory() as tmp:
 
         assert requests.post(url + "source", json={}, timeout=5).status_code == 403
         assert post("read", path="../.env").status_code == 422
+        assert post("form", name="../bad").status_code == 422
+        new_form = post("form", name="survey").json()["path"]
+        assert new_form == "webforms/survey.json"
+        initial = post("read", path=new_form).json()
+        assert not json.loads(initial["text"])["enabled"]
+        assert post("form", name="survey").status_code == 409
+        invalid = json.loads(initial["text"])
+        invalid["fields"] *= 2
+        assert (
+            post(
+                "save", path=new_form, hash=initial["hash"], text=json.dumps(invalid)
+            ).status_code
+            == 422
+        )
+        assert post("read", path=new_form).json() == initial
         name = "pages/index.md"
         page = path / name
         assert name in post("list").json()

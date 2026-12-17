@@ -13,7 +13,7 @@ article div button,article div select{font-size:.85rem}
 @media(max-width:720px){#work:has(iframe:not([hidden])){display:block}}
 dialog{max-width:min(90vw,60rem);max-height:80vh}dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:12rem;overflow:auto;background:#eee;color:#222;padding:.6rem}dialog fieldset{min-width:0}
 </style>
-<header><strong>Terra · Dev</strong><select id="files" aria-label="Source file"></select><button id="draft">New draft</button><button id="component">New component</button><button id="design" hidden>Design</button><button id="mode" hidden>Page</button><button id="visual" hidden>Visual blocks</button><button id="preview" hidden>Preview</button><button id="save">Validate &amp; save</button><button id="compare"></button><button id="reload">Reload</button><button id="historyButton">History</button><select id="revisions" aria-label="Revision" hidden></select></header>
+<header><strong>Terra · Dev</strong><select id="files" aria-label="Source file"></select><button id="draft">New draft</button><button id="component">New component</button><button id="formNew">New form</button><button id="design" hidden>Design</button><button id="mode" hidden>Page</button><button id="visual" hidden>Visual blocks</button><button id="preview" hidden>Preview</button><button id="save">Validate &amp; save</button><button id="compare"></button><button id="reload">Reload</button><button id="historyButton">History</button><select id="revisions" aria-label="Revision" hidden></select></header>
 <dialog id="builder"></dialog><dialog id="review"></dialog>
 <output role="status"></output>
 <div id="fields" hidden><label>Title <input id="title"></label><label>Slug <input id="slug"></label><span id="identity"></span></div>
@@ -25,7 +25,7 @@ history.replaceState(null,'','/');
 const ru=navigator.language.startsWith('ru'),t=(en,local)=>ru?local:en;
 if(ru){
  document.documentElement.lang='ru';
- for(const [id,label] of Object.entries({component:'Новый компонент',design:'Конструктор',draft:'Новый черновик',save:'Проверить и сохранить',reload:'Перечитать',historyButton:'История'}))$('#'+id).textContent=label;
+ for(const [id,label] of Object.entries({component:'Новый компонент',formNew:'Новая форма',design:'Конструктор',draft:'Новый черновик',save:'Проверить и сохранить',reload:'Перечитать',historyButton:'История'}))$('#'+id).textContent=label;
  titleField.parentElement.firstChild.data='Название ';slug.parentElement.firstChild.data='Адрес ';
 }
 let path,data,base,structured=false;
@@ -34,7 +34,7 @@ function resetCanvas(){
  canvas.hidden=true;canvas.replaceChildren();box.hidden=false;frame.hidden=true;frame.srcdoc='';
  visual.hidden=!structured;
  const layout=path?.startsWith("templates/"),component=path?.startsWith("components/")&&path.endsWith("/template.html");
- $("#design").hidden=!layout&&!component;
+ $("#design").hidden=!layout&&!component&&!path?.startsWith("webforms/");
  preview.hidden=!structured&&!layout&&!component&&!path?.startsWith("chunks/");
  visual.textContent=t("Visual blocks","Визуальные блоки");
  preview.textContent=t("Preview","Предпросмотр");
@@ -302,9 +302,53 @@ function layoutDesigner(){
  draw();builder.append(list,pick,control(t("Insert component","Вставить компонент"),()=>{if(pick.value&&parts.length<300){parts.push(pick.value);draw()}}),
  control(t("Apply layout","Применить макет"),()=>applyDesign(source.slice(0,start)+parts.map(p=>p===anchor?p:ref(p)).join("")+source.slice(end))));
 }
+function formDesigner(){
+ const form=JSON.parse(box.value);
+ if(![[],["trim"]].some(chain=>JSON.stringify(chain)===JSON.stringify(form.handlers))||form.attachment||form.retention_days||!Array.isArray(form.fields)||form.fields.some(f=>f.when))
+  throw Error(t("Advanced form: use source mode.","Сложная форма: правьте исходник."));
+ function field(parent,object,key,caption,type="text"){
+  const label=document.createElement("label"),input=document.createElement(type==="lines"?"textarea":"input");
+  label.append(caption+" ",input);parent.append(label);
+  if(type==="checkbox"){input.type=type;input.checked=object[key];input.onchange=()=>object[key]=input.checked}
+  else {input.value=type==="lines"?(object[key]||[]).join("\n"):object[key];
+   input.oninput=()=>object[key]=type==="lines"?input.value.split("\n"):input.value}
+  return label;
+ }
+ const snippet=document.createElement("pre");
+ snippet.textContent="[[Form? &name=`"+path.slice(9,-5)+"`]]";builder.append(snippet);
+ field(builder,form,"title",t("Form title","Название формы"));
+ field(builder,form,"message",t("Success message","Сообщение об успехе"));
+ field(builder,form,"enabled",t("Enabled","Включена"),"checkbox");
+ const list=document.createElement("section");
+ function draw(){
+  list.replaceChildren();
+  form.fields.forEach((f,i)=>{
+   const row=document.createElement("fieldset"),kind=document.createElement("select");
+   field(row,f,"key",t("Key","Ключ"));field(row,f,"label",t("Label","Подпись"));
+   kind.setAttribute("aria-label",t("Type","Тип"));
+   for(const name of ["text","email","tel","textarea","checkbox","date","number","time","select"])kind.add(new Option(name,name));
+   kind.value=f.kind;row.append(kind);
+   field(row,f,"required",t("Required","Обязательно"),"checkbox");
+   if(f.kind==="select")field(row,f,"options",t("Options (one per line)","Варианты по одному в строке"),"lines");
+   kind.onchange=()=>{f.kind=kind.value;if(f.kind!=="select")delete f.options;draw()};
+   const move=to=>{if(to>=0&&to<form.fields.length){form.fields.splice(i,1);form.fields.splice(to,0,f);draw()}};
+   row.append(control("↑",()=>move(i-1)),control("↓",()=>move(i+1)));
+   if(form.fields.length>1)row.append(control(t("Remove","Удалить"),()=>{form.fields.splice(i,1);draw()}));
+   list.append(row);
+  });
+ }
+ draw();builder.append(list,control(t("Add field","Добавить поле"),()=>{
+  if(form.fields.length<16){form.fields.push({key:"",label:"",kind:"text",required:false});draw()}
+ }),control(t("Apply form","Применить форму"),()=>applyDesign(JSON.stringify(form,null,2)+"\n")));
+}
+$("#formNew").onclick=()=>busy(async()=>{
+ if(!discard())return;
+ const name=prompt(t("Form name","Имя формы"));if(!name)return;
+ const created=await request("form",{name,ru});await refresh(created.path);design();
+});
 function design(){
  builder.replaceChildren();
- if(path.startsWith("components/"))cardDesigner();else layoutDesigner();
+ if(path.startsWith("webforms/"))formDesigner();else if(path.startsWith("components/"))cardDesigner();else layoutDesigner();
  builder.append(control(t("Cancel","Отмена"),()=>builder.close()));builder.showModal();
 }
 $("#design").onclick=()=>busy(design);

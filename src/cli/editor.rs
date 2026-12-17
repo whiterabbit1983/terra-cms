@@ -105,11 +105,23 @@ fn draft(
         .context("ID overflow")?;
     let meta = json!({"id":id,"parent":parent,"title":title,"slug":slug,"template":template,"menu":false,"published":false,"fields":{}});
     let raw = format!("---\n{meta:#}\n---\n");
-    files.insert(key.clone(), raw.clone());
+    create_file(root, files, descriptor, &key, &raw)?;
+    Ok(json!({"path":key,"id":id}))
+}
+fn create_file(
+    root: &std::path::Path,
+    files: &mut project::Files,
+    descriptor: &V,
+    key: &str,
+    raw: &str,
+) -> Result<()> {
+    ensure!(!files.contains_key(key), "VERSION_CONFLICT: source exists");
+    files.insert(key.to_owned(), raw.to_owned());
     starter::validated(source::assemble(files, descriptor)?)?;
-    let dir = root.join("pages");
-    ensure!(!dir.is_symlink(), "Unsafe page directory");
-    let mut temp = tempfile::NamedTempFile::new_in(&dir)?;
+    let dest = root.join(key);
+    let dir = dest.parent().context("Expected source directory")?;
+    project::mkdir(dir)?;
+    let mut temp = tempfile::NamedTempFile::new_in(dir)?;
     temp.write_all(raw.as_bytes())?;
     temp.as_file().sync_all()?;
     let current = scan::scan(root)?.2;
@@ -120,8 +132,8 @@ fn draft(
                 .all(|(name, data)| files.get(name) == Some(data)),
         "VERSION_CONFLICT: project changed"
     );
-    temp.persist_noclobber(root.join(&key))?;
-    Ok(json!({"path":key,"id":id}))
+    temp.persist_noclobber(dest)?;
+    Ok(())
 }
 fn history(root: &std::path::Path, key: &str, input: &V) -> Result<V> {
     let folder = root.join(".terra/history");
@@ -167,6 +179,29 @@ fn update(app: &Editor, input: V) -> Result<V> {
     ensure!(state["project"]["format"] == 2, "Local projects only");
     if input["op"] == "list" {
         return Ok(json!(files.keys().collect::<Vec<_>>()));
+    }
+    if input["op"] == "form" {
+        let name = string(&input, "name")?;
+        ensure!(
+            (1..=48).contains(&name.len())
+                && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'),
+            "Invalid form name"
+        );
+        let key = format!("webforms/{name}.json");
+        let (message, label) = if input["ru"] == true {
+            ("Спасибо!", "Электронная почта")
+        } else {
+            ("Thank you!", "Email")
+        };
+        let raw = json!({"enabled":false,"handlers":["trim"],"title":name,"message":message,"fields":[{"key":"email","kind":"email","label":label,"required":true}]});
+        create_file(
+            root,
+            &mut files,
+            &state["project"],
+            &key,
+            &format!("{raw:#}\n"),
+        )?;
+        return Ok(json!({"path":key}));
     }
     if input["op"] == "component" {
         return component(root, &mut files, &state["project"], &input);

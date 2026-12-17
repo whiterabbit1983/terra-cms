@@ -114,6 +114,28 @@ try{
  await page.locator("#save").click();
  await page.getByText("Saved",{exact:true}).waitFor();
  console.log("Created, laid out and previewed a shared component without interpreting its text as HTML or tags");
+ prompts.push("feedback");
+ await page.getByText("New form",{exact:true}).click();
+ const form=page.locator("#builder");
+ await form.getByLabel("Enabled").check();
+ await form.getByLabel("Form title").fill("Feedback");
+ await form.getByText("Add field",{exact:true}).click();
+ const second=form.locator("fieldset").last();
+ await second.getByLabel("Key").fill("choice");
+ await second.getByLabel("Label").fill("Choose");
+ await second.getByLabel("Type").selectOption("select");
+ await second.getByLabel("Options (one per line)").fill("A\nB");
+ await second.getByText("↑").click();
+ await form.getByText("Apply form",{exact:true}).click();
+ const formFile=process.argv[2]+"/webforms/feedback.json";
+ assert.equal(JSON.parse(readFileSync(formFile,"utf8")).enabled,false);
+ await page.locator("#save").click();
+ await page.getByText("Saved",{exact:true}).waitFor();
+ const saved=JSON.parse(readFileSync(formFile,"utf8"));
+ assert.equal(saved.enabled,true);
+ assert.deepEqual(saved.fields.map(f=>f.key),["choice","email"]);
+ assert.deepEqual(saved.fields[0].options,["A","B"]);
+ console.log("Created a disabled form and reviewed, reordered and saved typed fields");
  assert.deepEqual(errors,[]);
  console.log(engine,"draft creation, structured edit and history restore OK");
 }finally{await browser.close()}
