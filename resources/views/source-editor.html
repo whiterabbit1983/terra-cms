@@ -1,28 +1,76 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><title>Terra · Source editor</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style>body{margin:2vw;font:1rem system-ui;color:#172135}header{display:flex;align-items:center;gap:1em;flex-wrap:wrap}textarea{display:block;width:100%;height:78vh;box-sizing:border-box;font:1rem/1.5 monospace;padding:1rem;margin:1rem auto}button,select{font:inherit;padding:.45rem}output{color:#804000}</style>
-<header><strong>Terra · Dev</strong><select aria-label="Source file"></select><button id="save">Validate &amp; save</button><button id="read">Reload</button><output role="status"></output></header>
+<style>
+body{margin:2vw;font:1rem system-ui;color:#172135}header,#fields:not([hidden]){display:flex;align-items:center;gap:.7em;flex-wrap:wrap}
+textarea{display:block;width:100%;height:68vh;box-sizing:border-box;font:1rem/1.5 monospace;padding:1rem;margin:1rem auto}
+button,select,input{font:inherit;padding:.45rem;max-width:95%}output{color:#804000;overflow-wrap:anywhere;display:block;margin:1rem 0}#title{width:24rem}
+</style>
+<header><strong>Terra · Dev</strong><select id="files" aria-label="Source file"></select><button id="draft">New draft</button><button id="mode" hidden>Page</button><button id="save">Validate &amp; save</button><button id="reload">Reload</button><button id="historyButton">History</button><select id="revisions" aria-label="Revision" hidden></select></header>
+<output role="status"></output>
+<div id="fields" hidden><label>Title <input id="title"></label><label>Slug <input id="slug"></label><span id="identity"></span></div>
 <textarea spellcheck="false" aria-label="Source"></textarea>
 <script>
-const token=location.hash.slice(1),box=document.querySelector('textarea'),files=document.querySelector('select'),statusLine=document.querySelector('output');
+'use strict';
+const token=location.hash.slice(1),$=q=>document.querySelector(q),box=$('textarea'),files=$('#files'),statusLine=$('output'),mode=$('#mode'),fields=$('#fields'),titleField=$('#title'),slug=$('#slug'),revisions=$('#revisions');
 history.replaceState(null,'','/');
-let path,hash,base;
-async function request(op,extra={}) {
+const ru=navigator.language.startsWith('ru'),t=(en,local)=>ru?local:en;
+if(ru){
+ document.documentElement.lang='ru';
+ for(const [id,label] of Object.entries({draft:'Новый черновик',save:'Проверить и сохранить',reload:'Перечитать',historyButton:'История'}))$('#'+id).textContent=label;
+ titleField.parentElement.firstChild.data='Название ';slug.parentElement.firstChild.data='Адрес ';
+}
+let path,data,base,structured=false;
+const values=()=>JSON.stringify([box.value,structured?titleField.value:'',structured?slug.value:'']);
+const dirty=()=>data&&base!==values();
+const discard=()=>!dirty()||confirm(t('Discard unsaved edits?','Отменить несохранённые изменения?'));
+async function request(op,extra={}){
  const r=await fetch('/source',{method:'POST',headers:{'X-Terra-Editor':token,'Content-Type':'application/json'},body:JSON.stringify({op,...extra})});
- if(!r.ok)throw Error(await r.text()||'Open the private address from your terminal.');
+ if(!r.ok)throw Error(await r.text()||t('Open the private address from your terminal.','Откройте приватный адрес из терминала.'));
  return r.json();
 }
 async function busy(task){
- files.disabled=box.disabled=save.disabled=read.disabled=true;statusLine.textContent='';
+ const controls=document.querySelectorAll('input,button,textarea,select');controls.forEach(c=>c.disabled=true);statusLine.textContent='';
  try{await task()}catch(e){statusLine.textContent=e.message;if(path)files.value=path}
- finally{files.disabled=box.disabled=save.disabled=read.disabled=false}
+ finally{controls.forEach(c=>c.disabled=false)}
 }
-async function load(){
- if(hash&&box.value!==base&&!confirm('Discard unsaved edits?')){files.value=path;return}
- const data=await request('read',{path:files.value});path=files.value;hash=data.hash;box.value=data.text;base=box.value;
+function show(useFields){
+ structured=Boolean(useFields&&data.page);fields.hidden=!structured;mode.hidden=!data.page;
+ mode.textContent=structured?t('Source','Исходник'):t('Page','Страница');
+ box.value=structured?data.page.content:data.text;
+ if(structured){titleField.value=data.page.title;slug.value=data.page.slug;$('#identity').textContent='ID '+data.page.id}
+ base=values();revisions.hidden=true;
 }
-files.onchange=read.onclick=()=>busy(load);
-save.onclick=()=>busy(async()=>{if(!hash)return;const data=await request('save',{path,hash,text:box.value});hash=data.hash;base=box.value;statusLine.textContent='Saved'});
-window.onbeforeunload=e=>{if(hash&&base!==box.value){e.preventDefault();e.returnValue=true}};
-busy(async()=>{for(const key of await request('list'))files.add(new Option(key,key));await load()});
+async function load(key){const next=await request('read',{path:key});data=next;path=key;files.value=key;show(true)}
+async function refresh(key){const names=await request('list');files.replaceChildren(...names.map(name=>new Option(name,name)));await load(names.includes(key)?key:names[0])}
+files.onchange=()=>busy(async()=>{if(!discard()){files.value=path;return}await load(files.value)});
+$('#reload').onclick=()=>busy(async()=>{if(discard())await refresh(path)});
+mode.onclick=()=>{if(discard())show(!structured)};
+$('#save').onclick=()=>busy(async()=>{
+ if(!data)return;
+ const changes=structured?{page:{title:titleField.value,slug:slug.value,content:box.value}}:{text:box.value};
+ const result=await request('save',{path,hash:data.hash,...changes});
+ data={hash:result.hash,text:result.text,page:null};base=values();
+ await load(path);statusLine.textContent=t('Saved','Сохранено');
+});
+$('#draft').onclick=()=>busy(async()=>{
+ if(!discard())return;
+ const title=prompt(t('New draft title','Название черновика'));if(!title)return;
+ const slug=prompt(t('Slug (lowercase letters, digits, hyphens)','Адрес (латиница, цифры и дефис)'));if(!slug)return;
+ const parent=prompt(t('Parent ID','ID родителя'),'1');if(!parent)return;
+ const draft=await request('draft',{title,slug,parent:Number(parent)});await refresh(draft.path);
+});
+$('#historyButton').onclick=()=>busy(async()=>{
+ if(!path)return;
+ const rows=await request('history',{path});
+ revisions.replaceChildren(new Option(t('Previous version','Предыдущая версия'),''));
+ for(const row of rows)revisions.add(new Option(new Date(row.time*1000).toLocaleString()+' · '+row.hash.slice(0,8),row.hash));
+ revisions.hidden=rows.length===0;if(revisions.hidden)statusLine.textContent=t('No history','Нет истории');
+});
+revisions.onchange=()=>busy(async()=>{
+ if(!revisions.value||!discard())return;
+ const row=await request('history',{path,revision:revisions.value});show(false);box.value=row.text;
+ statusLine.textContent=t('Previous version loaded. Review before saving.','Предыдущая версия загружена. Проверьте перед сохранением.');
+});
+window.onbeforeunload=e=>{if(dirty()){e.preventDefault();e.returnValue=true}};
+busy(()=>refresh());
 </script></html>

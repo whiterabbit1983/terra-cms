@@ -1,6 +1,7 @@
 """Check the dedicated editor origin, validation, history and concurrent file changes."""
 
 import json
+import sys
 import signal
 import subprocess
 import tempfile
@@ -56,6 +57,46 @@ with tempfile.TemporaryDirectory() as tmp:
             == 409
         )
         assert page.read_text().endswith("Agent")
+        rows = post("history", path=name).json()
+        assert rows[0]["hash"] == original["hash"]
+        assert (
+            post("history", path=name, revision=rows[0]["hash"]).json()["text"]
+            == original["text"]
+        )
+        assert post("draft", slug="../bad", title="Blocked").status_code == 422
+        assert post("draft", slug="post", title="Draft", parent=9999).status_code == 422
+        draft = post("draft", slug="post", title="Draft", parent=1)
+        assert draft.ok, draft.text
+        assert post("draft", slug="post", title="Duplicate").status_code == 409
+        doc = draft.json()
+        edit = post("read", path=doc["path"]).json()
+        page_data = edit["page"]
+        assert page_data["id"] == doc["id"]
+        assert post(
+            "save",
+            path=doc["path"],
+            hash=edit["hash"],
+            page=dict(page_data, content="Revision", title="New title"),
+        ).ok
+        source = (path / doc["path"]).read_text()
+        assert source.endswith("Revision") and '"published": false' in source
+        (path / "accounts.json").write_text('{"registration":"invite"}')
+        policy = post("read", path="accounts.json").json()
+        assert (
+            post(
+                "save", path="accounts.json", hash=policy["hash"], text="{}"
+            ).status_code
+            == 422
+        )
+        if "--browser" in sys.argv:
+            subprocess.run(
+                ["node", ROOT / "tests/source_editor.mjs"],
+                input=url + "#" + token,
+                text=True,
+                check=True,
+                timeout=35,
+            )
+            assert (path / "pages/browser.md").is_file()
     finally:
         if proc.poll() is None:
             proc.send_signal(signal.SIGINT)

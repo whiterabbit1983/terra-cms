@@ -94,6 +94,17 @@ pub(super) fn assemble(files: &Files, descriptor: &V) -> Result<V> {
         if path == "site.json" {
             continue;
         }
+        if path == "inventory.json" {
+            serde_json::from_str::<crate::sealed::Inventory>(raw)?.validate()?;
+            continue;
+        }
+        if path == "accounts.json" {
+            ensure!(
+                serde_json::from_str::<V>(raw)? == json!({"registration":"invite"}),
+                "Only explicit invitation registration is supported"
+            );
+            continue;
+        }
         let (kind, name) = path.split_once('/').context("Source path")?;
         if kind == "pages" {
             let page = plans::parse(raw)?;

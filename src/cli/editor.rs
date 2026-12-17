@@ -24,6 +24,99 @@ async fn home(State(app): State<Arc<Editor>>, headers: HeaderMap) -> Response {
     }
     ([("content-security-policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"),("cache-control","no-store"),("referrer-policy","no-referrer")],Html(include_str!("../../resources/views/source-editor.html"))).into_response()
 }
+fn draft(
+    root: &std::path::Path,
+    files: &mut project::Files,
+    descriptor: &V,
+    input: &V,
+) -> Result<V> {
+    let slug = string(input, "slug")?;
+    ensure!(
+        (1..=90).contains(&slug.len())
+            && slug
+                .bytes()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-'),
+        "Expected a lowercase page slug"
+    );
+    let title = string(input, "title")?;
+    let key = format!("pages/{slug}.md");
+    ensure!(!files.contains_key(&key), "VERSION_CONFLICT: page exists");
+    let original = source::assemble(files, descriptor)?;
+    let parent = match input.get("parent") {
+        None => 1,
+        Some(v) => v.as_u64().context("Expected numeric parent ID")?,
+    };
+    let list = original["pages"].as_array().context("Page list")?;
+    let template = list
+        .iter()
+        .find(|p| p["id"] == parent)
+        .context("Unknown parent")?["template"]
+        .clone();
+    let id = list
+        .iter()
+        .filter_map(|p| p["id"].as_u64())
+        .max()
+        .context("No home page")?
+        .checked_add(1)
+        .context("ID overflow")?;
+    let meta = json!({"id":id,"parent":parent,"title":title,"slug":slug,"template":template,"menu":false,"published":false,"fields":{}});
+    let raw = format!("---\n{meta:#}\n---\n");
+    files.insert(key.clone(), raw.clone());
+    starter::validated(source::assemble(files, descriptor)?)?;
+    let dir = root.join("pages");
+    ensure!(!dir.is_symlink(), "Unsafe page directory");
+    let mut temp = tempfile::NamedTempFile::new_in(&dir)?;
+    temp.write_all(raw.as_bytes())?;
+    temp.as_file().sync_all()?;
+    let current = scan::scan(root)?.2;
+    ensure!(
+        current.len() + 1 == files.len()
+            && current
+                .iter()
+                .all(|(name, data)| files.get(name) == Some(data)),
+        "VERSION_CONFLICT: project changed"
+    );
+    temp.persist_noclobber(root.join(&key))?;
+    Ok(json!({"path":key,"id":id}))
+}
+fn history(root: &std::path::Path, key: &str, input: &V) -> Result<V> {
+    let folder = root.join(".terra/history");
+    ensure!(!folder.is_symlink(), "Unsafe history");
+    if !folder.try_exists()? {
+        return Ok(json!([]));
+    }
+    let mut rows = Vec::new();
+    for entry in std::fs::read_dir(folder)? {
+        let file = entry?.path();
+        if file.extension().and_then(|v| v.to_str()) != Some("json") {
+            continue;
+        }
+        let row = scan::load(&file)?;
+        if row["path"] != key {
+            continue;
+        }
+        let text = string(&row, "text")?;
+        ensure!(
+            assets::sha(text.as_bytes()) == row["hash"],
+            "History checksum mismatch"
+        );
+        if input["revision"] == row["hash"] {
+            return Ok(row);
+        }
+        let stamp = file
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .and_then(|s| s.split_once('-'))
+            .and_then(|(v, _)| v.parse::<u64>().ok())
+            .unwrap_or_default();
+        rows.push((stamp, json!({"time":stamp,"hash":row["hash"]})));
+    }
+    ensure!(input.get("revision").is_none(), "Unknown revision");
+    rows.sort_by_key(|(stamp, _)| std::cmp::Reverse(*stamp));
+    Ok(V::Array(
+        rows.into_iter().take(50).map(|(_, v)| v).collect(),
+    ))
+}
 fn update(app: &Editor, input: V) -> Result<V> {
     let root = &app.root;
     let (state, _, mut files, _) = scan::scan(root)?;
@@ -31,16 +124,47 @@ fn update(app: &Editor, input: V) -> Result<V> {
     if input["op"] == "list" {
         return Ok(json!(files.keys().collect::<Vec<_>>()));
     }
+    if input["op"] == "draft" {
+        return draft(root, &mut files, &state["project"], &input);
+    }
     let key = string(&input, "path")?;
     let previous = files.get(key).context("Not an editable source")?.clone();
     ensure!(previous.len() <= 2_000_000, "File too large");
     let hash = assets::sha(previous.as_bytes());
+    if input["op"] == "history" {
+        return history(root, key, &input);
+    }
     if input["op"] == "read" {
-        return Ok(json!({"text":previous,"hash":hash}));
+        let page = if key.starts_with("pages/") {
+            plans::parse(&previous).ok().map(|p|json!({"title":p["title"],"slug":p["slug"],"content":p["content"],"id":p["id"]}))
+        } else {
+            None
+        };
+        return Ok(json!({"text":previous,"hash":hash,"page":page}));
     }
     ensure!(input["op"] == "save", "Unknown operation");
     ensure!(input["hash"] == hash, "VERSION_CONFLICT: reload file");
-    let text = string(&input, "text")?;
+    let rendered;
+    let text = if input["page"].is_object() {
+        ensure!(key.starts_with("pages/"), "Not a page");
+        let mut meta = plans::parse(&previous)?;
+        meta.as_object_mut().unwrap().remove("content");
+        for field in ["title", "slug"] {
+            meta[field] = json!(string(&input["page"], field)?)
+        }
+        rendered = format!("---\n{meta:#}\n---\n{}", string(&input["page"], "content")?);
+        &rendered
+    } else {
+        string(&input, "text")?
+    };
+    if key.starts_with("pages/")
+        && let Ok(old) = plans::parse(&previous)
+    {
+        ensure!(
+            plans::parse(text)?["id"] == old["id"],
+            "Page identity changed"
+        );
+    }
     ensure!(text.len() <= 2_000_000, "File too large");
     files.insert(key.to_owned(), text.to_owned());
     starter::validated(source::assemble(&files, &state["project"])?)?;
@@ -64,7 +188,7 @@ fn update(app: &Editor, input: V) -> Result<V> {
         "VERSION_CONFLICT: file changed during save"
     );
     tmp.persist(path)?;
-    Ok(json!({"hash":assets::sha(text.as_bytes())}))
+    Ok(json!({"hash":assets::sha(text.as_bytes()),"text":text}))
 }
 async fn edit(State(app): State<Arc<Editor>>, headers: HeaderMap, body: Bytes) -> Response {
     if !allowed(&headers, "host", &app.host)

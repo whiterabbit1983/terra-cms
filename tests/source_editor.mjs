@@ -1,0 +1,30 @@
+import {createRequire} from "node:module";
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const {chromium}=createRequire(import.meta.url)("playwright");
+const browser=await chromium.launch({executablePath:process.env.PW_CHROMIUM||undefined});
+try{
+ const page=await browser.newPage({locale:"en-US"});page.setDefaultTimeout(5000);
+ const errors=[];
+ page.on("pageerror",e=>errors.push(e.message));
+ const url=readFileSync(0,"utf8");
+ assert.ok(/^http:\/\/127\.0\.0\.1:\d+\/#/.test(url));
+ await page.goto(url);
+ const prompts=["Browser","browser","1"];
+ page.on("dialog",dialog=>dialog.accept(prompts.shift()));
+ await page.locator("#draft").click();
+ await page.waitForFunction(()=>document.querySelector("#files").value==="pages/browser.md");
+ await page.locator("#title").fill("Browser changes");
+ await page.locator("textarea").fill("New text");
+ await page.locator("#save").click();
+ await page.getByText("Saved",{exact:true}).waitFor();
+ await page.locator("#historyButton").click();
+ await page.locator("#revisions").selectOption({index:1});
+ await page.getByText(/Previous version loaded/).waitFor();
+ assert.match(await page.locator("textarea").inputValue(),/"title": "Browser"/);
+ await page.locator("#save").click();
+ await page.getByText("Saved",{exact:true}).waitFor();
+ assert.equal(await page.locator("#title").inputValue(),"Browser");
+ assert.deepEqual(errors,[]);
+ console.log("Chromium: draft creation, structured edit and history restore OK");
+}finally{await browser.close()}
