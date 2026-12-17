@@ -8,6 +8,9 @@ version=$(env -i PATH="$PATH" "$bin" --version | cut -d' ' -f2)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+([-][a-z0-9.]+)?$ ]]
 name="terra-cms-$version-linux-$(uname -m)"
 mkdir -p target/dist
+standalone="terra-$version-linux-$(uname -m)"
+install -m 755 "$bin" "target/dist/$standalone"
+(cd target/dist && sha256sum "$standalone" > "$standalone.sha256" && sha256sum -c "$standalone.sha256")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 out="$tmp/$name"
@@ -16,6 +19,10 @@ install -m 755 "$bin" "$out/"
 install -m 644 README{,.ru}.md CHANGELOG.md SECURITY.md Cargo.lock demo.json "$out/"
 ln "$out/terra-cms" "$out/terra"
 "$out/terra" schema page.get --json >/dev/null
+# The executable alone must work from an empty directory without any PATH tools.
+mkdir "$tmp/isolated"
+install -m 755 "$bin" "$tmp/isolated/terra"
+(cd "$tmp/isolated" && export PATH=/nonexistent && ./terra new demo --starter business >/dev/null && ./terra validate --directory demo >/dev/null)
 install -d "$out/examples"
 install -m 644 examples/{walks,club,studio}.json "$out/examples/"
 install -m 644 deploy/{terra.service,terra-backup.service,terra-backup.timer,nginx.conf} "$out/deploy/"

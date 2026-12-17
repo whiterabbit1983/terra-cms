@@ -1,5 +1,13 @@
 # Terra CMS release notes
 
+## 1.1.0-alpha.1 — native toolkit preview
+
+- The writer, CLI, MCP server, offline maintenance and development preview are now one Rust executable. The native package provides both names, `terra` and `terra-cms`. Python remains only in the repository's tests and reference implementations. No new database migration since 1.0.0.
+- Retains the 328 previous CLI contracts and adds 17 commands. See [getting started](docs/guide/agents.md) / [быстрый старт](docs/guide/agents.ru.md). For maintenance, run `terra doctor` locally and `terra doctor --json` for remote readiness. Use `terra schema plan` for the database and `terra schema plan --json` to inspect the site-plan command.
+- Nine starter options, offline editing and validation, loopback-only browser reload and verified seed transfer into fresh installations. A local preview is not a production writer. Site seeds do not replace backups or carry file stores. For existing sites use pull, review and apply.
+- MCP client configuration generators provide project files or manual import fragments. No external AI applications, model subscriptions or credentials are bundled. Never run untrusted project executables.
+- SQLite workflows are self-contained. PostgreSQL bundle operations still use the matching PostgreSQL utilities. Import from MODX uses an offline JSON export rather than a live MySQL connection. Browser editor assets remain embedded. OS-specific binaries require separate builds; the manual native workflow does not publish releases.
+
 ## 1.0.0
 
 - Includes the editor, rendering, deployment and operational changes listed under the first release candidate below.

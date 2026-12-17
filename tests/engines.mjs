@@ -34,6 +34,9 @@ for (const name of ["chromium", "webkit", "firefox"]) {
     await p.locator(".skip").focus();
     await p.keyboard.press("Enter");
     await p.waitForFunction(() => document.activeElement.id === "editor");
+    // Do not tear down the manager while its initial team request is in flight.
+    // WebKit reports an aborted same-origin fetch as an access control error.
+    await p.waitForLoadState("networkidle");
     await check("workspace");
     for (const [mode, selector] of Object.entries({
       table:"tbody tr",tree:"#tree button",elements:"nav button",sections:"h1",
