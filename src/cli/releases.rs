@@ -111,6 +111,29 @@ pub(super) async fn snapshot(opts: &Options, a: &V, restore: bool) -> Result<V> 
     ] {
         sqlx::query(sql).execute(&mut conn).await?;
     }
+    // Older Operator releases predate the ledger. If present it must be
+    // an exact prefix of the migrations understood by this installer.
+    let ledger = sqlx::query_scalar::<_, i64>(
+        "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='terra_migrations'",
+    )
+    .fetch_one(&mut conn)
+    .await?;
+    if ledger != 0 {
+        let history = sqlx::query_as::<_, (i64, String)>(
+            "SELECT version,digest FROM terra_migrations ORDER BY version LIMIT 1025",
+        )
+        .fetch_all(&mut conn)
+        .await?;
+        let expected = pg_state::schema::contract(crate::sealed::hash);
+        ensure!(
+            history.len() < expected.len()
+                && history
+                    .iter()
+                    .enumerate()
+                    .all(|(i, (v, d))| *v == i as i64 + 1 && *d == expected[i + 1]),
+            "Invalid snapshot migration history"
+        );
+    }
     // Never resurrect bearer sessions or unused invitations after a recovery.
     for (table, purge, count_rows) in [
         (

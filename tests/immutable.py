@@ -480,4 +480,15 @@ with tempfile.TemporaryDirectory() as tmp:
             ).fetchall()[:2] == [(1,), (2,)]
             db.execute("UPDATE terra_migrations SET digest='invalid' WHERE version=1")
         refuse(root / "restored.sqlite")
+        damaged = args.copy()
+        damaged[3] = "restored.sqlite"
+        damaged[7] = "invalid-copy.sqlite"
+        run(*damaged, ok=False)
+        assert not (root / "invalid-copy.sqlite").exists()
+        import hashlib
+
+        digest = hashlib.sha256((root / "restored.sqlite").read_bytes()).hexdigest()
+        damaged[1] = "restore"
+        run(*damaged, "--sha256", digest, ok=False)
+        assert not (root / "invalid-copy.sqlite").exists()
     print("Operator inbox, conflict and retained data across releases OK")
