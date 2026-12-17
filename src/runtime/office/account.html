@@ -17,7 +17,7 @@ output{display:block;margin:1rem 0}output:empty{margin:0}
 <form id="register"><label><span>Display name</span><input required maxlength="120" autocomplete="nickname"></label>
 <label><span>Invitation</span><input type="password" autocomplete="off" maxlength="64" required></label>
 <button>Register</button></form></section>
-<section hidden id="profile"><button>Sign out</button><h2>Orders</h2><main></main></section>
+<section hidden id="profile"><button>Sign out</button><aside hidden><input type="file" aria-label="Private file"><button type="button">Upload</button><div></div></aside><h2>Orders</h2><main></main></section>
 <script>
 "use strict";
 const ru=navigator.language.startsWith("ru"),t=(en,local)=>ru?local:en;
@@ -33,10 +33,33 @@ async function request(action,data){
  if(!r.ok)throw Error(t("Request failed: ","Ошибка запроса: ")+r.status);
  return r.status===204?null:r.json();
 }
+async function files(){
+ const aside=$("aside"),list=$("aside div");
+ const r=await fetch("/api/member/files",{cache:"no-store"});
+ aside.hidden=!r.ok;list.replaceChildren();if(!r.ok)return;
+ $("aside button").textContent=t("Upload","Загрузить");
+ for(const f of await r.json()){
+  const a=document.createElement("a"),drop=document.createElement("button"),line=document.createElement("p");
+  a.href="/api/member/files/"+encodeURIComponent(f.id);a.textContent=f.name+" ("+f.size+")";
+  drop.textContent=t("Delete","Удалить");drop.onclick=()=>work(async()=>{
+   if(!confirm(t("Delete private file?","Удалить приватный файл?")))return;
+   const reply=await fetch(a.href,{method:"DELETE"});if(!reply.ok)throw Error(String(reply.status));await files();
+  });
+  line.append(a,drop);list.append(line);
+ }
+}
+$("aside button").onclick=()=>work(async()=>{
+ const file=$("aside input").files[0];
+ if(!file||file.size>262144||!/^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,99}$/.test(file.name))throw Error(t("Use ASCII filenames, up to 256 KiB","Имя файла латиницей, размер до 256 КиБ"));
+ const r=await fetch("/api/member/files",{method:"POST",headers:{"X-File-Name":file.name},body:file});
+ if(!r.ok)throw Error(String(r.status));$("aside input").value="";await files();
+});
 async function refresh(){
  const me=await request("");
  accessBox.hidden=!!me;profileBox.hidden=!me;
  heading.textContent=me?me.display:t("Account","Личный кабинет");$("main").replaceChildren();
+ $("aside").hidden=true;$("aside div").replaceChildren();$("aside input").value="";
+ if(me)await files();
  if(me)for(const order of me.orders){
   const row=document.createElement("article");
   const amount=new Intl.NumberFormat(undefined,{style:"currency",currency:order.quote.currency}).format(order.quote.total_minor/100);

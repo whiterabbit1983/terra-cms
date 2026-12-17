@@ -29,14 +29,14 @@ pub async fn run() -> Result<()> {
     );
     let bytes = fs::read(binary)?;
     let checksum = core::hash(&bytes);
-    let release = core::verify(&bytes, &key, &env::var("TERRA_SITE_ID")?)?;
+    let mut release = core::verify(&bytes, &key, &env::var("TERRA_SITE_ID")?)?;
     drop(bytes);
     ensure!(release.profile == PROFILE, "Runtime profile mismatch");
     if let Some(expected) = env::var_os("TERRA_PROFILE") {
         ensure!(expected == PROFILE, "Service profile mismatch")
     }
     let mut pages = BTreeMap::new();
-    for (path, r) in release.resources {
+    for (path, r) in std::mem::take(&mut release.resources) {
         pages.insert(
             path,
             (
@@ -52,14 +52,7 @@ pub async fn run() -> Result<()> {
         )
         .fallback(get(page))
         .with_state(Arc::new(pages));
-    let routes = crate::extend(
-        routes,
-        &release.site,
-        release.forms,
-        release.inventory,
-        release.members,
-    )
-    .await?;
+    let routes = crate::extend(routes, &mut release).await?;
     #[cfg(unix)]
     if let Some(path) = env::var_os("TERRA_SOCKET") {
         use std::{os::unix::fs::PermissionsExt, path::Path};

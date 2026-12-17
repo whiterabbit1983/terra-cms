@@ -48,7 +48,7 @@ fn data(value: serde_json::Value) -> Response {
     )
         .into_response()
 }
-fn same_origin(headers: &HeaderMap) -> Result<(), StatusCode> {
+pub(super) fn same_origin(headers: &HeaderMap) -> Result<(), StatusCode> {
     if headers
         .get("sec-fetch-site")
         .is_some_and(|s| s != "same-origin" && s != "none")

@@ -56,6 +56,13 @@ pub struct Resource {
     pub mime: String,
     pub body: String,
 }
+#[derive(Deserialize, Serialize, Default)]
+#[serde(deny_unknown_fields)]
+#[serde(default)]
+pub struct Features {
+    pub uploads: bool,
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Release {
@@ -70,6 +77,10 @@ pub struct Release {
     pub inventory: Option<Inventory>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub members: bool,
+    #[serde(default)]
+    pub features: Features,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub discussions: std::collections::BTreeSet<u32>,
     pub resources: BTreeMap<String, Resource>,
 }
 pub fn hash(raw: &[u8]) -> String {
@@ -110,6 +121,10 @@ impl Release {
         ensure!(
             !self.members || self.profile == "operator",
             "Member accounts require Operator"
+        );
+        ensure!(
+            self.members || (!self.features.uploads && self.discussions.is_empty()),
+            "Uploads and comments require invited accounts"
         );
         if let Some(inv) = &self.inventory {
             ensure!(

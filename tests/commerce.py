@@ -80,6 +80,9 @@ with tempfile.TemporaryDirectory() as tmp:
             preview.terminate()
             preview.wait(timeout=10)
     (folder / "shop/accounts.json").write_text('{"registration":"invite"}')
+    (folder / "shop/runtime.json").write_text('{"uploads":true}')
+    with (folder / "shop/templates/Base.html").open("a") as template:
+        template.write("[[Comments]]")
     for version in [1, 2]:
         if version == 2:
             products[0].update(price_minor=1500, initial_stock=100)
@@ -152,6 +155,55 @@ with tempfile.TemporaryDirectory() as tmp:
                     )
                     auth[visitor] = {"Cookie": cookie.split(";")[0]}
                     assert get("/api/member", visitor)["display"] == visitor
+                assert (
+                    'data-terra-discussion="1"'
+                    in requests.get(addr + "/", timeout=5).text
+                )
+                discussion = "/api/comments/1"
+                body = "<img src=x onerror=alert(1)> [[!raw]]"
+                assert post(discussion, {"body": body}).status_code == 401
+                assert (
+                    post("/api/comments/9999", {"body": body}, "alice").status_code
+                    == 404
+                )
+                made = post(discussion, {"body": body}, "alice")
+                assert made.status_code == 202, made.text
+                assert get(discussion) == []
+                comment = "/office/comments/" + made.json()["id"]
+                review = {"version": 1, "status": "published"}
+                assert post(comment, review, "reader").status_code == 403
+                assert post(comment, review, "agent").status_code == 204
+                assert post(comment, review, "agent").status_code == 409
+                assert get(discussion)[0]["body"] == body
+                files = "/api/member/files"
+                payload = b"<script>bad()</script>"
+
+                def upload(filename, data, base=addr, route=files):
+                    return requests.post(
+                        base + route,
+                        data=data,
+                        headers={**auth["alice"], "X-File-Name": filename},
+                        timeout=5,
+                    )
+
+                assert upload("../private", payload).status_code == 422
+                assert upload("x", b"x" * 262145).status_code == 413
+                file = upload("document.html", payload)
+                assert file.status_code == 201, file.text
+                url_file = files + "/" + file.json()["id"]
+                assert get(files, "bob") == []
+                assert (
+                    requests.get(
+                        addr + url_file, headers=auth["bob"], timeout=5
+                    ).status_code
+                    == 404
+                )
+                assert (
+                    requests.delete(
+                        addr + url_file, headers=auth["bob"], timeout=5
+                    ).status_code
+                    == 404
+                )
                 cart = {
                     "request_key": secrets.token_hex(16),
                     "contact": "person",
@@ -198,6 +250,29 @@ with tempfile.TemporaryDirectory() as tmp:
                     and orders[0]["actor"] == "agent"
                 )
                 assert orders[0]["quote"]["total_minor"] == 3400
+                assert get(discussion)[0]["display"] == "alice"
+                assert (
+                    post(
+                        comment, {"version": 2, "status": "hidden"}, "owner"
+                    ).status_code
+                    == 204
+                )
+                assert get(discussion) == []
+                download = requests.get(
+                    addr + url_file, headers=auth["alice"], timeout=5
+                )
+                assert (
+                    download.content == payload
+                    and "attachment" in download.headers["Content-Disposition"]
+                )
+                assert download.headers["Content-Type"] == "application/octet-stream"
+                assert (
+                    requests.delete(
+                        addr + url_file, headers=auth["alice"], timeout=5
+                    ).status_code
+                    == 204
+                )
+                assert get(files, "alice") == []
                 mine = get("/api/member", "alice")["orders"]
                 assert (
                     len(mine) == 1

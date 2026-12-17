@@ -258,7 +258,9 @@ impl Renderer<'_> {
                     }
                 }
                 "Comments" => {
-                    self.cacheable = false;
+                    if !self.listing.is_some_and(|l| l.query.sealed) {
+                        self.cacheable = false;
+                    }
                     if let Some(l) = self.listing {
                         self.push(&l.query.comments)?
                     }

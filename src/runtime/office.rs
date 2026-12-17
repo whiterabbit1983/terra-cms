@@ -1,8 +1,10 @@
 //! Only linked into Operator. Dynamic input is bound SQL data and returned as JSON, never HTML.
 use crate::access::Access;
 mod commerce;
+mod discussion;
 mod members;
 mod migrations;
+mod uploads;
 use crate::contract::{Definition, Values};
 use anyhow::{Context, Result, ensure};
 use axum::{
@@ -26,6 +28,7 @@ struct Office {
     pool: AnyPool,
     inventory: Option<Arc<crate::core::Inventory>>,
     members: bool,
+    discussions: Arc<std::collections::BTreeSet<u32>>,
     forms: Arc<BTreeMap<String, Definition>>,
     auth: Arc<Access>,
 }
@@ -191,13 +194,11 @@ async fn audit(State(o): State<Office>, headers: HeaderMap) -> Reply {
 async fn panel() -> Response {
     ([("content-security-policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),("cache-control","no-store"),("referrer-policy","no-referrer"),("x-content-type-options","nosniff")],Html(include_str!("office.html"))).into_response()
 }
-pub(super) async fn extend(
-    routes: Router,
-    site: &str,
-    schemas: BTreeMap<String, serde_json::Value>,
-    inventory: Option<crate::core::Inventory>,
-    members: bool,
-) -> Result<Router> {
+pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -> Result<Router> {
+    let site = release.site.as_str();
+    let schemas = std::mem::take(&mut release.forms);
+    let members = release.members;
+    let inventory = release.inventory.take();
     let mut forms = BTreeMap::new();
     for (name, data) in schemas {
         let form: Definition = serde_json::from_value(data)?;
@@ -252,6 +253,7 @@ pub(super) async fn extend(
     tx.commit().await?;
     let office = Office {
         inventory: inventory.map(Arc::new),
+        discussions: Arc::new(std::mem::take(&mut release.discussions)),
         members,
         forms: Arc::new(forms),
         pool,
@@ -270,7 +272,17 @@ pub(super) async fn extend(
         .route("/office/inbox/{id}", post(change))
         .route("/api/contact", post(submit))
         .route("/api/forms/{name}", post(form))
+        .merge(if office.discussions.is_empty() {
+            Router::new()
+        } else {
+            discussion::routes()
+        })
         .layer(DefaultBodyLimit::max(16_384))
+        .merge(if release.features.uploads {
+            uploads::routes()
+        } else {
+            Router::new()
+        })
         .with_state(office);
     Ok(routes.merge(panel_routes))
 }

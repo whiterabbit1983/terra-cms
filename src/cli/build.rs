@@ -127,6 +127,10 @@ async fn compile(root: &Path, release: &mut Release) -> Result<()> {
         };
         let mut query = crate::site::lists::PublicQuery::default();
         query.sealed = true;
+        query.comments = format!(
+            r#"<section data-terra-discussion="{}"></section><script defer src="/assets/terra-discussion.js"></script>"#,
+            page.id
+        );
         let output = site
             .output_query(page, false, &query)
             .await
@@ -138,7 +142,17 @@ async fn compile(root: &Path, release: &mut Release) -> Result<()> {
         else {
             bail!("Nonstatic page {}", page.id)
         };
+        if body.contains(&query.comments) {
+            release.discussions.insert(page.id);
+        }
         add(path, page.format.mime(), body.as_bytes())?;
+    }
+    if !release.discussions.is_empty() {
+        add(
+            "/assets/terra-discussion.js".into(),
+            "text/javascript; charset=utf-8",
+            include_bytes!("../../resources/js/public/discussion.js"),
+        )?;
     }
     release.resources = resources;
     Ok(())
@@ -184,7 +198,15 @@ pub(super) async fn run(n: &str, a: &V) -> Result<V> {
         bytes.starts_with(b"\x7fELF") && !bytes.ends_with(sealed::MAGIC),
         "Expected a clean ELF runtime"
     );
+    let settings = root.join("runtime.json");
+    ensure!(!settings.is_symlink(), "Unsafe runtime settings");
     let mut data = Release {
+        features: if settings.try_exists()? {
+            serde_json::from_str(&scan::read(&settings)?)?
+        } else {
+            Default::default()
+        },
+        discussions: Default::default(),
         format: 1,
         profile: profile.into(),
         site: string(a, "site")?.into(),

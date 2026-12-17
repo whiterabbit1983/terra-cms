@@ -8,7 +8,7 @@ input,button,select{padding:.6rem;font:inherit;margin:.2rem;max-width:95%}
 </style>
 <h1>Terra · Office</h1>
 <form><input type="password" placeholder="Office token" autocomplete="off" aria-label="Office token" required>
-<select aria-label="Section"><option value="inbox">Inbox</option><option value="orders">Orders</option><option value="stock">Inventory</option><option value="audit">Audit</option></select>
+<select aria-label="Section"><option value="inbox">Inbox</option><option value="orders">Orders</option><option value="stock">Inventory</option><option value="audit">Audit</option><option value="comments">Comments</option></select>
 <button>Load</button></form>
 <button id="invite" hidden>Invite member</button>
 <output role="status"></output><main></main>
@@ -19,7 +19,7 @@ const ru=navigator.language.startsWith("ru"),t=(en,local)=>ru?local:en;
 if(ru){
  document.documentElement.lang="ru";form.querySelector("button").textContent="Загрузить";
  form.querySelector("input").placeholder="Ключ оператора";
- [...section.options].forEach((opt,i)=>opt.textContent=["Заявки","Заказы","Остатки","Аудит"][i]);
+ [...section.options].forEach((opt,i)=>opt.textContent=["Заявки","Заказы","Остатки","Аудит","Комментарии"][i]);
 }
 let busy=false;
 const invite=document.querySelector("#invite");
@@ -71,6 +71,10 @@ async function load(id,change){
      button(row,t("Accept","Подтвердить"),()=>load(item.id,{status:"accepted"}));
      button(row,t("Reject","Отклонить"),()=>load(item.id,{status:"rejected"}));
     }
+   }else if(key==="comments"){
+    message.textContent="#"+item.page+" · "+item.status+"\n"+item.body;
+    if(edit&&item.status!=="published")button(row,t("Publish","Опубликовать"),()=>load(item.id,{version:item.version,status:"published"}));
+    if(edit&&item.status!=="hidden")button(row,t("Hide","Скрыть"),()=>load(item.id,{version:item.version,status:"hidden"}));
    }else if(key==="audit"){
     message.textContent=new Date(item.changed*1000).toISOString()+" · "+(item.actor||"—")+" · "+item.id+" · "+(item.closed?t("Closed","Закрыто"):t("Open","Открыто"));
    }else{
