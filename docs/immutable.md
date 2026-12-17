@@ -21,6 +21,8 @@ Optional `--agent codex,claude` on new. Format 2 is file-authoritative. Commit t
 
 **Compare & merge** compares the version you opened, your unsaved edits and the file on disk. Independent edits to title, slug and body combine in memory. Different edits to the same field require an explicit choice. In source mode the entire file is one field. Cancel preserves your draft. Review and save separately; the server checks the new base hash and validates the project again. A missing file or changed page ID cannot be merged.
 
+**New component** creates a folder with component.json and template.html. The card designer edits a heading and plain text, escaping HTML and tag syntax. Creation writes the initial files; subsequent edits require Save. Open a shared template with one `[[*content]]` slot and choose Design to insert, drag, reorder or remove component references immediately beside it. Preview the unsaved layout on a page using that template by ID. Saving changes all pages using the template. Custom markup stays in the source editor, not in the visual card designer.
+
 ### Optional site-specific compilation (Linux)
 
 The normal standalone builder requires no toolchain. On a trusted build machine only, add `--native --runtime-source /trusted/terra-cms` to the same build command. Use a matching reviewed Terra checkout **outside** the project with Rust, Cargo and dependencies already cached. Cargo runs offline with the lockfile. Never select a checkout or build environment supplied by an untrusted project. Isolate the build cache per trust domain: intermediate files can contain public site content.

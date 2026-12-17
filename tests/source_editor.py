@@ -64,6 +64,14 @@ with tempfile.TemporaryDirectory() as tmp:
             post("history", path=name, revision=rows[0]["hash"]).json()["text"]
             == original["text"]
         )
+        assert post("component", name="../bad").status_code == 422
+        assert post("component", name="ApiCard").ok
+        assert post("component", name="ApiCard").status_code == 409
+        assert (
+            (path / "components/ApiCard/template.html")
+            .read_text()
+            .startswith("<section")
+        )
         assert post("draft", slug="../bad", title="Blocked").status_code == 422
         assert post("draft", slug="post", title="Draft", parent=9999).status_code == 422
         draft = post("draft", slug="post", title="Draft", parent=1)

@@ -71,6 +71,27 @@ try{
  assert.equal(await peer.locator("#title").inputValue(),"Concurrent");
  await peer.close();
  console.log("Two-editor merge: independent fields, manual conflict, stale recheck OK");
+ prompts.push("VisualCard","1");
+ await page.getByText("New component",{exact:true}).click();
+ await page.locator("#builder").getByLabel("Heading").fill("Test card");
+ await page.locator("#builder").getByLabel("Card text").fill("<b>Hello</b> [[*title]]");
+ await page.getByText("Apply card",{exact:true}).click();
+ await page.locator("#save").click();
+ await page.getByText("Saved",{exact:true}).waitFor();
+ assert.match(await page.locator("#work textarea").inputValue(),/&lt;b&gt;Hello/);
+ await page.locator("#files").selectOption("templates/Base.html");
+ await page.locator("#design").click();
+ await page.locator("#builder select").selectOption("VisualCard");
+ await page.getByText("Insert component",{exact:true}).click();
+ await page.locator("#builder article").last().getByText("↑").click();
+ await page.getByText("Apply layout",{exact:true}).click();
+ assert.ok((await page.locator("#work textarea").inputValue()).includes("[[$VisualCard]][[*content]]"));
+ await page.locator("#preview").click();
+ await preview.getByText("Test card",{exact:true}).waitFor();
+ await preview.getByText("<b>Hello</b> [[*title]]",{exact:true}).waitFor();
+ await page.locator("#save").click();
+ await page.getByText("Saved",{exact:true}).waitFor();
+ console.log("Created, laid out and previewed a shared component without interpreting its text as HTML or tags");
  assert.deepEqual(errors,[]);
  console.log(engine,"draft creation, structured edit and history restore OK");
 }finally{await browser.close()}

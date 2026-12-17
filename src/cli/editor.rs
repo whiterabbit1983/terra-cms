@@ -24,6 +24,50 @@ async fn home(State(app): State<Arc<Editor>>, headers: HeaderMap) -> Response {
     }
     ([("content-security-policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'"),("cache-control","no-store"),("referrer-policy","no-referrer")],Html(include_str!("../../resources/views/source-editor.html"))).into_response()
 }
+fn component(
+    root: &std::path::Path,
+    files: &mut project::Files,
+    descriptor: &V,
+    input: &V,
+) -> Result<V> {
+    let name = string(input, "name")?;
+    ensure!(
+        crate::sealed::identifier(name) && name.as_bytes()[0].is_ascii_alphabetic(),
+        "Invalid component name"
+    );
+    let base = root.join("components");
+    let dest = base.join(name);
+    ensure!(
+        !base.is_symlink() && !dest.is_symlink() && !dest.try_exists()?,
+        "VERSION_CONFLICT: component already exists"
+    );
+    let key = format!("components/{name}/template.html");
+    let meta = format!("components/{name}/component.json");
+    files.insert(
+        key.clone(),
+        format!("<section class=\"terra-card\"><h2>{name}</h2><p></p></section>"),
+    );
+    files.insert(meta.clone(), json!({"name":name}).to_string());
+    starter::validated(source::assemble(files, descriptor)?)?;
+    let staging = root.join(".terra");
+    project::mkdir(&staging)?;
+    let temp = tempfile::Builder::new()
+        .prefix("component-")
+        .tempdir_in(staging)?;
+    project::write(&temp.path().join("component.json"), &files[&meta])?;
+    project::write(&temp.path().join("template.html"), &files[&key])?;
+    project::mkdir(&base)?;
+    let current = scan::scan(root)?.2;
+    ensure!(
+        current.len() + 2 == files.len()
+            && current.iter().all(|(k, v)| files.get(k) == Some(v))
+            && !dest.is_symlink()
+            && !dest.try_exists()?,
+        "VERSION_CONFLICT: project changed"
+    );
+    std::fs::rename(temp.path(), dest)?;
+    Ok(json!({"path":key}))
+}
 fn draft(
     root: &std::path::Path,
     files: &mut project::Files,
@@ -124,6 +168,9 @@ fn update(app: &Editor, input: V) -> Result<V> {
     if input["op"] == "list" {
         return Ok(json!(files.keys().collect::<Vec<_>>()));
     }
+    if input["op"] == "component" {
+        return component(root, &mut files, &state["project"], &input);
+    }
     if input["op"] == "draft" {
         return draft(root, &mut files, &state["project"], &input);
     }
@@ -172,8 +219,21 @@ fn update(app: &Editor, input: V) -> Result<V> {
     files.insert(key.to_owned(), text.to_owned());
     let site = starter::validated(source::assemble(&files, &state["project"])?)?;
     if input["op"] == "preview" {
-        ensure!(key.starts_with("pages/"), "Expected a page");
-        let id = u32::try_from(plans::parse(text)?["id"].as_u64().context("Page id")?)?;
+        let id = if key.starts_with("pages/") {
+            u32::try_from(plans::parse(text)?["id"].as_u64().context("Page id")?)?
+        } else {
+            ensure!(
+                key.starts_with("templates/")
+                    || key.starts_with("chunks/")
+                    || key.starts_with("components/") && key.ends_with("/template.html"),
+                "Expected page or layout"
+            );
+            u32::try_from(
+                input["preview_id"]
+                    .as_u64()
+                    .context("Expected preview page ID")?,
+            )?
+        };
         let page = site.by_id(id).context("Unknown page")?;
         let output = tokio::runtime::Handle::current()
             .block_on(site.output(page, true))

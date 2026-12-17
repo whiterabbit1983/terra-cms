@@ -13,8 +13,8 @@ article div button,article div select{font-size:.85rem}
 @media(max-width:720px){#work:has(iframe:not([hidden])){display:block}}
 dialog{max-width:min(90vw,60rem);max-height:80vh}dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:12rem;overflow:auto;background:#eee;color:#222;padding:.6rem}dialog fieldset{min-width:0}
 </style>
-<header><strong>Terra · Dev</strong><select id="files" aria-label="Source file"></select><button id="draft">New draft</button><button id="mode" hidden>Page</button><button id="visual" hidden>Visual blocks</button><button id="preview" hidden>Preview</button><button id="save">Validate &amp; save</button><button id="compare"></button><button id="reload">Reload</button><button id="historyButton">History</button><select id="revisions" aria-label="Revision" hidden></select></header>
-<dialog id="review"></dialog>
+<header><strong>Terra · Dev</strong><select id="files" aria-label="Source file"></select><button id="draft">New draft</button><button id="component">New component</button><button id="design" hidden>Design</button><button id="mode" hidden>Page</button><button id="visual" hidden>Visual blocks</button><button id="preview" hidden>Preview</button><button id="save">Validate &amp; save</button><button id="compare"></button><button id="reload">Reload</button><button id="historyButton">History</button><select id="revisions" aria-label="Revision" hidden></select></header>
+<dialog id="builder"></dialog><dialog id="review"></dialog>
 <output role="status"></output>
 <div id="fields" hidden><label>Title <input id="title"></label><label>Slug <input id="slug"></label><span id="identity"></span></div>
 <section id="work"><textarea spellcheck="false" aria-label="Source"></textarea><div id="canvas" hidden></div><iframe hidden sandbox="" title="Preview"></iframe></section>
@@ -25,14 +25,17 @@ history.replaceState(null,'','/');
 const ru=navigator.language.startsWith('ru'),t=(en,local)=>ru?local:en;
 if(ru){
  document.documentElement.lang='ru';
- for(const [id,label] of Object.entries({draft:'Новый черновик',save:'Проверить и сохранить',reload:'Перечитать',historyButton:'История'}))$('#'+id).textContent=label;
+ for(const [id,label] of Object.entries({component:'Новый компонент',design:'Конструктор',draft:'Новый черновик',save:'Проверить и сохранить',reload:'Перечитать',historyButton:'История'}))$('#'+id).textContent=label;
  titleField.parentElement.firstChild.data='Название ';slug.parentElement.firstChild.data='Адрес ';
 }
 let path,data,base,structured=false;
 const visual=$('#visual'),canvas=$('#canvas'),preview=$('#preview'),frame=$('iframe');
 function resetCanvas(){
  canvas.hidden=true;canvas.replaceChildren();box.hidden=false;frame.hidden=true;frame.srcdoc='';
- visual.hidden=preview.hidden=!structured;
+ visual.hidden=!structured;
+ const layout=path?.startsWith("templates/"),component=path?.startsWith("components/")&&path.endsWith("/template.html");
+ $("#design").hidden=!layout&&!component;
+ preview.hidden=!structured&&!layout&&!component&&!path?.startsWith("chunks/");
  visual.textContent=t("Visual blocks","Визуальные блоки");
  preview.textContent=t("Preview","Предпросмотр");
 }
@@ -83,7 +86,13 @@ visual.onclick=()=>{
 };
 preview.onclick=()=>busy(async()=>{
  if(!frame.hidden){frame.hidden=true;return}
- const result=await request("preview",{path,hash:data.hash,page:{title:titleField.value,slug:slug.value,content:box.value}});
+ let change;
+ if(structured)change={page:{title:titleField.value,slug:slug.value,content:box.value}};
+ else{
+  const id=prompt(t("Preview on page ID","Предпросмотр на странице с ID"),"1");if(!id)return;
+  change={text:box.value,preview_id:Number(id)};
+ }
+ const result=await request("preview",{path,hash:data.hash,...change});
  frame.srcdoc='<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; form-action \'none\'; base-uri \'none\'">'+result.html;
  frame.hidden=false;
 });
@@ -189,6 +198,85 @@ compare.onclick=()=>busy(async()=>{
  };
  if(structured)review.append(note);
  review.append(apply,cancel);review.showModal();
+});
+// The designer never imports project HTML into the editor DOM.
+const builder=$("#builder");
+builder.onclose=()=>builder.replaceChildren();
+function control(text,click){
+ const b=document.createElement("button");b.textContent=text;b.onclick=click;return b;
+}
+function applyDesign(text){
+ box.value=text;frame.hidden=true;builder.close();
+ statusLine.textContent=t("Review and save the source.","Проверьте и сохраните исходник.");
+}
+const entities={"&":"&amp;","<":"&lt;",">":"&gt;","[":"&#91;","]":"&#93;"};
+const encodeText=value=>value.replace(/[&<>\[\]]/g,c=>entities[c]);
+const decodeText=value=>value.replace(/&(?:amp|lt|gt|#91|#93);/g,match=>Object.keys(entities).find(key=>entities[key]===match));
+function cardDesigner(){
+ const pattern=/^<(section|aside) class="terra-card"><h2>([^<>]*)<\/h2><p>([^<>]*)<\/p><\/\1>$/;
+ const match=pattern.exec(box.value);
+ const tag=document.createElement("select"),title=document.createElement("input"),body=document.createElement("textarea");
+ tag.add(new Option(t("Section","Секция"),"section"));tag.add(new Option(t("Aside","Врезка"),"aside"));
+ const render=()=>"<"+tag.value+' class="terra-card"><h2>'+encodeText(title.value)+"</h2><p>"+encodeText(body.value)+"</p></"+tag.value+">";
+ if(match){
+  tag.value=match[1];title.value=decodeText(match[2]);body.value=decodeText(match[3]);
+ }
+ if(!match||render()!==box.value)throw Error(t("Custom HTML: use the source editor.","Произвольный HTML: используйте исходник."));
+ title.setAttribute("aria-label",t("Heading","Заголовок"));body.setAttribute("aria-label",t("Card text","Текст карточки"));
+ const view=document.createElement("article");
+ const draw=()=>{const h=document.createElement("h2"),p=document.createElement("p");h.textContent=title.value;p.textContent=body.value;view.replaceChildren(h,p)};
+ title.oninput=body.oninput=draw;draw();
+ builder.append(tag,title,body,view,control(t("Apply card","Применить карточку"),()=>applyDesign(render())));
+}
+function layoutDesigner(){
+ const anchor="[[*content]]",source=box.value;
+ let start=source.indexOf(anchor),end=start+anchor.length;
+ if(start<0||source.lastIndexOf(anchor)!==start)throw Error(t("Expected one content slot.","Нужна одна область содержимого."));
+ const keys=[...files.options].flatMap(o=>{const m=/^components\/([a-zA-Z][a-zA-Z0-9_-]*)\/template\.html$/.exec(o.value);return m?[m[1]]:[]});
+ const parts=[anchor],ref=name=>"[[$"+name+"]]";
+ for(;;){
+  const found=keys.find(k=>source.endsWith(ref(k),start));if(!found)break;
+  if(parts.length>=300)throw Error(t("Layout too large","Слишком большой макет"));
+  parts.unshift(found);start-=ref(found).length;
+ }
+ for(;;){
+  const found=keys.find(k=>source.startsWith(ref(k),end));if(!found)break;
+  if(parts.length>=300)throw Error(t("Layout too large","Слишком большой макет"));
+  parts.push(found);end+=ref(found).length;
+ }
+ const list=document.createElement("div"),pick=document.createElement("select");
+ for(const key of keys)pick.add(new Option(key,key));
+ function draw(){
+  list.replaceChildren();
+  parts.forEach((name,i)=>{
+   const row=document.createElement("article");row.append(name===anchor?t("Page body","Текст страницы"):name);
+   function move(to){if(to>=0&&to<parts.length){parts.splice(to,0,parts.splice(i,1)[0]);draw()}}
+   row.draggable=true;
+   row.ondragstart=e=>e.dataTransfer.setData("application/x-terra-layout",String(i));
+   row.ondragover=e=>{if(e.dataTransfer.types.includes("application/x-terra-layout"))e.preventDefault()};
+   row.ondrop=e=>{
+    e.preventDefault();const pos=e.dataTransfer.getData("application/x-terra-layout");
+    if(!/^\d+$/.test(pos)||Number(pos)>=parts.length)return;
+    parts.splice(i,0,parts.splice(Number(pos),1)[0]);draw();
+   };
+   row.append(control("↑",()=>move(i-1)),control("↓",()=>move(i+1)));
+   if(name!==anchor)row.append(control(t("Remove","Удалить"),()=>{parts.splice(i,1);draw()}));
+   list.append(row);
+  });
+ }
+ draw();builder.append(list,pick,control(t("Insert component","Вставить компонент"),()=>{if(pick.value&&parts.length<300){parts.push(pick.value);draw()}}),
+ control(t("Apply layout","Применить макет"),()=>applyDesign(source.slice(0,start)+parts.map(p=>p===anchor?p:ref(p)).join("")+source.slice(end))));
+}
+function design(){
+ builder.replaceChildren();
+ if(path.startsWith("components/"))cardDesigner();else layoutDesigner();
+ builder.append(control(t("Cancel","Отмена"),()=>builder.close()));builder.showModal();
+}
+$("#design").onclick=()=>busy(design);
+$("#component").onclick=()=>busy(async()=>{
+ if(!discard())return;
+ const name=prompt(t("Component name","Имя компонента"));if(!name)return;
+ const created=await request("component",{name});await refresh(created.path);design();
 });
 window.onbeforeunload=e=>{if(dirty()){e.preventDefault();e.returnValue=true}};
 busy(()=>refresh());
