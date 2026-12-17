@@ -35,7 +35,7 @@ python3 tests/studio.py
   the chunks command, pin a source and tool, enable and clear recent history.
   Check the document width before and after navigation at 390, 320 and 768
   CSS pixels and return to a 1150-pixel desktop layout.
-- **Scope:** these are Terra tests, not a new MODX comparison, native-device
+- **Scope:** these are Terra tests, not a new reference comparison, native-device
   test or full accessibility review. Some dense panels scroll internally.
   English covers core controls; the stored site language is independent.
   The lightweight editors do not inherit all full-workspace settings.

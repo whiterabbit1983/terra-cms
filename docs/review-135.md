@@ -59,4 +59,4 @@ deadline guarantee. Restoring a database can restore pending jobs too.
 
 Static checks cannot infer every dynamic dependency. Test generated navigation,
 authenticated routes, deployment files and extension output separately. This
-is a Terra rehearsal, not a fresh MODX comparison or capacity measurement.
+is a Terra rehearsal, not a fresh reference comparison or capacity measurement.

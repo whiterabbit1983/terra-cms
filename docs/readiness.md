@@ -4,9 +4,9 @@
 
 > Historical baseline before stage 376. For the current status see [acceptance](acceptance.md).
 
-**Decision: run a limited pilot, not an unrestricted 1.0 release.** A content site with a known editorial team, a single writer, an operator and a rehearsed restore is a reasonable pilot. Do not promise high availability, complete erasure, full English localization or MODX compatibility on this evidence. Treat each public launch as a separate deployment decision.
+**Decision: run a limited pilot, not an unrestricted 1.0 release.** A content site with a known editorial team, a single writer, an operator and a rehearsed restore is a reasonable pilot. Do not promise high availability, complete erasure, full English localization or reference compatibility on this evidence. Treat each public launch as a separate deployment decision.
 
-Scope: working tree based on `4f2ff80` including stages 361–375, not just the committed branch. `Cargo.toml` still declares `0.1.0`. Evidence comes from source review, isolated functional tests and the preceding paired benchmark. The live installation was not used. No new MODX installation, penetration test, external dependency advisory scan, accessibility certification or production failover exercise was performed.
+Scope: working tree based on `4f2ff80` including stages 361–375, not just the committed branch. `Cargo.toml` still declares `0.1.0`. Evidence comes from source review, isolated functional tests and the preceding paired benchmark. The live installation was not used. No new reference installation, penetration test, external dependency advisory scan, accessibility certification or production failover exercise was performed.
 
 ## Release gates
 
@@ -25,7 +25,7 @@ Scope: working tree based on `4f2ff80` including stages 361–375, not just the 
 
 - Linux, Rust `1.100.1`, Python `3.12.3`, Node.js `26.15.0`, Firefox `146.0.1` and `puppeteer-core@26.1.0`. The 63 Rust tests and strict Clippy passed. An isolated release process returned HTTP 204 with `X-Terra-Role: writer`. Its SHA-256 matches [the measured build](tree-374.json).
 - 21 Python scenarios passed. The 10 Firefox scenarios passed after the table synchronization fix. Four Node checks passed. The bilingual example test separately renders a draft, a published page, the README template, blocks and repeating fields. These checks do not exercise every optional integration.
-- This pass used temporary SQLite installations. The preceding [stage 375 review](review-375.md) included tree and table tests on disposable PostgreSQL 17 and a replay of 11 recorded MODX states. This is not a full PostgreSQL regression, a MODX performance comparison or a demonstration of identical permissions.
+- This pass used temporary SQLite installations. The preceding [stage 375 review](review-375.md) included tree and table tests on disposable PostgreSQL 17 and a replay of 11 recorded reference states. This is not a full PostgreSQL regression, a reference performance comparison or a demonstration of identical permissions.
 - At 100,000 short pages, median review/commit of a 201-page copy fell from 434.96/603.25 to 84.13/262.84 ms in the [paired experiment](review-375.md). Descendant reads rose from 2.63 to 2.89 ms. Three sequential cycles are not a capacity or availability guarantee. In particular, they do not measure queue latency or a million-page mixed workload.
 
 ## Reproduce the functional checks

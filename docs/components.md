@@ -99,4 +99,4 @@ python3 tests/browser.py --themes
 
 The HTTP test exercises package validation, dependency failures, a successful component update, protection for a locally changed chunk, removal with retained definitions, invalid approvals, editor denials, draft visibility, exports, multiple theme switches and restart. For PostgreSQL use only a disposable empty database via `TERRA_TEST_DATABASE_URL`. The [Firefox harness](review-180.md) filters cards, installs two themes, checks sandboxed source, verifies that preview has not switched the public page and then confirms activation.
 
-These are Terra checks on temporary installations. They do not compare a live MODX marketplace or test arbitrary third-party themes.
+These are Terra checks on temporary installations. They do not compare a live reference marketplace or test arbitrary third-party themes.

@@ -23,10 +23,12 @@ ln "$out/terra-cms" "$out/terra"
 # The executable alone must work from an empty directory without any PATH tools.
 mkdir "$tmp/isolated"
 install -m 755 "$bin" "$tmp/isolated/terra"
-(cd "$tmp/isolated" && export PATH=/nonexistent && ./terra new demo --starter business >/dev/null && ./terra validate --directory demo >/dev/null)
+(cd "$tmp/isolated" && export PATH=/nonexistent && ./terra new demo --starter business >/dev/null && ./terra validate --directory demo >/dev/null &&
+ ./terra release keygen --key test.key >/dev/null &&
+ ./terra build --directory demo --site demo --sequence 1 --key test.key --output app >/dev/null)
 install -d "$out/examples"
 install -m 644 examples/{walks,club,studio}.json "$out/examples/"
-install -m 644 deploy/{terra.service,terra-backup.service,terra-backup.timer,nginx.conf} "$out/deploy/"
+install -m 644 deploy/{terra.service,terra-backup.service,terra-backup.timer,nginx.conf,terra-immutable@.service,immutable.environment,immutable.nginx.conf} "$out/deploy/"
 while IFS= read -r -d '' f; do
     install -D -m 644 "$f" "$out/$f"
 done < <(find docs -type f \( -name '*.md' -o -name '*.json' \) -print0)

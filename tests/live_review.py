@@ -1,4 +1,4 @@
-"""Terra side of the four observed MODX 3.2.4-pl public states."""
+"""Terra side of the four observed reference installation public states."""
 
 import json
 import shutil

@@ -1,21 +1,21 @@
 # Follow-up: workflows and 10,000-resource measurements
 
-Candidate: [Terra bfda91b](https://github.com/whiterabbit1983/terra-cms/tree/bfda91b). This report separates **functional comparison with MODX** from **performance comparison between two Terra builds**. No MODX performance result is implied.
+Candidate: [Terra bfda91b](https://github.com/whiterabbit1983/terra-cms/tree/bfda91b). This report separates **functional comparison with recorded results** from **performance comparison between two Terra builds**. No reference performance result is implied.
 
-## Replay against the recorded MODX observations
+## Replay against the recorded reference observations
 
-The [original reference run](modx-live.md) used stock MODX Revolution 3.2.4-pl. [tests/replay.py](../tests/replay.py) reconstructs the eight-resource table fixture and reruns the Terra converter and HTTP checks on three revisions. This time the reference is the recorded output, not a second live MODX installation or a fresh database export. Two explicit migration choices are applied after conversion: local presentation for the mirror and a 301 status for the WebLink.
+The [original run](migration-fixture.md) recorded the migration baseline. [tests/replay.py](../tests/replay.py) reconstructs the eight-resource table fixture and reruns the Terra converter and HTTP checks on three revisions. This time the reference is the recorded output, not a second live reference installation or a fresh database export. Two explicit migration choices are applied after conversion: local presentation for the mirror and a 301 status for the WebLink.
 
 | Scenario | Current Terra observation | Remaining difference |
 | --- | --- | --- |
 | Section and article | Branch banner changes propagate, body changes follow, unpublished article returns 404. | Matching markers do not imply identical template parsing. |
 | Mirror | Local title **Mirror**, empty local banner, updated source body and then 404. | Requires opting into local presentation; default remains source metadata. |
-| WebLink | 301 to /section/article, then 404 without Location once the target is unpublished. | MODX returned an absolute numeric address even when unpublished. Terra deliberately withholds unavailable managed destinations. |
+| WebLink | 301 to /section/article, then 404 without Location once the target is unpublished. | The reference installation returned an absolute numeric address even when unpublished. Terra deliberately withholds unavailable managed destinations. |
 | Hidden, file and plain text | Hidden returns 404, both external file markers appear in sequence, text/plain contains exactly TEXT_MARKER. | Error markup and URLs differ. Static assets must still be copied separately. |
 
 ## Revisiting the eleven workflows
 
-The [original review](modx-review.md) pins the official documentation and links for each task. This update uses the same tasks, implementation inspection and Terra tests. It does not assess arbitrary PHP packages, full manager UX or production sites.
+The [original review](workflow-review.md) describes each task and its evidence. This update uses the same tasks, implementation inspection and Terra tests. It does not assess arbitrary PHP packages, full manager UX or production sites.
 
 | Workflow | Evidence and limits at the candidate revision |
 | --- | --- |

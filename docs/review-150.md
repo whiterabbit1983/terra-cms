@@ -54,4 +54,4 @@ compatibility tests.
 - Check every imported draft and preview the target site before publishing.
   Existing access policies and review states are not copied. The source
   remains unchanged; this is a copy, not a distributed move.
-- This exercise measures Terra workflows only. It is not a new MODX comparison.
+- This exercise measures Terra workflows only. It is not a new reference comparison.

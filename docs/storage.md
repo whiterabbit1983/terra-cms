@@ -58,4 +58,4 @@ Stop every node and back up first. Run `terra archive sqlite /absolute/path/to/t
 
 ## 330 · Live publication comparison
 
-See [MODX Revolution 3.2.4-pl and Terra](review-330.md) for observed states, protocol and rendering differences.
+See [the migration fixture and Terra](review-330.md) for observed states, protocol and rendering differences.

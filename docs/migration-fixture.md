@@ -1,18 +1,18 @@
-# Live comparison: MODX Revolution 3.2.4-pl and Terra
+# Live comparison: the migration fixture and Terra
 
 ## Scope and reproducibility
 
-This is a small migration and public HTTP test, not a feature-completeness certification. It complements the [earlier documentation review](modx-review.md). Both installations were disposable. Nothing was imported into a working site.
+This is a small migration and public HTTP test, not a feature-completeness certification. It complements the [earlier documentation review](workflow-review.md). Both installations were disposable. Nothing was imported into a working site.
 
-- Reference: [official 3.2.4-pl distribution](https://modx.s3.amazonaws.com/releases/3.2.4/modx-3.2.4-pl.zip), SHA-256 observed `2f594240d58c1c003de89eb5f50f615ee177ec624f48d8494476197048b7adc2`. Clean installation, no Extras, PHP 8.3.37, MariaDB 11.8.9, default numeric URLs, web context. Confirmed HTTP 200 on the public homepage and manager login page.
-- Candidate: Terra at the revision introducing this report, default SQLite setup with a fresh owner key. No active packages. Each snapshot was saved through the manager endpoint. The original source tables stayed in MODX.
-- Create resources using the MODX object API. Keep home at ID 1. Add template **Review** with `[[$Label]] | [[*content]] | Banner:[[*banner]]`, chunk **Label** with `Title:[[*pagetitle]]` and text TV **banner** assigned to Review, default `@INHERIT`. Disable resource caching for the fixtures. Create the following resources in order under home except Article, which is a child of Section. Use lowercase aliases. All but Hidden are initially published.
-- Export the tables listed by [the converter](../src/cli/modx.rs) to JSON. Copy the static file to the corresponding public folder. [Convert](migration.md), inspect warnings and import into a clean Terra workspace. Compare anonymous GETs without following redirects, using `/index.php?id=N` on MODX and the paths below on Terra. Inspect status, Location, Content-Type and body markers, not byte-identical HTML.
+- Reference: official 3.2.4-pl distribution, SHA-256 observed `2f594240d58c1c003de89eb5f50f615ee177ec624f48d8494476197048b7adc2`. Clean installation, no Extras, PHP 8.3.37, MariaDB 11.8.9, default numeric URLs, web context. Confirmed HTTP 200 on the public homepage and manager login page.
+- Candidate: Terra at the revision introducing this report, default SQLite setup with a fresh owner key. No active packages. Each snapshot was saved through the manager endpoint. The original source tables remained in the source database.
+- Create resources using the reference object API. Keep home at ID 1. Add template **Review** with `[[$Label]] | [[*content]] | Banner:[[*banner]]`, chunk **Label** with `Title:[[*pagetitle]]` and text TV **banner** assigned to Review, default `@INHERIT`. Disable resource caching for the fixtures. Create the following resources in order under home except Article, which is a child of Section. Use lowercase aliases. All but Hidden are initially published.
+- Export the tables listed by [the converter](../src/cli/tables.rs) to JSON. Copy the static file to the corresponding public folder. [Convert](migration.md), inspect warnings and import into a clean Terra workspace. Compare anonymous GETs without following redirects, using `/index.php?id=N` on the source site and the paths below on Terra. Inspect status, Location, Content-Type and body markers, not byte-identical HTML.
 - Repeat after changing Article body from BODY_MARKER to EDITED_MARKER, the Section banner from Branch to Changed, and the static file from FILE_MARKER to NEW_FILE_MARKER. Finally unpublish Article and repeat. Export and convert again at each step. For the last state also run the converter's read-only transaction directly against MariaDB. The decoded database and table-export snapshots compared equal (8 resources).
 
 ## Observations after the converter fixes
 
-| Resource | MODX | Terra |
+| Resource | Source response | Terra |
 | --- | --- | --- |
 | 2 Section, explicit banner | 200; Branch, then Changed | /section: same markers |
 | 3 Article | 200; inherited both banner values, reflected edited content; 404 after unpublish | /section/article: same sequence |

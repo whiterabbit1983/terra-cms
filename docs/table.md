@@ -101,4 +101,4 @@ Three cycles of literal replacement and recovery on the last 256 documents, usin
 | 100,000 | 293.10 | 505.37 | 498.26 | 736.68 |
 | 250,000 | 797.01 | 1,375.41 | 1,277.23 | 1,935.62 |
 
-These write measurements are synchronous and exclude queue waiting. They are not paired comparisons with stage 270: fixtures now include a TV. Results illustrate the remaining cost of whole-site validation and snapshot updates, not saturation throughput, browser latency or MODX performance.
+These write measurements are synchronous and exclude queue waiting. They are not paired comparisons with stage 270: fixtures now include a TV. Results illustrate the remaining cost of whole-site validation and snapshot updates, not saturation throughput, browser latency or reference performance.

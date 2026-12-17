@@ -115,4 +115,4 @@ Median elapsed milliseconds for individual HTTP requests including JSON decoding
 | 10,000 | 24.69 | 67.25 | 77.96 | 120.39 |
 | 100,000 | 238.71 | 441.49 | 1,045.77 | 1,438.16 |
 
-Confirmation re-plans the operation and does not include the earlier review request. Recovery reads a full previous snapshot and checks the resulting tree. Both operations still depend on total site size. These measurements use compact confirmations, not the browser's full site response or table rendering. They cover neither concurrent throughput nor long-term production load; they are not a MODX comparison.
+Confirmation re-plans the operation and does not include the earlier review request. Recovery reads a full previous snapshot and checks the resulting tree. Both operations still depend on total site size. These measurements use compact confirmations, not the browser's full site response or table rendering. They cover neither concurrent throughput nor long-term production load; they are not a reference comparison.

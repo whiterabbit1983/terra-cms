@@ -10,7 +10,7 @@
 
 Edit nested layouts in the server workspace and recover previous image originals from the library. See [editing and recovery](storage.md) and the [live publishing comparison](review-330.md).
 
-[Installation](operations.md) · [Extensions](extensions.md) · [Migration](migration.md) · [Product coverage](product-parity.md) · [Live MODX comparison](modx-live.md)
+[Installation](operations.md) · [Extensions](extensions.md) · [Migration](migration.md) · [Product coverage](product-parity.md) · [Migration fixture](migration-fixture.md)
 
 For large sites, use the [server workspace](table.md) to edit individual pages and blocks. See [storage, delivery and recovery](architecture.md) for deployment limits and the large-site experiment.
 
@@ -300,7 +300,7 @@ For restricted attachments, open **Private files**, select a file up to 1 MB, sp
 - **Access.** Administrators manage users, policies and extensions. Editors manage pages and upload images. Viewers can inspect the site and drafts. For narrower access, group resource branches under **Policies**, create a policy, save, then assign it under **Users**.
 - **Files.** Insert images from the media library. Use **Files** to select a [configured source](operations.md#public-file-sources), search a folder and manage public files according to your role. For object storage, enter the full object path on upload. Folders appear automatically. Deleting a file takes effect immediately.
 - **Extensions.** Install a reviewed package under **Extensions**, then enable it. Packages can provide tags, process a page or reject a change. Use **Catalog and updates** for locally reviewed releases. Enable required dependencies first. Updates and rollbacks require re-enabling. One previous version is retained.
-- **Import and export.** Download a site snapshot or load one into the editor. Existing MODX content can be [converted for import](migration.md). Review the result before saving.
+- **Import and export.** Download a site snapshot or load one into the editor. Legacy content can be [converted for import](migration.md). Review the result before saving.
 - **Recovery copies.** After a short pause, changes to the title, body and fields of an existing page are copied privately. Use **Recovery copies** to compare and restore selected fields from the last seven days. Tabs are independent. This does not publish or replace Save. Save new pages once before relying on recovery.
 - **Passwords.** Staff can use **My password** and visitors can use `/account` to replace a known password. If [mail delivery](operations.md#recovery-email) is configured, verify an address while signed in. Use **Forgot password?** with your account name and that address to receive a single-use code. Otherwise ask an administrator to use **Reset password** under Users or Visitors. Save the generated password immediately. Previous sessions end automatically. The owner key is managed separately.
 - **Sessions.** Administrators can use **Sessions** to review manager and visitor logins and disconnect a single browser. Other logins stay active.
@@ -309,4 +309,4 @@ For restricted attachments, open **Private files**, select a file up to 1 MB, sp
 
 ## Scope
 
-Terra is inspired by MODX, not a drop-in replacement. Existing extensions and access policies do not transfer automatically. The local server is for evaluation, not direct public exposure. Read the [operations guide](operations.md) for limits, backups, access rules and verification.
+Existing extensions and access policies do not transfer automatically. The local server is for evaluation, not direct public exposure. Read the [operations guide](operations.md) for limits, backups, access rules and verification.

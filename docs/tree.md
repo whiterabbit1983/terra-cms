@@ -65,6 +65,6 @@ With a clean editor buffer, administrators can open an existing shared set in it
 
 Checked every reviewed ID, descendant IDs, trash totals, public visibility of a sample child, final count and original versus purged paths after strict restart. This is not a concurrency or saturation test. Full validation and structural saves still scale with site size.
 
-## 360 · Compare branch and trash behavior with MODX
+## 360 · Compare branch and trash behavior with recorded results
 
 [Live processor observations and Terra replay](review-360.md) compare eleven states. Recursive restore can also revive a separately trashed child. Use the single-page option when this is not intended.

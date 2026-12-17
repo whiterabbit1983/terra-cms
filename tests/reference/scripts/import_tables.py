@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read one MODX context without modifying the source. Produces a manager snapshot."""
+"""Read one reference context without modifying the source. Produces a manager snapshot."""
 import argparse
 import json
 import os
@@ -25,7 +25,7 @@ def fetch(args):
     if not re.fullmatch(r"[a-zA-Z0-9_]*", args.prefix):
         raise ValueError("Invalid table prefix")
     with pymysql.connect(host=args.host, port=args.port, user=args.user,
-                         password=os.environ["MODX_PASSWORD"], database=args.database,
+                         password=os.environ["SOURCE_DB_PASSWORD"], database=args.database,
                          charset="utf8mb4", cursorclass=pymysql.cursors.DictCursor) as db:
         with db.cursor() as cur:
             cur.execute("START TRANSACTION READ ONLY")
@@ -206,8 +206,8 @@ if __name__ == "__main__":
     source.add_argument("--database")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=3306)
-    parser.add_argument("--user", default="modx_reader")
-    parser.add_argument("--prefix", default="modx_")
+    parser.add_argument("--user", default="source_reader")
+    parser.add_argument("--prefix", default="legacy_")
     parser.add_argument("--home", type=int, default=1)
     parser.add_argument("--context", default="web")
     parser.add_argument("--out", type=Path, required=True)

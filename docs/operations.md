@@ -502,7 +502,7 @@ Use `tests/scale.py --seconds 120 --race` with an explicit optimized binary and 
 
 ## Workflow audit after stage 104
 
-Run `python3 tests/replay.py` to compare repeated imports against an initial import followed by resource-level edits. The [workflow audit](review-105.md) distinguishes new Terra tests, pinned MODX documentation and recorded live observations.
+Run `python3 tests/replay.py` to compare repeated imports against an initial import followed by resource-level edits. The [workflow audit](review-105.md) distinguishes new Terra tests, pinned reference documentation and recorded live observations.
 
 ## Independent element history
 

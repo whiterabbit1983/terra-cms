@@ -1,4 +1,4 @@
-"""Replay the recorded MODX comparison on Terra only on a disposable, loopback-only installation."""
+"""Replay the recorded reference comparison on Terra only on a disposable, loopback-only installation."""
 
 import json
 import os
@@ -141,7 +141,7 @@ with tempfile.TemporaryDirectory() as work:
             subprocess.run(
                 [
                     "python3",
-                    ROOT / "tests/reference/scripts/import_modx.py",
+                    ROOT / "tests/reference/scripts/import_tables.py",
                     "--export",
                     source,
                     "--home",

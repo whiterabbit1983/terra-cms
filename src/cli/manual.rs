@@ -1,5 +1,7 @@
 use super::*;
 const DOCS: &[(&str, &str)] = &[
+    ("immutable", include_str!("../../docs/immutable.md")),
+    ("immutable.ru", include_str!("../../docs/immutable.ru.md")),
     ("acceptance", include_str!("../../docs/acceptance.md")),
     ("acceptance.ru", include_str!("../../docs/acceptance.ru.md")),
     ("architecture", include_str!("../../docs/architecture.md")),
@@ -69,8 +71,14 @@ const DOCS: &[(&str, &str)] = &[
     ("load-104", include_str!("../../docs/load-104.md")),
     ("media", include_str!("../../docs/media.md")),
     ("migration", include_str!("../../docs/migration.md")),
-    ("modx-live", include_str!("../../docs/modx-live.md")),
-    ("modx-review", include_str!("../../docs/modx-review.md")),
+    (
+        "migration-fixture",
+        include_str!("../../docs/migration-fixture.md"),
+    ),
+    (
+        "workflow-review",
+        include_str!("../../docs/workflow-review.md"),
+    ),
     ("operations", include_str!("../../docs/operations.md")),
     (
         "product-parity",

@@ -1,7 +1,7 @@
 # Live tree and trash comparison · 360
 
-Fresh MODX Revolution 3.2.4-pl installation, PHP 8.3 CLI, MariaDB 11.8.9.
-The [official archive](https://modx.s3.amazonaws.com/releases/3.2.4/modx-3.2.4-pl.zip)
+Fresh reference installation, PHP 8.3 CLI, MariaDB 11.8.9.
+The official archive
 was verified before extraction (SHA-256
 `2f594240d58c1c003de89eb5f50f615ee177ec624f48d8494476197048b7adc2`).
 No Extras. All services ran on an isolated internal network. Temporary
@@ -16,11 +16,11 @@ Then Resource/Duplicate on 2 used three combinations of name,
 duplicate_children and published_mode: Short/0/preserve, Full/1/preserve,
 Draft/1/unpublish. Next came Delete 2, Undelete 2, Delete 3, Delete 2,
 Undelete 2, Delete 2 and EmptyRecycleBin. Each processor reported success.
-[Recorded rows](modx-360.json) are ordered by ID, excluding the home page.
+[Recorded rows](tree-fixture.json) are ordered by ID, excluding the home page.
 
 `python3 tests/tree_review.py` seeds the corresponding three Terra pages,
 performs authenticated API operations and compares **every state** with those
-observations. The test maps the MODX root parent 0 to Terra home 1 and
+observations. The test maps the reference root parent 0 to Terra home 1 and
 checks IDs, parents, published and deleted flags, not titles or URLs.
 It replays the Terra side only. No timing or browser equivalence is implied.
 
@@ -36,7 +36,7 @@ It replays the Terra side only. No timing or browser equivalence is implied.
   separately **before** its parent. Check the preview: restoring a branch
   can expose a previously removed child. Terra also supports a single-page
   restore, not exercised in this comparison.
-- Clearing the bin removed 2–4 without affecting the copies. The MODX bin
+- Clearing the bin removed 2–4 without affecting the copies. The reference bin
   contained exactly that subtree. Terra purged a selected branch; this does
   not demonstrate identical behavior with unrelated trash or historical data.
 

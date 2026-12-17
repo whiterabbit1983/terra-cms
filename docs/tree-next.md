@@ -45,4 +45,4 @@ Right-click a saved page in the full workspace. `GET /admin/v1/tree-actions/{id}
 
 ## 374–375 · Evidence
 
-[Measurements, regression coverage and remaining differences with MODX](review-375.md).
+[Measurements, regression coverage and remaining differences from recorded behavior](review-375.md).

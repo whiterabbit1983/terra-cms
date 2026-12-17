@@ -1,6 +1,6 @@
 # Product parity: acceptance scenarios
 
-[Manager audit 375](review-375.md) distinguishes replayed MODX observations from Terra-only browser, queue, storage and load tests. See [tree rules and checkpoints](tree-next.md) for updated limits.
+[Manager audit 375](review-375.md) distinguishes replayed reference observations from Terra-only browser, queue, storage and load tests. See [tree rules and checkpoints](tree-next.md) for updated limits.
 
 [Tree operations](tree.md) now include opt-in preservation of publication state and schedules. [Eleven recorded states](review-360.md) cover three duplicate configurations, recursive trash, restore and purge.
 
@@ -8,7 +8,7 @@
 
 [Live check 330](review-330.md) compares a document with a chunk and text TV before and after an edit, unpublication and republication. [Stages 316–329](storage.md) describe independent writes, nested editing, image recovery and load-test boundaries.
 
-The reference is the workflow in MODX Revolution, not its storage layout. A feature counts when a person can complete the task in the manager and see the expected result on the site. Matching table names, package formats and implementation details are not acceptance criteria. This is a working checklist, not a certification of full parity.
+Coverage is measured by editorial tasks, not by storage layout. A feature counts when a person can complete the task in the manager and see the expected result on the site. Matching table names, package formats and implementation details are not acceptance criteria. This is a working checklist, not a certification of full parity.
 
 [Storage and operations](architecture.md) cover shared sources, replica reads, table block editing, media paging, form delivery retries and crash tests. The writer still holds the full snapshot.
 
@@ -18,15 +18,15 @@ The reference is the workflow in MODX Revolution, not its storage layout. A feat
 
 [Cross-branch administration](grid.md) provides personal column/filter layouts, selection, reviewed batch changes, duplicate suggestions, CSV reporting and one-revision recovery. The table still loads a full administrator snapshot, not an indexed server-side workspace. Similarity here compares body words, unlike the public listing tag that ranks by TV overlap.
 
-[Template and query workflows](queries.md) cover named layout slots, chunk argument checks, reusable defaults, visual construction and bounded public listings. They do not execute arbitrary query code, implement a general expression language or import MODX property sets. Performance measurements cover only Terra.
+[Template and query workflows](queries.md) cover named layout slots, chunk argument checks, reusable defaults, visual construction and bounded public listings. They do not execute arbitrary query code, implement a general expression language or import reference property sets. Performance measurements cover only Terra.
 
-[Resource and SEO checks](seo.md) cover navigation labels, explicit folder classification, suggestions, old URL handling, social metadata, structured data and static reports. Logical folders do not impose a new routing hierarchy. This is not a new live comparison with MODX or third-party search services.
+[Resource and SEO checks](seo.md) cover navigation labels, explicit folder classification, suggestions, old URL handling, social metadata, structured data and static reports. Logical folders do not impose a new routing hierarchy. This is not a new live comparison with the source system or third-party search services.
 
 [Staff checks](staff.md) cover tool restrictions, advisory assignments and per-author review. Staff groups narrow a single role; this is not multiple role membership or arbitrary policy merging. Role inspection does not impersonate an account.
 
 [Manager workspace checks](review-180.md) cover personal preferences, navigation, favorites, opt-in recent targets and narrow-screen editing. English currently covers core controls, not every panel or server diagnostic.
 
-See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, evidence and gaps. See also the [live MODX 3.2.4-pl comparison](modx-live.md) for a limited two-installation migration and public HTTP test.
+See the [version-pinned workflow comparison](workflow-review.md) for sources, evidence and gaps. See also the [live reference installation comparison](migration-fixture.md) for a limited two-installation migration and public HTTP test.
 
 ## Image library
 
@@ -34,7 +34,7 @@ See the [version-pinned MODX 3.x comparison](modx-review.md) for sources, eviden
 
 ## Components and website themes
 
-See the [installation and switching checks](components.md). Signed guest packages and separate trusted component files support different workflows. This is not a MODX transport package reader or a marketplace, and uninstalling a guest does not erase provisioned content.
+See the [installation and switching checks](components.md). Signed guest packages and separate trusted component files support different workflows. This is not a reference transport package reader or a marketplace, and uninstalling a guest does not erase provisioned content.
 
 ## Resource scenarios
 
@@ -108,7 +108,7 @@ See the [installation and switching checks](components.md). Signed guest package
 | Extension sections | Administrator reports with query and refresh | Read-only structured output, no third-party manager scripts |
 | Independent element saves | Single-source transfer, permission checks, stale-save rejection | Server still validates the complete snapshot |
 | Large sites | Indexed ID, path and stable link lookup; exercised on 10,000 pages | Full in-memory snapshots and site-wide validation remain |
-| Follow-up review | [Recorded MODX workflow replay and Terra scaling results](review-75.md) | No head-to-head performance comparison or completeness percentage |
+| Follow-up review | [Recorded reference workflow replay and Terra scaling results](review-75.md) | No head-to-head performance comparison or completeness percentage |
 | Quick resource editing | Edit titles and document bodies directly in the lightweight tree. | Full server validation; no automatic merging |
 | Indexed tree pagination | Browse indexed role-specific branches with bounded result sizes. | One role-index build per cold lookup; no persistent search cursor |
 | Incremental search updates | Retokenize changed documents instead of rebuilding a warm index after every edit. | In-memory only; copying postings costs memory |
@@ -138,7 +138,7 @@ See the [installation and switching checks](components.md). Signed guest package
 | Bucket object moves | Move individual public objects within a dedicated bucket without overwriting existing keys. | Dedicated bucket only; interrupted moves can leave both keys |
 | Automatic named crop regeneration | Regenerate named crops at saved focal points after preset changes. | Previously cropped images only; eventually consistent URLs |
 | Mixed workload benchmark | Review the [optimized mixed workload](docs/load-104.md) on 100,000 resources. | Paced loopback clients; not a production capacity estimate |
-| Workflow audit after stage 104 | Read the [updated workflow audit](docs/review-105.md) and two-path migration replay. | No new live MODX run; no full parity claim |
+| Workflow audit after stage 104 | Read the [updated workflow audit](review-105.md) and two-path migration replay. | No new live reference run; no full parity claim |
 | Independent element history | Retain individual versions of stored templates, chunks, snippets and plugins. | Excludes settings and external files; administrator-only |
 | Source comparison and restoration | Compare saved sources and restore a selection or the whole version into the editor. | Text selection, not automatic three-way merging |
 | File source archives | Recover prior deployment file contents before overwriting a bound source. | No monitoring of external editors; not atomic across SQL and filesystem |
@@ -212,7 +212,7 @@ See the [installation and switching checks](components.md). Signed guest package
 | Use an object bucket | Upload a nested object, list its prefix, download through the CMS and delete it. Confirm overwrites and read-only writes fail. | Path-style S3, verified on temporary MinIO. No recursive folder moves. |
 | Manage multiple sources | Configure dedicated directories, delegate writes to one role and browse another as read-only. Verify cross-source paths are rejected. | Manager permissions do not restrict downloads from public sources. |
 | Publish from a file | Choose **Из файла**, select a public text file, and publish. Replace the file without saving the page; the next visit shows the change. | Public text sources only. A missing file returns not found. The file itself does not become private. |
-| Migrate a section | Convert a sample export, load the snapshot and verify each resource type by visiting its URL. | Unsupported targets become unpublished drafts for review. Verified on a clean MODX installation; rehearse with representative production content. |
+| Migrate a section | Convert a sample export, load the snapshot and verify each resource type by visiting its URL. | Unsupported targets become unpublished drafts for review. Verified on a clean reference installation; rehearse with representative production content. |
 
 Reproduce the public behavior checks with [the HTTP suite](operations.md#verification). The migration fixture is synthetic. Browser checks and side-by-side comparison with an existing site are separate from that suite.
 

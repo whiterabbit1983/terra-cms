@@ -11,7 +11,7 @@ async function extraTool(tool, reload) {
   if (tool === "packages") return packageTools(reload);
   if (tool === "import") {
     row(
-      "@@choose_a_site_snapshot_or_conversion_resul@@ MODX. @@editor_data_will_be_replaced@@. @@save_separately@@.",
+      "@@choose_a_site_snapshot_or_conversion_resul@@. @@editor_data_will_be_replaced@@. @@save_separately@@.",
     );
     selectFile(
       "@@load@@ JSON",

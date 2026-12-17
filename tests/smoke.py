@@ -62,7 +62,7 @@ def import_check(root, folder):
     source = folder / "export.json"
     dest = folder / "imported.json"
     source.write_text(json.dumps(fixture))
-    subprocess.run([ROOT / "target/debug/terra-cms", "import", "modx", source, dest,
+    subprocess.run([ROOT / "target/debug/terra-cms", "import", "tables", source, dest,
                     "--home", "5"], check=True)
     preview = root.post(BASE + "/admin/preview", json=dict(id=1, site=json.loads(dest.read_text())))
     assert preview.text == "Start 19 /other", preview.text[:100]

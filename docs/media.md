@@ -87,7 +87,7 @@ One optimized build at c7ab0a8, one fresh SQLite writer on loopback, one authent
 | 1200 × 800 | 38286 | 210.57 | 101.48 |
 | 2400 × 1600 | 150610 | 453.45 | 237.31 |
 
-The final list of 15 images took 5.47 ms and duplicate grouping with existing fingerprints took 4.16 ms, finding three groups of five. These single observations do not measure large collections or legacy fingerprint backfill. The machine was shared with other tests. Results are not a production throughput estimate, comparison against MODX, or proof of a performance improvement.
+The final list of 15 images took 5.47 ms and duplicate grouping with existing fingerprints took 4.16 ms, finding three groups of five. These single observations do not measure large collections or legacy fingerprint backfill. The machine was shared with other tests. Results are not a production throughput estimate, cross-system comparison, or proof of a performance improvement.
 
 ### Operating boundaries
 

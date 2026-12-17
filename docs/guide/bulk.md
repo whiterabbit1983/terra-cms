@@ -46,4 +46,4 @@ key,parent,slug,template,title,content
 ```
 
 - **Branch transfer**: export 1–32 disjoint branches, up to 256 resources and 8 MB. Exclude home, domain roots, restricted branches and static files. Prepare matching templates, models, TVs and media separately on the destination. Review fresh IDs and paths and confirm. Imported pages are drafts without menu, schedules or translation links. Protect the file: unpublished text is included.
-- **Import** of a whole site snapshot is a different operation. Test on a copy. Inspect code, permissions and settings before saving. For legacy content see [MODX migration](../migration.md).
+- **Import** of a whole site snapshot is a different operation. Test on a copy. Inspect code, permissions and settings before saving. For legacy content see [table import](../migration.md).

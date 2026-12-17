@@ -2,16 +2,16 @@
 
 ## Evidence and boundaries
 
-This review uses the [official MODX documentation](https://github.com/modxorg/Docs/tree/68d9a8fdd0c5bb1bd8e810c34be057f8be06b69e/en) (pinned 3.x snapshot), not a new running MODX instance. The earlier [MODX 3.2.4-pl fixture](modx-live.md) covered migration and public pages, **not** Login or FormIt. The Terra [replay](../tests/replay.py) rechecked the recorded content scenario. The figures below measure Terra only. Feature counts are not a parity percentage.
+This review uses the archived documentation (pinned 3.x snapshot), not a new running reference instance. The earlier [reference installation fixture](migration-fixture.md) covered migration and public pages, **not** Login or FormIt. The Terra [replay](../tests/replay.py) rechecked the recorded content scenario. The figures below measure Terra only. Feature counts are not a parity percentage.
 
-| Task | MODX reference | Terra outcome and remaining difference |
+| Task | workflow reference | Terra outcome and remaining difference |
 |---|---|---|
-| Collect extra profile fields | [Users and profile data](https://github.com/modxorg/Docs/blob/68d9a8fdd0c5bb1bd8e810c34be057f8be06b69e/en/building-sites/client-proofing/security/users.md), [Login.UpdateProfile](https://github.com/modxorg/Docs/blob/68d9a8fdd0c5bb1bd8e810c34be057f8be06b69e/en/extras/login/login.updateprofile.md) | Private visitor profile, optimistic edits, four types for custom values. Separate staff identities. No arbitrary nested extended properties or public user directory. |
-| Control registration | [Login.ConfirmRegister](https://github.com/modxorg/Docs/blob/68d9a8fdd0c5bb1bd8e810c34be057f8be06b69e/en/extras/login/login.confirmregister.md) | Manual or automatic admission, optional address verification **after** admission. This is not emailed activation before login. Automatic admission immediately unlocks wildcard branches. |
-| Restrict a member area | [User groups](https://github.com/modxorg/Docs/blob/68d9a8fdd0c5bb1bd8e810c34be057f8be06b69e/en/building-sites/client-proofing/security/user-groups.md) | Branch rules follow ancestry. The demo protects the weekly exercise, not the public sign-up form or public media. Group assignment and manager access remain separate. |
-| Route after login and customize account details | [Login](https://github.com/modxorg/Docs/blob/68d9a8fdd0c5bb1bd8e810c34be057f8be06b69e/en/extras/login/login.md) | Local document IDs, text chunks and safe single-pass field insertion. No arbitrary redirect parameters, HTML profile templates or per-context login chains. |
-| Process a public request | [FormIt hooks](https://github.com/modxorg/Docs/blob/68d9a8fdd0c5bb1bd8e810c34be057f8be06b69e/en/extras/formit/formit.hooks/index.md) | Select and checkbox conditions, one small private attachment, a fixed sequence of optional steps, audited receipt and internal notice. No programmable pre/render hooks, CAPTCHA or retryable email. |
-| Edit large sites | [Earlier workflow review](modx-review.md) | Server paging, independent saves and a sandbox preview now avoid the full workspace for routine text edits. The complete visual builder still downloads a snapshot. No cross-product throughput comparison. |
+| Collect extra profile fields | Users and profile data, Login.UpdateProfile | Private visitor profile, optimistic edits, four types for custom values. Separate staff identities. No arbitrary nested extended properties or public user directory. |
+| Control registration | Login.ConfirmRegister | Manual or automatic admission, optional address verification **after** admission. This is not emailed activation before login. Automatic admission immediately unlocks wildcard branches. |
+| Restrict a member area | User groups | Branch rules follow ancestry. The demo protects the weekly exercise, not the public sign-up form or public media. Group assignment and manager access remain separate. |
+| Route after login and customize account details | Login | Local document IDs, text chunks and safe single-pass field insertion. No arbitrary redirect parameters, HTML profile templates or per-context login chains. |
+| Process a public request | FormIt hooks | Select and checkbox conditions, one small private attachment, a fixed sequence of optional steps, audited receipt and internal notice. No programmable pre/render hooks, CAPTCHA or retryable email. |
+| Edit large sites | [Earlier workflow review](workflow-review.md) | Server paging, independent saves and a sandbox preview now avoid the full workspace for routine text edits. The complete visual builder still downloads a snapshot. No cross-product throughput comparison. |
 
 Login and FormIt are Extras in this reference, not claims about default core behavior. See [account setup and demo](community.md), [broader acceptance scenarios](product-parity.md) and [earlier package and infrastructure review](review-105.md).
 

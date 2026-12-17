@@ -98,7 +98,7 @@ Four HTTP clients each read 20 distinct pages with query strings to bypass the r
 | 250000 | undo commit ms | 859.79 | 664.44 |
 | 250000 | peak child KiB | 613860 | 598068 |
 
-At 100k both replacement and undo review regressed; the matching commit medians fell. At 250k these selected timings fell in this run. Different run times, machine load and short samples prevent attributing each difference to a particular change. No MODX measurements.
+At 100k both replacement and undo review regressed; the matching commit medians fell. At 250k these selected timings fell in this run. Different run times, machine load and short samples prevent attributing each difference to a particular change. No reference measurements.
 
 ### Upgrade and remaining limits
 

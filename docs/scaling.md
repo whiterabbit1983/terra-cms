@@ -54,7 +54,7 @@ Stop all nodes and back up first. From the installation directory run `target/re
 
 ## 344 · Exercise concurrent edits, search and protected routes under load
 
-[Release results](contention-344.json) from `python3 tests/contention.py --output /tmp/report.json`: 120 s, fresh SQLite, 12,000 pages (1,200 padded bodies), warm search. Four paced readers checked 2,598 uncached documents, 2,598 stem searches excluding private and future results, 2,659 private responses (401) and 2,664 future responses (404). Two independent administrator sessions raced on the same revision every five seconds: 24 successful updates (median 14.26 ms), 24 expected conflicts. Verified every winner and the final text and lookup after strict restart. Peak writer VmHWM 96,584 KiB. No saturation or MODX performance comparison; different size and authorization workload than stage 329.
+[Release results](contention-344.json) from `python3 tests/contention.py --output /tmp/report.json`: 120 s, fresh SQLite, 12,000 pages (1,200 padded bodies), warm search. Four paced readers checked 2,598 uncached documents, 2,598 stem searches excluding private and future results, 2,659 private responses (401) and 2,664 future responses (404). Two independent administrator sessions raced on the same revision every five seconds: 24 successful updates (median 14.26 ms), 24 expected conflicts. Verified every winner and the final text and lookup after strict restart. Peak writer VmHWM 96,584 KiB. No saturation or reference performance comparison; different size and authorization workload than stage 329.
 
 ## 345 · Verify manager operations against a fresh installation
 

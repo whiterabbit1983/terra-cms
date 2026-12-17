@@ -1,7 +1,7 @@
 # Operational review: 50,000 and 100,000 resources
 
 **Decision:** suitable for a single-instance pilot with a representative staging copy.
-The measurements do not certify production capacity, high availability or MODX parity.
+The measurements do not certify production capacity, high availability or reference parity.
 
 ## Reproduction
 
@@ -58,5 +58,5 @@ throughput. The race runs include an extra commit in peak memory.
   independent writers behind a load balancer. Measure sustained workloads and
   restart behavior before setting service objectives.
 
-No new MODX instance was used. The [earlier reference](modx-live.md) and
+No new reference instance was used. The [earlier reference](migration-fixture.md) and
 [workflow review](review-75.md) describe what the migration replay covers.

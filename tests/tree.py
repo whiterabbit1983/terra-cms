@@ -1,4 +1,4 @@
-"""Exercise Terra's administrative counterparts to the MODX processor run."""
+"""Exercise Terra's administrative counterparts to the reference processor run."""
 
 import json
 import os

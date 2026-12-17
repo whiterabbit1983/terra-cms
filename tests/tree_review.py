@@ -1,4 +1,4 @@
-"""Compare Terra's manager actions with the recorded MODX processor states."""
+"""Compare Terra's manager actions with the recorded reference processor states."""
 
 import json
 import shutil
@@ -9,7 +9,7 @@ from pathlib import Path
 from grid_scale import ROOT, login
 from replica import serve
 
-observations = json.loads((ROOT / "docs/modx-360.json").read_text())
+observations = json.loads((ROOT / "docs/tree-fixture.json").read_text())
 with tempfile.TemporaryDirectory() as work:
     folder = Path(work)
     shutil.copy(ROOT / "setup.sh", folder)
