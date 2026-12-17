@@ -35,6 +35,8 @@ with tempfile.TemporaryDirectory() as tmp:
     project = root / "project"
     (project / "assets").mkdir()
     (project / "assets/style.css").write_text("p{color:red}")
+    long_css = "p{color:red}\n" * 1024
+    (project / "assets/long.css").write_text(long_css)
     (project / "pages/secret.md").write_text(
         '---\n{"id":42,"parent":1,"slug":"draft","title":"Draft","template":"Base","fields":{},"published":false,"menu":false}\n---\nsecret-draft-42'
     )
@@ -108,6 +110,41 @@ with tempfile.TemporaryDirectory() as tmp:
             assert page.ok and "secret-draft-42" not in page.text
             assert "frame-ancestors 'none'" in page.headers["Content-Security-Policy"]
         assert get("/assets/style.css").text == "p{color:red}"
+
+        def variant(encoding, etag=None):
+            headers = {"Accept-Encoding": encoding}
+            if etag:
+                headers["If-None-Match"] = etag
+            return requests.get(addr + "/assets/long.css", timeout=5, headers=headers)
+
+        plain = variant("identity")
+        zipped = variant("br, gzip")
+        assert zipped.headers["Content-Encoding"] == "gzip"
+        assert zipped.headers["Vary"] == "Accept-Encoding"
+        assert int(zipped.headers["Content-Length"]) < len(long_css) // 4
+        assert plain.text == zipped.text == long_css
+        identity = plain.headers["ETag"]
+        compressed = zipped.headers["ETag"]
+        assert compressed != identity
+        assert variant("gzip", identity).status_code == 200
+        cached = variant("gzip", f'"other", W/{compressed}')
+        assert cached.status_code == 304 and not cached.content
+        assert (
+            cached.headers["ETag"] == compressed
+            and cached.headers["Vary"] == "Accept-Encoding"
+        )
+        assert variant("*;q=1, gzip;q=0").headers["ETag"] == identity
+        assert variant("gzip;q=0.25, identity;q=0.5").headers["ETag"] == identity
+        assert variant("gzip;q=0, identity;q=0").status_code == 406
+        assert variant("gzip;q=invalid").headers["ETag"] == identity
+        assert (
+            requests.head(
+                addr + "/assets/long.css",
+                headers={"Accept-Encoding": "gzip"},
+                timeout=5,
+            ).headers["ETag"]
+            == compressed
+        )
         for path in [
             "/office",
             "/admin",

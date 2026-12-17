@@ -50,6 +50,7 @@ object_store = { version = "0.14.3", default-features = false, features = ["aws"
 futures-util = "0.3"
 time = "0.3"
 png = "0.18"
+flate2 = "1"
 image = { version = "0.25.10", default-features = false, features = ["png","jpeg","gif","webp"] }
 base64 = "0.22"
 rhai = { version = "1", features = ["no_module", "no_custom_syntax", "no_time", "no_float"] }

@@ -68,6 +68,10 @@ For a separate inbox add `--profile operator` to build and deployment commands. 
 
 For individual credentials replace TERRA_OFFICE_TOKEN with TERRA_OFFICE_USERS. Generate a separate secret outside the project using `terra release credential --output alice.key`. Deliver the file securely to its user; configure the service with only the printed SHA-256. Example variable value: `[{"name":"alice","role":"reader","sha256":"…","expires":1893456000}]`. Expiry is optional Unix time in seconds. A reader can view submissions, an agent can also change status, an auditor can only read /office/audit without contact or message data, and an owner has all permissions. Actor attribution is transactional with the status change. Remove the entry and restart the service to revoke access. Never share keys across sites.
 
+### Static HTTP delivery
+
+After signature verification both profiles prepare gzip alternatives for eligible public text, JSON and SVG resources of 1 KiB to 4 MiB. Only savings over 10% are retained, with a 16 MiB total compressed-body budget per process. No file cache is written. Identity and gzip have separate SHA-256 ETags. Clients can revalidate unchanged resources with If-None-Match (304). Preserve Vary: Accept-Encoding through the proxy. This optimization does not apply to dynamic API responses, accounts or uploaded files.
+
 ### Signed forms
 
 In a local project create `webforms/lead.json`:

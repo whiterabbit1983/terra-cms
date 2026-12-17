@@ -4214,6 +4214,7 @@ dependencies = [
  "cap-std",
  "data-encoding",
  "dotenvy",
+ "flate2",
  "futures-util",
  "image",
  "laravel-rust",

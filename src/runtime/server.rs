@@ -9,12 +9,14 @@ use axum::{
     routing::get,
 };
 use std::{collections::BTreeMap, env, fs, sync::Arc};
-type Pages = Arc<BTreeMap<String, (String, Bytes)>>;
-async fn page(State(pages): State<Pages>, uri: Uri) -> Response {
-    let Some((mime, bytes)) = pages.get(uri.path()) else {
+#[path = "static_http.rs"]
+mod static_http;
+type Pages = Arc<BTreeMap<String, static_http::Asset>>;
+async fn page(State(pages): State<Pages>, uri: Uri, headers: axum::http::HeaderMap) -> Response {
+    let Some(asset) = pages.get(uri.path()) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    ([("content-type",mime.as_str()),("x-content-type-options","nosniff"),("referrer-policy","no-referrer"),("content-security-policy","default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")],bytes.clone()).into_response()
+    asset.respond(&headers)
 }
 #[cfg(target_os = "linux")]
 fn inherited() -> Result<tokio::net::UnixListener> {
@@ -141,19 +143,18 @@ pub async fn run(assets: Option<&'static [u8]>) -> Result<()> {
         ensure!(expected == PROFILE, "Service profile mismatch")
     }
     let mut pages = BTreeMap::new();
+    let mut budget = 16 * 1024 * 1024;
     for (path, r) in std::mem::take(&mut release.resources) {
+        let body = if let Some((rest, sizes)) = &mut raw {
+            let (piece, tail) = rest.split_at(*sizes.next().unwrap());
+            *rest = tail;
+            Bytes::from_static(piece)
+        } else {
+            Bytes::from(data_encoding::BASE64.decode(r.body.as_bytes())?)
+        };
         pages.insert(
             path,
-            (
-                r.mime,
-                if let Some((rest, sizes)) = &mut raw {
-                    let (piece, tail) = rest.split_at(*sizes.next().unwrap());
-                    *rest = tail;
-                    Bytes::from_static(piece)
-                } else {
-                    Bytes::from(data_encoding::BASE64.decode(r.body.as_bytes())?)
-                },
-            ),
+            static_http::Asset::prepare(r.mime, body, &mut budget)?,
         );
     }
     let routes = Router::new()
