@@ -482,7 +482,8 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
         V::Null
     };
     if !store.try_exists()? {
-        fs::create_dir(&store)?;
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().mode(0o755).create(&store)?;
     }
     if !installed {
         let temp = tempfile::Builder::new()

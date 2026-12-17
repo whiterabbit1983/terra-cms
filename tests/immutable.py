@@ -483,7 +483,12 @@ with tempfile.TemporaryDirectory() as tmp:
                 ok=ok,
             )
 
-        first = switch("office1", "none", [])["current"]
+        mask = os.umask(0)
+        try:
+            first = switch("office1", "none", [])["current"]
+        finally:
+            os.umask(mask)
+        assert not (slots / "releases").stat().st_mode & 0o022
         import hashlib
         import sqlite3
 

@@ -70,17 +70,10 @@ def traffic():
 thread = threading.Thread(target=traffic)
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
-    # Hosted images can grant write access to /opt. Rehearse the protected
-    # installation layout required by the deployer, never weaken its checks.
-    import atexit
-
-    opt = Path("/opt")
-    mode = opt.stat().st_mode & 0o7777
-    if mode & 0o022:
-        assert opt.stat().st_uid == 0 and not opt.is_symlink()
-        atexit.register(opt.chmod, mode)
-        opt.chmod(mode & ~0o022)
-    base.mkdir(parents=True, mode=0o755)
+    # The hosted runner can inherit umask 000. Never create writable parents.
+    os.umask(0o022)
+    base.parent.mkdir(mode=0o755)
+    base.mkdir(mode=0o755)
     cmd("namei", "-l", base)
     conf.mkdir(parents=True, mode=0o700)
     cmd(
