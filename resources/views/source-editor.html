@@ -11,8 +11,10 @@ article{border:1px solid #d5e0e8;margin-bottom:.6rem;padding:.7rem}article div{d
 article [contenteditable]{white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.6em;margin:.6rem}
 article div button,article div select{font-size:.85rem}
 @media(max-width:720px){#work:has(iframe:not([hidden])){display:block}}
+dialog{max-width:min(90vw,60rem);max-height:80vh}dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:12rem;overflow:auto;background:#eee;color:#222;padding:.6rem}dialog fieldset{min-width:0}
 </style>
-<header><strong>Terra · Dev</strong><select id="files" aria-label="Source file"></select><button id="draft">New draft</button><button id="mode" hidden>Page</button><button id="visual" hidden>Visual blocks</button><button id="preview" hidden>Preview</button><button id="save">Validate &amp; save</button><button id="reload">Reload</button><button id="historyButton">History</button><select id="revisions" aria-label="Revision" hidden></select></header>
+<header><strong>Terra · Dev</strong><select id="files" aria-label="Source file"></select><button id="draft">New draft</button><button id="mode" hidden>Page</button><button id="visual" hidden>Visual blocks</button><button id="preview" hidden>Preview</button><button id="save">Validate &amp; save</button><button id="compare"></button><button id="reload">Reload</button><button id="historyButton">History</button><select id="revisions" aria-label="Revision" hidden></select></header>
+<dialog id="review"></dialog>
 <output role="status"></output>
 <div id="fields" hidden><label>Title <input id="title"></label><label>Slug <input id="slug"></label><span id="identity"></span></div>
 <section id="work"><textarea spellcheck="false" aria-label="Source"></textarea><div id="canvas" hidden></div><iframe hidden sandbox="" title="Preview"></iframe></section>
@@ -138,6 +140,55 @@ revisions.onchange=()=>busy(async()=>{
  if(!revisions.value||!discard())return;
  const row=await request('history',{path,revision:revisions.value});show(false);box.value=row.text;
  statusLine.textContent=t('Previous version loaded. Review before saving.','Предыдущая версия загружена. Проверьте перед сохранением.');
+});
+// Rebase only in memory. A fresh save must still pass the server's hash and validation.
+const compare=$('#compare'),review=$('#review');
+compare.textContent=t("Compare & merge","Сравнить и объединить");
+compare.onclick=()=>busy(async()=>{
+ if(!data)return;
+ const latest=await request('read',{path});
+ if(latest.hash===data.hash){statusLine.textContent=t("No external changes","Внешних изменений нет");return}
+ if(data.page?.id!==latest.page?.id)throw Error(t("Page identity changed","Идентификатор страницы изменился"));
+ const choices=[];
+ const heading=document.createElement("h2");heading.textContent=t("External edits","Внешние изменения");
+ review.replaceChildren(heading);
+ function choose(label,original,mine,theirs){
+  if(theirs===original||mine===theirs)return ()=>mine;
+  const section=document.createElement("fieldset"),legend=document.createElement("legend");
+  legend.textContent=label;section.append(legend);
+  for(const [caption,value] of [[t("Base","База"),original],[t("Mine","Моя версия"),mine],[t("On disk","На диске"),theirs]]){
+    const pre=document.createElement("pre");pre.textContent=value;section.append(caption,pre);
+  }
+  review.append(section);
+  if(mine===original)return ()=>theirs;
+  const select=document.createElement("select");
+  select.setAttribute("aria-label",label);
+  select.add(new Option(t("Resolve conflict","Выберите вариант"),""));
+  select.add(new Option(t("Keep mine","Оставить моё"),"local"));
+  select.add(new Option(t("Use disk","Взять с диска"),"disk"));
+  section.append(select);choices.push(select);
+  return ()=>select.value==="local"?mine:theirs;
+ }
+ const body=structured?data.page.content:data.text,external=structured?latest.page.content:latest.text;
+ const content=choose(t("Content","Содержимое"),body,box.value,external);
+ const title=structured&&choose(t("Title","Название"),data.page.title,titleField.value,latest.page.title);
+ const address=structured&&choose(t("Slug","Адрес"),data.page.slug,slug.value,latest.page.slug);
+ const note=document.createElement("p");
+ note.textContent=t("Other page metadata follows the disk version. Review before saving.","Прочие метаданные берутся с диска. Проверьте результат перед сохранением.");
+ const apply=document.createElement("button"),cancel=document.createElement("button");
+ apply.textContent=t("Merge into editor","Объединить в редакторе");cancel.textContent=t("Cancel","Отмена");
+ const check=()=>apply.disabled=choices.some(el=>!el.value);
+ for(const el of choices)el.onchange=check;
+ check();
+ cancel.onclick=()=>review.close();
+ apply.onclick=()=>{
+  const text=content(),name=title&&title(),route=address&&address();
+  data=latest;show(structured);box.value=text;
+  if(structured){titleField.value=name;slug.value=route}
+  review.close();statusLine.textContent=t("Merged in memory. Review and save.","Объединено в редакторе. Проверьте и сохраните.");
+ };
+ if(structured)review.append(note);
+ review.append(apply,cancel);review.showModal();
 });
 window.onbeforeunload=e=>{if(dirty()){e.preventDefault();e.returnValue=true}};
 busy(()=>refresh());

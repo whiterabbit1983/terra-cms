@@ -41,7 +41,9 @@ jobs:
           cargo build --release --locked
           for f in tests/*.cjs; do node "$f"; done
           python3 tests/commerce.py --browser
-          python3 tests/source_editor.py --browser
+          for engine in chromium firefox webkit; do
+            TERRA_BROWSER=$engine python3 tests/source_editor.py --browser
+          done
           for suite in runtime immutable immutable_sites release_https native dev clients transfer contracts cli_matrix cli mcp studio docs layout guide installation checkpoint tree tree_jobs table grid staff seo community editorial crash replica operations smoke; do
             python3 "tests/$suite.py"
           done
