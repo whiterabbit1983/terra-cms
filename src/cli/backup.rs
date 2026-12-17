@@ -123,8 +123,11 @@ pub(super) fn stage(dest: &Path) -> Result<tempfile::TempDir> {
     )?)
 }
 pub(super) fn publish(stage: tempfile::TempDir, dest: &Path) -> Result<()> {
+    // Reserve the name on Unix. Windows rejects rename onto an existing directory.
+    #[cfg(unix)]
     fs::create_dir(dest)?;
     if let Err(e) = fs::rename(stage.path(), dest) {
+        #[cfg(unix)]
         fs::remove_dir(dest)?;
         return Err(e.into());
     }

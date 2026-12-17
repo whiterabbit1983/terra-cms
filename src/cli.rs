@@ -198,6 +198,13 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     if n == "agent.init" || n.starts_with("checkpoint.") {
         return brief::run(opts, n, &a).await;
     }
+    if n == "plan" || n == "apply" || n == "push" || n == "rebase" {
+        let dir = std::path::Path::new(string(&a, "directory")?);
+        ensure!(
+            scan::load(&dir.join("terra.yaml"))?["local"] != true,
+            "LOCAL_PROJECT: use validate, dev or deploy bundle; remote plans require pull"
+        );
+    }
     if n.starts_with("backup.") || n.starts_with("upgrade.") {
         ensure!(
             opts.confirm && opts.remote.is_none(),

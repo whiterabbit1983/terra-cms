@@ -25,6 +25,9 @@ with tempfile.TemporaryDirectory() as tmp:
         )["data"]
 
     run("new", "project space")
+    run("checkpoint", "save", "local", "Check draft", "--directory", "project space")
+    state = run("checkpoint", "resume", "local", "--directory", "project space")
+    assert not state["local_changed"] and state["server_changed"] is None
     for client in ["claude", "codex", "cursor", "cline", "pi", "mcp"]:
         cfg = run("agent", "setup", client, "--directory", "project space")
         raw = (Path(tmp) / cfg["path"]).read_text()

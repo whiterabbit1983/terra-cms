@@ -82,6 +82,15 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
         return Ok(summary);
     }
     let data = scan::load(&file)?;
+    if state["project"]["local"] == true {
+        ensure!(
+            data["project"] == state["project"],
+            "WRONG_PROJECT: identity changed"
+        );
+        return Ok(
+            json!({"next":data["next"],"server_changed":null,"local_changed":data["summary"]!=summary,"summary":summary}),
+        );
+    }
     let mut api = http::Api::login(opts, n).await?;
     ensure!(
         data["project"] == state["project"] && data["project"] == identity(&api),
