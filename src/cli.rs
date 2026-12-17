@@ -9,6 +9,7 @@ mod history;
 mod http;
 mod manager;
 mod pages;
+mod plans;
 mod project;
 mod scan;
 mod tree;
@@ -234,6 +235,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
             site,
             BTreeMap::new(),
         );
+    }
+    if matches!(n, "plan" | "apply" | "push") {
+        return plans::run(&mut api, n, &a, opts.confirm).await;
     }
     bail!("Not ported: {n}")
 }
