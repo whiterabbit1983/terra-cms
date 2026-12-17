@@ -80,6 +80,67 @@ async fn verify(db: &mut PgConnection, site: &str) -> Result<()> {
     );
     Ok(())
 }
+// Read the first two bounded COPY streams independently of a running PostgreSQL server.
+// Both tables have exactly three non-null columns; row order is not guaranteed.
+pub(super) fn check_identity(path: &Path, site: &str, contract: &[String]) -> Result<()> {
+    let mut f = std::fs::File::open(path)?;
+    let mut header = [0; MAGIC.len()];
+    f.read_exact(&mut header)?;
+    ensure!(header == MAGIC, "Invalid archive header");
+    let mut rows = || -> Result<BTreeMap<i64, (String, i64)>> {
+        let mut bytes = Vec::new();
+        loop {
+            let mut size = [0; 4];
+            f.read_exact(&mut size)?;
+            let n = u32::from_le_bytes(size) as usize;
+            if n == 0 {
+                break;
+            }
+            let start = bytes.len();
+            ensure!(n <= 65536 && start + n <= 131072, "Invalid metadata frame");
+            bytes.resize(start + n, 0);
+            f.read_exact(&mut bytes[start..])?;
+        }
+        let mut data = bytes
+            .strip_prefix(b"PGCOPY\n\xff\r\n\0\0\0\0\0\0\0\0\0")
+            .context("Invalid COPY header")?;
+        let mut result = BTreeMap::new();
+        while data != [255, 255] {
+            data = data.strip_prefix(&[0, 3]).context("Invalid metadata row")?;
+            let mut field = || -> Result<&[u8]> {
+                let mut len = [0; 4];
+                data.read_exact(&mut len)?;
+                let (value, rest) = data
+                    .split_at_checked(u32::from_be_bytes(len) as usize)
+                    .context("Invalid metadata length")?;
+                data = rest;
+                Ok(value)
+            };
+            let id = i64::from_be_bytes(field()?.try_into()?);
+            let text = std::str::from_utf8(field()?)?.to_owned();
+            let version = i64::from_be_bytes(field()?.try_into()?);
+            ensure!(
+                result.insert(id, (text, version)).is_none(),
+                "Duplicate metadata row"
+            );
+        }
+        Ok(result)
+    };
+    ensure!(
+        rows()? == BTreeMap::from([(1, (site.to_owned(), 1))]),
+        "Operator identity mismatch"
+    );
+    let ledger = rows()?;
+    ensure!(
+        ledger.len() + 1 == contract.len()
+            && ledger
+                .iter()
+                .enumerate()
+                .all(|(i, (v, (hash, _)))| *v == i as i64 + 1 && hash == &contract[i + 1]),
+        "Operator snapshot schema mismatch"
+    );
+    Ok(())
+}
 async fn dump(db: &mut PgConnection, path: &Path, site: &str) -> Result<String> {
     verify(db, site).await?;
     let mut file = tempfile::NamedTempFile::new_in(path.parent().context("Backup directory")?)?;
@@ -103,6 +164,7 @@ async fn dump(db: &mut PgConnection, path: &Path, site: &str) -> Result<String> 
         file.write_all(&0u32.to_le_bytes())?;
     }
     file.as_file().sync_all()?;
+    check_identity(file.path(), site, &contract(crate::sealed::hash))?;
     let hash = backup::checksum(file.path())?;
     file.persist_noclobber(path)?;
     #[cfg(unix)]

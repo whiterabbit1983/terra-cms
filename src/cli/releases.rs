@@ -202,6 +202,49 @@ async fn transfer(a: &V, restore: bool) -> Result<V> {
     }
     Ok(json!({"site":site,"schema":version,"sha256":hash}))
 }
+#[cfg(target_os = "linux")]
+async fn verify_backup(path: &std::path::Path, site: &str, contract: &[String]) -> Result<()> {
+    use sqlx::{Connection, SqliteConnection, sqlite::SqliteConnectOptions};
+    use std::io::Read;
+    let mut header = [0; 16];
+    std::fs::File::open(path)?.read_exact(&mut header)?;
+    if &header != b"SQLite format 3\0" {
+        return pg_state::check_identity(path, site, contract);
+    }
+    let mut db = SqliteConnection::connect_with(
+        &SqliteConnectOptions::new()
+            .filename(path)
+            .read_only(true)
+            .immutable(true),
+    )
+    .await?;
+    sqlx::query("PRAGMA trusted_schema=OFF")
+        .execute(&mut db)
+        .await?;
+    let ids = sqlx::query_as::<_, (i64, String, i64)>(
+        "SELECT singleton,site,schema_version FROM terra_identity LIMIT 2",
+    )
+    .fetch_all(&mut db)
+    .await?;
+    ensure!(
+        ids == [(1, site.to_owned(), 1)],
+        "Operator identity mismatch"
+    );
+    let history = sqlx::query_as::<_, (i64, String)>(
+        "SELECT version,digest FROM terra_migrations ORDER BY version LIMIT 1025",
+    )
+    .fetch_all(&mut db)
+    .await?;
+    ensure!(
+        history.len() + 1 == contract.len()
+            && history
+                .iter()
+                .enumerate()
+                .all(|(i, (v, h))| *v == i as i64 + 1 && h == &contract[i + 1]),
+        "Operator snapshot schema mismatch"
+    );
+    Ok(())
+}
 #[cfg(not(target_os = "linux"))]
 pub(super) async fn run(_: &Options, _: &str, _: &V) -> Result<V> {
     bail!("Requires Linux")
@@ -409,6 +452,7 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
                     && backup::checksum(path)? == string(a, "backup_sha256")?,
                 "Provide a verified external Operator backup"
             );
+            verify_backup(path, site, &next.state_schema).await?;
         } else {
             ensure!(
                 a.get("backup").is_none() && a.get("backup_sha256").is_none(),

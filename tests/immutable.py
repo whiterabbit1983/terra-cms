@@ -29,6 +29,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert (p.returncode == 0) == ok, (args, p.stdout, p.stderr)
         if ok:
             return json.loads(p.stdout)["data"]
+        return p.stdout + p.stderr
 
     key = run("release", "keygen", "--key", "key")["verify_key"]
     run("new", "project", "--starter", "business")
@@ -483,6 +484,43 @@ with tempfile.TemporaryDirectory() as tmp:
             )
 
         first = switch("office1", "none", [])["current"]
+        import hashlib
+        import sqlite3
+
+        target = run("release", "plan", "--app", "office2", *policy)["candidate"][
+            "sha256"
+        ]
+        for statement, reason in [
+            ("UPDATE terra_identity SET site='another'", "Operator identity mismatch"),
+            (
+                "DELETE FROM terra_migrations WHERE version=1",
+                "Operator snapshot schema mismatch",
+            ),
+            ("SELECT 1", "Expected /opt/terra/"),
+        ]:
+            trial = root / "managed.sqlite"
+            trial.write_bytes((root / "backup.sqlite").read_bytes())
+            with sqlite3.connect(trial) as db:
+                db.execute(statement)
+            error = run(
+                "release",
+                "rollout",
+                "--app",
+                "office2",
+                *policy,
+                "--sha256",
+                target,
+                "--expect",
+                first,
+                "--confirm",
+                "--socket-activation",
+                "--backup",
+                trial,
+                "--backup-sha256",
+                hashlib.sha256(trial.read_bytes()).hexdigest(),
+                ok=False,
+            )
+            assert reason in error, error
         switch(
             "office2",
             first,
@@ -519,7 +557,6 @@ with tempfile.TemporaryDirectory() as tmp:
         switch("model-5", active, [], ok=False)
         assert run("release", "status", *policy)["current"] == active
         assert not run("release", "plan", "--app", "office2", *policy)["can_rollback"]
-        import sqlite3
 
         with sqlite3.connect(root / "backup.sqlite") as db:
             assert db.execute(
@@ -562,7 +599,6 @@ with tempfile.TemporaryDirectory() as tmp:
         damaged[7] = "invalid-copy.sqlite"
         run(*damaged, ok=False)
         assert not (root / "invalid-copy.sqlite").exists()
-        import hashlib
 
         digest = hashlib.sha256((root / "restored.sqlite").read_bytes()).hexdigest()
         damaged[1] = "restore"
