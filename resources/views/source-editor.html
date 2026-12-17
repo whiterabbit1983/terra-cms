@@ -13,9 +13,9 @@ article div button,article div select{font-size:.85rem}
 @media(max-width:720px){#work:has(iframe:not([hidden])){display:block}}
 dialog{max-width:min(90vw,60rem);max-height:80vh}dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:12rem;overflow:auto;background:#eee;color:#222;padding:.6rem}dialog fieldset{min-width:0}
 </style>
-<header><strong>Terra · Dev</strong><select id="files" aria-label="Source file"></select><button id="draft">New draft</button><button id="component">New component</button><button id="formNew">New form</button><button id="models">Models</button><button id="locale">Translations</button><button id="design" hidden>Design</button><button id="mode" hidden>Page</button><button id="visual" hidden>Visual blocks</button><button id="preview" hidden>Preview</button><button id="save">Validate &amp; save</button><button id="compare"></button><button id="reload">Reload</button><button id="historyButton">History</button><select id="revisions" aria-label="Revision" hidden></select></header>
+<header><strong>Terra · Dev</strong><select id="files" aria-label="Source file"></select><button id="draft">New draft</button><button id="component">New component</button><button id="formNew">New form</button><button id="models">Models</button><button id="locale">Translations</button><button id="design" hidden>Design</button><button id="mode" hidden>Page</button><button id="visual" hidden>Visual blocks</button><button id="preview" hidden>Preview</button><button id="save">Validate &amp; save</button><button id="compare"></button><button id="branch" hidden></button><button id="reload">Reload</button><button id="historyButton">History</button><select id="revisions" aria-label="Revision" hidden></select></header>
 <dialog id="builder"></dialog><dialog id="review"></dialog>
-<output role="status"></output>
+<output role="status"></output><p id="external" role="status" hidden></p>
 <div id="fields" hidden><label>Title <input id="title"></label><label>Slug <input id="slug"></label><span id="identity"></span></div>
 <section id="work"><textarea spellcheck="false" aria-label="Source"></textarea><div id="canvas" hidden></div><iframe hidden sandbox="" title="Preview"></iframe></section>
 <script>
@@ -112,7 +112,34 @@ async function busy(task){
  try{await task()}catch(e){statusLine.textContent=e.message;if(path)files.value=path}
  finally{canvas.inert=false;controls.forEach(c=>c.disabled=false)}
 }
+const externalNotice=$("#external"),branch=$("#branch");
+branch.textContent=t("Compare checkout","Сравнить копии");
+branch.onclick=()=>busy(async()=>{
+ const changes=await request("branch"),list=document.createElement("select"),diff=document.createElement("pre");
+ list.setAttribute("aria-label",t("Changed files","Изменённые файлы"));
+ for(const row of changes)list.add(new Option(({added:"+ ",missing:"− ",modified:"~ "})[row.change]+row.path,row.path));
+ const display=async()=>{
+  const selected=list.value;diff.textContent="";
+  try{const result=await request("branch",{path:selected});if(selected===list.value)diff.textContent=result.diff}
+  catch(e){diff.textContent=e.message}
+ };
+ list.onchange=display;
+ review.replaceChildren(t("Saved files → reference (read only)","Сохранённые файлы → образец (только чтение)"));
+ if(changes.length){review.append(list,diff);await display()}else review.append(t(" · Identical"," · Совпадают"));
+ review.append(control(t("Close","Закрыть"),()=>review.close()));review.showModal();
+});
+async function observe(){
+ try{
+  const current=data,revision=await request("revision",{path});
+  branch.hidden=!revision.reference;
+  if(data&&data===current&&revision.observed){
+   externalNotice.hidden=revision.hash===data.hash;
+   externalNotice.textContent=t("File changed on disk. Compare before saving.","Файл изменился на диске. Сравните перед сохранением.");
+  }
+ }catch{}finally{setTimeout(observe,1000)}
+}
 function show(useFields){
+ externalNotice.hidden=true;
  structured=Boolean(useFields&&data.page);fields.hidden=!structured;mode.hidden=!data.page;
  mode.textContent=structured?t('Source','Исходник'):t('Page','Страница');
  box.value=structured?data.page.content:data.text;
@@ -544,5 +571,5 @@ $("#component").onclick=()=>busy(async()=>{
  const created=await request("component",{name});await refresh(created.path);design();
 });
 window.onbeforeunload=e=>{if(dirty()){e.preventDefault();e.returnValue=true}};
-busy(()=>refresh());
+busy(()=>refresh());observe();
 </script></html>

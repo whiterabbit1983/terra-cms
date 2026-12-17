@@ -9,6 +9,8 @@ use std::{
 };
 pub(super) static ASSETS: LazyLock<std::sync::RwLock<static_files::Assets>> =
     LazyLock::new(Default::default);
+// Raw source identity is independent from the last successfully rendered preview.
+pub(super) static SOURCES: std::sync::RwLock<V> = std::sync::RwLock::new(V::Null);
 pub(super) static GENERATION: AtomicU64 = AtomicU64::new(1);
 pub(super) fn interval(a: &V) -> Result<Duration> {
     Ok(Duration::from_millis(
@@ -23,7 +25,12 @@ pub(super) async fn watch(root: PathBuf, delay: Duration, preview: bool) -> Resu
     loop {
         let path = root.clone();
         let result = tokio::task::spawn_blocking(move || -> Result<_> {
-            let site = starter::load(&path)?;
+            let site = starter::load_observed(&path, |files| {
+                if preview {
+                    let hashes = project::hashes(files);
+                    *SOURCES.write().unwrap() = hashes;
+                }
+            })?;
             let files = static_files::preview(&path)?;
             let hashes = files
                 .iter()

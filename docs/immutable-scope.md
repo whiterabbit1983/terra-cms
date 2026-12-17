@@ -7,7 +7,7 @@ Baseline: 503da4d. This is the remaining scope, not a reconstruction of 100 numb
 | Area | Already exercised | Remaining acceptance criterion |
 |---|---|---|
 | Development | Forms, components, models, locales, block and field merging | Passed in `tests/source_editor.mjs`: edit nested rows, columns and component placement visually, round-trip layouts and preserve custom source. |
-| Collaboration | Two editors, hash conflicts, path changes | Notify editors of concurrent changes, preserve unsaved edits, review changes from a Git branch without overwriting the worktree. |
+| Collaboration | Two editors, hash conflicts, path changes | Passed with a Git worktree and two browser sessions: notify editors of concurrent changes, preserve unsaved edits, review changes from a Git branch without overwriting the worktree. |
 | Compiler | Signed static resources and optional native embedding | Passed in `tests/native_site.py`: generate and execute site-specific record validators with equivalent type, choice, presence and unknown-field checks; reject a mismatched model contract. |
 | Services | Linux units; Windows and macOS application smoke tests | Install isolated Windows and macOS services and verify start, restart, permissions and removal on the target systems. |
 | Payments | Hosted checkout, reconciliation, full refund request and dispute indicator | Review and track disputes and evidence. Test against an authorized provider sandbox and verify SMTP delivery separately. |

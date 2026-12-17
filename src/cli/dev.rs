@@ -54,6 +54,21 @@ setInterval(async()=>{{try{{
 }
 pub(super) async fn serve(a: &V) -> Result<V> {
     let root = Path::new(string(a, "directory")?).canonicalize()?;
+    let reference = a
+        .get("reference")
+        .and_then(V::as_str)
+        .map(|p| Path::new(p).canonicalize())
+        .transpose()?;
+    if let Some(other) = &reference {
+        ensure!(
+            a["editor"] == true && !other.starts_with(&root) && !root.starts_with(other),
+            "Use --editor with a separate reference checkout"
+        );
+        ensure!(
+            scan::load(&other.join("terra.yaml"))?["format"] == 2,
+            "Reference requires format 2"
+        );
+    }
     let initial = starter::load(&root)?;
     *watch::ASSETS.write().unwrap() = static_files::preview(&root)?;
     let port = a["port"]
@@ -85,7 +100,7 @@ pub(super) async fn serve(a: &V) -> Result<V> {
         .ok()
         .context("Writer already running")?;
     if a["editor"] == true {
-        editor::start(root.clone()).await?
+        editor::start(root.clone(), reference).await?
     }
     let watcher = tokio::spawn(watch::watch(root, watch::interval(a)?, true));
     eprintln!("Terra preview http://{host}/");

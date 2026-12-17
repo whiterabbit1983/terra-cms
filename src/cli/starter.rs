@@ -7,7 +7,14 @@ pub(super) fn validated(raw: V) -> Result<crate::Site> {
     Ok(site)
 }
 pub(super) fn load(root: &Path) -> Result<crate::Site> {
+    load_observed(root, |_| {})
+}
+pub(super) fn load_observed(
+    root: &Path,
+    observe: impl FnOnce(&project::Files),
+) -> Result<crate::Site> {
     let (mut data, old, local, changes) = scan::scan(root)?;
+    observe(&local);
     if data["project"]["format"] == 2 {
         return validated(source::assemble(&local, &data["project"])?);
     }

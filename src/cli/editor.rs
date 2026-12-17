@@ -11,6 +11,7 @@ use axum::{
 use std::{io::Write, path::PathBuf, sync::Arc};
 struct Editor {
     root: PathBuf,
+    reference: Option<PathBuf>,
     host: String,
     token: String,
     lock: tokio::sync::Mutex<()>,
@@ -177,6 +178,50 @@ fn update(app: &Editor, input: V) -> Result<V> {
     let root = &app.root;
     let (state, _, mut files, _) = scan::scan(root)?;
     ensure!(state["project"]["format"] == 2, "Local projects only");
+    if input["op"] == "branch" {
+        let other = app
+            .reference
+            .as_ref()
+            .context("Start dev with --reference PATH")?;
+        let (reference, _, remote, _) = scan::scan(other)?;
+        ensure!(
+            reference["project"]["format"] == 2,
+            "Reference requires format 2"
+        );
+        if let Some(path) = input.get("path").and_then(V::as_str) {
+            let left = files.get(path);
+            let right = remote.get(path);
+            ensure!(left.is_some() || right.is_some(), "Not an editable source");
+            let (left, right) = (
+                left.map_or("", String::as_str),
+                right.map_or("", String::as_str),
+            );
+            ensure!(
+                left.len() + right.len() <= 2_000_000,
+                "Comparison too large"
+            );
+            return Ok(json!({"diff":history::diff(path,left,right)}));
+        }
+        let mut changes = Vec::new();
+        for path in files
+            .keys()
+            .chain(remote.keys())
+            .collect::<std::collections::BTreeSet<_>>()
+        {
+            let (left, right) = (files.get(path), remote.get(path));
+            if left != right {
+                let change = if left.is_none() {
+                    "added"
+                } else if right.is_none() {
+                    "missing"
+                } else {
+                    "modified"
+                };
+                changes.push(json!({"path":path,"change":change}));
+            }
+        }
+        return Ok(json!(changes));
+    }
     if input["op"] == "list" {
         return Ok(json!(files.keys().collect::<Vec<_>>()));
     }
@@ -343,9 +388,15 @@ async fn edit(State(app): State<Arc<Editor>>, headers: HeaderMap, body: Bytes) -
     {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let Ok(input) = serde_json::from_slice(&body) else {
+    let Ok(input) = serde_json::from_slice::<V>(&body) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
+    if input["op"] == "revision" {
+        let sources = watch::SOURCES.read().unwrap();
+        let key = input["path"].as_str().unwrap_or("");
+        let state = json!({"observed":!sources.is_null(),"hash":sources.get(key),"reference":app.reference.is_some()});
+        return ([("cache-control", "no-store")], Json(state)).into_response();
+    }
     let _lock = app.lock.lock().await;
     let handle = app.clone();
     match tokio::task::spawn_blocking(move || update(&handle, input)).await {
@@ -365,7 +416,7 @@ async fn edit(State(app): State<Arc<Editor>>, headers: HeaderMap, body: Bytes) -
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
-pub(super) async fn start(root: PathBuf) -> Result<()> {
+pub(super) async fn start(root: PathBuf, reference: Option<PathBuf>) -> Result<()> {
     ensure!(
         scan::load(&root.join("terra.yaml"))?["format"] == 2,
         "Source editor requires a format 2 starter"
@@ -376,6 +427,7 @@ pub(super) async fn start(root: PathBuf) -> Result<()> {
     eprintln!("Private editor http://{host}/#{token}");
     let state = Arc::new(Editor {
         root,
+        reference,
         host,
         token,
         lock: tokio::sync::Mutex::new(()),

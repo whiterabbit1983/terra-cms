@@ -1,6 +1,7 @@
 """Check the dedicated editor origin, validation, history and concurrent file changes."""
 
 import json
+import os
 import signal
 import subprocess
 import sys
@@ -14,8 +15,35 @@ exe = ROOT / "target/debug/terra-cms"
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / "site"
     subprocess.run([exe, "new", path], check=True, capture_output=True, timeout=30)
+    # A real branch checkout, with no private .terra state or user-level Git config.
+
+    def git(*args):
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=Tester",
+                "-c",
+                "user.email=test@example.test",
+                *args,
+            ],
+            cwd=path,
+            check=True,
+            env={"HOME": tmp, "PATH": os.environ["PATH"], "GIT_CONFIG_NOSYSTEM": "1"},
+            capture_output=True,
+            timeout=15,
+        )
+
+    reference = Path(tmp) / "review"
+    git("init")
+    git("add", ".")
+    git("commit", "-m", "fixture")
+    git("worktree", "add", "-b", "review", str(reference))
+    other = reference / "pages/index.md"
+    other.write_text(other.read_text() + "\nBranch copy <script>alert(1)</script>")
+    external = other.read_bytes()
     proc = subprocess.Popen(
-        [exe, "dev", "--editor", "--port", "0"],
+        [exe, "dev", "--editor", "--port", "0", "--reference", "../review"],
         cwd=path,
         env={"HOME": tmp},
         stderr=subprocess.PIPE,
@@ -35,6 +63,15 @@ with tempfile.TemporaryDirectory() as tmp:
 
         assert requests.post(url + "source", json={}, timeout=5).status_code == 403
         assert post("read", path="../.env").status_code == 422
+        assert post("revision").json()["reference"] is True
+        assert post("branch", path="../.git/config").status_code == 422
+        assert post("branch").json() == [
+            {"path": "pages/index.md", "change": "modified"}
+        ]
+        assert (
+            "Branch copy"
+            in post("branch", path="pages/index.md", directory="/").json()["diff"]
+        )
         assert post("form", name="../bad").status_code == 422
         assert post("locale", lang="../ru").status_code == 422
         assert post("locale", lang="en--gb").status_code == 422
@@ -145,6 +182,7 @@ with tempfile.TemporaryDirectory() as tmp:
             before_models = (path / "runtime.json").read_bytes()
             assert post("models").json()["path"] == "runtime.json"
             assert (path / "runtime.json").read_bytes() == before_models
+        assert other.read_bytes() == external
     finally:
         if proc.poll() is None:
             proc.send_signal(signal.SIGINT)

@@ -43,6 +43,14 @@ try{
  await page.locator("textarea").fill("Human");
  await peer.locator("#save").click();
  await peer.getByText("Saved",{exact:true}).waitFor();
+ await page.locator("#external").waitFor({timeout:10000});
+ assert.equal(await page.locator("textarea").inputValue(),"Human");
+ await page.getByText("Compare checkout",{exact:true}).click();
+ await page.getByLabel("Changed files").selectOption("pages/index.md");
+ await page.locator("#review pre").filter({hasText:"Branch copy <script>"}).waitFor();
+ assert.equal(await page.locator("#review script").count(),0);
+ await page.getByText("Close",{exact:true}).click();
+ assert.equal(await page.locator("textarea").inputValue(),"Human");
  await page.locator("#save").click();
  await page.getByText(/VERSION_CONFLICT/).waitFor();
  await page.locator("#compare").click();
