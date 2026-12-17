@@ -2,6 +2,7 @@
 
 import os
 import signal
+import shutil
 import subprocess
 import tempfile
 import time
@@ -18,6 +19,19 @@ with tempfile.TemporaryDirectory() as tmp:
         return subprocess.check_output([binary, *args], env=env, cwd=tmp, timeout=30)
 
     run("new", "site", "--title", "Start")
+    shutil.rmtree(project / ".terra")
+    (project / "assets").mkdir()
+    (project / "assets/main.css").write_text("body{color:navy}")
+    hero = project / "components/Banner"
+    hero.mkdir(parents=True)
+    (hero / "component.json").write_text('{"name":"Banner"}')
+    (hero / "template.html").write_text("<aside>Banner</aside>")
+    (hero / "style.css").write_text("aside{color:red}")
+    (project / "pages/notes").mkdir()
+    (project / "pages/notes/example.md").write_text(
+        '---\n{"id":42,"parent":1,"title":"Draft","slug":"draft","template":"Base","fields":{},"published":false,"menu":false}\n---\nHidden'
+    )
+    run("validate", "--directory", "site")
     proc = subprocess.Popen(
         [binary, "dev", "--port", "0", "--interval", "250"],
         cwd=project,
@@ -40,7 +54,11 @@ with tempfile.TemporaryDirectory() as tmp:
             == 400
         )
         assert get("admin").status_code == 404
-        file = project / "pages/1.md"
+        assert get("draft").status_code == 404
+        assert "Hidden" in get("_terra/page/42").text
+        assert "navy" in get("assets/main.css").text
+        assert "red" in get("assets/components/Banner/style.css").text
+        file = project / "pages/index.md"
         text = file.read_text()
         file.write_text("invalid")
         time.sleep(0.7)

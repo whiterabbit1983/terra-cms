@@ -22,6 +22,7 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     let site = &state["base"];
     let version = &site["version"];
     if n == "agent.init" {
+        mkdir(&cache)?;
         let folder = cache.join("schema");
         ensure!(!root.join("AGENTS.md").exists(), "Instructions exist");
         std::fs::create_dir(&folder)?;

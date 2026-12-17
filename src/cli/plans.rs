@@ -1,7 +1,7 @@
 use super::*;
 use project::*;
 use std::path::Path;
-fn parse(raw: &str) -> Result<V> {
+pub(super) fn parse(raw: &str) -> Result<V> {
     let (header, body) = raw
         .strip_prefix("---\n")
         .and_then(|v| v.split_once("\n---\n"))

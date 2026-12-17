@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
         cli("new", name, "--starter", name)
         assert cli("validate", "--directory", name)["valid"]
     cli("starter", "component", "Hero", "--directory", "blank")
-    page = root / "business/pages/1.md"
+    page = root / "business/pages/index.md"
     page.write_text(page.read_text() + "\n\nReady to ship")
     sha = cli("deploy", "bundle", "seed.json", "--directory", "business")["sha256"]
     cli("deploy", "verify", "seed.json", "0" * 64, fail=True)

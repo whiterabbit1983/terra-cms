@@ -8,6 +8,9 @@ pub(super) fn validated(raw: V) -> Result<crate::Site> {
 }
 pub(super) fn load(root: &Path) -> Result<crate::Site> {
     let (mut data, old, local, changes) = scan::scan(root)?;
+    if data["project"]["format"] == 2 {
+        return validated(source::assemble(&local, &data["project"])?);
+    }
     let base = data["base"].take();
     let site = if changes.as_array().unwrap().is_empty() {
         base
@@ -20,6 +23,7 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     let root = Path::new(string(a, "directory")?);
     if n == "validate" {
         let site = load(root)?;
+        static_files::load(root)?;
         return Ok(json!({"valid":true,"version":site.version,"pages":site.pages.len()}));
     }
     let clients = setup::select(a["agent"].as_str().unwrap_or(""))?;
@@ -45,7 +49,7 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     }
     let site = validated(raw)?;
     let mut result = project::create(
-        json!({"format":1,"local":true}),
+        json!({"format":2,"local":true,"order":site.pages.iter().map(|p|p.id).collect::<Vec<_>>()}),
         root,
         serde_json::to_value(site)?,
         BTreeMap::new(),

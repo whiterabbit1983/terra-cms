@@ -15,6 +15,18 @@ async fn preview(uri: Uri, headers: HeaderMap, host: String) -> Response {
     if uri.path() == "/_terra/revision" {
         return ([("cache-control", "no-store")], generation.to_string()).into_response();
     }
+    if let Some((mime, data)) = watch::ASSETS.read().unwrap().get(uri.path()) {
+        return (
+            [
+                ("content-type", *mime),
+                ("x-content-type-options", "nosniff"),
+                ("content-security-policy", "default-src 'none'; sandbox"),
+                ("cache-control", "no-store"),
+            ],
+            data.clone(),
+        )
+            .into_response();
+    }
     let site = crate::site();
     let p = if let Some(id) = uri
         .path()
@@ -43,6 +55,7 @@ setInterval(async()=>{{try{{
 pub(super) async fn serve(a: &V) -> Result<V> {
     let root = Path::new(string(a, "directory")?).canonicalize()?;
     let initial = starter::load(&root)?;
+    *watch::ASSETS.write().unwrap() = static_files::load(&root)?;
     let port = a["port"]
         .as_u64()
         .and_then(|p| u16::try_from(p).ok())

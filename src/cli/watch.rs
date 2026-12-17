@@ -7,6 +7,8 @@ use std::{
     },
     time::Duration,
 };
+pub(super) static ASSETS: LazyLock<std::sync::RwLock<static_files::Assets>> =
+    LazyLock::new(Default::default);
 pub(super) static GENERATION: AtomicU64 = AtomicU64::new(1);
 pub(super) fn interval(a: &V) -> Result<Duration> {
     Ok(Duration::from_millis(
@@ -22,14 +24,20 @@ pub(super) async fn watch(root: PathBuf, delay: Duration, preview: bool) -> Resu
         let path = root.clone();
         let result = tokio::task::spawn_blocking(move || -> Result<_> {
             let site = starter::load(&path)?;
-            let key = assets::sha(&serde_json::to_vec(&site)?);
-            Ok((key, site))
+            let files = static_files::load(&path)?;
+            let hashes = files
+                .iter()
+                .map(|(k, (_, v))| (k, assets::sha(v)))
+                .collect::<BTreeMap<_, _>>();
+            let key = assets::sha(&serde_json::to_vec(&(&site, hashes))?);
+            Ok((key, site, files))
         })
         .await?;
         match result {
-            Ok((key, site)) if key != previous => {
+            Ok((key, site, files)) if key != previous => {
                 if preview {
                     *crate::SITE.get().unwrap().write().unwrap() = Arc::new(site);
+                    *ASSETS.write().unwrap() = files;
                     GENERATION.fetch_add(1, Ordering::Relaxed);
                 }
                 previous = key;

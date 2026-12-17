@@ -106,12 +106,19 @@ pub(super) fn checkout(api: &http::Api, p: &Path, site: V, edits: Files) -> Resu
     create(identity(api), p, site, edits)
 }
 pub(super) fn create(project: V, p: &Path, site: V, edits: Files) -> Result<V> {
-    let files = render(&site)?;
+    let files = if project["format"] == 2 {
+        source::split(site.clone())?
+    } else {
+        render(&site)?
+    };
     mkdir(p)?;
     ensure!(fs::read_dir(p)?.next().is_none(), "Use an empty directory");
     let dir = p.join(".terra");
     mkdir(&dir)?;
-    write(&p.join(".gitignore"), ".terra/\n*.plan\n")?;
+    write(
+        &p.join(".gitignore"),
+        ".terra/\n*.plan\ndist/\n.env\n*.key\n*.pem\n*.sqlite*\n",
+    )?;
     write(&p.join("terra.yaml"), &dump(&project))?;
     let count = files.len();
     let version = site["version"].clone();

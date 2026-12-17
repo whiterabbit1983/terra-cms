@@ -17,16 +17,19 @@ pub(super) fn scan(p: &Path) -> Result<(V, Files, Files, V)> {
         "Unsafe workspace"
     );
     let info = load(&p.join("terra.yaml"))?;
-    let state = load(&p.join(".terra/state.json"))?;
-    ensure!(
-        info["format"] == 1 && state["project"] == info,
-        "WRONG_PROJECT: descriptor mismatch"
-    );
-    let old = render(&state["base"])?;
-    ensure!(hashes(&old) == state["hashes"], "Base checksum mismatch");
+    let v2 = info["format"] == 2 && info["local"] == true;
+    ensure!(v2 || info["format"] == 1, "Unknown workspace format");
     let mut local = Files::new();
     local.insert("site.json".into(), read(&p.join("site.json"))?);
-    for (kind, ext) in TYPES {
+    if v2 {
+        for path in ["pages", "components"] {
+            source::walk(p, path, 0, &mut local)?
+        }
+    }
+    for (kind, ext) in TYPES.into_iter().chain([("locales", "json")]) {
+        if v2 && kind == "pages" || !v2 && kind == "locales" {
+            continue;
+        }
         let dir = p.join(kind);
         ensure!(!dir.is_symlink(), "Unsafe folder");
         if !dir.try_exists()? {
@@ -40,6 +43,24 @@ pub(super) fn scan(p: &Path) -> Result<(V, Files, Files, V)> {
             }
         }
     }
+    let file = p.join(".terra/state.json");
+    let (state, old) = if v2 && !file.try_exists()? {
+        let base = source::assemble(&local, &info)?;
+        (json!({"project":info,"base":base}), Files::new())
+    } else {
+        let state = load(&file)?;
+        ensure!(
+            state["project"] == info,
+            "WRONG_PROJECT: descriptor mismatch"
+        );
+        let old = if v2 {
+            source::split(state["base"].clone())?
+        } else {
+            render(&state["base"])?
+        };
+        ensure!(hashes(&old) == state["hashes"], "Base checksum mismatch");
+        (state, old)
+    };
     let mut delta = vec![];
     for k in old
         .keys()
