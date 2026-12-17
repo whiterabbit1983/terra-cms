@@ -49,7 +49,9 @@ pub(super) async fn snapshot(opts: &Options, a: &V, restore: bool) -> Result<V> 
         conn.close().await?;
     }
     let mut conn = SqliteConnection::connect_with(
-        &SqliteConnectOptions::new().filename(&copy).read_only(true),
+        &SqliteConnectOptions::new()
+            .filename(&copy)
+            .read_only(restore),
     )
     .await?;
     sqlx::query("PRAGMA trusted_schema=OFF")
@@ -76,6 +78,39 @@ pub(super) async fn snapshot(opts: &Options, a: &V, restore: bool) -> Result<V> 
         "SELECT id,revision,closed,changed FROM terra_inbox_events LIMIT 0",
     ] {
         sqlx::query(sql).execute(&mut conn).await?;
+    }
+    // Never resurrect bearer sessions or unused invitations after a recovery.
+    for (table, purge, count_rows) in [
+        (
+            "terra_member_sessions",
+            "DELETE FROM terra_member_sessions",
+            "SELECT COUNT(*) FROM terra_member_sessions",
+        ),
+        (
+            "terra_invites",
+            "DELETE FROM terra_invites",
+            "SELECT COUNT(*) FROM terra_invites",
+        ),
+    ] {
+        let present = sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?",
+        )
+        .bind(table)
+        .fetch_one(&mut conn)
+        .await?;
+        if present == 0 {
+            continue;
+        }
+        if !restore {
+            sqlx::query("PRAGMA secure_delete=ON")
+                .execute(&mut conn)
+                .await?;
+            sqlx::query(purge).execute(&mut conn).await?;
+        }
+        let count = sqlx::query_scalar::<_, i64>(count_rows)
+            .fetch_one(&mut conn)
+            .await?;
+        ensure!(count == 0, "Snapshot contains active credentials");
     }
     conn.close().await?;
     #[cfg(unix)]

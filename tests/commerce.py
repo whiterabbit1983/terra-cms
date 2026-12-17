@@ -74,6 +74,7 @@ with tempfile.TemporaryDirectory() as tmp:
         finally:
             preview.terminate()
             preview.wait(timeout=10)
+    (folder / "shop/accounts.json").write_text('{"registration":"invite"}')
     for version in [1, 2]:
         if version == 2:
             products[0].update(price_minor=1500, initial_stock=100)
@@ -121,6 +122,31 @@ with tempfile.TemporaryDirectory() as tmp:
             catalog = get("/api/catalog")
             assert "quantity" not in catalog["items"][0]
             if version == 1:
+                assert post("/office/invitations", {}, "agent").status_code == 403
+                for visitor in ["alice", "bob"]:
+                    invite = post("/office/invitations", {}, "owner").json()[
+                        "invitation"
+                    ]
+                    profile = {"display": visitor, "invitation": invite}
+                    registration = post("/api/member/register", profile)
+                    assert registration.status_code == 201, registration.text
+                    assert post("/api/member/register", profile).status_code == 403
+                    login = post(
+                        "/api/member/login", {"key": registration.json()["key"]}
+                    )
+                    assert login.status_code == 204, login.text
+                    cookie = login.headers["set-cookie"]
+                    assert all(
+                        k in cookie
+                        for k in [
+                            "Secure",
+                            "HttpOnly",
+                            "SameSite=Strict",
+                            "Max-Age=3600",
+                        ]
+                    )
+                    auth[visitor] = {"Cookie": cookie.split(";")[0]}
+                    assert get("/api/member", visitor)["display"] == visitor
                 cart = dict(
                     request_key=secrets.token_hex(16),
                     contact="person",
@@ -128,10 +154,13 @@ with tempfile.TemporaryDirectory() as tmp:
                     version=catalog["version"],
                 )
                 assert post("/api/orders", dict(cart, price_minor=1)).status_code == 422
-                first = post("/api/orders", cart)
+                first = post("/api/orders", cart, "alice")
                 assert first.status_code == 201
                 assert first.json()["quote"]["total_minor"] == 3400
-                assert post("/api/orders", cart).json() == first.json()
+                assert post("/api/orders", cart, "alice").json() == first.json()
+                assert post("/api/orders", cart, "bob").status_code == 409
+                assert post("/api/orders", cart).status_code == 409
+                assert get("/api/member", "bob")["orders"] == []
                 assert (
                     post("/api/orders", dict(cart, contact="other")).status_code == 409
                 )
@@ -162,6 +191,20 @@ with tempfile.TemporaryDirectory() as tmp:
                     and orders[0]["actor"] == "agent"
                 )
                 assert orders[0]["quote"]["total_minor"] == 3400
+                mine = get("/api/member", "alice")["orders"]
+                assert (
+                    len(mine) == 1
+                    and mine[0]["status"] == "accepted"
+                    and "actor" not in mine[0]
+                )
+                assert get("/api/member", "bob")["orders"] == []
+                assert post("/api/member/logout", {}, "alice").status_code == 204
+                assert (
+                    requests.get(
+                        addr + "/api/member", headers=auth["alice"], timeout=5
+                    ).status_code
+                    == 401
+                )
             assert available() == [2, 1]
             assert requests.get(addr + "/shop", timeout=5).ok
             if version == 2 and "--browser" in sys.argv:
@@ -175,4 +218,33 @@ with tempfile.TemporaryDirectory() as tmp:
         finally:
             proc.terminate()
             proc.wait(timeout=10)
-print("Signed products, stock, price history and concurrent order decisions OK")
+    if url.startswith("sqlite:"):
+        import sqlite3
+
+        cli(
+            "release",
+            "snapshot",
+            "--database",
+            "shop.sqlite",
+            "--output",
+            "clean.sqlite",
+            "--site",
+            "shop",
+            "--confirm",
+            "--stopped",
+        )
+        with sqlite3.connect(folder / "clean.sqlite") as db:
+            assert db.execute(
+                "SELECT COUNT(*) FROM terra_member_sessions"
+            ).fetchone() == (0,)
+            assert db.execute("SELECT COUNT(*) FROM terra_members").fetchone() == (2,)
+            assert db.execute(
+                "SELECT COUNT(*) FROM terra_member_orders"
+            ).fetchone() == (1,)
+        with sqlite3.connect(folder / "shop.sqlite") as db:
+            assert db.execute(
+                "SELECT COUNT(*) FROM terra_member_sessions"
+            ).fetchone() == (1,)
+print(
+    "Signed products, private order histories, revocation and concurrent order decisions OK"
+)

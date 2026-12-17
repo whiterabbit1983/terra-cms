@@ -24,6 +24,7 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     if n == "validate" {
         let site = load(root)?;
         static_files::preview(root)?;
+        build::members(root)?;
         return Ok(json!({"valid":true,"version":site.version,"pages":site.pages.len()}));
     }
     let clients = setup::select(a["agent"].as_str().unwrap_or(""))?;

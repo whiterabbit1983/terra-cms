@@ -50,7 +50,7 @@ async fn stock(State(o): State<Office>, h: HeaderMap) -> Reply {
         return Err(StatusCode::FORBIDDEN);
     }
     let mut response = catalog(&o, true).await?;
-    if o.auth.actor(&h, now())?.inventory() {
+    if o.auth.actor(&h, now())?.owner() {
         response
             .headers_mut()
             .insert("x-terra-can-change", "yes".parse().unwrap());
@@ -96,7 +96,7 @@ async fn adjust(
     Json(a): Json<Adjustment>,
 ) -> Reply {
     let actor = o.auth.actor(&h, now())?;
-    if !actor.inventory() {
+    if !actor.owner() {
         return Err(StatusCode::FORBIDDEN);
     }
     if !(0..=1_000_000_000).contains(&a.quantity) {
@@ -145,7 +145,7 @@ struct Cart {
     items: BTreeMap<String, i64>,
 }
 #[derive(Deserialize, Serialize)]
-struct Quote {
+pub(super) struct Quote {
     currency: String,
     total_minor: i64,
     items: BTreeMap<String, Line>,
@@ -156,7 +156,8 @@ struct Line {
     price_minor: i64,
     title: String,
 }
-async fn create(State(o): State<Office>, Json(cart): Json<Cart>) -> Reply {
+async fn create(State(o): State<Office>, headers: HeaderMap, Json(cart): Json<Cart>) -> Reply {
+    let member = super::members::current(&o, &headers).await?;
     let inv = o.inventory.as_deref().ok_or(StatusCode::NOT_FOUND)?;
     if cart.request_key.len() != 32
         || data_encoding::HEXLOWER
@@ -169,7 +170,11 @@ async fn create(State(o): State<Office>, Json(cart): Json<Cart>) -> Reply {
     {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
-    let fingerprint = hash(&serde_json::to_vec(&cart).unwrap());
+    let fingerprint = if let Some(id) = &member {
+        hash(&serde_json::to_vec(&(id, &cart)).unwrap())
+    } else {
+        hash(&serde_json::to_vec(&cart).unwrap())
+    };
     let mut quote = Quote {
         currency: inv.currency.clone(),
         items: BTreeMap::new(),
@@ -198,9 +203,18 @@ async fn create(State(o): State<Office>, Json(cart): Json<Cart>) -> Reply {
         );
     }
     let id = data_encoding::HEXLOWER.encode(&rand::random::<[u8; 16]>());
+    let mut tx = o.pool.begin().await.map_err(unavailable)?;
     let inserted=sqlx::query("INSERT INTO terra_orders(id,request_key,fingerprint,created,contact,quote,status,actor,changed) VALUES($1,$2,$3,$4,$5,$6,'pending','',0) ON CONFLICT(request_key) DO NOTHING")
- .bind(&id).bind(&cart.request_key).bind(&fingerprint).bind(now()).bind(cart.contact).bind(serde_json::to_string(&quote).unwrap()).execute(&o.pool).await.map_err(unavailable)?;
+ .bind(&id).bind(&cart.request_key).bind(&fingerprint).bind(now()).bind(cart.contact).bind(serde_json::to_string(&quote).unwrap()).execute(&mut *tx).await.map_err(unavailable)?;
     let (code, id) = if inserted.rows_affected() == 1 {
+        if let Some(user) = member {
+            sqlx::query("INSERT INTO terra_member_orders(order_id,member) VALUES($1,$2)")
+                .bind(&id)
+                .bind(user)
+                .execute(&mut *tx)
+                .await
+                .map_err(unavailable)?;
+        }
         (StatusCode::CREATED, id)
     } else {
         let original = sqlx::query_scalar::<_, String>(
@@ -208,12 +222,13 @@ async fn create(State(o): State<Office>, Json(cart): Json<Cart>) -> Reply {
         )
         .bind(cart.request_key)
         .bind(fingerprint)
-        .fetch_optional(&o.pool)
+        .fetch_optional(&mut *tx)
         .await
         .map_err(unavailable)?
         .ok_or(StatusCode::CONFLICT)?;
         (StatusCode::OK, original)
     };
+    tx.commit().await.map_err(unavailable)?;
     Ok((code, data(json!({"id":id,"quote":quote}))).into_response())
 }
 async fn orders(State(o): State<Office>, h: HeaderMap) -> Reply {

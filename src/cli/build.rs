@@ -50,6 +50,18 @@ impl Drop for Restore {
         let _ = env::set_current_dir(&self.0);
     }
 }
+pub(super) fn members(root: &Path) -> Result<bool> {
+    let path = root.join("accounts.json");
+    ensure!(!path.is_symlink(), "Unsafe account policy path");
+    if !path.try_exists()? {
+        return Ok(false);
+    }
+    ensure!(
+        scan::load(&path)? == json!({"registration":"invite"}),
+        "Only explicit invitation registration is supported"
+    );
+    Ok(true)
+}
 pub(super) fn inventory(root: &Path) -> Result<Option<sealed::Inventory>> {
     let path = root.join("inventory.json");
     ensure!(!path.is_symlink(), "Unsafe inventory path");
@@ -181,6 +193,7 @@ pub(super) async fn run(n: &str, a: &V) -> Result<V> {
         resources: BTreeMap::new(),
         forms: BTreeMap::new(),
         inventory: inventory(&root)?,
+        members: members(&root)?,
     };
     compile(&root, &mut data).await?;
     data.validate()?;

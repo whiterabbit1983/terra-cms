@@ -68,6 +68,8 @@ pub struct Release {
     pub forms: BTreeMap<String, serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inventory: Option<Inventory>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub members: bool,
     pub resources: BTreeMap<String, Resource>,
 }
 pub fn hash(raw: &[u8]) -> String {
@@ -104,6 +106,10 @@ impl Release {
         ensure!(
             self.forms.is_empty() || self.profile == "operator" && self.forms.len() <= 64,
             "Invalid form profile"
+        );
+        ensure!(
+            !self.members || self.profile == "operator",
+            "Member accounts require Operator"
         );
         if let Some(inv) = &self.inventory {
             ensure!(

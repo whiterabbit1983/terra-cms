@@ -1,6 +1,7 @@
 //! Only linked into Operator. Dynamic input is bound SQL data and returned as JSON, never HTML.
 use crate::access::Access;
 mod commerce;
+mod members;
 use crate::contract::{Definition, Values};
 use anyhow::{Context, Result, ensure};
 use axum::{
@@ -23,6 +24,7 @@ use std::{
 struct Office {
     pool: AnyPool,
     inventory: Option<Arc<crate::core::Inventory>>,
+    members: bool,
     forms: Arc<BTreeMap<String, Definition>>,
     auth: Arc<Access>,
 }
@@ -185,6 +187,7 @@ pub(super) async fn extend(
     site: &str,
     schemas: BTreeMap<String, serde_json::Value>,
     inventory: Option<crate::core::Inventory>,
+    members: bool,
 ) -> Result<Router> {
     let mut forms = BTreeMap::new();
     for (name, data) in schemas {
@@ -233,15 +236,24 @@ pub(super) async fn extend(
         sqlx::query(sql).execute(&mut *tx).await?;
     }
     commerce::migrate(&mut tx, inventory.as_ref()).await?;
+    if members {
+        members::migrate(&mut tx).await?;
+    }
     tx.commit().await?;
     let office = Office {
         inventory: inventory.map(Arc::new),
+        members,
         forms: Arc::new(forms),
         pool,
         auth,
     };
     let panel_routes = Router::new()
         .merge(commerce::routes())
+        .merge(if members {
+            members::routes()
+        } else {
+            Router::new()
+        })
         .route("/office", get(panel))
         .route("/office/inbox", get(list))
         .route("/office/audit", get(audit))
