@@ -1,0 +1,51 @@
+use super::*;
+use std::path::Path;
+pub(super) fn validated(raw: V) -> Result<crate::Site> {
+    let mut site: crate::Site = serde_json::from_value(raw)?;
+    site.validate().map_err(anyhow::Error::msg)?;
+    site.prepare_routes();
+    Ok(site)
+}
+pub(super) fn load(root: &Path) -> Result<crate::Site> {
+    let (mut data, old, local, changes) = scan::scan(root)?;
+    let base = data["base"].take();
+    let site = if changes.as_array().unwrap().is_empty() {
+        base
+    } else {
+        plans::proposal(base, &old, &local, &changes)?
+    };
+    validated(site)
+}
+pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
+    let root = Path::new(string(a, "directory")?);
+    if n == "validate" {
+        let site = load(root)?;
+        return Ok(json!({"valid":true,"version":site.version,"pages":site.pages.len()}));
+    }
+    let lang = string(a, "language")?;
+    ensure!(matches!(lang, "ru" | "en"), "Language ru or en");
+    let title = a["title"].as_str().unwrap_or(if lang == "ru" {
+        "Мой сайт"
+    } else {
+        "My website"
+    });
+    let mut raw = match string(a, "starter")? {
+        "blank" => {
+            json!({"version":1,"pages":[{"id":1,"parent":0,"title":title,"slug":"","fields":{},"template":"Base","content":title,"published":true,"menu":true}],"templates":{"Base":format!("<!doctype html><html lang=\"{lang}\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">[[Seo]]<nav>[[Menu]]</nav><main>[[*content]]</main></html>")}})
+        }
+        "demo" => serde_json::from_str(include_str!("../../demo.json"))?,
+        key => manual::run("examples.show", &json!({"name":key}))?,
+    };
+    if a["title"].is_string() {
+        raw["pages"][0]["title"] = json!(title)
+    }
+    let site = validated(raw)?;
+    let mut result = project::create(
+        json!({"format":1,"local":true}),
+        root,
+        serde_json::to_value(site)?,
+        BTreeMap::new(),
+    )?;
+    result["agent"] = brief::run(opts, "agent.init", a).await?;
+    Ok(result)
+}

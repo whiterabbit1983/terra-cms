@@ -103,12 +103,14 @@ pub(super) fn identity(api: &http::Api) -> V {
     json!({"format":1,"actor":api.user,"url":api.url})
 }
 pub(super) fn checkout(api: &http::Api, p: &Path, site: V, edits: Files) -> Result<V> {
+    create(identity(api), p, site, edits)
+}
+pub(super) fn create(project: V, p: &Path, site: V, edits: Files) -> Result<V> {
     let files = render(&site)?;
     mkdir(p)?;
     ensure!(fs::read_dir(p)?.next().is_none(), "Use an empty directory");
     let dir = p.join(".terra");
     mkdir(&dir)?;
-    let project = identity(api);
     write(&p.join(".gitignore"), ".terra/\n*.plan\n")?;
     write(&p.join("terra.yaml"), &dump(&project))?;
     let count = files.len();

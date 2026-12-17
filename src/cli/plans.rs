@@ -14,7 +14,7 @@ fn parse(raw: &str) -> Result<V> {
     page["content"] = json!(body);
     Ok(page)
 }
-fn proposal(mut site: V, old: &Files, local: &Files, delta: &V) -> Result<V> {
+pub(super) fn proposal(mut site: V, old: &Files, local: &Files, delta: &V) -> Result<V> {
     let changes = delta.as_array().unwrap();
     ensure!(!changes.is_empty(), "Nothing to apply");
     let ids: BTreeMap<u64, usize> = site["pages"]

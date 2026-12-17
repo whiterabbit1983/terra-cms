@@ -19,6 +19,7 @@ mod project;
 mod rebase;
 mod scan;
 mod slots;
+mod starter;
 mod tree;
 static OPS: LazyLock<BTreeMap<String, V>> = LazyLock::new(|| {
     serde_json::from_str::<Vec<V>>(include_str!("cli/commands.json"))
@@ -216,6 +217,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     }
     if n == "install" {
         return install::run(&a);
+    }
+    if matches!(n, "new" | "validate") {
+        return starter::run(opts, n, &a).await;
     }
     let mut api = http::Api::login(opts, n).await?;
     if matches!(n, "doctor" | "whoami") {
