@@ -11,13 +11,69 @@ fn keygen(a: &V) -> Result<V> {
     crate::installation::private_file(key, der.as_ref())?;
     Ok(json!({"verify_key":HEXLOWER.encode(pair.public_key().as_ref())}))
 }
-pub(super) fn inspect(a: &V) -> Result<(Vec<u8>, Release)> {
-    let path = Path::new(string(a, "app")?);
+async fn fetch(url: &str, a: &V) -> Result<Vec<u8>> {
+    use std::time::Duration;
+    let url = reqwest::Url::parse(url)?;
     ensure!(
-        path.is_file() && !path.is_symlink() && path.metadata()?.len() <= sealed::MAX,
-        "Invalid application"
+        url.scheme() == "https"
+            && url.host_str().is_some()
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.query().is_none()
+            && url.fragment().is_none(),
+        "Expected an HTTPS artifact address without credentials, query or fragment"
     );
-    let bytes = fs::read(path)?;
+    let mut builder = reqwest::Client::builder()
+        .https_only(true)
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(8))
+        .timeout(Duration::from_secs(90));
+    if let Some(ca) = a["ca"].as_str() {
+        let path = Path::new(ca);
+        ensure!(
+            path.is_file() && !path.is_symlink() && path.metadata()?.len() <= 64_000,
+            "Expected a local CA PEM"
+        );
+        builder = builder.add_root_certificate(reqwest::Certificate::from_pem(&fs::read(path)?)?);
+    }
+    let mut response = builder
+        .build()?
+        .get(url)
+        .send()
+        .await
+        .map_err(|_| anyhow::anyhow!("HTTPS artifact request failed"))?;
+    ensure!(
+        response.status() == reqwest::StatusCode::OK,
+        "Expected HTTP 200 without redirects"
+    );
+    ensure!(
+        response.content_length().is_none_or(|n| n <= sealed::MAX),
+        "Artifact over limit"
+    );
+    let mut bytes = Vec::new();
+    while let Some(block) = response.chunk().await? {
+        ensure!(
+            bytes.len() + block.len() <= sealed::MAX as usize,
+            "Artifact over limit"
+        );
+        bytes.extend_from_slice(&block);
+    }
+    Ok(bytes)
+}
+pub(super) async fn inspect(a: &V) -> Result<(Vec<u8>, Release)> {
+    let source = string(a, "app")?;
+    let bytes = if source.contains("://") {
+        fetch(source, a).await?
+    } else {
+        ensure!(a.get("ca").is_none(), "CA option requires HTTPS");
+        let path = Path::new(source);
+        ensure!(
+            path.is_file() && !path.is_symlink() && path.metadata()?.len() <= sealed::MAX,
+            "Invalid application"
+        );
+        fs::read(path)?
+    };
     let key = HEXLOWER.decode(string(a, "verify_key")?.as_bytes())?;
     let data = sealed::verify(&bytes, &key, string(a, "site")?)?;
     Ok((bytes, data))
@@ -180,7 +236,7 @@ pub(super) async fn run(n: &str, a: &V) -> Result<V> {
         return keygen(a);
     }
     if n == "release.verify" {
-        let (bytes, data) = inspect(a)?;
+        let (bytes, data) = inspect(a).await?;
         return Ok(report(&bytes, &data));
     }
     ensure!(

@@ -224,7 +224,13 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
         info["ready"] = json!(true);
         return Ok(info);
     }
-    let (raw, next) = build::inspect(a)?;
+    if n == "release.rollback" {
+        ensure!(
+            !string(a, "app")?.contains("://"),
+            "Rollback must use an installed local application"
+        )
+    }
+    let (raw, next) = build::inspect(a).await?;
     ensure!(next.profile == profile, "Profile mismatch");
     let id = sealed::hash(&raw);
     let installed = known.contains_key(&id);
