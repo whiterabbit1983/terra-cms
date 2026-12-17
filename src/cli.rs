@@ -200,6 +200,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
             opts.confirm && opts.remote.is_none(),
             "CONFIRM_REQUIRED: offline maintenance"
         );
+        if n == "backup.scheduled" {
+            return backup::scheduled(a).await;
+        }
         if n == "backup.create" {
             return backup::create(&a).await;
         }

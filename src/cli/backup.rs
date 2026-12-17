@@ -333,3 +333,39 @@ pub(super) async fn rehearse(a: &V) -> Result<V> {
     sqlx::Connection::close(conn).await?;
     Ok(json!({"commits":count,"original_bytes":before,"maintained_bytes":path.metadata()?.len()}))
 }
+pub(super) async fn scheduled(mut a: V) -> Result<V> {
+    let root = Path::new(string(&a, "destination")?).canonicalize()?;
+    ensure!(
+        root.is_dir()
+            && !Path::new(string(&a, "destination")?).is_symlink()
+            && !root.starts_with(Path::new("storage").canonicalize()?),
+        "Use external storage"
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        ensure!(
+            root.metadata()?.permissions().mode() & 0o077 == 0,
+            "Private directory required"
+        )
+    }
+    let lock = Path::new("storage/.backup.lock");
+    ensure!(!lock.is_symlink(), "Unexpected link");
+    let lock = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(lock)?;
+    lock.try_lock()?;
+    let hours = a["hours"]
+        .as_u64()
+        .filter(|h| (1..=8760).contains(h))
+        .context("Interval 1..8760")?;
+    let bucket = crate::site::now() / (hours * 3600);
+    let dest = root.join(format!("terra-{hours}h-{bucket:010}"));
+    if dest.try_exists()? {
+        verify(&dest).await?;
+        return Ok(json!({"verified":dest}));
+    }
+    a["destination"] = json!(dest);
+    create(&a).await
+}
