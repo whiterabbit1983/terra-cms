@@ -50,6 +50,16 @@ impl Drop for Restore {
         let _ = env::set_current_dir(&self.0);
     }
 }
+pub(super) fn inventory(root: &Path) -> Result<Option<sealed::Inventory>> {
+    let path = root.join("inventory.json");
+    ensure!(!path.is_symlink(), "Unsafe inventory path");
+    if !path.try_exists()? {
+        return Ok(None);
+    }
+    let data: sealed::Inventory = serde_json::from_str(&scan::read(&path)?)?;
+    data.validate()?;
+    Ok(Some(data))
+}
 async fn compile(root: &Path, release: &mut Release) -> Result<()> {
     ensure!(
         scan::load(&root.join("terra.yaml"))?["local"] == true,
@@ -166,6 +176,7 @@ pub(super) async fn run(n: &str, a: &V) -> Result<V> {
         runtime: sealed::hash(&bytes),
         resources: BTreeMap::new(),
         forms: BTreeMap::new(),
+        inventory: inventory(&root)?,
     };
     compile(&root, &mut data).await?;
     data.validate()?;

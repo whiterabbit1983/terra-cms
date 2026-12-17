@@ -1,0 +1,150 @@
+"""Check prices, idempotency, multi-line atomic stock changes and restart isolation."""
+
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import tempfile
+import json
+import os
+import secrets
+import subprocess
+import requests
+from replica import ROOT
+
+exe = ROOT / "target/debug/terra-cms"
+with tempfile.TemporaryDirectory() as tmp:
+    folder = Path(tmp)
+
+    def cli(*args, ok=True):
+        result = subprocess.run(
+            [exe, *args, "--json"],
+            cwd=folder,
+            env={"PATH": ""},
+            timeout=40,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert (result.returncode == 0) == ok, (args, result.stdout, result.stderr)
+        if ok:
+            return json.loads(result.stdout)["data"]
+
+    cli("new", "shop", "--starter", "catalog")
+    key = cli("release", "keygen", "--key", "key")["verify_key"]
+    auth = {}
+    users = []
+    for role in ["reader", "agent", "owner"]:
+        pin = cli("release", "credential", "--output", role + ".key")
+        users.append(dict(name=role, role=role, **pin))
+        auth[role] = {
+            "Authorization": "Bearer " + (folder / (role + ".key")).read_text()
+        }
+    url = os.getenv(
+        "TERRA_TEST_DATABASE_URL", f"sqlite://{folder}/shop.sqlite?mode=rwc"
+    )
+    stock = folder / "shop/inventory.json"
+    products = [
+        dict(sku="a", title="Tea", price_minor=1200, initial_stock=4),
+        dict(sku="b", title="Milk", price_minor=500, initial_stock=1),
+    ]
+
+    def inventory(items):
+        stock.write_text(json.dumps({"currency": "RUB", "items": items}))
+
+    inventory(products * 2)
+    cli("validate", "--directory", "shop", ok=False)
+    inventory(products)
+    common = ["build", "--directory", "shop", "--site", "shop", "--key", "key"]
+    cli(*common, "--sequence", "1", "--output", "bad", ok=False)
+    for version in [1, 2]:
+        if version == 2:
+            products[0].update(price_minor=1500, initial_stock=100)
+            inventory(products)
+        cli(
+            *common,
+            "--sequence",
+            str(version),
+            "--profile",
+            "operator",
+            "--output",
+            f"app{version}",
+        )
+        proc = subprocess.Popen(
+            [folder / f"app{version}"],
+            cwd=folder,
+            stderr=subprocess.PIPE,
+            text=True,
+            env={
+                "TERRA_VERIFY_KEY": key,
+                "TERRA_SITE_ID": "shop",
+                "TERRA_OFFICE_USERS": json.dumps(users),
+                "TERRA_STATE_URL": url,
+                "TERRA_PORT": "0",
+            },
+        )
+        try:
+            line = proc.stderr.readline()
+            assert "http://127.0.0.1:" in line, line
+            addr = line.split()[-1]
+
+            def get(path, role=None):
+                r = requests.get(addr + path, headers=auth.get(role), timeout=10)
+                assert r.ok, r.text
+                return r.json()
+
+            def post(path, data, role=None):
+                return requests.post(
+                    addr + path, headers=auth.get(role), json=data, timeout=10
+                )
+
+            def available():
+                return [p["quantity"] for p in get("/office/stock", "reader")["items"]]
+
+            catalog = get("/api/catalog")
+            assert "quantity" not in catalog["items"][0]
+            if version == 1:
+                cart = dict(
+                    request_key=secrets.token_hex(16),
+                    contact="person",
+                    items={"a": 2, "b": 2},
+                    version=catalog["version"],
+                )
+                assert post("/api/orders", dict(cart, price_minor=1)).status_code == 422
+                first = post("/api/orders", cart)
+                assert first.status_code == 201
+                assert first.json()["quote"]["total_minor"] == 3400
+                assert post("/api/orders", cart).json() == first.json()
+                assert (
+                    post("/api/orders", dict(cart, contact="other")).status_code == 409
+                )
+                path = "/office/orders/" + first.json()["id"]
+                decision = {"status": "accepted"}
+                assert post(path, decision, "reader").status_code == 403
+                assert post(path, decision, "agent").status_code == 409
+                assert available() == [4, 1]
+                assert get("/office/orders", "reader")[0]["status"] == "pending"
+                update = dict(version=1, quantity=3)
+                for role, code in [("agent", 403), ("owner", 204), ("owner", 409)]:
+                    assert post("/office/stock/b", update, role).status_code == code
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    codes = list(
+                        pool.map(
+                            lambda _: post(path, decision, "agent").status_code,
+                            range(2),
+                        )
+                    )
+                assert sorted(codes) == [204, 409]
+            else:
+                assert catalog["items"][0]["price_minor"] == 1500
+                assert post("/api/orders", cart).status_code == 409
+                orders = get("/office/orders", "agent")
+                assert (
+                    len(orders) == 1
+                    and orders[0]["status"] == "accepted"
+                    and orders[0]["actor"] == "agent"
+                )
+                assert orders[0]["quote"]["total_minor"] == 3400
+            assert available() == [2, 1]
+        finally:
+            proc.terminate()
+            proc.wait(timeout=10)
+print("Signed products, stock, price history and concurrent order decisions OK")

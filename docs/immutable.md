@@ -37,6 +37,18 @@ In a local project create `webforms/lead.json`:
 
 Add ``[[Form? &name=`lead`]]`` to a template and build with the operator profile. The signed schema determines allowed keys, types, lengths, required fields and choices. The public endpoint accepts anonymous URL-encoded POSTs at /api/forms/lead. A stale schema returns 409. Entries appear as form:lead with plain JSON values in the inbox. Use explicit handlers [] or ["trim"]; asynchronous forms, attachments, conditional fields, mail, retention and other handlers are not supported. The fingerprint is public, not a credential or anti-spam control. Apply proxy limits.
 
+### Inventory and orders
+
+Put `inventory.json` in the project root and build Operator:
+
+```json
+{"currency":"RUB","items":[{"sku":"tea","title":"Tea","price_minor":1200,"initial_stock":4}]}
+```
+
+Prices are integer hundredths (RUB, USD, EUR, GBP or CNY). Use permanent unique SKUs; never reuse one for another product. initial_stock only seeds **new** SKUs. GET /api/catalog returns a version and public prices, not quantities. POST /api/orders with JSON `{"version":"…","request_key":"32 lowercase random hex digits","contact":"…","items":{"tea":2}}`. Reuse the key for an identical retry against the same catalog. Changed payloads or old catalog versions return 409. This is a pending request, not a payment or reservation. Protect public endpoints with rate limits.
+
+Readers can GET /office/orders and /office/stock. Agents or owners POST `{"status":"accepted"}` or `{"status":"rejected"}` to /office/orders/{id}. Acceptance deducts every line atomically or returns 409. Old quotes retain the original prices. Only owners may POST `{"version":1,"quantity":5}` to /office/stock/{sku}. Use current versions, not blind retries. The inbox and order views each show at most 100 records.
+
 ## Offline deployment
 
 Create an installer-owned directory (0750, group terra-company), never writable by the runtime. Use a protected installer host or management namespace, not a public-facing CMS process. Stop the service and back up state before switching. For SQLite use `terra release snapshot --site company --database /absolute/inbox.sqlite --output backup.sqlite --stopped --confirm`; for PostgreSQL use native backup tools. For a stopped SQLite service pass both `--database /absolute/inbox.sqlite --backup /private/before.sqlite` to release activate or rollback to create a checked snapshot before switching. If backup fails, the selected slot is unchanged. Record the SHA-256 separately. Rehearse recovery with `terra release restore --site company --database backup.sqlite --sha256 "$HASH" --output restored.sqlite --stopped --confirm`. Use a new destination in a protected directory; this command never replaces the live database. Start an isolated instance against the restored path and verify submissions and audit records before changing the service configuration. Stopped is an operator assertion, not a service control command.

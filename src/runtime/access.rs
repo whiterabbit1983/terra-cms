@@ -27,6 +27,9 @@ impl Actor {
     pub fn write(&self) -> bool {
         matches!(self.role, Role::Agent | Role::Owner)
     }
+    pub fn inventory(&self) -> bool {
+        matches!(self.role, Role::Owner)
+    }
     pub fn audit(&self) -> bool {
         matches!(self.role, Role::Auditor | Role::Owner)
     }

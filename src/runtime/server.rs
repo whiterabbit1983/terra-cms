@@ -52,7 +52,7 @@ pub async fn run() -> Result<()> {
         )
         .fallback(get(page))
         .with_state(Arc::new(pages));
-    let routes = crate::extend(routes, &release.site, release.forms).await?;
+    let routes = crate::extend(routes, &release.site, release.forms, release.inventory).await?;
     #[cfg(unix)]
     if let Some(path) = env::var_os("TERRA_SOCKET") {
         use std::{os::unix::fs::PermissionsExt, path::Path};

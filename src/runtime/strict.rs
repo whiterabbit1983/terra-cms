@@ -4,6 +4,7 @@ async fn extend(
     routes: axum::Router,
     _: &str,
     _: std::collections::BTreeMap<String, serde_json::Value>,
+    _: Option<core::Inventory>,
 ) -> anyhow::Result<axum::Router> {
     Ok(routes)
 }

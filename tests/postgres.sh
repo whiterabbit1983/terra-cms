@@ -11,7 +11,7 @@ for _ in {1..60}; do
     docker exec "$id" pg_isready -h 127.0.0.1 -U postgres >/dev/null && break
     sleep .5
 done
-for suite in immutable tree table seo; do
+for suite in commerce immutable tree table seo; do
     docker exec "$id" createdb -U postgres "$suite"
     TERRA_TEST_DATABASE_URL="postgres://postgres:$pw@127.0.0.1:$port/$suite" python3 "tests/$suite.py"
 done

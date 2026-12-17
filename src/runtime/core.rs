@@ -9,6 +9,49 @@ pub const MAGIC: &[u8; 16] = b"TERRA-SEALED-v01";
 pub const MAX: u64 = 128 * 1024 * 1024;
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+pub struct Product {
+    pub sku: String,
+    pub title: String,
+    pub price_minor: i64,
+    pub initial_stock: i64,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Inventory {
+    pub currency: String,
+    pub items: Vec<Product>,
+}
+impl Inventory {
+    pub fn validate(&self) -> Result<()> {
+        ensure!(
+            matches!(
+                self.currency.as_str(),
+                "RUB" | "EUR" | "USD" | "GBP" | "CNY"
+            ),
+            "Unsupported currency"
+        );
+        ensure!(
+            (1..=1000).contains(&self.items.len()),
+            "Expected 1..1000 products"
+        );
+        let mut ids = std::collections::BTreeSet::new();
+        for p in &self.items {
+            ensure!(
+                identifier(&p.sku)
+                    && ids.insert(&p.sku)
+                    && !p.title.trim().is_empty()
+                    && p.title.len() <= 256
+                    && !p.title.chars().any(char::is_control)
+                    && (1..=1_000_000_000).contains(&p.price_minor)
+                    && (0..=1_000_000_000).contains(&p.initial_stock),
+                "Invalid or duplicate product"
+            );
+        }
+        Ok(())
+    }
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct Resource {
     pub mime: String,
     pub body: String,
@@ -23,6 +66,8 @@ pub struct Release {
     pub runtime: String,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub forms: BTreeMap<String, serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inventory: Option<Inventory>,
     pub resources: BTreeMap<String, Resource>,
 }
 pub fn hash(raw: &[u8]) -> String {
@@ -60,6 +105,13 @@ impl Release {
             self.forms.is_empty() || self.profile == "operator" && self.forms.len() <= 64,
             "Invalid form profile"
         );
+        if let Some(inv) = &self.inventory {
+            ensure!(
+                self.profile == "operator",
+                "Dynamic inventory requires Operator"
+            );
+            inv.validate()?;
+        }
         ensure!(self.resources.contains_key("/"), "Home page required");
         for (path, r) in &self.resources {
             ensure!(valid_path(path), "Invalid or reserved route: {path}");
