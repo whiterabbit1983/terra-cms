@@ -1,5 +1,7 @@
 # Terra CMS
 
+[Immutable Linux application preview: build, isolation and deployment](docs/immutable.md)
+
 [Russian](README.ru.md) · [User guide](docs/guide/README.md) · [Feature reference](docs/features.md) · [Readiness audit](docs/readiness.md)
 
 Terra is a Rust CMS for sites organized as a tree of pages. Editors can prepare a new version while the current one stays online. Administrators manage templates, access, media and the review process. Terra uses SQLite by default and also supports PostgreSQL.

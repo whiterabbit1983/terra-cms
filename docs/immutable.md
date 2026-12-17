@@ -1,11 +1,48 @@
-# Immutable runtime — development record
+# Immutable runtime · Linux preview
 
-## 501–510: boundary
+[Русский](immutable.ru.md)
 
-The development crate (`src/main.rs`) depends on the manager, sessions, stock extensions, CLI, project files and mutable site storage. Switching its environment to production does **not** make that executable immutable. Keep it off an immutable host. The old seed installer still creates a full development writer.
+```sh
+terra new company --starter business
+terra dev --directory company --editor
+# Ctrl+C
+terra release keygen --key company.key
+terra build --directory company --site company --sequence 1 --key company.key --output app
+# PIN = verify_key
+terra release verify --app app --site company --verify-key "$PIN"
+TERRA_VERIFY_KEY="$PIN" TERRA_SITE_ID=company TERRA_PORT=8081 ./app
+```
 
-The two separate Rust entry points in `src/runtime` share a small release contract and public router, not the manager's module tree. Cargo dependencies are shared for build convenience; only reachable code is linked. Neither runtime reads a site directory or dotenv, accepts commands or registers development routes. Strict and Operator are distinct build targets. The latter initially has the same public routes; separate business capabilities are added independently.
+Use the packaged Linux developer binary or build all Cargo binaries together. The packaged Linux tool embeds both precompiled runtimes. Keep the signing key **outside** the project and production; set PIN from keygen through a trusted channel, not from the artifact. Build only on a trusted host from reviewed sources. A signature authenticates everything the builder includes, not its safety.
 
-The executable layout is a native prefix followed by signed release data, a signature, a length and a marker. A signed digest covers the exact native prefix. Startup requires an externally pinned public key and site id. The runtime binds loopback behind a TLS proxy. Neither the appended data nor client assets are secret. Startup verification alone cannot protect a replaced executable: a trusted external installer, non-writable executable and protected service configuration are required. The running process must never own its installer or signing key.
+## Development
 
-Run `cargo build --locked` and `python3 tests/runtime.py`. Negative string checks are regression guards, not independent proof of absence. Other platforms require separate verification of native file signing and loader behavior.
+Optional `--agent codex,claude` on new. Format 2 is file-authoritative. Commit terra.yaml, site.json, pages/**/*.md, templates, chunks, locales, components and assets. Keep unique numeric page IDs in JSON front matter; parent and slug define URLs, not filenames. A component folder contains component.json with a matching name, template.html and optional style.css and script.js. The opt-in source editor prints a separate private address; protect terminal logs. It edits existing sources, validates a complete snapshot and stores previous contents in .terra/history. Reload before saving after external edits. The hash check is optimistic, not an OS lock against a simultaneous external write. Use Git for recovery. The legacy manager is still a separate mutable installation.
+
+## Production
+
+Only rendered public static documents and selected assets are included. No manager, project, signing key or site database is needed for Strict. Drafts are not routes. Review generated content for private data. Scheduled pages, mounted sources, live CMS forms, nonstatic output and unsupported resource types are not a supported migration path. Check links and CSP: inline scripts are blocked. Assets and scripts are public. The builder does not provide a general dynamic site compiler, image optimizer or native recompilation.
+
+For a separate inbox add `--profile operator` to build and deployment commands. Provide TERRA_STATE_URL (dedicated SQLite file or PostgreSQL database) and TERRA_OFFICE_TOKEN (random 32 bytes as lowercase hex). POST JSON with contact and message to /api/contact. Protect /office behind a private gateway; its single shared credential can list the latest 100 entries and close or reopen them. Not an account, order or upload system. Limit traffic, storage and retention separately.
+
+## Offline deployment
+
+Create an installer-owned directory (0750, group terra-company), never writable by the runtime. Use a protected installer host or management namespace, not a public-facing CMS process. Stop the service and back up state before switching. For SQLite use `terra release snapshot --site company --database /absolute/inbox.sqlite --output backup.sqlite --stopped --confirm`; for PostgreSQL use native backup tools. Test restoration separately. Stopped is an operator assertion, not a service control command.
+
+```sh
+base=/opt/terra/company
+terra release plan --directory "$base" --site company --verify-key "$PIN" --app app
+# OLD = current (none initially), NEW = candidate.sha256
+terra release activate --directory "$base" --site company --verify-key "$PIN" --app app \
+  --expect "$OLD" --sha256 "$NEW" --stopped --confirm
+# Start service
+terra release probe --directory "$base" --site company --verify-key "$PIN" --socket /run/terra-company/http.sock
+```
+
+Use release status to inspect installed hashes. Each normal deployment requires a higher sequence. For rollback stop the service and use release rollback with the same options as activate and a previously installed earlier app, current hash and reviewed target hash. Restart and probe. This does not roll back data. Only schema 1 is supported. Preserve slots and external records of sequence numbers; removing release history weakens replay protection.
+
+See deploy/terra-immutable@.service, deploy/immutable.environment and deploy/immutable.nginx.conf. Provision a distinct OS user and group per site, root-owned app and configuration, dedicated 0700 state directory and unique secrets. Grant the proxy group access to each intended socket only. The offline unit allows Unix sockets, not TCP PostgreSQL. Do not share writable directories. Set quotas and additional isolation as appropriate. A shared proxy or privileged host remains a common trust boundary.
+
+## Acceptance scope
+
+tests/runtime.py, source_editor.py, immutable.py and immutable_sites.py cover negative startup, conflicts, signatures, state continuity and four simultaneous samples. These are local checks, not a systemd deployment, load certification, full account portal, general schema migration or external security review.
