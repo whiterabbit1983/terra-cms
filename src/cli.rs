@@ -9,6 +9,7 @@ mod brief;
 mod collections;
 mod history;
 mod http;
+mod install;
 mod manager;
 mod manual;
 mod mcp;
@@ -212,6 +213,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     }
     if n.starts_with("upgrade.") {
         return slots::run(n, &a).await;
+    }
+    if n == "install" {
+        return install::run(&a);
     }
     let mut api = http::Api::login(opts, n).await?;
     if matches!(n, "doctor" | "whoami") {
