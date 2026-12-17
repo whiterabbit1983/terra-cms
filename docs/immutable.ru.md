@@ -1,4 +1,4 @@
-# Неизменяемое приложение · предварительная версия для Linux
+# Неизменяемое приложение · предварительная версия для Linux и Windows
 
 [English](immutable.md)
 
@@ -24,6 +24,19 @@ TERRA_VERIFY_KEY="$PIN" TERRA_SITE_ID=company TERRA_PORT=8081 ./app
 **Новый компонент** создаёт папку с component.json и template.html. В конструкторе карточки задайте заголовок и обычный текст: HTML и синтаксис тегов экранируются. Начальные файлы создаются сразу, остальные изменения нужно сохранить. Откройте общий шаблон с одной областью `[[*content]]`. В «Конструкторе» можно добавить, перетащить, переместить стрелками или убрать компоненты непосредственно рядом с ней. Для предпросмотра несохранённого макета укажите ID страницы с этим шаблоном. Сохранение влияет на все использующие его страницы. Произвольная разметка редактируется в исходнике, а не в конструкторе карточки.
 
 ### Windows PE (предварительная поддержка)
+
+Локальный пример Strict для PowerShell в новом закрытом каталоге. При любой ошибке остановитесь. Не переносите company.key на сервер.
+
+```powershell
+.\terra.exe new company --starter business
+$keys = .\terra.exe release keygen --key company.key --json | ConvertFrom-Json
+$env:TERRA_VERIFY_KEY = $keys.data.verify_key
+$env:TERRA_SITE_ID = "company"
+$env:TERRA_PORT = "8081"
+.\terra.exe build --directory company --site company --sequence 1 --key company.key --output app.exe
+.\terra.exe release verify --app app.exe --site company --verify-key $env:TERRA_VERIFY_KEY
+if ($LASTEXITCODE -eq 0) { .\app.exe }
+```
 
 Сборка Windows предназначена для соответствующей 64-разрядной Windows. Ограничьте права NTFS на каталог проекта, ключ подписи и результат. В команде сборки укажите `--output app.exe`. Проверки заголовка PE32+ отклоняют DLL, несовместимую архитектуру, обрезанные секции и уже имеющуюся таблицу сертификатов. Проверка выводит `windows-pe` либо `linux-elf`. Подпись Terra не заменяет Authenticode. Нельзя дописывать или повторно подписывать готовый файл. Используйте доверенный канал доставки.
 

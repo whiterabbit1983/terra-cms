@@ -1,6 +1,6 @@
 # Terra CMS
 
-[Immutable Linux application preview: build, isolation and deployment](docs/immutable.md) · [Runtime evidence and open checks](docs/runtime-acceptance.md)
+[Immutable Linux and Windows preview: build, isolation and deployment](docs/immutable.md) · [Runtime evidence and open checks](docs/runtime-acceptance.md)
 
 [Russian](README.ru.md) · [User guide](docs/guide/README.md) · [Feature reference](docs/features.md) · [Readiness audit](docs/readiness.md)
 

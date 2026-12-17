@@ -1,4 +1,4 @@
-# Immutable runtime · Linux preview
+# Immutable runtime · Linux and Windows preview
 
 [Русский](immutable.ru.md)
 
@@ -24,6 +24,19 @@ Optional `--agent codex,claude` on new. Format 2 is file-authoritative. Commit t
 **New component** creates a folder with component.json and template.html. The card designer edits a heading and plain text, escaping HTML and tag syntax. Creation writes the initial files; subsequent edits require Save. Open a shared template with one `[[*content]]` slot and choose Design to insert, drag, reorder or remove component references immediately beside it. Preview the unsaved layout on a page using that template by ID. Saving changes all pages using the template. Custom markup stays in the source editor, not in the visual card designer.
 
 ### Windows PE preview
+
+Local Strict example in PowerShell, in a new private directory. Stop on any error. Never transfer company.key to a server.
+
+```powershell
+.\terra.exe new company --starter business
+$keys = .\terra.exe release keygen --key company.key --json | ConvertFrom-Json
+$env:TERRA_VERIFY_KEY = $keys.data.verify_key
+$env:TERRA_SITE_ID = "company"
+$env:TERRA_PORT = "8081"
+.\terra.exe build --directory company --site company --sequence 1 --key company.key --output app.exe
+.\terra.exe release verify --app app.exe --site company --verify-key $env:TERRA_VERIFY_KEY
+if ($LASTEXITCODE -eq 0) { .\app.exe }
+```
 
 The Windows builder targets a matching 64-bit Windows host. Use a private working directory with restricted NTFS permissions for the project, signing key and output. Run the same build command with `--output app.exe`. The PE32+ loader checks reject DLLs, wrong machine types, truncated sections and an existing certificate table. Verification reports `windows-pe` or `linux-elf`. Terra signatures do not replace Authenticode. Do not edit or sign the resulting executable again. Only use binaries obtained through a trusted channel.
 
