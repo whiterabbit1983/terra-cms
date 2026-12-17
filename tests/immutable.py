@@ -193,6 +193,23 @@ with tempfile.TemporaryDirectory() as tmp:
         activate("app", plan("app"), "rollback")
         assert run("release", "status", *deploy_args)["current"] == app["sha256"]
         assert not plan("newer")["can_activate"]
+        journal = dest / ".terra-rollout.json"
+        change = {
+            "previous": app["sha256"],
+            "candidate": reviewed["candidate"]["sha256"],
+            "socket": str(sock),
+        }
+        journal.write_text(json.dumps(change))
+        journal.chmod(0o600)
+        assert run("release", "status", *deploy_args)["interrupted"] == change
+        run("release", "plan", "--app", "newer", *deploy_args, ok=False)
+        ack = ["release", "probe", "--socket", sock, *deploy_args, "--acknowledge"]
+        run(*ack, change["candidate"], "--confirm", ok=False)
+        run(*ack, change["previous"], ok=False)
+        assert journal.exists()
+        assert run(*ack, change["previous"], "--confirm")["acknowledged"]
+        assert not journal.exists()
+        assert not plan("newer")["can_activate"]
         with socket.socket(socket.AF_UNIX) as client:
             client.settimeout(3)
             client.connect(str(sock))

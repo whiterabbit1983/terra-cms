@@ -53,13 +53,45 @@ fn inherited() -> Result<tokio::net::UnixListener> {
     listener.set_nonblocking(true)?;
     Ok(tokio::net::UnixListener::from_std(listener)?)
 }
+// Stop accepting before asking hyper to drain. Otherwise shutdown may close a
+// just-accepted connection before its first request headers have been read.
+#[cfg(unix)]
+struct DrainListener {
+    socket: tokio::net::UnixListener,
+    term: tokio::signal::unix::Signal,
+    drained: Option<tokio::sync::oneshot::Sender<()>>,
+}
+#[cfg(unix)]
+impl axum::serve::Listener for DrainListener {
+    type Io = tokio::net::UnixStream;
+    type Addr = tokio::net::unix::SocketAddr;
+    fn local_addr(&self) -> std::io::Result<Self::Addr> {
+        self.socket.local_addr()
+    }
+    async fn accept(&mut self) -> (Self::Io, Self::Addr) {
+        tokio::select! {
+            biased;
+            _=self.term.recv()=>{
+                if let Some(tx)=self.drained.take(){let _=tx.send(());}
+                std::future::pending().await
+            }
+            accepted=axum::serve::Listener::accept(&mut self.socket)=>accepted
+        }
+    }
+}
 #[cfg(unix)]
 async fn serve_socket(socket: tokio::net::UnixListener, routes: Router) -> Result<()> {
     use tokio::signal::unix::{SignalKind, signal};
-    let mut term = signal(SignalKind::terminate())?;
-    axum::serve(socket, routes)
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let listener = DrainListener {
+        socket,
+        term: signal(SignalKind::terminate())?,
+        drained: Some(tx),
+    };
+    axum::serve(listener, routes)
         .with_graceful_shutdown(async move {
-            let _ = term.recv().await;
+            let _ = rx.await;
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
         })
         .await?;
     Ok(())

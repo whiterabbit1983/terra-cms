@@ -119,11 +119,19 @@ with tempfile.TemporaryDirectory(prefix="terra-sock-") as tmp:
             pending = root / "pending"
             pending.symlink_to(f"app{version}")
             pending.replace(active)
-            subprocess.run(
-                ["systemctl", "--user", "restart", unit + ".service"],
-                check=True,
-                timeout=20,
-            )
+            # Start a request before SIGTERM but finish its headers during drain.
+            with socket.socket(socket.AF_UNIX) as slow:
+                slow.settimeout(10)
+                slow.connect(endpoint)
+                slow.sendall(b"GET /healthz HTTP/1.1\r\nHost: localhost\r\n")
+                time.sleep(0.04)
+                with subprocess.Popen(
+                    ["systemctl", "--user", "restart", unit + ".service"]
+                ) as restart:
+                    time.sleep(0.09)
+                    slow.sendall(b"Connection: close\r\n\r\n")
+                    assert slow.recv(4096).startswith(b"HTTP/1.1 204 ")
+                    assert restart.wait(timeout=20) == 0
             assert probe() == hashes[version - 1]
             time.sleep(0.15)
         stop.set()

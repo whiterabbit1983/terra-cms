@@ -1,4 +1,4 @@
-//! Local, offline Strict systemd upgrades. No shell, paths or service commands supplied by the site.
+//! Managed Linux systemd upgrades. No shell, paths or service commands supplied by the site.
 use super::*;
 use std::{
     fs,
@@ -10,6 +10,47 @@ use std::{
     path::Path,
     time::{Duration, Instant},
 };
+
+const JOURNAL: &str = ".terra-rollout.json";
+
+pub(super) fn pending(root: &Path) -> Result<Option<V>> {
+    let path = root.join(JOURNAL);
+    ensure!(!path.is_symlink(), "Unsafe rollout journal");
+    if !path.try_exists()? {
+        return Ok(None);
+    }
+    let metadata = path.metadata()?;
+    ensure!(
+        metadata.is_file() && metadata.len() <= 4096 && metadata.mode() & 0o077 == 0,
+        "Invalid rollout journal"
+    );
+    Ok(Some(serde_json::from_slice(&fs::read(path)?)?))
+}
+fn record(root: &Path, change: &V) -> Result<()> {
+    let mut tmp = tempfile::NamedTempFile::new_in(root)?;
+    serde_json::to_writer(&mut tmp, change)?;
+    tmp.as_file_mut().sync_all()?;
+    tmp.persist_noclobber(root.join(JOURNAL))?;
+    fs::File::open(root)?.sync_all()?;
+    Ok(())
+}
+pub(super) fn clear(root: &Path) -> Result<()> {
+    fs::remove_file(root.join(JOURNAL))?;
+    fs::File::open(root)?.sync_all()?;
+    Ok(())
+}
+#[cfg(test)]
+#[test]
+fn durable_journal_never_overwrites_an_interrupted_upgrade() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let change = json!({"previous":"old","candidate":"next","socket":"/run/terra-site.sock"});
+    record(root, &change).unwrap();
+    assert!(record(root, &json!({})).is_err());
+    assert_eq!(pending(root).unwrap(), Some(change));
+    clear(root).unwrap();
+    assert!(pending(root).unwrap().is_none());
+}
 
 pub(super) fn probe(socket: &Path, expected: &str) -> Result<()> {
     let mut stream = UnixStream::connect(socket)?;
@@ -119,7 +160,11 @@ impl Service {
         Ok(())
     }
     pub(super) fn upgrade(&self, root: &Path, old: &str, next: &str) -> Result<()> {
-        switch(
+        record(
+            root,
+            &json!({"previous":old,"candidate":next,"socket":self.socket}),
+        )?;
+        let outcome = switch(
             root,
             old,
             next,
@@ -141,7 +186,15 @@ impl Service {
                     std::thread::sleep(Duration::from_millis(250));
                 }
             },
-        )
+        );
+        if outcome.is_ok()
+            || (fs::read_link(root.join("current"))
+                .is_ok_and(|p| p == Path::new("releases").join(old))
+                && probe(&self.socket, old).is_ok())
+        {
+            clear(root)?;
+        }
+        outcome
     }
 }
 fn switch(

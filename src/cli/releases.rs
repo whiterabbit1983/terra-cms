@@ -272,16 +272,47 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     }
     let mut info =
         json!({"site":site,"profile":profile,"current":active,"highest":highest,"installed":known});
+    let pending = rollout::pending(root)?;
+    if let Some(record) = &pending {
+        let old = string(record, "previous")?;
+        let next = string(record, "candidate")?;
+        ensure!(
+            known.contains_key(old)
+                && known.contains_key(next)
+                && old != next
+                && (active == old || active == next),
+            "Rollout journal does not match installed history"
+        );
+        info["interrupted"] = record.clone();
+    }
     info["active_schema"] = json!(contracts.get(&active));
     if n == "release.status" {
         return Ok(info);
     }
     if n == "release.probe" {
         ensure!(active != "none", "Not deployed");
-        rollout::probe(Path::new(string(a, "socket")?), &active)?;
+        let socket = string(a, "socket")?;
+        rollout::probe(Path::new(socket), &active)?;
+        if let Some(hash) = a.get("acknowledge") {
+            let change = pending.as_ref().context("No interrupted rollout")?;
+            ensure!(
+                opts.confirm
+                    && opts.remote.is_none()
+                    && hash == &active
+                    && change["socket"] == socket,
+                "Confirm current release and recorded service socket"
+            );
+            rollout::clear(root)?;
+            info["interrupted"] = V::Null;
+            info["acknowledged"] = json!(true);
+        }
         info["ready"] = json!(true);
         return Ok(info);
     }
+    ensure!(
+        pending.is_none(),
+        "RECOVERY_REQUIRED: inspect release status, restore service readiness and acknowledge with release probe"
+    );
     if n == "release.rollback" {
         ensure!(
             !string(a, "app")?.contains("://"),
