@@ -41,6 +41,18 @@ pub(super) async fn serve(opts: &Options, a: &V) -> Result<V> {
         ensure!(READ.contains(&n) || EXTRA.contains(&n), "Unsupported tool");
         tools.insert(format!("terra_{}", n.replace('.', "_")), n);
     }
+    let project = a["project"]
+        .as_str()
+        .map(std::path::Path::new)
+        .map(|p| p.canonicalize())
+        .transpose()?;
+    const LOCAL: [&str; 3] = ["status", "diff", "validate"];
+    if let Some(p) = &project {
+        scan::scan(p)?;
+        for key in LOCAL {
+            tools.insert(format!("terra_{key}"), key);
+        }
+    }
     let mut state = 0;
     let mut remaining = 20;
     let mut stdin = std::io::stdin().lock();
@@ -85,19 +97,26 @@ pub(super) async fn serve(opts: &Options, a: &V) -> Result<V> {
         } else if state != 2 {
             error(-32600, "Initialize first")
         } else if method == "tools/list" {
-            let list=tools.iter().map(|(alias,n)|{let op=&OPS[*n];json!({"name":alias,"description":op["description"],"inputSchema":op["inputSchema"],"annotations":{"readOnlyHint":op["effect"]=="read","openWorldHint":true}})}).collect::<Vec<_>>();
+            let list=tools.iter().map(|(alias,n)|{let op=&OPS[*n];let local=LOCAL.contains(n);let mut sc=op["inputSchema"].clone();if local{pages::remove(&mut sc["properties"],"directory");}json!({"name":alias,"description":op["description"],"inputSchema":sc,"annotations":{"readOnlyHint":local||op["effect"]=="read","openWorldHint":!local}})}).collect::<Vec<_>>();
             json!({"result":{"tools":list}})
         } else if method == "tools/call" {
             if let Some(&name) = params["name"].as_str().and_then(|k| tools.get(k)) {
                 let result: Result<String> = async {
-                    if OPS[name]["effect"] != "read" {
+                    if !LOCAL.contains(&name) && OPS[name]["effect"] != "read" {
                         ensure!(
                             remaining > 0,
                             "Write allowance spent; operator review required"
                         );
                         remaining -= 1
                     }
-                    let args = params.get("arguments").cloned().unwrap_or(json!({}));
+                    let mut args = params.get("arguments").cloned().unwrap_or(json!({}));
+                    if LOCAL.contains(&name) {
+                        ensure!(
+                            args.is_object() && args.get("directory").is_none(),
+                            "Project path is fixed"
+                        );
+                        args["directory"] = json!(project);
+                    }
                     let data = execute(opts, name, args).await?.to_string();
                     ensure!(data.len() as u64 <= LIMIT, "Result too large");
                     Ok(data)

@@ -10,6 +10,8 @@ pub(super) fn run(a: &V) -> Result<V> {
     if a["drafts"] == true {
         args.extend(["--allow", "draft.create,draft.edit"])
     }
+    let workspace = root.canonicalize()?;
+    args.extend(["--project", workspace.to_str().context("UTF-8 path")?]);
     let config = json!({"mcpServers":{"terra":{"command":binary,"args":args}}});
     let (file, body, import) = match name {
         "claude" => (".mcp.json", dump(&config), false),
