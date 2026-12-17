@@ -1,0 +1,14 @@
+[Unit]
+Description=Terra persistent HTTP socket for %i
+
+[Socket]
+ListenStream=/run/terra-%i.sock
+SocketUser=root
+SocketGroup=terra-%i
+SocketMode=0660
+Backlog=512
+Accept=no
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

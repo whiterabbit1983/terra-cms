@@ -4218,6 +4218,7 @@ dependencies = [
  "image",
  "laravel-rust",
  "lettre",
+ "libc",
  "object_store",
  "pulldown-cmark",
  "rand 0.9.5",

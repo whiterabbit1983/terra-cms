@@ -254,11 +254,35 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
         "Release order violation"
     );
     let service = if n == "release.rollout" {
-        Some(rollout::Service::checked(root, site, &active, profile)?)
+        if profile == "operator" {
+            let path = Path::new(string(a, "backup")?);
+            ensure!(
+                path.is_absolute()
+                    && path.is_file()
+                    && !path.is_symlink()
+                    && path.metadata()?.len() > 0
+                    && backup::checksum(path)? == string(a, "backup_sha256")?,
+                "Provide a verified external Operator backup"
+            );
+        } else {
+            ensure!(
+                a.get("backup").is_none() && a.get("backup_sha256").is_none(),
+                "Unexpected backup for Strict"
+            )
+        }
+        Some(rollout::Service::checked(
+            root,
+            site,
+            &active,
+            profile,
+            a["socket_activation"] == true,
+        )?)
     } else {
         None
     };
-    let snapshot = if a.get("database").is_some() || a.get("backup").is_some() {
+    let snapshot = if service.is_some() {
+        a["backup_sha256"].clone()
+    } else if a.get("database").is_some() || a.get("backup").is_some() {
         ensure!(
             profile == "operator",
             "SQLite backup only applies to Operator"

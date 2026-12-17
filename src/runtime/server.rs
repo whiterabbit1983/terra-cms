@@ -16,6 +16,54 @@ async fn page(State(pages): State<Pages>, uri: Uri) -> Response {
     };
     ([("content-type",mime.as_str()),("x-content-type-options","nosniff"),("referrer-policy","no-referrer"),("content-security-policy","default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")],bytes.clone()).into_response()
 }
+#[cfg(target_os = "linux")]
+fn inherited() -> Result<tokio::net::UnixListener> {
+    use std::os::fd::FromRawFd;
+    ensure!(
+        env::var("LISTEN_PID")? == std::process::id().to_string()
+            && env::var("LISTEN_FDS")? == "1"
+            && env::var_os("TERRA_PORT").is_none(),
+        "Expected one systemd listener"
+    );
+    // SAFETY: F_DUPFD_CLOEXEC takes two integer arguments after fd; a bad fd returns -1.
+    // Duplicate rather than taking ownership of fd 3, which could belong to Tokio.
+    let fd = unsafe { libc::fcntl(3, libc::F_DUPFD_CLOEXEC, 4) };
+    if fd < 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    // SAFETY: fcntl returned a fresh descriptor owned by this scope.
+    let listener = unsafe { std::os::unix::net::UnixListener::from_raw_fd(fd) };
+    ensure!(
+        listener.local_addr()?.as_pathname().is_some(),
+        "Expected a filesystem Unix socket"
+    );
+    let mut accept: libc::c_int = 0;
+    let mut len = std::mem::size_of_val(&accept) as libc::socklen_t;
+    // SAFETY: both pointers are writable and len is exactly the size of accept.
+    let result = unsafe {
+        libc::getsockopt(
+            fd,
+            libc::SOL_SOCKET,
+            libc::SO_ACCEPTCONN,
+            (&raw mut accept).cast(),
+            &raw mut len,
+        )
+    };
+    ensure!(result == 0 && accept == 1, "Expected a listening socket");
+    listener.set_nonblocking(true)?;
+    Ok(tokio::net::UnixListener::from_std(listener)?)
+}
+#[cfg(unix)]
+async fn serve_socket(socket: tokio::net::UnixListener, routes: Router) -> Result<()> {
+    use tokio::signal::unix::{SignalKind, signal};
+    let mut term = signal(SignalKind::terminate())?;
+    axum::serve(socket, routes)
+        .with_graceful_shutdown(async move {
+            let _ = term.recv().await;
+        })
+        .await?;
+    Ok(())
+}
 pub async fn run() -> Result<()> {
     ensure!(env::args_os().count() == 1, "Runtime accepts no commands");
     let key = data_encoding::HEXLOWER.decode(env::var("TERRA_VERIFY_KEY")?.as_bytes())?;
@@ -53,6 +101,14 @@ pub async fn run() -> Result<()> {
         .fallback(get(page))
         .with_state(Arc::new(pages));
     let routes = crate::extend(routes, &mut release).await?;
+    #[cfg(target_os = "linux")]
+    if env::var("TERRA_SOCKET").as_deref() == Ok("systemd") {
+        return serve_socket(inherited()?, routes).await;
+    }
+    ensure!(
+        env::var_os("LISTEN_FDS").is_none(),
+        "Unexpected socket activation"
+    );
     #[cfg(unix)]
     if let Some(path) = env::var_os("TERRA_SOCKET") {
         use std::{os::unix::fs::PermissionsExt, path::Path};
@@ -69,8 +125,7 @@ pub async fn run() -> Result<()> {
             release.sequence,
             path.display()
         );
-        axum::serve(socket, routes).await?;
-        return Ok(());
+        return serve_socket(socket, routes).await;
     }
     ensure!(
         env::var_os("TERRA_SOCKET").is_none(),

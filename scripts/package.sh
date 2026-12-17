@@ -28,7 +28,7 @@ install -m 755 "$bin" "$tmp/isolated/terra"
  ./terra build --directory demo --site demo --sequence 1 --key test.key --output app >/dev/null)
 install -d "$out/examples"
 install -m 644 examples/{walks,club,studio}.json "$out/examples/"
-install -m 644 deploy/{terra.service,terra-backup.service,terra-backup.timer,nginx.conf,terra-immutable@.service,immutable.environment,immutable.nginx.conf} "$out/deploy/"
+install -m 644 deploy/{terra.service,terra-backup.service,terra-backup.timer,nginx.conf,terra-immutable@.service,terra-immutable@.socket,immutable.environment,immutable.nginx.conf} "$out/deploy/"
 while IFS= read -r -d '' f; do
     install -D -m 644 "$f" "$out/$f"
 done < <(find docs -type f \( -name '*.md' -o -name '*.json' \) -print0)

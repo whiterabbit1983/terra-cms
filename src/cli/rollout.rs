@@ -48,13 +48,20 @@ pub(super) fn select(root: &Path, slot: &str) -> Result<()> {
 
 pub(super) struct Service {
     unit: String,
+    persistent: bool,
     socket: std::path::PathBuf,
 }
 impl Service {
-    pub(super) fn checked(root: &Path, site: &str, active: &str, profile: &str) -> Result<Self> {
+    pub(super) fn checked(
+        root: &Path,
+        site: &str,
+        active: &str,
+        profile: &str,
+        persistent: bool,
+    ) -> Result<Self> {
         ensure!(
-            profile == "strict" && active != "none",
-            "Managed upgrades require an installed Strict site"
+            (profile == "strict" || persistent && profile == "operator") && active != "none",
+            "Managed Operator upgrades require persistent socket activation"
         );
         ensure!(
             crate::sealed::identifier(site)
@@ -77,8 +84,28 @@ impl Service {
         }
         let service = Self {
             unit: format!("terra-immutable@{site}.service"),
-            socket: format!("/run/terra-{site}/http.sock").into(),
+            persistent,
+            socket: if persistent {
+                format!("/run/terra-{site}.sock")
+            } else {
+                format!("/run/terra-{site}/http.sock")
+            }
+            .into(),
         };
+        if persistent {
+            ensure!(
+                std::process::Command::new("/usr/bin/systemctl")
+                    .env_clear()
+                    .args([
+                        "--quiet",
+                        "is-active",
+                        &format!("terra-immutable@{site}.socket")
+                    ])
+                    .status()?
+                    .success(),
+                "Socket unit is not active"
+            );
+        }
         service.command("is-active")?;
         probe(&service.socket, active)?;
         Ok(service)
@@ -96,9 +123,15 @@ impl Service {
             root,
             old,
             next,
-            || self.command("stop"),
+            || {
+                if self.persistent {
+                    Ok(())
+                } else {
+                    self.command("stop")
+                }
+            },
             |id| {
-                self.command("start")?;
+                self.command(if self.persistent { "restart" } else { "start" })?;
                 let deadline = Instant::now() + Duration::from_secs(20);
                 loop {
                     if probe(&self.socket, id).is_ok() {
