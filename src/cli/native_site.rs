@@ -1,5 +1,6 @@
 //! Opt-in compilation in a trusted, operator-specified Cargo checkout.
 use super::*;
+mod policy;
 use crate::sealed::{Embedded, Release};
 use data_encoding::BASE64;
 use std::{io::Write, path::Path, process::Command};
@@ -41,9 +42,13 @@ pub(super) fn compile(source: &Path, project: &Path, data: &mut Release) -> Resu
     } else {
         "native-site"
     };
+    let mut validators = tempfile::Builder::new().suffix(".rs").tempfile()?;
+    validators.write_all(policy::generate(&data.features)?.as_bytes())?;
+    validators.flush()?;
     let result = Command::new("cargo")
         .current_dir(&source)
         .env("TERRA_NATIVE_ASSETS", &asset)
+        .env("TERRA_NATIVE_POLICY", validators.path().canonicalize()?)
         .args([
             "build",
             "--offline",

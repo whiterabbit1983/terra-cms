@@ -3,30 +3,16 @@ use super::*;
 use crate::core::Model;
 use serde_json::Value;
 type Fields = BTreeMap<String, Value>;
-fn valid(model: &Model, values: &Fields) -> bool {
-    values.keys().all(|k| model.fields.contains_key(k))
-        && model.fields.iter().all(|(k, f)| {
-            let Some(v) = values.get(k) else {
-                return !f.required;
-            };
-            match f.kind.as_str() {
-                "boolean" => v.is_boolean(),
-                "integer" => v
-                    .as_i64()
-                    .is_some_and(|n| n.unsigned_abs() <= 9_007_199_254_740_991),
-                "text" => v.as_str().is_some_and(|s| {
-                    s.len() <= 4096 && !s.contains('\0') && (!f.required || !s.trim().is_empty())
-                }),
-                "choice" => v.as_str().is_some_and(|s| f.options.iter().any(|o| o == s)),
-                _ => false,
-            }
-        })
-}
+use crate::record_policy::valid;
 pub(super) async fn check(
     db: &mut sqlx::AnyConnection,
     models: &BTreeMap<String, Model>,
 ) -> Result<()> {
     use futures_util::TryStreamExt;
+    ensure!(
+        crate::record_policy::matches(models),
+        "Compiled record contract mismatch"
+    );
     for (name, model) in models {
         let mut rows = sqlx::query_scalar::<_, String>(
             "SELECT body FROM terra_records WHERE model=$1 AND published>=0",
@@ -35,7 +21,7 @@ pub(super) async fn check(
         .fetch(&mut *db);
         while let Some(body) = rows.try_next().await? {
             ensure!(
-                valid(model, &serde_json::from_str(&body)?),
+                valid(name, model, &serde_json::from_str(&body)?),
                 "Incompatible records for {name}; migrate existing rows before deployment"
             );
         }
@@ -73,12 +59,12 @@ async fn public(State(o): State<Office>, Path(name): Path<String>) -> Reply {
         .get(&name)
         .filter(|m| !m.view.is_empty())
         .ok_or(StatusCode::NOT_FOUND)?;
-    let rows=sqlx::query_scalar::<_,String>("SELECT body FROM terra_records WHERE model=$1 AND published=1 ORDER BY changed DESC,id DESC LIMIT 100").bind(name).fetch_all(&o.pool).await.map_err(unavailable)?;
+    let rows=sqlx::query_scalar::<_,String>("SELECT body FROM terra_records WHERE model=$1 AND published=1 ORDER BY changed DESC,id DESC LIMIT 100").bind(&name).fetch_all(&o.pool).await.map_err(unavailable)?;
     let mut items = Vec::new();
     for body in rows {
         let values: Fields =
             serde_json::from_str(&body).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        if !valid(model, &values) {
+        if !valid(&name, model, &values) {
             return Err(StatusCode::SERVICE_UNAVAILABLE);
         }
         let item: Vec<_> = model
@@ -129,7 +115,7 @@ async fn save(
         return Err(StatusCode::FORBIDDEN);
     }
     let model = o.models.get(&name).ok_or(StatusCode::NOT_FOUND)?;
-    if !valid(model, &input.fields)
+    if !valid(&name, model, &input.fields)
         || input.published && (model.view.is_empty() || input.archive)
         || input.archive && input.id.is_none()
     {

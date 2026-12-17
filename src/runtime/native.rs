@@ -5,6 +5,10 @@ pub static ASSETS: &[u8] = include_bytes!(env!("TERRA_NATIVE_ASSETS"));
 #[cfg(feature = "native-operator")]
 mod access;
 #[cfg(feature = "native-operator")]
+mod record_policy {
+    include!(env!("TERRA_NATIVE_POLICY"));
+}
+#[cfg(feature = "native-operator")]
 #[path = "../form_contract.rs"]
 mod contract;
 #[cfg(feature = "native-operator")]

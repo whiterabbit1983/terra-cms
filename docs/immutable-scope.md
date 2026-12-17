@@ -8,7 +8,7 @@ Baseline: 503da4d. This is the remaining scope, not a reconstruction of 100 numb
 |---|---|---|
 | Development | Forms, components, models, locales, block and field merging | Edit nested rows, columns and component placement visually, round-trip layouts and preserve custom source. |
 | Collaboration | Two editors, hash conflicts, path changes | Notify editors of concurrent changes, preserve unsaved edits, review changes from a Git branch without overwriting the worktree. |
-| Compiler | Signed static resources and optional native embedding | Generate and execute site-specific record validators with equivalent type, choice, presence and unknown-field checks; reject a mismatched model contract. |
+| Compiler | Signed static resources and optional native embedding | Passed in `tests/native_site.py`: generate and execute site-specific record validators with equivalent type, choice, presence and unknown-field checks; reject a mismatched model contract. |
 | Services | Linux units; Windows and macOS application smoke tests | Install isolated Windows and macOS services and verify start, restart, permissions and removal on the target systems. |
 | Payments | Hosted checkout, reconciliation, full refund request and dispute indicator | Review and track disputes and evidence. Test against an authorized provider sandbox and verify SMTP delivery separately. |
 | Operations | Disposable HTTPS proxy, restore drills, user systemd, compiled policies | Verify system rollout and recovery, enforcing host policies, real DNS/TLS renewal and sustained load against agreed objectives on a staging host. |

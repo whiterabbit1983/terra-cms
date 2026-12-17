@@ -4,6 +4,7 @@ mod access;
 mod contract;
 mod core;
 mod office;
+mod record_policy;
 use office::extend;
 mod server;
 const PROFILE: &str = "operator";
