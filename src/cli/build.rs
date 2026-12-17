@@ -50,12 +50,24 @@ impl Drop for Restore {
         let _ = env::set_current_dir(&self.0);
     }
 }
-async fn compile(root: &Path) -> Result<BTreeMap<String, Resource>> {
+async fn compile(root: &Path, release: &mut Release) -> Result<()> {
     ensure!(
         scan::load(&root.join("terra.yaml"))?["local"] == true,
         "Build a local project only"
     );
     let initial = starter::load(root)?;
+    for (name, form) in &initial.webforms {
+        if !form.enabled {
+            continue;
+        }
+        ensure!(
+            release.profile == "operator" && form.supported(),
+            "Form {name} requires Operator, explicit handlers [] or [trim], no attachment, conditional fields or retention policy"
+        );
+        release
+            .forms
+            .insert(name.clone(), serde_json::to_value(form)?);
+    }
     let mut resources = BTreeMap::new();
     let mut budget = 0;
     let mut add = |path: String, mime: &str, data: &[u8]| -> Result<()> {
@@ -87,7 +99,12 @@ async fn compile(root: &Path) -> Result<BTreeMap<String, Resource>> {
         let Some(path) = site.sealed_path(page)? else {
             continue;
         };
-        let output = site.output(page, false).await.map_err(anyhow::Error::msg)?;
+        let mut query = crate::site::lists::PublicQuery::default();
+        query.sealed = true;
+        let output = site
+            .output_query(page, false, &query)
+            .await
+            .map_err(anyhow::Error::msg)?;
         let crate::site::Output::Html {
             body,
             cacheable: true,
@@ -97,7 +114,8 @@ async fn compile(root: &Path) -> Result<BTreeMap<String, Resource>> {
         };
         add(path, page.format.mime(), body.as_bytes())?;
     }
-    Ok(resources)
+    release.resources = resources;
+    Ok(())
 }
 pub(super) async fn run(n: &str, a: &V) -> Result<V> {
     if n == "release.keygen" {
@@ -140,14 +158,16 @@ pub(super) async fn run(n: &str, a: &V) -> Result<V> {
         bytes.starts_with(b"\x7fELF") && !bytes.ends_with(sealed::MAGIC),
         "Expected a clean ELF runtime"
     );
-    let data = Release {
+    let mut data = Release {
         format: 1,
         profile: profile.into(),
         site: string(a, "site")?.into(),
         sequence: a["sequence"].as_u64().context("Positive sequence")?,
         runtime: sealed::hash(&bytes),
-        resources: compile(&root).await?,
+        resources: BTreeMap::new(),
+        forms: BTreeMap::new(),
     };
+    compile(&root, &mut data).await?;
     data.validate()?;
     let payload = serde_json::to_vec(&data)?;
     bytes.extend(&payload);

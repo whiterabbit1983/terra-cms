@@ -44,31 +44,7 @@ struct Variable {
     options: Vec<String>,
 }
 
-pub(crate) fn valid_date(value: &str) -> bool {
-    if value.len() != 10 || !value.is_ascii() {
-        return false;
-    }
-    let (year, rest) = value.split_at(4);
-    let Some((month, day)) = rest.strip_prefix('-').and_then(|v| v.split_once('-')) else {
-        return false;
-    };
-    if month.len() != 2
-        || day.len() != 2
-        || !year
-            .bytes()
-            .chain(month.bytes())
-            .chain(day.bytes())
-            .all(|b| b.is_ascii_digit())
-    {
-        return false;
-    }
-    let Ok(month) = time::Month::try_from(month.parse::<u8>().unwrap()) else {
-        return false;
-    };
-    year != "0000"
-        && time::Date::from_calendar_date(year.parse().unwrap(), month, day.parse().unwrap())
-            .is_ok()
-}
+pub(crate) use crate::webforms::valid_date;
 
 impl Variable {
     fn accepts(&self, value: &str) -> bool {
@@ -769,8 +745,8 @@ impl Site {
 
     pub(crate) fn check_sealed(&self) -> anyhow::Result<()> {
         anyhow::ensure!(
-            self.element_files.is_empty() && self.webforms.is_empty(),
-            "Mounted sources and live CMS forms cannot be frozen"
+            self.element_files.is_empty(),
+            "Mounted sources cannot be frozen"
         );
         Ok(())
     }

@@ -1,4 +1,6 @@
 //! Operator entry point, standalone from the development executable.
+#[path = "../form_contract.rs"]
+mod contract;
 mod core;
 mod office;
 use office::extend;

@@ -7,160 +7,34 @@ use axum::{
     response::{Html, IntoResponse, Response},
 };
 use laravel::prelude::{Router, Session};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use sqlx::{AnyPool, query, query_scalar};
-use std::collections::{BTreeMap, HashSet};
-
-#[derive(Serialize, Deserialize, PartialEq, Clone)]
-#[serde(deny_unknown_fields)]
-pub struct Definition {
-    title: String,
-    message: String,
-    enabled: bool,
-    fields: Vec<Field>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    attachment: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    handlers: Option<Vec<String>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    retention_days: Option<u32>,
-}
-
-#[derive(Serialize, Deserialize, PartialEq, Clone)]
-#[serde(deny_unknown_fields)]
-struct Field {
-    key: String,
-    label: String,
-    kind: String,
-    required: bool,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    options: Vec<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    when: Option<(String, String)>,
-}
-
-type Values = BTreeMap<String, String>;
-
+#[path = "form_contract.rs"]
+mod contract;
+pub use contract::Definition;
+use contract::Values;
+pub(crate) use contract::valid_date;
 impl Definition {
-    fn handles(&self, step: &str) -> bool {
-        self.handlers
-            .as_ref()
-            .map_or(step == "email", |items| items.iter().any(|k| k == step))
-    }
-    fn valid_chain(&self) -> bool {
-        let Some(items) = &self.handlers else {
-            return true;
-        };
-        let mut steps = ["trim", "verified", "notice", "audit", "email"].into_iter();
-        items.iter().all(|key| steps.any(|step| step == key))
-    }
-    pub fn valid(&self, name: &str) -> bool {
-        let valid = |k: &str| {
-            !k.is_empty()
-                && k.len() <= 48
-                && k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-        };
-        let mut keys = HashSet::new();
-        valid(name)
-            && self.valid_chain()
-            && self.retention_days.is_none_or(|d| (1..=36500).contains(&d))
-            && !self.title.trim().is_empty()
-            && self.title.len() <= 240
-            && !self.message.trim().is_empty()
-            && self.message.len() <= 1024
-            && (1..=16).contains(&self.fields.len())
-            && self.fields.iter().all(|f| {
-                valid(&f.key)
-                    && f.when.as_ref().is_none_or(|(key, value)| {
-                        keys.contains(key)
-                            && self.fields.iter().any(|other| {
-                                &other.key == key
-                                    && other.when.is_none()
-                                    && ((other.kind == "checkbox" && value == "1")
-                                        || (other.kind == "select"
-                                            && other.options.contains(value)))
-                            })
-                    })
-                    && keys.insert(&f.key)
-                    && !f.label.trim().is_empty()
-                    && f.label.len() <= 240
-                    && if f.kind == "select" {
-                        (1..=32).contains(&f.options.len())
-                            && f.options.iter().collect::<HashSet<_>>().len() == f.options.len()
-                            && f.options.iter().all(|s| {
-                                !s.trim().is_empty()
-                                    && s.len() <= 128
-                                    && !s.chars().any(char::is_control)
-                            })
-                    } else {
-                        f.options.is_empty()
-                            && matches!(
-                                f.kind.as_str(),
-                                "text"
-                                    | "email"
-                                    | "textarea"
-                                    | "tel"
-                                    | "checkbox"
-                                    | "date"
-                                    | "number"
-                                    | "time"
-                            )
-                    }
-            })
-    }
-    fn accepts(&self, values: &Values) -> bool {
-        if values
-            .keys()
-            .any(|k| !self.fields.iter().any(|f| &f.key == k))
-        {
-            return false;
-        }
-        self.fields.iter().all(|f| {
-            let v = values.get(&f.key).map(String::as_str).unwrap_or_default();
-            if f.when
-                .as_ref()
-                .is_some_and(|(key, expected)| values.get(key) != Some(expected))
-            {
-                return v.is_empty();
-            }
-            if v.trim().is_empty() {
-                return !f.required && v.len() <= 256;
-            }
-            if v.contains('\0') {
-                return false;
-            }
-            match f.kind.as_str() {
-                "textarea" => v.chars().count() <= 4000,
-                "email" => v.len() <= 254 && v.parse::<lettre::Address>().is_ok(),
-                "checkbox" => v == "1",
-                "select" => f.options.iter().any(|o| o == v),
-                "date" => site::valid_date(v),
-                "number" => v.len() <= 64 && v.parse::<f64>().is_ok_and(f64::is_finite),
-                "time" => {
-                    v.len() == 5
-                        && v.as_bytes()[2] == b':'
-                        && v.bytes()
-                            .enumerate()
-                            .all(|(i, b)| i == 2 || b.is_ascii_digit())
-                        && &v[..2] < "24"
-                        && &v[3..] < "60"
-                }
-                _ => v.chars().count() <= 256 && !v.chars().any(char::is_control),
-            }
-        })
-    }
     pub fn html(&self, name: &str, token: &str, asynchronous: bool) -> String {
         if !self.enabled {
             return String::new();
         }
-        let mut html = format!(
+        self.controls(format!(
             r#"<form class="terra-form" method="post" action="/account/forms/{}"><fieldset><legend>{}</legend><input type="hidden" name="_token" value="{}"><input type="hidden" name="_schema" value="{}"><input type="hidden" name="_receipt" value="{:032x}">"#,
             escape(name),
             escape(&self.title),
             escape(token),
             digest(&serde_json::to_string(self).unwrap()),
             rand::random::<u128>()
-        );
+        ),asynchronous)
+    }
+    pub(crate) fn sealed_html(&self, name: &str) -> String {
+        if !self.enabled {
+            return String::new();
+        }
+        self.controls(format!(r#"<form class="terra-form" method="post" action="/api/forms/{}"><fieldset><legend>{}</legend><input type="hidden" name="_schema" value="{}">"#,escape(name),escape(&self.title),self.fingerprint()),false)
+    }
+    fn controls(&self, mut html: String, asynchronous: bool) -> String {
         for f in &self.fields {
             let required = if f.required && f.when.is_none() {
                 " required"
@@ -344,15 +218,7 @@ async fn submit(
     if schema != digest(&serde_json::to_string(form).unwrap()) {
         return (StatusCode::CONFLICT, "Форма изменилась. Обновите страницу.").into_response();
     }
-    if form.handles("trim") {
-        for f in &form.fields {
-            if matches!(f.kind.as_str(), "text" | "email" | "tel" | "textarea")
-                && let Some(v) = values.get_mut(&f.key)
-            {
-                *v = v.trim().to_owned()
-            }
-        }
-    }
+    form.normalize(&mut values);
     if form.handles("verified") {
         let _lock = crate::recovery::LOCK.lock().await;
         let Ok(Some(visitor)) = crate::visitors::current(&s).await else {

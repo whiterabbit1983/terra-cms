@@ -18,6 +18,8 @@ pub(crate) struct PublicQuery {
     #[serde(skip)]
     pub csrf: String,
     #[serde(skip)]
+    pub sealed: bool,
+    #[serde(skip)]
     pub shared: bool,
     #[serde(skip)]
     pub comments: String,

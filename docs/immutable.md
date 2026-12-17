@@ -21,9 +21,19 @@ Optional `--agent codex,claude` on new. Format 2 is file-authoritative. Commit t
 
 ## Production
 
-Only rendered public static documents and selected assets are included. No manager, project, signing key or site database is needed for Strict. Drafts are not routes. Review generated content for private data. Scheduled pages, mounted sources, live CMS forms, nonstatic output and unsupported resource types are not a supported migration path. Check links and CSP: inline scripts are blocked. Assets and scripts are public. The builder does not provide a general dynamic site compiler, image optimizer or native recompilation.
+Only rendered public static documents and selected assets are included. No manager, project, signing key or site database is needed for Strict. Drafts are not routes. Review generated content for private data. Scheduled pages, mounted sources, forms with server-only handlers, nonstatic output and unsupported resource types are not a supported migration path. Check links and CSP: inline scripts are blocked. Assets and scripts are public. The builder does not provide a general dynamic site compiler, image optimizer or native recompilation.
 
 For a separate inbox add `--profile operator` to build and deployment commands. Provide TERRA_STATE_URL (dedicated SQLite file or PostgreSQL database) and TERRA_OFFICE_TOKEN (random 32 bytes as lowercase hex). POST JSON with contact and message to /api/contact. Protect /office behind a private gateway; its single shared credential can list the latest 100 entries and close or reopen them. Not an account, order or upload system. Limit traffic, storage and retention separately.
+
+### Signed forms
+
+In a local project create `webforms/lead.json`:
+
+```json
+{"title":"Contact","message":"Received","enabled":true,"handlers":["trim"],"fields":[{"key":"mail","kind":"email","label":"Email","required":true}]}
+```
+
+Add ``[[Form? &name=`lead`]]`` to a template and build with the operator profile. The signed schema determines allowed keys, types, lengths, required fields and choices. The public endpoint accepts anonymous URL-encoded POSTs at /api/forms/lead. A stale schema returns 409. Entries appear as form:lead with plain JSON values in the inbox. Use explicit handlers [] or ["trim"]; asynchronous forms, attachments, conditional fields, mail, retention and other handlers are not supported. The fingerprint is public, not a credential or anti-spam control. Apply proxy limits.
 
 ## Offline deployment
 

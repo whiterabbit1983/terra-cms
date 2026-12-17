@@ -333,6 +333,14 @@ impl Renderer<'_> {
                     if let Some(listing) = self.listing
                         && let Some(form) = listing.site.webforms.get(&args["name"])
                     {
+                        if listing.query.sealed {
+                            if args.get("async").is_some_and(|v| v == "1") {
+                                return Err("Async forms require a live writer");
+                            }
+                            self.push(&form.sealed_html(&args["name"]))?;
+                            src = tail;
+                            continue;
+                        }
                         self.cacheable = false;
                         self.push(&form.html(
                             &args["name"],

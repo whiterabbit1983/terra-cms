@@ -3,6 +3,7 @@
 import json
 import os
 import secrets
+import re
 import socket
 from pathlib import Path
 import subprocess
@@ -190,7 +191,26 @@ with tempfile.TemporaryDirectory() as tmp:
     url = os.getenv("TERRA_TEST_DATABASE_URL", f"sqlite://{root}/state.sqlite?mode=rwc")
     creds = {"Authorization": "Bearer " + token}
     text = "[[!snippet]] <script>bad()</script>"
+    forms = project / "webforms"
+    forms.mkdir(exist_ok=True)
+    spec = {
+        "title": "Requests",
+        "message": "Received",
+        "enabled": True,
+        "handlers": ["trim"],
+        "fields": [
+            {"key": "mail", "kind": "email", "label": "Contact", "required": True}
+        ],
+    }
+    schema = forms / "lead.json"
+    schema.write_text(json.dumps(spec))
+    with (project / "templates/Base.html").open("a") as out:
+        out.write("[[Form? &name=`lead`]]")
+    build("no-forms", ok=False)
     for number in [1, 2]:
+        if number == 2:
+            spec["title"] = "Updated"
+            schema.write_text(json.dumps(spec))
         name = f"office{number}"
         build(name, number, "operator")
         proc = serve(name, TERRA_OFFICE_TOKEN=token, TERRA_STATE_URL=url)
@@ -226,6 +246,32 @@ with tempfile.TemporaryDirectory() as tmp:
                         == expected
                     )
             assert text not in get("/").text
+            html = get("/").text
+            assert 'action="/api/forms/lead"' in html
+            fingerprint = re.search(r'name="_schema" value="([a-f0-9]+)"', html)[1]
+            if number == 1:
+                previous = fingerprint
+            else:
+                assert previous != fingerprint
+
+                def submit(data, **kwargs):
+                    return requests.post(
+                        addr + "/api/forms/lead", data=data, timeout=5, **kwargs
+                    )
+
+                valid = {"_schema": fingerprint, "mail": " user@example.org "}
+                assert submit(dict(valid, _schema=previous)).status_code == 409
+                assert submit(dict(valid, mail="invalid")).status_code == 422
+                assert submit(dict(valid, extra="x")).status_code == 422
+                assert (
+                    submit(valid, headers={"Sec-Fetch-Site": "cross-site"}).status_code
+                    == 403
+                )
+                assert submit(valid).text == "Received"
+                rows = requests.get(inbox, headers=creds, timeout=5).json()
+                assert len(rows) == 2
+                lead = next(x for x in rows if x["contact"] == "form:lead")
+                assert json.loads(lead["message"]) == {"mail": "user@example.org"}
         finally:
             proc.terminate()
             proc.wait(timeout=10)
@@ -247,7 +293,9 @@ with tempfile.TemporaryDirectory() as tmp:
         import sqlite3
 
         with sqlite3.connect(root / "backup.sqlite") as db:
-            assert db.execute("SELECT id,closed FROM terra_inbox").fetchone() == (
+            assert db.execute(
+                "SELECT id,closed FROM terra_inbox WHERE closed=1"
+            ).fetchone() == (
                 item,
                 1,
             )

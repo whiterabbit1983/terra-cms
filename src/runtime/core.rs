@@ -21,6 +21,8 @@ pub struct Release {
     pub site: String,
     pub sequence: u64,
     pub runtime: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub forms: BTreeMap<String, serde_json::Value>,
     pub resources: BTreeMap<String, Resource>,
 }
 pub fn hash(raw: &[u8]) -> String {
@@ -53,6 +55,10 @@ impl Release {
                 && self.sequence > 0
                 && matches!(self.profile.as_str(), "strict" | "operator"),
             "Invalid release identity"
+        );
+        ensure!(
+            self.forms.is_empty() || self.profile == "operator" && self.forms.len() <= 64,
+            "Invalid form profile"
         );
         ensure!(self.resources.contains_key("/"), "Home page required");
         for (path, r) in &self.resources {

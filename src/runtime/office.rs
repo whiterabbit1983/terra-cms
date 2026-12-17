@@ -1,4 +1,5 @@
 //! Only linked into Operator. Dynamic input is bound SQL data and returned as JSON, never HTML.
+use crate::contract::{Definition, Values};
 use anyhow::{Context, Result, ensure};
 use axum::{
     Json, Router,
@@ -11,6 +12,7 @@ use ring::hmac;
 use serde::Deserialize;
 use serde_json::json;
 use sqlx::{AnyPool, any::AnyPoolOptions};
+use std::collections::BTreeMap;
 use std::{
     env,
     sync::Arc,
@@ -19,6 +21,7 @@ use std::{
 #[derive(Clone)]
 struct Office {
     pool: AnyPool,
+    forms: Arc<BTreeMap<String, Definition>>,
     auth: Arc<(hmac::Key, hmac::Tag)>,
 }
 #[derive(Deserialize)]
@@ -61,6 +64,53 @@ async fn submit(State(o): State<Office>, Json(entry): Json<Submission>) -> Reply
     {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
+    store(&o, entry).await
+}
+async fn form(
+    State(o): State<Office>,
+    Path(name): Path<String>,
+    headers: HeaderMap,
+    axum::Form(pairs): axum::Form<Vec<(String, String)>>,
+) -> Reply {
+    if headers
+        .get("sec-fetch-site")
+        .is_some_and(|v| v != "same-origin" && v != "none")
+    {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let schema = o.forms.get(&name).ok_or(StatusCode::NOT_FOUND)?;
+    let mut values = Values::new();
+    for (k, v) in pairs {
+        if values.insert(k, v).is_some() {
+            return Err(StatusCode::BAD_REQUEST);
+        }
+    }
+    if values.remove("_schema") != Some(schema.fingerprint()) {
+        return Err(StatusCode::CONFLICT);
+    }
+    schema.normalize(&mut values);
+    if !schema.accepts(&values) {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    store(
+        &o,
+        Submission {
+            contact: format!("form:{name}"),
+            message: json!(values).to_string(),
+        },
+    )
+    .await?;
+    Ok((
+        StatusCode::CREATED,
+        [
+            ("cache-control", "no-store"),
+            ("x-content-type-options", "nosniff"),
+        ],
+        schema.message.clone(),
+    )
+        .into_response())
+}
+async fn store(o: &Office, entry: Submission) -> Reply {
     let id = data_encoding::HEXLOWER.encode(&rand::random::<[u8; 16]>());
     sqlx::query("INSERT INTO terra_inbox(id,created,contact,message,closed,revision) VALUES($1,$2,$3,$4,0,1)").bind(&id).bind(now()).bind(entry.contact).bind(entry.message).execute(&o.pool).await.map_err(unavailable)?;
     Ok((StatusCode::CREATED, Json(json!({"id":id}))).into_response())
@@ -109,7 +159,20 @@ async fn change(
 async fn panel() -> Response {
     ([("content-security-policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),("cache-control","no-store"),("referrer-policy","no-referrer"),("x-content-type-options","nosniff")],Html(include_str!("office.html"))).into_response()
 }
-pub(super) async fn extend(routes: Router, site: &str) -> Result<Router> {
+pub(super) async fn extend(
+    routes: Router,
+    site: &str,
+    schemas: BTreeMap<String, serde_json::Value>,
+) -> Result<Router> {
+    let mut forms = BTreeMap::new();
+    for (name, data) in schemas {
+        let form: Definition = serde_json::from_value(data)?;
+        ensure!(
+            form.enabled && form.valid(&name) && form.supported(),
+            "Unsupported signed form"
+        );
+        forms.insert(name, form);
+    }
     let token = env::var("TERRA_OFFICE_TOKEN")?;
     ensure!(
         token.len() == 64 && data_encoding::HEXLOWER.decode(token.as_bytes()).is_ok(),
@@ -154,6 +217,7 @@ pub(super) async fn extend(routes: Router, site: &str) -> Result<Router> {
     }
     tx.commit().await?;
     let office = Office {
+        forms: Arc::new(forms),
         pool,
         auth: Arc::new((key, tag)),
     };
@@ -162,6 +226,7 @@ pub(super) async fn extend(routes: Router, site: &str) -> Result<Router> {
         .route("/office/inbox", get(list))
         .route("/office/inbox/{id}", post(change))
         .route("/api/contact", post(submit))
+        .route("/api/forms/{name}", post(form))
         .layer(DefaultBodyLimit::max(16_384))
         .with_state(office);
     Ok(routes.merge(panel_routes))
