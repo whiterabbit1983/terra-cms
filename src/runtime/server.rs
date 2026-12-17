@@ -107,7 +107,20 @@ pub async fn run(assets: Option<&'static [u8]>) -> Result<()> {
         binary.metadata()?.len() <= core::MAX,
         "Oversized application"
     );
+    #[cfg(not(target_os = "macos"))]
     let bytes = fs::read(binary)?;
+    #[cfg(target_os = "macos")]
+    let bytes = {
+        let root = binary
+            .ancestors()
+            .nth(3)
+            .ok_or_else(|| anyhow::anyhow!("Missing application bundle"))?;
+        ensure!(
+            binary == root.join("Contents/MacOS/terra"),
+            "Invalid executable path"
+        );
+        core::macos::read(root)?
+    };
     let checksum = core::hash(&bytes);
     let mut release = core::verify(&bytes, &key, &env::var("TERRA_SITE_ID")?)?;
     let mut raw = match (&release.embedded, assets) {

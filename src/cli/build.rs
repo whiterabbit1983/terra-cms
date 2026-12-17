@@ -61,6 +61,17 @@ async fn fetch(url: &str, a: &V) -> Result<Vec<u8>> {
     }
     Ok(bytes)
 }
+fn read_artifact(path: &Path) -> Result<Vec<u8>> {
+    #[cfg(target_os = "macos")]
+    if path.is_dir() {
+        return sealed::macos::read(path);
+    }
+    ensure!(
+        path.is_file() && !path.is_symlink() && path.metadata()?.len() <= sealed::MAX,
+        "Invalid application"
+    );
+    Ok(fs::read(path)?)
+}
 pub(super) async fn inspect(a: &V) -> Result<(Vec<u8>, Release)> {
     let source = string(a, "app")?;
     let bytes = if source.contains("://") {
@@ -68,21 +79,18 @@ pub(super) async fn inspect(a: &V) -> Result<(Vec<u8>, Release)> {
     } else {
         ensure!(a.get("ca").is_none(), "CA option requires HTTPS");
         let path = Path::new(source);
-        ensure!(
-            path.is_file() && !path.is_symlink() && path.metadata()?.len() <= sealed::MAX,
-            "Invalid application"
-        );
-        fs::read(path)?
+        read_artifact(path)?
     };
     let key = HEXLOWER.decode(string(a, "verify_key")?.as_bytes())?;
     let data = sealed::verify(&bytes, &key, string(a, "site")?)?;
     Ok((bytes, data))
 }
 pub(super) fn report(bytes: &[u8], r: &Release) -> V {
-    json!({"site":r.site,"sequence":r.sequence,"profile":r.profile,"platform":if bytes.starts_with(b"MZ"){"windows-pe"}else{"linux-elf"},"native":r.embedded.is_some(),"runtime_sha256":r.runtime,"state_schema":r.state_schema,"sha256":sealed::hash(bytes),"bytes":bytes.len(),"routes":r.resources.keys().collect::<Vec<_>>()})
+    json!({"site":r.site,"sequence":r.sequence,"profile":r.profile,"platform":if bytes.starts_with(b"MZ"){"windows-pe"}else if bytes.starts_with(&[0xcf,0xfa,0xed,0xfe]){"macos-macho"}else{"linux-elf"},"native":r.embedded.is_some(),"runtime_sha256":r.runtime,"state_schema":r.state_schema,"sha256":sealed::hash(bytes),"bytes":bytes.len(),"routes":r.resources.keys().collect::<Vec<_>>()})
 }
 // PE32+ only. Signing an Authenticode image with an appended overlay would
 // invalidate its OS signature, so reject pre-signed inputs rather than strip it.
+#[cfg(any(not(target_os = "macos"), test))]
 fn pe_machine(raw: &[u8]) -> Option<u16> {
     if !raw.starts_with(b"MZ") {
         return None;
@@ -113,22 +121,30 @@ fn pe_machine(raw: &[u8]) -> Option<u16> {
     word(4)
 }
 pub(super) fn host_image(raw: &[u8]) -> bool {
-    if cfg!(windows) {
-        return matches!(
-            (std::env::consts::ARCH, pe_machine(raw)),
-            ("x86_64", Some(0x8664)) | ("aarch64", Some(0xaa64))
-        );
+    #[cfg(target_os = "macos")]
+    return matches!(
+        (std::env::consts::ARCH, sealed::macos::machine(raw)),
+        ("aarch64", Some(0x0100000c)) | ("x86_64", Some(0x01000007))
+    );
+    #[cfg(not(target_os = "macos"))]
+    {
+        if cfg!(windows) {
+            return matches!(
+                (std::env::consts::ARCH, pe_machine(raw)),
+                ("x86_64", Some(0x8664)) | ("aarch64", Some(0xaa64))
+            );
+        }
+        if !cfg!(target_os = "linux") || !raw.starts_with(b"\x7fELF") || raw.len() < 64 {
+            return false;
+        }
+        use std::io::Read;
+        let mut host = [0u8; 20];
+        std::fs::File::open("/proc/self/exe")
+            .and_then(|mut f| f.read_exact(&mut host))
+            .is_ok()
+            && raw[4..7] == host[4..7]
+            && raw[18..20] == host[18..20]
     }
-    if !cfg!(target_os = "linux") || !raw.starts_with(b"\x7fELF") || raw.len() < 64 {
-        return false;
-    }
-    use std::io::Read;
-    let mut host = [0u8; 20];
-    std::fs::File::open("/proc/self/exe")
-        .and_then(|mut f| f.read_exact(&mut host))
-        .is_ok()
-        && raw[4..7] == host[4..7]
-        && raw[18..20] == host[18..20]
 }
 #[cfg(test)]
 #[test]
@@ -172,6 +188,43 @@ fn prefix(profile: &str) -> Result<Vec<u8>> {
         "Missing runtime; build all Cargo binaries"
     );
     Ok(fs::read(path)?)
+}
+#[cfg(target_os = "macos")]
+fn publish_bundle(dest: &Path, bytes: &[u8], split: usize) -> Result<()> {
+    use std::{
+        ffi::CString,
+        os::unix::{ffi::OsStrExt, fs::PermissionsExt},
+    };
+    ensure!(
+        dest.extension().is_some_and(|ext| ext == "app"),
+        "macOS output must end in .app"
+    );
+    let tmp = tempfile::tempdir_in(dest.parent().unwrap())?;
+    let dir = tmp.path().join("Contents");
+    fs::create_dir_all(dir.join("MacOS"))?;
+    fs::create_dir(dir.join("Resources"))?;
+    for (name, content, mode) in [
+        ("Info.plist", sealed::macos::PLIST, 0o640),
+        ("MacOS/terra", &bytes[..split], 0o750),
+        ("Resources/site.terra", &bytes[split..], 0o640),
+    ] {
+        let mut f = fs::File::create_new(dir.join(name))?;
+        f.write_all(content)?;
+        f.set_permissions(fs::Permissions::from_mode(mode))?;
+        f.sync_all()?;
+    }
+    ensure!(
+        sealed::macos::read(tmp.path())? == bytes,
+        "Bundle verification failed"
+    );
+    let from = CString::new(tmp.path().as_os_str().as_bytes())?;
+    let to = CString::new(dest.as_os_str().as_bytes())?;
+    // SAFETY: both paths are live, NUL-terminated strings. Never replace a destination.
+    if unsafe { libc::renamex_np(from.as_ptr(), to.as_ptr(), libc::RENAME_EXCL) } != 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    tmp.keep();
+    Ok(())
 }
 struct Restore(std::path::PathBuf);
 impl Drop for Restore {
@@ -324,8 +377,8 @@ pub(super) async fn run(n: &str, a: &V) -> Result<V> {
         return Ok(report(&bytes, &data));
     }
     ensure!(
-        cfg!(any(target_os = "linux", windows)),
-        "Only Linux ELF and Windows PE releases are supported"
+        cfg!(any(target_os = "linux", target_os = "macos", windows)),
+        "Expected Linux, macOS or Windows"
     );
     let dest = Path::new(string(a, "output")?);
     if cfg!(windows) {
@@ -399,6 +452,8 @@ pub(super) async fn run(n: &str, a: &V) -> Result<V> {
         host_image(&bytes) && !bytes.ends_with(sealed::MAGIC),
         "Expected an unsigned runtime for this OS and CPU"
     );
+    #[cfg(target_os = "macos")]
+    let split = bytes.len();
     data.runtime = sealed::hash(&bytes);
     let payload = serde_json::to_vec(&data)?;
     bytes.extend(&payload);
@@ -406,15 +461,20 @@ pub(super) async fn run(n: &str, a: &V) -> Result<V> {
     bytes.extend((payload.len() as u64).to_le_bytes());
     bytes.extend(sealed::MAGIC);
     sealed::verify(&bytes, pair.public_key().as_ref(), &data.site)?;
-    let mut tmp = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
-    tmp.write_all(&bytes)?;
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
+    publish_bundle(dest, &bytes, split)?;
+    #[cfg(not(target_os = "macos"))]
     {
-        use std::os::unix::fs::PermissionsExt;
-        tmp.as_file()
-            .set_permissions(fs::Permissions::from_mode(0o750))?;
+        let mut tmp = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
+        tmp.write_all(&bytes)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            tmp.as_file()
+                .set_permissions(fs::Permissions::from_mode(0o750))?;
+        }
+        tmp.as_file().sync_all()?;
+        tmp.persist_noclobber(dest)?;
     }
-    tmp.as_file().sync_all()?;
-    tmp.persist_noclobber(dest)?;
     Ok(report(&bytes, &data))
 }

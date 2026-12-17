@@ -16,16 +16,15 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install 1.100.1 --profile minimal
       - run: cargo +1.100.1 build --release --locked
-      - if: runner.os == 'Linux'
-        run: TERRA_STRICT_BIN="$PWD/target/release/terra-strict" TERRA_OPERATOR_BIN="$PWD/target/release/terra-operator" cargo +1.100.1 build --release --locked --bin terra-cms --features bundle-linux
+      - if: runner.os != 'Windows'
+        run: TERRA_STRICT_BIN="$PWD/target/release/terra-strict" TERRA_OPERATOR_BIN="$PWD/target/release/terra-operator" cargo +1.100.1 build --release --locked --bin terra-cms --features bundle-runtime
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $env:TERRA_STRICT_BIN = (Resolve-Path target/release/terra-strict.exe).Path
           $env:TERRA_OPERATOR_BIN = (Resolve-Path target/release/terra-operator.exe).Path
           cargo +1.100.1 build --release --locked --bin terra-cms --features bundle-runtime
-      - if: runner.os != 'macOS'
-        run: python tests/portable_release.py
+      - run: python tests/portable_release.py
       - name: Check standalone entry points
         shell: bash
         run: |

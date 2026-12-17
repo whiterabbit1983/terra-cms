@@ -9,6 +9,17 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  macos-release:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - run: cargo +1.100.1 build --locked --bin terra-strict --bin terra-operator
+      - run: TERRA_STRICT_BIN="$PWD/target/debug/terra-strict" TERRA_OPERATOR_BIN="$PWD/target/debug/terra-operator" cargo +1.100.1 build --locked --bin terra-cms --features bundle-runtime
+      - run: python3 tests/portable_release.py --debug
   windows-release:
     runs-on: windows-2025
     timeout-minutes: 60

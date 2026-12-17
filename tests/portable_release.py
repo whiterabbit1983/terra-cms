@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 windows = os.name == "nt"
+mac = sys.platform == "darwin"
 suffix = ".exe" if windows else ""
 profile = "debug" if "--debug" in sys.argv else "release"
 with tempfile.TemporaryDirectory() as tmp:
@@ -49,7 +50,8 @@ with tempfile.TemporaryDirectory() as tmp:
     for mode in ["strict", "operator"]:
         directory = root / mode
         directory.mkdir()
-        app = directory / ("app" + suffix)
+        app = directory / ("app.app" if mac else "app" + suffix)
+        executable = app / "Contents/MacOS/terra" if mac else app
         opts = [
             "build",
             "--directory",
@@ -64,10 +66,13 @@ with tempfile.TemporaryDirectory() as tmp:
             "1",
             "--output",
         ]
-        if windows:
+        if windows or mac:
             cli(*opts, directory / "app.txt", ok=False)
         report = cli(*opts, app)
-        assert report["platform"] == ("windows-pe" if windows else "linux-elf")
+        assert report["platform"] == (
+            "macos-macho" if mac else "windows-pe" if windows else "linux-elf"
+        )
+        cli(*opts, app, ok=False)
         assert list(directory.iterdir()) == [app]
         verify = [
             "release",
@@ -80,10 +85,20 @@ with tempfile.TemporaryDirectory() as tmp:
         ]
         assert cli(*verify, app) == report
         damaged = root / "damaged"
-        raw = bytearray(app.read_bytes())
-        raw[len(raw) // 2] ^= 1
-        damaged.write_bytes(raw)
-        cli(*verify, damaged, ok=False)
+        if mac:
+            for name in ("MacOS/terra", "Info.plist", "Resources/site.terra"):
+                shutil.copytree(app, damaged)
+                file = damaged / "Contents" / name
+                raw = bytearray(file.read_bytes())
+                raw[len(raw) // 2] ^= 1
+                file.write_bytes(raw)
+                cli(*verify, damaged, ok=False)
+                shutil.rmtree(damaged)
+        else:
+            raw = bytearray(app.read_bytes())
+            raw[len(raw) // 2] ^= 1
+            damaged.write_bytes(raw)
+            cli(*verify, damaged, ok=False)
         runenv = dict(
             clean,
             TERRA_VERIFY_KEY=pin,
@@ -97,7 +112,7 @@ with tempfile.TemporaryDirectory() as tmp:
             TERRA_OFFICE_TOKEN=secrets.token_hex(32),
         )
         proc = subprocess.Popen(
-            [app], env=runenv, cwd=directory, stderr=subprocess.PIPE, text=True
+            [executable], env=runenv, cwd=directory, stderr=subprocess.PIPE, text=True
         )
         try:
             line = proc.stderr.readline().strip()

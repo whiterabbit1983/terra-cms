@@ -1,4 +1,4 @@
-# Immutable runtime · Linux and Windows preview
+# Immutable runtime · Linux, Windows and macOS preview
 
 [Русский](immutable.ru.md)
 
@@ -22,6 +22,18 @@ Optional `--agent codex,claude` on new. Format 2 is file-authoritative. Commit t
 **Compare & merge** compares the version you opened, your unsaved edits and the file on disk. Independent edits to title, slug and body combine in memory. Different edits to the same field require an explicit choice. In source mode the entire file is one field. Cancel preserves your draft. Review and save separately; the server checks the new base hash and validates the project again. A missing file or changed page ID cannot be merged.
 
 **New component** creates a folder with component.json and template.html. The card designer edits a heading and plain text, escaping HTML and tag syntax. Creation writes the initial files; subsequent edits require Save. Open a shared template with one `[[*content]]` slot and choose Design to insert, drag, reorder or remove component references immediately beside it. Preview the unsaved layout on a page using that template by ID. Saving changes all pages using the template. Custom markup stays in the source editor, not in the visual card designer.
+
+### macOS (experimental)
+
+Use a matching thin arm64 or x86_64 builder. To preserve the Mach-O executable's existing signature, build a directory ending in .app instead of appending bytes to the executable. Launch the server from the terminal, not Finder.
+
+```sh
+terra build --directory company --site company --sequence 1 --key company.key --output company.app
+terra release verify --app company.app --site company --verify-key "$PIN"
+TERRA_VERIFY_KEY="$PIN" TERRA_SITE_ID=company TERRA_PORT=8081 ./company.app/Contents/MacOS/terra
+```
+
+Transfer the entire bundle unchanged. The fixed Info.plist and directory layout are checked; the reported SHA-256 covers Contents/MacOS/terra followed by Contents/Resources/site.terra. The latter contains the signed compiled payload, not a development checkout. Extra entries (including .DS_Store), links inside the bundle and existing destinations are rejected. Give a separate service user read/execute access only, and keep state outside. This is not Developer ID signing, notarization, a launchd installer or Linux slot deployment.
 
 ### Windows PE preview
 

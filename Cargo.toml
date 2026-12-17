@@ -55,7 +55,7 @@ base64 = "0.22"
 rhai = { version = "1", features = ["no_module", "no_custom_syntax", "no_time", "no_float"] }
 rust-stemmers = "1.2.0"
 
-[target.'cfg(target_os = "linux")'.dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 libc = "0.2"
 
 [profile.dev]

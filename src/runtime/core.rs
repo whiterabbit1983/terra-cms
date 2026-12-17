@@ -5,6 +5,9 @@ use ring::{digest, signature};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+#[cfg(any(target_os = "macos", all(test, not(windows))))]
+#[path = "macos.rs"]
+pub mod macos;
 pub const MAGIC: &[u8; 16] = b"TERRA-SEALED-v01";
 pub const MAX: u64 = 128 * 1024 * 1024;
 #[derive(Deserialize, Serialize)]
