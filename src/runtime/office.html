@@ -16,7 +16,7 @@ async function load(id,change){
  const row=document.createElement('article'),message=document.createElement('p'),action=document.createElement('button');
  message.textContent=new Date(item.created*1000).toISOString()+' · '+item.contact+'\n'+item.message;
  action.textContent=item.closed?'Reopen':'Close';action.onclick=()=>load(item.id,{version:item.version,closed:!item.closed});
- row.append(message,action);main.append(row);
+ row.append(message);if(r.headers.get('x-terra-can-change')==='yes')row.append(action);main.append(row);
  }
  }catch(e){notice.textContent=e.message}
 }

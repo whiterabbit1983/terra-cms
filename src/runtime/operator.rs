@@ -1,4 +1,5 @@
 //! Operator entry point, standalone from the development executable.
+mod access;
 #[path = "../form_contract.rs"]
 mod contract;
 mod core;

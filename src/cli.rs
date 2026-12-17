@@ -190,6 +190,11 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     if matches!(n, "build" | "release.keygen" | "release.verify") {
         return build::run(n, &a).await;
     }
+    if n == "release.credential" {
+        let token = data_encoding::HEXLOWER.encode(&rand::random::<[u8; 32]>());
+        crate::installation::private_file(string(&a, "output")?, token.as_bytes())?;
+        return Ok(json!({"sha256":crate::sealed::hash(token.as_bytes())}));
+    }
     if n == "release.snapshot" {
         return releases::snapshot(opts, &a).await;
     }

@@ -1,4 +1,5 @@
 //! Only linked into Operator. Dynamic input is bound SQL data and returned as JSON, never HTML.
+use crate::access::Access;
 use crate::contract::{Definition, Values};
 use anyhow::{Context, Result, ensure};
 use axum::{
@@ -8,7 +9,6 @@ use axum::{
     response::{Html, IntoResponse, Response},
     routing::{get, post},
 };
-use ring::hmac;
 use serde::Deserialize;
 use serde_json::json;
 use sqlx::{AnyPool, any::AnyPoolOptions};
@@ -22,7 +22,7 @@ use std::{
 struct Office {
     pool: AnyPool,
     forms: Arc<BTreeMap<String, Definition>>,
-    auth: Arc<(hmac::Key, hmac::Tag)>,
+    auth: Arc<Access>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -41,16 +41,6 @@ fn now() -> i64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs() as i64
-}
-fn allowed(o: &Office, h: &HeaderMap) -> bool {
-    let Some(token) = h
-        .get("authorization")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "))
-    else {
-        return false;
-    };
-    hmac::verify(&o.auth.0, token.as_bytes(), o.auth.1.as_ref()).is_ok()
 }
 type Reply = Result<Response, StatusCode>;
 fn unavailable(_: sqlx::Error) -> StatusCode {
@@ -116,8 +106,9 @@ async fn store(o: &Office, entry: Submission) -> Reply {
     Ok((StatusCode::CREATED, Json(json!({"id":id}))).into_response())
 }
 async fn list(State(o): State<Office>, headers: HeaderMap) -> Reply {
-    if !allowed(&o, &headers) {
-        return Err(StatusCode::UNAUTHORIZED);
+    let actor = o.auth.actor(&headers, now())?;
+    if !actor.read() {
+        return Err(StatusCode::FORBIDDEN);
     }
     let items=sqlx::query_as::<_,(String,i64,String,String,i64,i64)>("SELECT id,created,contact,message,closed,revision FROM terra_inbox ORDER BY created DESC,id DESC LIMIT 100").fetch_all(&o.pool).await.map_err(unavailable)?;
     let items:Vec<_>=items.into_iter().map(|(id,created,contact,message,closed,version)|json!({"id":id,"created":created,"contact":contact,"message":message,"closed":closed!=0,"version":version})).collect();
@@ -125,6 +116,10 @@ async fn list(State(o): State<Office>, headers: HeaderMap) -> Reply {
         [
             ("cache-control", "no-store"),
             ("x-content-type-options", "nosniff"),
+            (
+                "x-terra-can-change",
+                if actor.write() { "yes" } else { "no" },
+            ),
         ],
         Json(items),
     )
@@ -136,8 +131,9 @@ async fn change(
     Path(id): Path<String>,
     Json(c): Json<Change>,
 ) -> Reply {
-    if !allowed(&o, &headers) {
-        return Err(StatusCode::UNAUTHORIZED);
+    let actor = o.auth.actor(&headers, now())?;
+    if !actor.write() {
+        return Err(StatusCode::FORBIDDEN);
     }
     let mut tx = o.pool.begin().await.map_err(unavailable)?;
     let closed = i64::from(c.closed);
@@ -146,15 +142,38 @@ async fn change(
         return Err(StatusCode::CONFLICT);
     }
     sqlx::query("INSERT INTO terra_inbox_events(id,revision,closed,changed) VALUES($1,$2,$3,$4)")
-        .bind(id)
+        .bind(&id)
         .bind(c.version + 1)
         .bind(closed)
         .bind(now())
         .execute(&mut *tx)
         .await
         .map_err(unavailable)?;
+    sqlx::query("INSERT INTO terra_inbox_actors(id,revision,actor) VALUES($1,$2,$3)")
+        .bind(id)
+        .bind(c.version + 1)
+        .bind(&actor.name)
+        .execute(&mut *tx)
+        .await
+        .map_err(unavailable)?;
     tx.commit().await.map_err(unavailable)?;
     Ok(StatusCode::NO_CONTENT.into_response())
+}
+async fn audit(State(o): State<Office>, headers: HeaderMap) -> Reply {
+    let actor = o.auth.actor(&headers, now())?;
+    if !actor.audit() {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let rows=sqlx::query_as::<_,(String,i64,i64,i64,Option<String>)>("SELECT e.id,e.revision,e.closed,e.changed,a.actor FROM terra_inbox_events e LEFT JOIN terra_inbox_actors a ON a.id=e.id AND a.revision=e.revision ORDER BY e.changed DESC,e.id DESC,e.revision DESC LIMIT 100").fetch_all(&o.pool).await.map_err(unavailable)?;
+    let items:Vec<_>=rows.into_iter().map(|(id,version,closed,changed,actor)|json!({"id":id,"version":version,"closed":closed!=0,"changed":changed,"actor":actor})).collect();
+    Ok((
+        [
+            ("cache-control", "no-store"),
+            ("x-content-type-options", "nosniff"),
+        ],
+        Json(items),
+    )
+        .into_response())
 }
 async fn panel() -> Response {
     ([("content-security-policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),("cache-control","no-store"),("referrer-policy","no-referrer"),("x-content-type-options","nosniff")],Html(include_str!("office.html"))).into_response()
@@ -173,13 +192,7 @@ pub(super) async fn extend(
         );
         forms.insert(name, form);
     }
-    let token = env::var("TERRA_OFFICE_TOKEN")?;
-    ensure!(
-        token.len() == 64 && data_encoding::HEXLOWER.decode(token.as_bytes()).is_ok(),
-        "Expected a random 32-byte office token in lowercase hex"
-    );
-    let key = hmac::Key::new(hmac::HMAC_SHA256, &rand::random::<[u8; 32]>());
-    let tag = hmac::sign(&key, token.as_bytes());
+    let auth = Arc::new(Access::load()?);
     let url = env::var("TERRA_STATE_URL")?;
     ensure!(
         url.starts_with("postgres://")
@@ -210,6 +223,7 @@ pub(super) async fn extend(
     );
     for sql in [
         "CREATE TABLE IF NOT EXISTS terra_inbox(id TEXT PRIMARY KEY,created BIGINT NOT NULL,contact TEXT NOT NULL,message TEXT NOT NULL,closed BIGINT NOT NULL,revision BIGINT NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS terra_inbox_actors(id TEXT NOT NULL,revision BIGINT NOT NULL,actor TEXT NOT NULL,PRIMARY KEY(id,revision))",
         "CREATE INDEX IF NOT EXISTS terra_inbox_recent ON terra_inbox(created,id)",
         "CREATE TABLE IF NOT EXISTS terra_inbox_events(id TEXT NOT NULL,revision BIGINT NOT NULL,closed BIGINT NOT NULL,changed BIGINT NOT NULL,PRIMARY KEY(id,revision))",
     ] {
@@ -219,11 +233,12 @@ pub(super) async fn extend(
     let office = Office {
         forms: Arc::new(forms),
         pool,
-        auth: Arc::new((key, tag)),
+        auth,
     };
     let panel_routes = Router::new()
         .route("/office", get(panel))
         .route("/office/inbox", get(list))
+        .route("/office/audit", get(audit))
         .route("/office/inbox/{id}", post(change))
         .route("/api/contact", post(submit))
         .route("/api/forms/{name}", post(form))

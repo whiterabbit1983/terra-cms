@@ -25,6 +25,8 @@ Only rendered public static documents and selected assets are included. No manag
 
 For a separate inbox add `--profile operator` to build and deployment commands. Provide TERRA_STATE_URL (dedicated SQLite file or PostgreSQL database) and TERRA_OFFICE_TOKEN (random 32 bytes as lowercase hex). POST JSON with contact and message to /api/contact. Protect /office behind a private gateway; its single shared credential can list the latest 100 entries and close or reopen them. Not an account, order or upload system. Limit traffic, storage and retention separately.
 
+For individual credentials replace TERRA_OFFICE_TOKEN with TERRA_OFFICE_USERS. Generate a separate secret outside the project using `terra release credential --output alice.key`. Deliver the file securely to its user; configure the service with only the printed SHA-256. Example variable value: `[{"name":"alice","role":"reader","sha256":"…","expires":1893456000}]`. Expiry is optional Unix time in seconds. A reader can view submissions, an agent can also change status, an auditor can only read /office/audit without contact or message data, and an owner has all permissions. Actor attribution is transactional with the status change. Remove the entry and restart the service to revoke access. Never share keys across sites.
+
 ### Signed forms
 
 In a local project create `webforms/lead.json`:

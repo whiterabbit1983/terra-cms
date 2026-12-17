@@ -275,6 +275,55 @@ with tempfile.TemporaryDirectory() as tmp:
         finally:
             proc.terminate()
             proc.wait(timeout=10)
+    users = []
+    access = {}
+    for role in ["reader", "agent", "auditor", "owner", "expired"]:
+        filename = role + ".key"
+        pin = run("release", "credential", "--output", filename)
+        raw = (root / filename).read_text()
+        assert raw not in json.dumps(pin)
+        record = dict(name=role, role=role, **pin)
+        if role == "expired":
+            record.update(role="owner", expires=1)
+        users.append(record)
+        access[role] = {"Authorization": "Bearer " + raw}
+    proc = serve("office2", TERRA_OFFICE_USERS=json.dumps(users), TERRA_STATE_URL=url)
+    try:
+        addr = proc.stderr.readline().strip().split()[-1]
+        inbox = addr + "/office/inbox"
+        for headers, expected in [
+            (creds, 401),
+            (access["expired"], 401),
+            (access["auditor"], 403),
+            (access["reader"], 200),
+        ]:
+            assert (
+                requests.get(inbox, headers=headers, timeout=5).status_code == expected
+            )
+        for role, expected in [("reader", 403), ("auditor", 403), ("agent", 204)]:
+            assert (
+                requests.post(
+                    inbox + "/" + lead["id"],
+                    json={"version": 1, "closed": True},
+                    headers=access[role],
+                    timeout=5,
+                ).status_code
+                == expected
+            )
+        for role, expected in [
+            ("reader", 403),
+            ("agent", 403),
+            ("auditor", 200),
+            ("owner", 200),
+        ]:
+            log = requests.get(addr + "/office/audit", headers=access[role], timeout=5)
+            assert log.status_code == expected, log.text
+            if log.ok:
+                assert sorted(r["actor"] for r in log.json()) == ["agent", "operator"]
+                assert "user@example.org" not in log.text
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
     if url.startswith("sqlite:"):
         args = [
             "release",
@@ -294,7 +343,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
         with sqlite3.connect(root / "backup.sqlite") as db:
             assert db.execute(
-                "SELECT id,closed FROM terra_inbox WHERE closed=1"
+                "SELECT id,closed FROM terra_inbox WHERE contact='reader'"
             ).fetchone() == (
                 item,
                 1,
