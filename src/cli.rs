@@ -24,6 +24,7 @@ mod pages;
 mod plans;
 mod project;
 mod rebase;
+mod releases;
 mod scan;
 mod setup;
 mod sign;
@@ -188,6 +189,12 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
 
     if matches!(n, "build" | "release.keygen" | "release.verify") {
         return build::run(n, &a).await;
+    }
+    if n == "release.snapshot" {
+        return releases::snapshot(opts, &a).await;
+    }
+    if n.starts_with("release.") {
+        return releases::run(opts, n, &a);
     }
     if n.starts_with("remote.") {
         return http::remote(n, &a);

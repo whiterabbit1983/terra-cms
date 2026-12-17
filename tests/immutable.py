@@ -125,6 +125,33 @@ with tempfile.TemporaryDirectory() as tmp:
     print(
         "Signed deterministic build, prefix/payload verification and isolated HTTP routes OK"
     )
+    dest = root / "install"
+    dest.mkdir(mode=0o750)
+    deploy_args = ["--directory", str(dest), *verify]
+
+    def plan(name):
+        return run("release", "plan", "--app", name, *deploy_args)
+
+    def activate(name, review, op="activate", ok=True):
+        return run(
+            "release",
+            op,
+            "--confirm",
+            "--stopped",
+            "--expect",
+            review["current"],
+            "--sha256",
+            review["candidate"]["sha256"],
+            "--app",
+            name,
+            *deploy_args,
+            ok=ok,
+        )
+
+    first = plan("app")
+    activate("app", first)
+    activate("app", first, ok=False)
+    assert (dest / "current/app").read_bytes() == (root / "app").read_bytes()
     sock = root / "http.sock"
     proc = subprocess.Popen(
         [root / "app"],
@@ -141,6 +168,14 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         assert "unix:" in proc.stderr.readline()
         assert sock.stat().st_mode & 0o777 == 0o660
+        assert run("release", "probe", "--socket", sock, *deploy_args)["ready"]
+        build("newer", 2)
+        activate("newer", plan("newer"))
+        run("release", "probe", "--socket", sock, *deploy_args, ok=False)
+        activate("app", plan("app"), ok=False)
+        activate("app", plan("app"), "rollback")
+        assert run("release", "status", *deploy_args)["current"] == app["sha256"]
+        assert not plan("newer")["can_activate"]
         with socket.socket(socket.AF_UNIX) as client:
             client.settimeout(3)
             client.connect(str(sock))
@@ -194,4 +229,26 @@ with tempfile.TemporaryDirectory() as tmp:
         finally:
             proc.terminate()
             proc.wait(timeout=10)
+    if url.startswith("sqlite:"):
+        args = [
+            "release",
+            "snapshot",
+            "--database",
+            "state.sqlite",
+            "--site",
+            "company",
+            "--output",
+            "backup.sqlite",
+            "--stopped",
+            "--confirm",
+        ]
+        run(*args)
+        run(*args, ok=False)
+        import sqlite3
+
+        with sqlite3.connect(root / "backup.sqlite") as db:
+            assert db.execute("SELECT id,closed FROM terra_inbox").fetchone() == (
+                item,
+                1,
+            )
     print("Operator inbox, conflict and retained data across releases OK")

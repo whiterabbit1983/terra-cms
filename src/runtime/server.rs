@@ -27,7 +27,10 @@ pub async fn run() -> Result<()> {
         binary.metadata()?.len() <= core::MAX,
         "Oversized application"
     );
-    let release = core::verify(&fs::read(binary)?, &key, &env::var("TERRA_SITE_ID")?)?;
+    let bytes = fs::read(binary)?;
+    let checksum = core::hash(&bytes);
+    let release = core::verify(&bytes, &key, &env::var("TERRA_SITE_ID")?)?;
+    drop(bytes);
     ensure!(release.profile == PROFILE, "Runtime profile mismatch");
     if let Some(expected) = env::var_os("TERRA_PROFILE") {
         ensure!(expected == PROFILE, "Service profile mismatch")
@@ -43,7 +46,10 @@ pub async fn run() -> Result<()> {
         );
     }
     let routes = Router::new()
-        .route("/healthz", get(|| async { StatusCode::NO_CONTENT }))
+        .route(
+            "/healthz",
+            get(move || async move { (StatusCode::NO_CONTENT, [("x-terra-release", checksum)]) }),
+        )
         .fallback(get(page))
         .with_state(Arc::new(pages));
     let routes = crate::extend(routes, &release.site).await?;

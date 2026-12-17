@@ -1,0 +1,224 @@
+//! Offline deployer. Never run this as the public server's OS user.
+use super::*;
+pub(super) async fn snapshot(opts: &Options, a: &V) -> Result<V> {
+    use sqlx::{Connection, SqliteConnection, sqlite::SqliteConnectOptions};
+    use std::path::Path;
+    ensure!(
+        opts.confirm && opts.remote.is_none() && a["stopped"] == true,
+        "Confirm offline SQLite snapshot"
+    );
+    let db = Path::new(string(a, "database")?);
+    let target = Path::new(string(a, "output")?);
+    ensure!(
+        db.is_file() && !db.is_symlink() && !target.try_exists()? && !target.is_symlink(),
+        "Expected a database file and new backup path"
+    );
+    let tmp = tempfile::Builder::new()
+        .prefix(".snapshot")
+        .tempdir_in(target.parent().unwrap())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(tmp.path(), std::fs::Permissions::from_mode(0o700))?;
+    }
+    let copy = tmp.path().join("state.sqlite");
+    let mut conn =
+        SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(db).read_only(true))
+            .await?;
+    sqlx::query("VACUUM INTO ?")
+        .bind(copy.to_str().context("Backup path")?)
+        .execute(&mut conn)
+        .await?;
+    conn.close().await?;
+    let mut conn = SqliteConnection::connect_with(
+        &SqliteConnectOptions::new().filename(&copy).read_only(true),
+    )
+    .await?;
+    let (site, version) = sqlx::query_as::<_, (String, i64)>(
+        "SELECT site,schema_version FROM terra_identity WHERE singleton=1",
+    )
+    .fetch_one(&mut conn)
+    .await?;
+    ensure!(
+        site == a["site"] && version == 1,
+        "Operator identity mismatch"
+    );
+    ensure!(
+        sqlx::query_scalar::<_, String>("PRAGMA integrity_check")
+            .fetch_one(&mut conn)
+            .await?
+            == "ok",
+        "Database integrity check failed"
+    );
+    conn.close().await?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&copy, std::fs::Permissions::from_mode(0o600))?;
+    }
+    std::fs::File::open(&copy)?.sync_all()?;
+    let hash = backup::checksum(&copy)?;
+    std::fs::hard_link(&copy, target)?;
+    Ok(json!({"site":site,"schema":version,"sha256":hash}))
+}
+#[cfg(not(target_os = "linux"))]
+pub(super) fn run(_: &Options, _: &str, _: &V) -> Result<V> {
+    bail!("Requires Linux")
+}
+
+#[cfg(target_os = "linux")]
+pub(super) fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
+    use crate::sealed;
+    use std::{
+        fs,
+        io::{Read, Write},
+        os::unix::{
+            fs::{PermissionsExt, symlink},
+            net::UnixStream,
+        },
+        path::Path,
+        time::Duration,
+    };
+    let root = Path::new(string(a, "directory")?);
+    ensure!(
+        root.is_dir() && !root.is_symlink() && root.metadata()?.permissions().mode() & 0o022 == 0,
+        "Provide a protected installer-owned directory"
+    );
+    let lock = fs::File::open(root)?;
+    lock.try_lock()?;
+    let site = string(a, "site")?;
+    let key = data_encoding::HEXLOWER.decode(string(a, "verify_key")?.as_bytes())?;
+    let profile = string(a, "profile")?;
+    ensure!(
+        sealed::identifier(site) && key.len() == 32 && matches!(profile, "strict" | "operator"),
+        "Invalid trust policy"
+    );
+    let store = root.join("releases");
+    let link = root.join("current");
+    ensure!(!store.is_symlink(), "Unsafe release folder");
+    let mut highest = 0;
+    let mut known = BTreeMap::new();
+    if store.try_exists()? {
+        for item in fs::read_dir(&store)? {
+            let path = item?.path();
+            let leaf = path
+                .file_name()
+                .unwrap()
+                .to_str()
+                .context("Non-UTF8 slot")?;
+            if leaf.starts_with(".stage") {
+                continue;
+            }
+            ensure!(
+                leaf.len() == 64
+                    && data_encoding::HEXLOWER.decode(leaf.as_bytes()).is_ok()
+                    && !path.is_symlink()
+                    && path.is_dir(),
+                "Unexpected release entry"
+            );
+            let app = path.join("app");
+            ensure!(
+                app.is_file() && !app.is_symlink() && app.metadata()?.len() <= sealed::MAX,
+                "Invalid installed release"
+            );
+            let raw = fs::read(&app)?;
+            ensure!(sealed::hash(&raw) == leaf, "Changed installed release");
+            let data = sealed::verify(&raw, &key, site)?;
+            ensure!(data.profile == profile, "Incompatible profile");
+            highest = highest.max(data.sequence);
+            known.insert(leaf.to_owned(), data.sequence);
+        }
+    }
+    let mut active = "none".to_owned();
+    if link.is_symlink() {
+        let dest = fs::read_link(&link)?;
+        let id = dest
+            .file_name()
+            .and_then(|v| v.to_str())
+            .context("Invalid link")?;
+        ensure!(
+            known.contains_key(id) && dest == Path::new("releases").join(id),
+            "Untrusted active release"
+        );
+        active = id.to_owned();
+    } else {
+        ensure!(!link.try_exists()?, "Current must be a release link")
+    }
+    let mut info =
+        json!({"site":site,"profile":profile,"current":active,"highest":highest,"installed":known});
+    if n == "release.status" {
+        return Ok(info);
+    }
+    if n == "release.probe" {
+        ensure!(active != "none", "Not deployed");
+        let mut stream = UnixStream::connect(string(a, "socket")?)?;
+        stream.set_read_timeout(Some(Duration::from_secs(3)))?;
+        stream
+            .write_all(b"GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")?;
+        let mut response = String::new();
+        stream.take(8192).read_to_string(&mut response)?;
+        ensure!(
+            response.starts_with("HTTP/1.1 204 ")
+                && response
+                    .lines()
+                    .any(|line| line == format!("x-terra-release: {active}")),
+            "Selected release is not ready"
+        );
+        info["ready"] = json!(true);
+        return Ok(info);
+    }
+    let (raw, next) = build::inspect(a)?;
+    ensure!(next.profile == profile, "Profile mismatch");
+    let id = sealed::hash(&raw);
+    let installed = known.contains_key(&id);
+    let forward =
+        next.sequence > highest || installed && next.sequence == highest && active == "none";
+    let back = installed && known.get(&active).is_some_and(|seq| *seq > next.sequence);
+    info["candidate"] = build::report(&raw, &next);
+    info["can_activate"] = json!(forward);
+    info["can_rollback"] = json!(back);
+    if n == "release.plan" {
+        return Ok(info);
+    }
+    ensure!(
+        opts.confirm && a["stopped"] == true && opts.remote.is_none(),
+        "Stop service, back up data and confirm offline activation"
+    );
+    ensure!(
+        a["expect"] == active && a["sha256"] == id,
+        "PLAN_CHANGED: review installed and candidate hashes"
+    );
+    ensure!(
+        if n == "release.rollback" {
+            back
+        } else {
+            forward
+        },
+        "Release order violation"
+    );
+    if !store.try_exists()? {
+        fs::create_dir(&store)?;
+    }
+    if !installed {
+        let temp = tempfile::Builder::new()
+            .prefix(".stage")
+            .tempdir_in(&store)?;
+        fs::set_permissions(temp.path(), fs::Permissions::from_mode(0o755))?;
+        let path = temp.path().join("app");
+        let mut f = fs::File::create_new(&path)?;
+        f.write_all(&raw)?;
+        f.set_permissions(fs::Permissions::from_mode(0o555))?;
+        f.sync_all()?;
+        fs::File::open(temp.path())?.sync_all()?;
+        fs::rename(temp.path(), store.join(&id))?;
+        fs::File::open(&store)?.sync_all()?;
+    }
+    let tmp = tempfile::Builder::new()
+        .prefix(".switch")
+        .tempdir_in(root)?;
+    let pending = tmp.path().join("pending");
+    symlink(Path::new("releases").join(&id), &pending)?;
+    fs::rename(pending, link)?;
+    lock.sync_all()?;
+    Ok(json!({"previous":active,"current":id,"sequence":next.sequence,"ready":false}))
+}
