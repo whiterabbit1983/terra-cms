@@ -11,6 +11,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import checkout_fixture
 import mailbox_fixture
 import requests
 from replica import ROOT
@@ -95,12 +96,17 @@ with tempfile.TemporaryDirectory() as tmp:
             {
                 "uploads": True,
                 "mail": True,
+                "stripe": "--packaged" not in sys.argv,
                 "models": {"events": model, "notes": {"fields": model["fields"]}},
             }
         )
     )
     with (folder / "shop/templates/Base.html").open("a") as template:
         template.write("[[Comments]][[Records? &model=`events`]]")
+    stripe = None
+    pay_env = {}
+    if "--packaged" not in sys.argv:
+        stripe, pay_env = checkout_fixture.start()
     smtp_env = {}
     sink = mailbox_fixture.start(smtp_env)
     atexit.register(sink.server_close)
@@ -125,6 +131,7 @@ with tempfile.TemporaryDirectory() as tmp:
             text=True,
             env={
                 **smtp_env,
+                **pay_env,
                 "TERRA_VERIFY_KEY": key,
                 "TERRA_SITE_ID": "shop",
                 "TERRA_OFFICE_USERS": json.dumps(users),
@@ -307,6 +314,10 @@ with tempfile.TemporaryDirectory() as tmp:
                         )
                     )
                 assert sorted(codes) == [204, 409]
+                if stripe:
+                    checkout_fixture.exercise(
+                        stripe, pay_env, addr, first.json()["id"], post, get
+                    )
             else:
                 assert (
                     post(
@@ -369,6 +380,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     get(record_url, "reader")[0]["fields"]["internal"] == "Private text"
                 )
                 mine = get("/api/member", "alice")["orders"]
+                assert mine[0]["paid"] == (stripe is not None)
                 assert (
                     len(mine) == 1
                     and mine[0]["status"] == "accepted"

@@ -4,6 +4,7 @@ mod commerce;
 mod discussion;
 mod members;
 mod migrations;
+mod payments;
 mod records;
 mod uploads;
 use crate::contract::{Definition, Values};
@@ -30,6 +31,7 @@ struct Office {
     inventory: Option<Arc<crate::core::Inventory>>,
     members: bool,
     relay: Option<Arc<members::mail::Relay>>,
+    stripe: Option<Arc<payments::Stripe>>,
     models: Arc<BTreeMap<String, crate::core::Model>>,
     discussions: Arc<std::collections::BTreeSet<u32>>,
     forms: Arc<BTreeMap<String, Definition>>,
@@ -212,6 +214,11 @@ pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -
         forms.insert(name, form);
     }
     let auth = Arc::new(Access::load()?);
+    let stripe = if release.features.stripe {
+        Some(Arc::new(payments::Stripe::load(site)?))
+    } else {
+        None
+    };
     let relay = if release.features.mail {
         Some(Arc::new(members::mail::Relay::load()?))
     } else {
@@ -263,6 +270,7 @@ pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -
     let office = Office {
         models: Arc::new(std::mem::take(&mut release.features.models)),
         relay,
+        stripe,
         inventory: inventory.map(Arc::new),
         discussions: Arc::new(std::mem::take(&mut release.discussions)),
         members,
@@ -272,6 +280,11 @@ pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -
     };
     let panel_routes = Router::new()
         .merge(commerce::routes())
+        .merge(if office.stripe.is_some() {
+            payments::routes()
+        } else {
+            Router::new()
+        })
         .merge(if office.models.is_empty() {
             Router::new()
         } else {

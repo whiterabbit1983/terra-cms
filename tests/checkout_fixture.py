@@ -1,0 +1,98 @@
+"""Local Stripe protocol double: no network requests leave the disposable loopback test."""
+
+import atexit
+import hashlib
+import hmac
+import json
+import secrets
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs
+
+import requests
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def do_POST(self):
+        assert self.path == "/v1/checkout/sessions"
+        assert self.headers["Authorization"] == "Bearer sk_test_terra_fixture_only"
+        params = parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode())
+        assert params["line_items[0][price_data][unit_amount]"] == ["3400"]
+        assert params["line_items[0][price_data][currency]"] == ["rub"]
+        assert params["client_reference_id"] == [self.headers["Idempotency-Key"]]
+        self.server.references.append(self.headers["Idempotency-Key"])
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(
+            b'{"id":"cs_test_fixture","url":"https://checkout.stripe.com/c/pay/cs_test_fixture"}'
+        )
+
+
+def start():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.references = []
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    atexit.register(server.server_close)
+    atexit.register(server.shutdown)
+    secret = "whsec_" + secrets.token_hex(32)
+    return server, {
+        "TERRA_STRIPE_KEY": "sk_test_terra_fixture_only",
+        "TERRA_STRIPE_WEBHOOK_SECRET": secret,
+        "TERRA_TEST_CHECKOUT_PORT": str(server.server_port),
+        "TERRA_CHECKOUT_ORIGIN": "https://shop.example.test",
+    }
+
+
+def exercise(server, env, addr, order, post, get):
+    checkout = "/api/member/checkout/" + order
+    assert post(checkout, {}, "bob").status_code == 404
+    for _ in range(2):
+        response = post(checkout, {}, "alice")
+        assert response.ok, response.text
+        assert response.json()["url"].startswith("https://checkout.stripe.com/")
+    assert server.references == ["terra:shop:" + order]
+    assert not get("/api/member", "alice")["orders"][0]["paid"]
+
+    def deliver(amount, secret=None, delay=0):
+        obj = {
+            "id": "cs_test_fixture",
+            "payment_status": "paid",
+            "mode": "payment",
+            "client_reference_id": server.references[0],
+            "amount_total": amount,
+            "currency": "rub",
+        }
+        payload = json.dumps(
+            {
+                "livemode": False,
+                "id": "evt_test",
+                "type": "checkout.session.completed",
+                "data": {"object": obj},
+            }
+        ).encode()
+        ts = int(time.time()) - delay
+        sig = hmac.new(
+            (secret or env["TERRA_STRIPE_WEBHOOK_SECRET"]).encode(),
+            str(ts).encode() + b"." + payload,
+            hashlib.sha256,
+        ).hexdigest()
+        return requests.post(
+            addr + "/api/payments/stripe",
+            data=payload,
+            headers={"Stripe-Signature": f"t={ts},v1={sig}"},
+            timeout=5,
+        ).status_code
+
+    assert deliver(3400, "wrong") == 401
+    assert deliver(3400, delay=3600) == 401
+    assert deliver(1) == 409
+    assert not get("/office/orders", "reader")[0]["paid"]
+    assert deliver(3400) == 204
+    assert deliver(3400) == 204
+    assert get("/office/orders", "reader")[0]["paid"]
+    assert post(checkout, {}, "alice").status_code == 409
+    print("Mock checkout: idempotency, signed amount, timestamp and replay OK")

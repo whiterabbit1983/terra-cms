@@ -86,6 +86,15 @@ async function refresh(){
   const row=document.createElement("article");
   const amount=new Intl.NumberFormat(undefined,{style:"currency",currency:order.quote.currency}).format(order.quote.total_minor/100);
   row.textContent=order.id+" · "+order.status+" · "+amount+"\n"+Object.values(order.quote.items).map(p=>p.title+" × "+p.quantity).join("\n");
+  if(order.paid)row.append(t(" · Paid"," · Оплачено"));
+  if(order.checkout){
+   const pay=document.createElement("button");pay.textContent=t("Pay","Оплатить");
+   pay.onclick=()=>work(async()=>{
+     const result=await request("/checkout/"+encodeURIComponent(order.id),{});
+     const url=new URL(result.url);if(url.origin!=="https://checkout.stripe.com")throw Error("Invalid checkout address");
+     location.assign(url.href);
+   });row.append(pay);
+  }
   $("main").append(row);
  }
 }

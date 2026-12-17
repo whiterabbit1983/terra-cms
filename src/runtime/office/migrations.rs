@@ -23,6 +23,10 @@ const MIGRATIONS: &[&[&str]] = &[
         "CREATE TABLE terra_member_proofs(member TEXT NOT NULL,purpose TEXT NOT NULL,email TEXT NOT NULL,digest TEXT NOT NULL UNIQUE,expires BIGINT NOT NULL,PRIMARY KEY(member,purpose))",
         "CREATE INDEX terra_proof_expiry ON terra_member_proofs(expires)",
     ],
+    &[
+        "CREATE TABLE terra_checkouts(order_id TEXT PRIMARY KEY,created BIGINT NOT NULL,amount BIGINT NOT NULL,currency TEXT NOT NULL,session TEXT UNIQUE,url TEXT NOT NULL,paid BIGINT NOT NULL)",
+        "CREATE TABLE terra_payment_events(event_id TEXT PRIMARY KEY,order_id TEXT NOT NULL,received BIGINT NOT NULL)",
+    ],
 ];
 fn checksum(steps: &[&str]) -> String {
     crate::core::hash(steps.join("\n").as_bytes())

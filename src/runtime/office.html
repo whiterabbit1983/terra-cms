@@ -115,7 +115,7 @@ async function load(id,change){
     }
    }else if(key==="orders"){
     const q=item.quote, money=new Intl.NumberFormat(undefined,{style:"currency",currency:q.currency});
-    message.textContent=item.id+" · "+item.status+" · "+item.contact+"\n"+Object.values(q.items).map(p=>p.title+" × "+p.quantity).join("\n")+"\n"+money.format(q.total_minor/100);
+    message.textContent=item.id+" · "+item.status+(item.paid?t(" · Paid"," · Оплачено"):"")+" · "+item.contact+"\n"+Object.values(q.items).map(p=>p.title+" × "+p.quantity).join("\n")+"\n"+money.format(q.total_minor/100);
     if(edit&&item.status==="pending"){
      button(row,t("Accept","Подтвердить"),()=>load(item.id,{status:"accepted"}));
      button(row,t("Reject","Отклонить"),()=>load(item.id,{status:"rejected"}));

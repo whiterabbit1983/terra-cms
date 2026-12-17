@@ -146,8 +146,8 @@ struct Cart {
 }
 #[derive(Deserialize, Serialize)]
 pub(super) struct Quote {
-    currency: String,
-    total_minor: i64,
+    pub(super) currency: String,
+    pub(super) total_minor: i64,
     items: BTreeMap<String, Line>,
 }
 #[derive(Deserialize, Serialize)]
@@ -235,12 +235,12 @@ async fn orders(State(o): State<Office>, h: HeaderMap) -> Reply {
     if !o.auth.actor(&h, now())?.read() {
         return Err(StatusCode::FORBIDDEN);
     }
-    let rows=sqlx::query_as::<_,(String,i64,String,String,String,String,i64)>("SELECT id,created,contact,quote,status,actor,changed FROM terra_orders ORDER BY created DESC,id DESC LIMIT 100").fetch_all(&o.pool).await.map_err(unavailable)?;
+    let rows=sqlx::query_as::<_,(String,i64,String,String,String,String,i64,i64)>("SELECT id,terra_orders.created,contact,quote,status,actor,changed,COALESCE(paid,0) FROM terra_orders LEFT JOIN terra_checkouts ON order_id=id ORDER BY terra_orders.created DESC,id DESC LIMIT 100").fetch_all(&o.pool).await.map_err(unavailable)?;
     let mut items = Vec::new();
-    for (id, created, contact, quote, status, actor, changed) in rows {
+    for (id, created, contact, quote, status, actor, changed, paid) in rows {
         let quote: Quote =
             serde_json::from_str(&quote).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        items.push(json!({"id":id,"created":created,"contact":contact,"quote":quote,"status":status,"actor":actor,"changed":changed}));
+        items.push(json!({"id":id,"created":created,"contact":contact,"quote":quote,"status":status,"actor":actor,"changed":changed,"paid":paid!=0}));
     }
     let mut response = data(json!(items));
     if o.auth.actor(&h, now())?.write() {
