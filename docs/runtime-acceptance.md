@@ -22,6 +22,11 @@ This is a capability review of the preview through 4e12dec. It is not a checklis
 - The three-engine shop test additionally moderates public PNGs and checks that suspension suppresses approved images and activation restores visibility. API checks cover quota, malformed input, withdrawal and member administration. PostgreSQL restore exercises migration 9.
 - The local provider double exercises scheduled checks after restart, changed charges, refund amounts, dispute flags, owner confirmation and a mismatched refund response that must not trigger resubmission.
 
+### Shop recovery and macOS
+
+- `tests/commerce.py` and `tests/postgres.sh` stop the first Operator, snapshot it, restore into another SQLite file or a separate PostgreSQL 17 database and role, and boot that same application on the copy. The drill rejects both prior cookies, logs in with an existing key and compares ten HTTP responses, including the paid order (local provider double), original quote, stock, member audit, private and public record views, comments and gallery. Private and published file bytes are compared separately. Timings cover only a small fixture, not production RTO/RPO. Never point a recovery rehearsal at live mail or payment services.
+- [macOS 15 job at e4afae2](https://github.com/whiterabbit1983/terra-cms/actions/runs/50061194235/job/154332122905): both profiles built and served from .app bundles; altered executable, resource and launcher metadata rejected by verification. No notarization, Intel runner or system service tested in this job.
+
 ### PostgreSQL site boundaries
 
 In a **new dedicated database** named company, connected as its administrator, the following is the tested privilege pattern. Provision authentication separately (e.g. SCRAM via the administrative password prompt). Use unique database and role names per site and for recovery. Do not apply these revocations to a shared existing database.

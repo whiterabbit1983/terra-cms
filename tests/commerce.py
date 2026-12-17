@@ -16,6 +16,7 @@ import gallery_fixture
 import mailbox_fixture
 import order_load
 import requests
+import restore_shop
 from replica import ROOT
 
 exe = ROOT / "target/debug/terra-cms"
@@ -131,20 +132,21 @@ with tempfile.TemporaryDirectory() as tmp:
             "--output",
             f"app{version}",
         )
+        runtime_env = {
+            **smtp_env,
+            **pay_env,
+            "TERRA_VERIFY_KEY": key,
+            "TERRA_SITE_ID": "shop",
+            "TERRA_OFFICE_USERS": json.dumps(users),
+            "TERRA_STATE_URL": url,
+            "TERRA_PORT": "0",
+        }
         proc = subprocess.Popen(
             [folder / f"app{version}"],
             cwd=folder,
             stderr=subprocess.PIPE,
             text=True,
-            env={
-                **smtp_env,
-                **pay_env,
-                "TERRA_VERIFY_KEY": key,
-                "TERRA_SITE_ID": "shop",
-                "TERRA_OFFICE_USERS": json.dumps(users),
-                "TERRA_STATE_URL": url,
-                "TERRA_PORT": "0",
-            },
+            env=runtime_env,
         )
         try:
             line = proc.stderr.readline()
@@ -175,6 +177,8 @@ with tempfile.TemporaryDirectory() as tmp:
                     profile = {"display": visitor, "invitation": invite}
                     registration = post("/api/member/register", profile)
                     assert registration.status_code == 201, registration.text
+                    if visitor == "alice":
+                        alice_key = registration.json()["key"]
                     assert post("/api/member/register", profile).status_code == 403
                     login = post(
                         "/api/member/login", {"key": registration.json()["key"]}
@@ -484,6 +488,22 @@ with tempfile.TemporaryDirectory() as tmp:
                     ).status_code
                     == 401
                 )
+            if version == 1:
+                expected = {
+                    (route, role): get(route, role)
+                    for route, role in [
+                        ("/api/member", "alice"),
+                        ("/api/catalog", None),
+                        ("/office/orders", "owner"),
+                        ("/office/stock", "owner"),
+                        (directory + "/events", "owner"),
+                        (record_url, "agent"),
+                        ("/api/records/events", None),
+                        (discussion, None),
+                        ("/api/gallery", None),
+                        (files, "alice"),
+                    ]
+                }
             assert available() == [2, 1]
             assert requests.get(addr + "/shop", timeout=5).ok
             if version == 2 and "--browser" in sys.argv:
@@ -503,6 +523,24 @@ with tempfile.TemporaryDirectory() as tmp:
         finally:
             proc.terminate()
             proc.wait(timeout=10)
+        if version == 1:
+            trial_url = (
+                f"sqlite://{folder}/drill.sqlite"
+                if url.startswith("sqlite:")
+                else os.environ["TERRA_TEST_DRILL_URL"]
+            )
+            restore_shop.rehearse(
+                exe,
+                folder,
+                folder / "app1",
+                runtime_env,
+                trial_url,
+                auth,
+                alice_key,
+                expected,
+                (url_file, payload),
+                gallery,
+            )
     if url.startswith("sqlite:"):
         import sqlite3
 

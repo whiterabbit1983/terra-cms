@@ -30,6 +30,9 @@ SQL
 provision commerce shop_app "$shop_pw"
 provision immutable site_app "$site_pw"
 provision recovery trial_app "$trial_pw"
+drill_pw=$(openssl rand -hex 24)
+provision drill drill_app "$drill_pw"
+export TERRA_TEST_DRILL_URL="postgres://drill_app:$drill_pw@127.0.0.1:$port/drill"
 sql_as() {
     docker exec -e PGPASSWORD="$2" "$id" psql -X -w -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "$1" -d "$3" -Atc "$4"
 }
@@ -45,6 +48,7 @@ check_boundary shop_app "$shop_pw" commerce immutable
 check_boundary site_app "$site_pw" immutable commerce
 check_boundary shop_app "$shop_pw" commerce recovery
 check_boundary trial_app "$trial_pw" recovery commerce
+check_boundary drill_app "$drill_pw" drill commerce
 echo "Dedicated Operator roles: own login, neighboring database and role escalation checks OK"
 for suite in commerce immutable tree table seo; do
     case "$suite" in
