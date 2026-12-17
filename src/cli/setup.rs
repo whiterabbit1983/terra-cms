@@ -14,7 +14,19 @@ pub(super) fn run(a: &V) -> Result<V> {
     let (file, body, import) = match name {
         "claude" => (".mcp.json", dump(&config), false),
         "cursor" => (".cursor/mcp.json", dump(&config), false),
-        _ => bail!("Unsupported client"),
+        "codex" => (
+            ".codex/config.toml",
+            format!(
+                "[mcp_servers.terra]\ncommand = {}\nargs = {}\nenv_vars = [\"TERRA_URL\",\"TERRA_TOKEN\",\"TERRA_TOKEN_ORIGIN\"]\n",
+                serde_json::to_string(&binary)?,
+                serde_json::to_string(&args)?
+            ),
+            false,
+        ),
+        "cline" => (".terra/cline-mcp.json", dump(&config), true),
+        "pi" => (".terra/pi-mcp.json", dump(&config), true),
+        "mcp" => (".terra/mcp.json", dump(&config), true),
+        _ => bail!("Choose claude, cursor, codex, cline, pi or mcp"),
     };
     let dest = root.join(file);
     mkdir(dest.parent().unwrap())?;

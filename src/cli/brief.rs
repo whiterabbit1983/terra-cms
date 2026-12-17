@@ -9,7 +9,8 @@ const BRIEF: &str = r#"# Terra project operating rules
 - Preserve IDs, unknown metadata, permissions, existing user edits and translations.
 - Do not use database writes or edit .terra state. Never include credentials in files, arguments or output.
 - Edit drafts only. Never publish, delete or apply a reviewed plan without explicit operator authorization.
-- Inspect terra diff, run terra plan --output review.plan and show the proposed changes.
+- Inspect terra diff and terra validate. On a local starter use terra dev, not remote writes.
+- On a pulled checkout run terra plan --output review.plan and show the proposed changes.
 - On conflict re-read. After an ambiguous response inspect the server before any retry.
 - Media changes are separate. After a successful commit pull a new checkout.
 
