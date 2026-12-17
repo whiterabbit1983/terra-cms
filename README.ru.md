@@ -6,7 +6,19 @@ Terra — CMS на Rust для сайтов с деревом страниц. Р
 
 В Terra используются знакомые по MODX принципы, но это не прямая замена MODX. [Средство переноса](docs/migration.md) не переносит автоматически расширения и политики доступа. См. [покрытие сценариев](docs/product-parity.md), [сравнение с работающей MODX](docs/modx-live.md) и [повторную проверку](docs/review-375.md).
 
-**Terra CMS 1.0.0 · Инструменты разработчика в статусе Preview.** [Установка программы или контейнера](docs/guide/release.ru.md) · [Протокол приёмки RC](docs/acceptance.ru.md) · [История изменений](CHANGELOG.md) · [Безопасность](SECURITY.md)
+**Terra CMS 1.1.0-alpha.1 · Инструменты разработчика в статусе Preview.** [Установка программы или контейнера](docs/guide/release.ru.md) · [Протокол приёмки RC](docs/acceptance.ru.md) · [История изменений](CHANGELOG.md) · [Безопасность](SECURITY.md)
+
+## Разработка сайта с агентом
+
+Сервер, CLI, MCP и предпросмотр собраны в одной программе на Rust. Для работы готового бинарника не нужны Python, Node.js и Cargo. [Руководство](docs/guide/agents.ru.md).
+
+```sh
+cargo build --release --locked
+export PATH="$PWD:$PATH"
+terra new ../my-site --starter business
+cd ../my-site
+terra dev
+```
 
 ## Локальный запуск
 

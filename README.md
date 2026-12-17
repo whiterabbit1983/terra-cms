@@ -6,7 +6,19 @@ Terra is a Rust CMS for sites organized as a tree of pages. Editors can prepare 
 
 Terra uses familiar MODX concepts, but is not a drop-in replacement. The [migration tool](docs/migration.md) does not automatically transfer extensions or access policies. See [scenario coverage](docs/product-parity.md), the [live MODX comparison](docs/modx-live.md) and [the latest replay](docs/review-375.md).
 
-**Terra CMS 1.0.0 · Developer Toolkit Preview.** [Install the binary or container](docs/guide/release.md) · [RC acceptance record](docs/acceptance.md) · [Change log](CHANGELOG.md) · [Security](SECURITY.md)
+**Terra CMS 1.1.0-alpha.1 · Developer Toolkit Preview.** [Install the binary or container](docs/guide/release.md) · [RC acceptance record](docs/acceptance.md) · [Change log](CHANGELOG.md) · [Security](SECURITY.md)
+
+## Develop with an agent
+
+The server, CLI, MCP and preview ship in one Rust executable. A prebuilt binary needs neither Python, Node.js nor Cargo. [Guide](docs/guide/agents.md).
+
+```sh
+cargo build --release --locked
+export PATH="$PWD:$PATH"
+terra new ../my-site --starter business
+cd ../my-site
+terra dev
+```
 
 ## Run locally
 

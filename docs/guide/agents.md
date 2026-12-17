@@ -1,16 +1,40 @@
 # Terra for developers and agents
 
-Use the trusted CLI from this checkout or its package, not an executable from a site supplied by another party. Install Python 3.11+ and Requests. The launcher uses isolated mode: install dependencies into the interpreter or active virtual environment, not the user site.
+The CMS, CLI and MCP share one Rust executable. Build from the repository as shown below or place a trusted prebuilt binary named terra on PATH. Install your AI client separately.
 
 ```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python3 -m pip install requests
+cargo build --locked --release
 export PATH="$PWD:$PATH"
-terra commands --json
-terra schema page.create --json
-terra docs search "template" --limit 3
+terra new ../my-site --starter business
+cd ../my-site
+terra status
+terra validate
+terra dev
 ```
+
+Open `http://127.0.0.1:8000`. Edit files in `pages/`, `templates/` and `chunks/`. The browser reloads validated changes and keeps the last valid snapshot on error. For a draft use `/_terra/page/2`. Stop with `Ctrl+C`. Preview is isolated, unauthenticated and has no manager, form submissions or publication. Use only on a trusted machine.
+
+As an alternative to the project creation command, use `terra wizard`. List starters with `terra starter list`. In a second terminal in the project directory:
+
+```sh
+terra agent setup codex
+terra diff
+terra validate
+```
+
+Replace `codex` with `claude`, `cursor`, `cline`, `pi` or `mcp`. The final three generate import fragments for a compatible client or adapter. Existing settings are not overwritten. Check the executable path before trusting a project. Give the agent only the project directory and ask it to read `AGENTS.md`. Local project editing requires no token.
+
+## Install on a new writer
+
+```sh
+terra deploy bundle ../site.seed.json
+terra deploy verify ../site.seed.json SHA256
+terra deploy install ../site.seed.json SHA256 ../writer --confirm
+cd ../writer
+terra serve --host 127.0.0.1 --port 8000
+```
+
+Stop preview before reusing the port. Replace `SHA256` with the verified digest. For HTTPS pass `--origin https://example.org`. The seed contains site data, not a database, media files or runtime credentials. Review sensitive settings and transfer privately. The new owner key is in `storage/admin.key`. For existing sites use the checkout workflow below, never replace the database.
 
 ## Access
 
@@ -50,13 +74,15 @@ Review the full diff and obtain permission. The receipt is valid for 15 minutes 
 
 ## MCP
 
+When launched with `--project PATH` the server also offers `status`, `diff`, `validate`. Only bind a trusted directory.
+
 Point a trusted MCP client at the absolute executable path with arguments `mcp serve` over stdio. Supply credentials only to the server process. No writes by default. To enable draft creation and text changes on a development profile use `mcp serve --allow draft.create,draft.edit`. The process accepts up to 20 write attempts; these changes are immediate. For selected diagnostics opt in with `--allow doctor,index.status`. The server does not expose a generic executor, local files, publication, account changes or blanket confirmation.
 
 The allowlist limits this process, not the credential itself. Isolate the client from the token, shell and manager session. Process limits and `--confirm` cannot replace server permissions. See [CLI](../cli.md), [file format](../site-code.md) and [coverage](../cli-matrix.md).
 
 ## Acceptance scope
 
-The preview registers 328 commands across 60 manager routes and offline tasks. The route inventory checks transport coverage, not every form, permission combination or browser workflow. MCP exposes 14 read tools by default, 6 optional diagnostics and 2 optional draft writes. The toolkit remains in preview; full editor parity has not been verified.
+The preview registers 345 commands across 60 manager routes and offline tasks. The route inventory checks transport coverage, not every form, permission combination or browser workflow. MCP exposes 14 read tools by default, 6 optional diagnostics and 2 optional draft writes. The toolkit remains in preview; full editor parity has not been verified.
 
 Run the following on a development checkout. The integration suites use disposable sites. The last one starts with only a home page, creates a template, shared fragment and drafts, verifies operator publication, two agents competing for one revision and restart.
 
@@ -66,4 +92,8 @@ python3 tests/cli_matrix.py
 python3 tests/cli.py
 python3 tests/mcp.py
 python3 tests/studio.py
+python3 tests/native.py
+python3 tests/dev.py
+python3 tests/clients.py
+python3 tests/transfer.py
 ```
