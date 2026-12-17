@@ -8,6 +8,7 @@ mod collections;
 mod history;
 mod http;
 mod manager;
+mod manual;
 mod pages;
 mod plans;
 mod project;
@@ -171,6 +172,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     );
     if matches!(n, "project.info" | "status" | "diff") {
         return scan::inspect(n, &a);
+    }
+    if n.starts_with("docs.") || n.starts_with("examples.") {
+        return manual::run(n, &a);
     }
     let mut api = http::Api::login(opts, n).await?;
     if matches!(n, "doctor" | "whoami") {
