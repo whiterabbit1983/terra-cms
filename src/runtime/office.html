@@ -8,7 +8,7 @@ input,button,select{padding:.6rem;font:inherit;margin:.2rem;max-width:95%}
 </style>
 <h1>Terra · Office</h1>
 <form><input type="password" placeholder="Office token" autocomplete="off" aria-label="Office token" required>
-<select aria-label="Section"><option value="inbox">Inbox</option><option value="orders">Orders</option><option value="stock">Inventory</option><option value="audit">Audit</option><option value="comments">Comments</option><option value="models">Records</option><option value="gallery">Gallery</option></select>
+<select aria-label="Section"><option value="inbox">Inbox</option><option value="orders">Orders</option><option value="stock">Inventory</option><option value="audit">Audit</option><option value="comments">Comments</option><option value="models">Records</option><option value="gallery">Gallery</option><option value="members">Members</option></select>
 <span id="filters" hidden><input id="order" placeholder="Order ID" aria-label="Order ID" maxlength="32"><select id="state" aria-label="Order status"><option value="">All statuses</option><option value="pending">Pending</option><option value="accepted">Accepted</option><option value="rejected">Rejected</option></select></span>
 <button>Load</button></form>
 <button id="invite" hidden>Invite member</button>
@@ -20,7 +20,7 @@ const ru=navigator.language.startsWith("ru"),t=(en,local)=>ru?local:en;
 if(ru){
  document.documentElement.lang="ru";form.querySelector("button").textContent="Загрузить";
  form.querySelector("input").placeholder="Ключ оператора";
- [...section.options].forEach((opt,i)=>opt.textContent=["Заявки","Заказы","Остатки","Аудит","Комментарии","Записи","Галерея"][i]);
+ [...section.options].forEach((opt,i)=>opt.textContent=["Заявки","Заказы","Остатки","Аудит","Комментарии","Записи","Галерея","Участники"][i]);
 }
 const filters=document.querySelector("#filters"),state=document.querySelector("#state"),order=document.querySelector("#order");
 if(ru){
@@ -104,7 +104,7 @@ async function load(id,change,before=""){
    const r=await fetch(url+"/"+encodeURIComponent(id),{method:"POST",headers,body:JSON.stringify(change)});
    if(!r.ok)throw Error(t("Update refused: ","Изменение отклонено: ")+r.status);
   }
-  const params=key==="orders"?"?"+new URLSearchParams({before,order:order.value.trim(),status:state.value}):key==="gallery"?"?after="+encodeURIComponent(before):"";
+  const params=key==="orders"?"?"+new URLSearchParams({before,order:order.value.trim(),status:state.value}):(key==="gallery"||key==="members")?"?after="+encodeURIComponent(before):"";
   const r=await fetch(url+params,{headers});
   if(!r.ok)throw Error(t("Access refused: ","Доступ запрещён: ")+r.status);
   invite.hidden=r.headers.get("x-terra-can-invite")!=="yes";
@@ -153,6 +153,19 @@ async function load(id,change,before=""){
      button(row,t("Accept","Подтвердить"),()=>load(item.id,{status:"accepted"}));
      button(row,t("Reject","Отклонить"),()=>load(item.id,{status:"rejected"}));
     }
+   }else if(key==="members"){
+    message.textContent=item.display+" · "+item.id+"\n"+(item.disabled?t("Suspended","Заблокирован"):t("Active","Активен"))+" · "+t("Sessions: ","Сеансы: ")+item.sessions;
+    const change=(action,label)=>button(row,label,()=>{if(confirm(label+" · "+item.display+"?"))load(item.id,{version:item.version,action})});
+    if(item.disabled)change("enable",t("Enable","Разблокировать"));
+    else{change("suspend",t("Suspend","Заблокировать"));change("revoke",t("Revoke sessions","Отозвать сеансы"))}
+    const log=document.createElement("pre");row.append(log);
+    button(row,t("History","История"),async()=>{
+     try{
+      const events=await fetch(url+"/"+encodeURIComponent(item.id)+"/events",{headers});
+      if(!events.ok)throw Error(String(events.status));
+      log.textContent=(await events.json()).map(e=>new Date(e.changed*1000).toISOString()+" · "+e.actor+" · "+e.action).join("\n")||"—";
+     }catch(e){notice.textContent=e.message}
+    });
    }else if(key==="gallery"){
     message.textContent=item.id+" · "+item.status;
     button(row,t("Preview image","Проверить изображение"),async()=>{
@@ -184,7 +197,7 @@ async function load(id,change,before=""){
    if(before)button(main,t("Newest","К началу"),()=>load());
    if(next)button(main,t("Older orders","Ранее"),()=>load(null,null,next));
   }
-  if(key==="gallery"){
+  if(key==="gallery"||key==="members"){
    const next=r.headers.get("x-terra-after");
    if(before)button(main,t("First page","К началу"),()=>load());
    if(next)button(main,t("Next page","Далее"),()=>load(null,null,next));

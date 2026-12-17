@@ -198,6 +198,57 @@ with tempfile.TemporaryDirectory() as tmp:
                 )
                 account_key = registration.json()["key"]
                 old = {"key": account_key}
+                users_view = get("/office/members", "owner")
+                assert len(users_view) == 2
+                assert not any(
+                    set(u) & {"secret", "key", "email", "digest"} for u in users_view
+                )
+                assert (
+                    requests.get(
+                        addr + "/office/members", headers=auth["agent"], timeout=5
+                    ).status_code
+                    == 403
+                )
+                bob = next(u for u in users_view if u["display"] == "bob")
+                directory = "/office/members/" + bob["id"]
+                assert bob["sessions"] == 1 and not bob["disabled"]
+                suspend = {"version": 0, "action": "suspend"}
+                assert post(directory, suspend, "agent").status_code == 403
+                assert post(directory, suspend, "owner").status_code == 204
+                assert post(directory, suspend, "owner").status_code == 409
+                assert (
+                    requests.get(
+                        addr + "/api/member", headers=auth["bob"], timeout=5
+                    ).status_code
+                    == 401
+                )
+                assert post("/api/member/login", old).status_code == 401
+                assert (
+                    post(
+                        directory, {"version": 1, "action": "enable"}, "owner"
+                    ).status_code
+                    == 204
+                )
+                assert (
+                    requests.get(
+                        addr + "/api/member", headers=auth["bob"], timeout=5
+                    ).status_code
+                    == 401
+                )
+                assert post("/api/member/login", old).status_code == 204
+                assert (
+                    post(
+                        directory, {"version": 2, "action": "revoke"}, "owner"
+                    ).status_code
+                    == 204
+                )
+                login = post("/api/member/login", old)
+                auth["bob"] = {"Cookie": login.headers["set-cookie"].split(";")[0]}
+                assert [e["action"] for e in get(directory + "/events", "owner")] == [
+                    "revoke",
+                    "enable",
+                    "suspend",
+                ]
                 assert post("/api/member/rotate", old, "alice").status_code == 401
                 extra_login = post("/api/member/login", old)
                 sibling = {"Cookie": extra_login.headers["set-cookie"].split(";")[0]}
@@ -409,6 +460,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert (
                     get(record_url, "reader")[0]["fields"]["internal"] == "Private text"
                 )
+                assert len(get(directory + "/events", "owner")) == 3
                 mine = get("/api/member", "alice")["orders"]
                 assert mine[0]["paid"] == (stripe is not None)
                 if stripe:

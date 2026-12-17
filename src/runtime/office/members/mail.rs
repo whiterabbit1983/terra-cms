@@ -111,7 +111,7 @@ async fn issue(o: Office, email: String, member: Option<(String, String)>) -> Re
         .map_err(unavailable)?;
         (bound == 0).then_some(id)
     } else {
-        sqlx::query_scalar::<_, String>("SELECT member FROM terra_member_mail WHERE email=$1")
+        sqlx::query_scalar::<_, String>("SELECT member FROM terra_member_mail JOIN terra_members ON id=member WHERE email=$1 AND disabled=0")
             .bind(email)
             .fetch_optional(&mut *tx)
             .await

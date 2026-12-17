@@ -1,6 +1,7 @@
 //! Opt-in accounts. The visitor key, sessions and single-use invitations are distinct random capabilities.
 use super::*;
 use crate::core::hash;
+mod directory;
 pub(super) mod mail;
 const COOKIE: &str = "__Host-terra_member";
 fn random() -> String {
@@ -20,6 +21,7 @@ pub(super) async fn migrate(db: &mut sqlx::AnyConnection) -> Result<()> {
 }
 pub(super) fn routes() -> Router<Office> {
     Router::new()
+        .merge(directory::routes())
         .route("/account", get(panel))
         .route("/office/invitations", post(invite))
         .route("/api/member/register", post(register))

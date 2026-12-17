@@ -73,6 +73,9 @@ pub const MIGRATIONS: &[&[&str]] = &[
     &[
         "CREATE TABLE terra_refund_requests(order_id TEXT PRIMARY KEY,charge_id TEXT NOT NULL UNIQUE,amount BIGINT NOT NULL,currency TEXT NOT NULL,actor TEXT NOT NULL,requested BIGINT NOT NULL,state TEXT NOT NULL,provider_id TEXT NOT NULL)",
     ],
+    &[
+        "CREATE TABLE terra_member_admin(member TEXT NOT NULL,revision BIGINT NOT NULL,actor TEXT NOT NULL,action TEXT NOT NULL,changed BIGINT NOT NULL,PRIMARY KEY(member,revision))",
+    ],
 ];
 pub const IDENTITY: &str = "CREATE TABLE IF NOT EXISTS terra_identity(singleton BIGINT PRIMARY KEY,site TEXT NOT NULL,schema_version BIGINT NOT NULL)";
 pub const LEDGER: &str = "CREATE TABLE IF NOT EXISTS terra_migrations(version BIGINT PRIMARY KEY,digest TEXT NOT NULL,applied BIGINT NOT NULL)";

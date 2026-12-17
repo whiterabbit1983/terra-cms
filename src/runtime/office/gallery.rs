@@ -115,7 +115,7 @@ async fn log(
     Ok(())
 }
 async fn feed(State(o): State<Office>) -> Reply {
-    let ids=sqlx::query_scalar::<_,String>("SELECT id FROM terra_gallery WHERE status='published' ORDER BY created DESC,id DESC LIMIT 100").fetch_all(&o.pool).await.map_err(unavailable)?;
+    let ids=sqlx::query_scalar::<_,String>("SELECT id FROM terra_gallery WHERE status='published' AND EXISTS (SELECT 1 FROM terra_members m WHERE m.id=terra_gallery.member AND m.disabled=0) ORDER BY created DESC,id DESC LIMIT 100").fetch_all(&o.pool).await.map_err(unavailable)?;
     Ok(data(json!(ids)))
 }
 fn entries(rows: Vec<(String, String, i64)>) -> Response {
@@ -185,7 +185,7 @@ async fn published(State(o): State<Office>, Path(id): Path<String>) -> Reply {
 }
 async fn image(o: &Office, id: String, moderator: bool) -> Reply {
     let (payload, digest) = sqlx::query_as::<_, (String, String)>(
-        "SELECT payload,checksum FROM terra_gallery WHERE id=$1 AND (status='published' OR $2=1)",
+        "SELECT payload,checksum FROM terra_gallery WHERE id=$1 AND ((status='published' AND EXISTS (SELECT 1 FROM terra_members m WHERE m.id=terra_gallery.member AND m.disabled=0)) OR $2=1)",
     )
     .bind(id)
     .bind(i64::from(moderator))

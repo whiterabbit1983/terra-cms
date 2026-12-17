@@ -113,6 +113,19 @@ try{
    await page.getByRole("heading",{name:"Customer"}).waitFor();
    await page.getByRole("button",{name:"Sign out"}).click();
    await page.getByRole("button",{name:"Sign in"}).waitFor();
+   await page.goto(base+"/office");
+   await page.getByLabel("Office token").fill(token);
+   await page.getByLabel("Section").selectOption("members");
+   await page.getByRole("button",{name:"Load"}).click();
+   const customer=page.locator("article").filter({hasText:"Customer"});
+   await customer.getByRole("button",{name:"Suspend",exact:true}).click();
+   await customer.getByText(/Suspended/).waitFor();
+   assert.deepEqual(await page.evaluate(()=>fetch("/api/gallery").then(r=>r.json())),[]);
+   await customer.getByRole("button",{name:"Enable",exact:true}).click();
+   await customer.getByRole("button",{name:"Suspend",exact:true}).waitFor();
+   await customer.getByRole("button",{name:"History"}).click();
+   await customer.locator("pre").filter({hasText:"suspend"}).waitFor();
+   assert.equal(await page.evaluate(()=>fetch("/api/gallery").then(r=>r.json()).then(ids=>ids.length)),1);
  }
  assert.deepEqual(errors,[]);
  console.log(engine,"shop and office OK",process.argv[3]||"operator");
