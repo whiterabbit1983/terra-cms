@@ -111,6 +111,18 @@ with tempfile.TemporaryDirectory() as tmp:
             + "?mode=rwc",
             TERRA_OFFICE_TOKEN=secrets.token_hex(32),
         )
+        if windows:
+            detached = subprocess.run(
+                [app],
+                env=dict(runenv, TERRA_WINDOWS_SERVICE="1"),
+                cwd=directory,
+                capture_output=True,
+                timeout=10,
+                check=False,
+            )
+            assert (
+                detached.returncode != 0 and not (directory / "state.sqlite").exists()
+            )
         proc = subprocess.Popen(
             [executable], env=runenv, cwd=directory, stderr=subprocess.PIPE, text=True
         )

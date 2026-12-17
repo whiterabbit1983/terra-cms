@@ -98,7 +98,31 @@ async fn serve_socket(socket: tokio::net::UnixListener, routes: Router) -> Resul
         .await?;
     Ok(())
 }
+#[cfg(windows)]
+#[path = "scm.rs"]
+mod scm;
 pub async fn run(assets: Option<&'static [u8]>) -> Result<()> {
+    #[cfg(windows)]
+    if env::var_os("TERRA_WINDOWS_SERVICE").is_some() {
+        ensure!(
+            assets.is_none()
+                && env::args_os().count() == 1
+                && env::var("TERRA_WINDOWS_SERVICE")? == "1",
+            "Invalid service configuration"
+        );
+        return scm::dispatch();
+    }
+    serve(
+        assets,
+        #[cfg(windows)]
+        None,
+    )
+    .await
+}
+async fn serve(
+    assets: Option<&'static [u8]>,
+    #[cfg(windows)] control: Option<&scm::Control>,
+) -> Result<()> {
     ensure!(env::args_os().count() == 1, "Runtime accepts no commands");
     let key = data_encoding::HEXLOWER.decode(env::var("TERRA_VERIFY_KEY")?.as_bytes())?;
     #[cfg(target_os = "linux")]
@@ -205,6 +229,20 @@ pub async fn run(assets: Option<&'static [u8]>) -> Result<()> {
         release.sequence,
         listener.local_addr()?
     );
+    #[cfg(windows)]
+    if let Some(control) = control {
+        return control.serve(listener, routes).await;
+    }
+    #[cfg(unix)]
+    {
+        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+        axum::serve(listener, routes)
+            .with_graceful_shutdown(async move {
+                term.recv().await;
+            })
+            .await?;
+    }
+    #[cfg(not(unix))]
     axum::serve(listener, routes).await?;
     Ok(())
 }

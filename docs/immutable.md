@@ -66,6 +66,8 @@ The Windows builder targets a matching 64-bit Windows host. Use a private workin
 
 Use a separate non-administrator account per application, read-only application ACLs, private writable state and a loopback port behind HTTPS. Do not share the deployment user or signing key. The Linux systemd, socket, AppArmor and slot commands do not configure Windows. The Windows CI check exercises standalone builds, tamper rejection and serving both profiles, not service installation or Windows host isolation. macOS remains a development tool target only.
 
+Windows service mode is reserved for the Service Control Manager. Set TERRA_WINDOWS_SERVICE=1 only in the per-service environment for Terra-SITE. A direct launch with this variable must fail rather than start as a console server. Running is reported after binding the loopback socket. Stop and shutdown drain requests for up to 20 seconds.
+
 ### Optional site-specific compilation (Linux)
 
 The normal standalone builder requires no toolchain. On a trusted build machine only, add `--native --runtime-source /trusted/terra-cms` to the same build command. Use a matching reviewed Terra checkout **outside** the project with Rust, Cargo and dependencies already cached. Cargo runs offline with the lockfile. Never select a checkout or build environment supplied by an untrusted project. Isolate the build cache per trust domain: intermediate files can contain public site content.
