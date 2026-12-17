@@ -3,7 +3,7 @@ use reqwest::{Client, header};
 pub(super) struct Api {
     pub url: String,
     pub user: V,
-    client: Client,
+    pub(super) client: Client,
     cookies: BTreeMap<String, String>,
     csrf: String,
 }

@@ -2,6 +2,7 @@
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value as V, json};
 use std::{collections::BTreeMap, env, io::Read, process::ExitCode, sync::LazyLock};
+mod assets;
 mod blocks;
 mod collections;
 mod http;
@@ -212,6 +213,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     }
     if n.starts_with("block.") || n == "tv.assign" {
         return blocks::run(&mut api, n, a).await;
+    }
+    if n.starts_with("media.") || matches!(n, "files.upload" | "files.list" | "download.upload") {
+        return assets::run(&mut api, n, a).await;
     }
     bail!("Not ported: {n}")
 }
