@@ -198,19 +198,58 @@ async fn reconcile(
     if !actor.owner() {
         return Err(StatusCode::FORBIDDEN);
     }
+    sync(&o, &id, &actor.name).await
+}
+
+pub(super) fn schedule(o: &Office) -> Result<()> {
+    let Some(value) = env::var_os("TERRA_RECONCILE_SECONDS") else {
+        return Ok(());
+    };
+    let seconds = value
+        .to_str()
+        .context("Expected interval")?
+        .parse::<u64>()?;
+    ensure!(
+        o.stripe.is_some() && (300..=86400).contains(&seconds),
+        "Enable Stripe and choose a reconciliation interval of 300..86400 seconds"
+    );
+    let o = o.clone();
+    tokio::spawn(async move {
+        loop {
+            if let Err(e) = batch(&o).await {
+                eprintln!("Checkout reconciliation failed: {e}")
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(seconds)).await;
+        }
+    });
+    Ok(())
+}
+async fn batch(o: &Office) -> Result<(), StatusCode> {
+    let ids=sqlx::query_scalar::<_,String>("SELECT c.order_id FROM terra_checkouts c LEFT JOIN terra_charge_state s ON c.order_id=s.order_id WHERE c.session IS NOT NULL AND (c.paid=1 OR c.created>=$1) ORDER BY COALESCE(s.attempted,0),c.created,c.order_id LIMIT 20").bind(now()-7*86400).fetch_all(&o.pool).await.map_err(unavailable)?;
+    for id in ids {
+        if let Err(code) = sync(o, &id, "system:reconcile").await {
+            eprintln!("Checkout not reconciled: {code}");
+        }
+    }
+    Ok(())
+}
+async fn sync(o: &Office, id: &str, actor: &str) -> Reply {
     let stripe = o.stripe.as_ref().ok_or(StatusCode::NOT_FOUND)?;
     let sid = sqlx::query_scalar::<_, String>(
         "SELECT session FROM terra_checkouts WHERE order_id=$1 AND session IS NOT NULL",
     )
-    .bind(&id)
+    .bind(id)
     .fetch_optional(&o.pool)
     .await
     .map_err(unavailable)?
     .filter(|s| session_id(s))
     .ok_or(StatusCode::NOT_FOUND)?;
+    // Reserve a generation before network I/O; stale responses cannot overwrite newer observations.
+    let generation=sqlx::query_scalar::<_,i64>("INSERT INTO terra_charge_state(order_id,refunded,disputed,observed,attempted,revision) VALUES($1,0,0,0,$2,1) ON CONFLICT(order_id) DO UPDATE SET attempted=excluded.attempted,revision=terra_charge_state.revision+1 RETURNING revision").bind(id).bind(now()).fetch_one(&o.pool).await.map_err(unavailable)?;
     let response = stripe
         .http
         .get(format!("{}/{sid}", stripe.endpoint()))
+        .query(&[("expand[]", "payment_intent.latest_charge")])
         .bearer_auth(&stripe.secret)
         .send()
         .await
@@ -224,13 +263,54 @@ async fn reconcile(
     {
         return Err(StatusCode::CONFLICT);
     }
+    let intent = &session["payment_intent"];
+    let charge = &intent["latest_charge"];
+    let charge_id = charge["id"]
+        .as_str()
+        .filter(|v| {
+            v.starts_with("ch_")
+                && v.len() <= 255
+                && v.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+        })
+        .ok_or(StatusCode::CONFLICT)?;
+    let refunded = charge["amount_refunded"]
+        .as_i64()
+        .ok_or(StatusCode::CONFLICT)?;
+    let disputed = charge["disputed"].as_bool().ok_or(StatusCode::CONFLICT)?;
+    if !intent["id"].as_str().is_some_and(|s| s.starts_with("pi_"))
+        || intent["status"] != "succeeded"
+        || intent["livemode"] != stripe.live
+        || charge["livemode"] != stripe.live
+        || charge["payment_intent"] != intent["id"]
+        || charge["paid"] != true
+        || charge["captured"] != true
+        || charge["currency"] != session["currency"]
+        || charge["amount_captured"] != session["amount_total"]
+        || !(0..=session["amount_total"].as_i64().unwrap_or(-1)).contains(&refunded)
+    {
+        return Err(StatusCode::CONFLICT);
+    }
     settle(
-        &o,
+        o,
         stripe,
         &session,
-        &format!("reconcile:{}:{sid}", actor.name),
+        &format!("reconcile:{actor}:{sid}"),
+        Some(Observation {
+            generation,
+            charge_id,
+            refunded,
+            disputed: i64::from(disputed),
+            actor,
+        }),
     )
     .await
+}
+struct Observation<'a> {
+    generation: i64,
+    charge_id: &'a str,
+    refunded: i64,
+    disputed: i64,
+    actor: &'a str,
 }
 async fn event(State(o): State<Office>, headers: HeaderMap, raw: Bytes) -> Reply {
     let stripe = o.stripe.as_ref().ok_or(StatusCode::NOT_FOUND)?;
@@ -257,9 +337,15 @@ async fn event(State(o): State<Office>, headers: HeaderMap, raw: Bytes) -> Reply
         .as_str()
         .filter(|s| s.starts_with("evt_"))
         .ok_or(StatusCode::BAD_REQUEST)?;
-    settle(&o, stripe, session, event).await
+    settle(&o, stripe, session, event, None).await
 }
-async fn settle(o: &Office, stripe: &Stripe, session: &Value, event: &str) -> Reply {
+async fn settle(
+    o: &Office,
+    stripe: &Stripe,
+    session: &Value,
+    event: &str,
+    observation: Option<Observation<'_>>,
+) -> Reply {
     let sid = session["id"]
         .as_str()
         .filter(|v| session_id(v))
@@ -283,6 +369,14 @@ async fn settle(o: &Office, stripe: &Stripe, session: &Value, event: &str) -> Re
         || session["mode"] != "payment"
     {
         return Err(StatusCode::CONFLICT);
+    }
+    if let Some(obs) = observation {
+        let at = now();
+        let changed=sqlx::query("UPDATE terra_charge_state SET charge_id=$1,refunded=$2,disputed=$3,observed=$4 WHERE order_id=$5 AND revision=$6 AND (charge_id IS NULL OR charge_id=$1)").bind(obs.charge_id).bind(obs.refunded).bind(obs.disputed).bind(at).bind(reference).bind(obs.generation).execute(&mut *tx).await.map_err(unavailable)?;
+        if changed.rows_affected() != 1 {
+            return Err(StatusCode::CONFLICT);
+        }
+        sqlx::query("INSERT INTO terra_charge_audit(order_id,revision,refunded,disputed,actor,observed) SELECT $1,$2,$3,$4,$5,$6 WHERE NOT EXISTS (SELECT 1 FROM terra_charge_audit WHERE order_id=$1 AND revision=(SELECT MAX(revision) FROM terra_charge_audit WHERE order_id=$1) AND refunded=$3 AND disputed=$4)").bind(reference).bind(obs.generation).bind(obs.refunded).bind(obs.disputed).bind(obs.actor).bind(at).execute(&mut *tx).await.map_err(unavailable)?;
     }
     let fresh=sqlx::query("INSERT INTO terra_payment_events(event_id,order_id,received) VALUES($1,$2,$3) ON CONFLICT(event_id) DO NOTHING").bind(event).bind(reference).bind(now()).execute(&mut *tx).await.map_err(unavailable)?;
     if fresh.rows_affected() == 1 {

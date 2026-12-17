@@ -123,6 +123,9 @@ async function load(id,change,before=""){
    }else if(key==="orders"){
     const q=item.quote, money=new Intl.NumberFormat(undefined,{style:"currency",currency:q.currency});
     message.textContent=item.id+" · "+item.status+(item.paid?t(" · Paid"," · Оплачено"):"")+" · "+item.contact+"\n"+Object.values(q.items).map(p=>p.title+" × "+p.quantity).join("\n")+"\n"+money.format(q.total_minor/100);
+    if(item.refunded_minor)message.textContent+=" · "+t("Refunded: ","Возвращено: ")+money.format(item.refunded_minor/100);
+    if(item.disputed)message.textContent+=t(" · Dispute flagged"," · Отметка о споре");
+    if(item.observed)message.textContent+="\n"+t("Checked: ","Сверено: ")+new Date(item.observed*1000).toISOString();
     if(item.reconcile)button(row,t("Check payment","Сверить оплату"),async()=>{
      try{
       const response=await fetch("/office/payments/"+encodeURIComponent(item.id)+"/reconcile",{method:"POST",headers,body:"{}"});

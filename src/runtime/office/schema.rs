@@ -66,6 +66,10 @@ pub const MIGRATIONS: &[&[&str]] = &[
         "CREATE INDEX terra_gallery_owner ON terra_gallery(member)",
         "CREATE TABLE terra_gallery_events(id TEXT NOT NULL,revision BIGINT NOT NULL,status TEXT NOT NULL,actor TEXT NOT NULL,changed BIGINT NOT NULL,PRIMARY KEY(id,revision))",
     ],
+    &[
+        "CREATE TABLE terra_charge_state(order_id TEXT PRIMARY KEY,charge_id TEXT UNIQUE,refunded BIGINT NOT NULL,disputed BIGINT NOT NULL,observed BIGINT NOT NULL,attempted BIGINT NOT NULL,revision BIGINT NOT NULL)",
+        "CREATE TABLE terra_charge_audit(order_id TEXT NOT NULL,revision BIGINT NOT NULL,refunded BIGINT NOT NULL,disputed BIGINT NOT NULL,actor TEXT NOT NULL,observed BIGINT NOT NULL,PRIMARY KEY(order_id,revision))",
+    ],
 ];
 pub const IDENTITY: &str = "CREATE TABLE IF NOT EXISTS terra_identity(singleton BIGINT PRIMARY KEY,site TEXT NOT NULL,schema_version BIGINT NOT NULL)";
 pub const LEDGER: &str = "CREATE TABLE IF NOT EXISTS terra_migrations(version BIGINT PRIMARY KEY,digest TEXT NOT NULL,applied BIGINT NOT NULL)";

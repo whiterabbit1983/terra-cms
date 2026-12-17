@@ -281,6 +281,7 @@ pub(super) async fn extend(routes: Router, release: &mut crate::core::Release) -
         pool,
         auth,
     };
+    payments::schedule(&office)?;
     let panel_routes = Router::new()
         .merge(commerce::routes())
         .merge(if office.stripe.is_some() {

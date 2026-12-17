@@ -113,6 +113,7 @@ async function refresh(){
   const amount=new Intl.NumberFormat(undefined,{style:"currency",currency:order.quote.currency}).format(order.quote.total_minor/100);
   row.textContent=order.id+" · "+order.status+" · "+amount+"\n"+Object.values(order.quote.items).map(p=>p.title+" × "+p.quantity).join("\n");
   if(order.paid)row.append(t(" · Paid"," · Оплачено"));
+  if(order.refunded_minor)row.append(t(" · Refunded: "," · Возвращено: ")+new Intl.NumberFormat(undefined,{style:"currency",currency:order.quote.currency}).format(order.refunded_minor/100));
   if(order.checkout){
    const pay=document.createElement("button");pay.textContent=t("Pay","Оплатить");
    pay.onclick=()=>work(async()=>{

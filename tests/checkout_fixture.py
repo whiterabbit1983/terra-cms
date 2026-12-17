@@ -19,7 +19,9 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        assert self.path == "/v1/checkout/sessions/cs_test_fixture"
+        path, query = self.path.split("?")
+        assert path == "/v1/checkout/sessions/cs_test_fixture"
+        assert parse_qs(query) == {"expand[]": ["payment_intent.latest_charge"]}
         assert self.headers["Authorization"] == "Bearer sk_test_terra_fixture_only"
         self.send_response(200)
         self.end_headers()
@@ -34,6 +36,23 @@ class Handler(BaseHTTPRequestHandler):
                     "currency": "rub",
                     "amount_total": 3400,
                     "payment_status": "paid",
+                    "payment_intent": {
+                        "id": "pi_example",
+                        "livemode": False,
+                        "status": "succeeded",
+                        "latest_charge": {
+                            "id": "ch_fixture",
+                            "livemode": False,
+                            "payment_intent": "pi_example",
+                            "amount_captured": 3400,
+                            "currency": "rub",
+                            "paid": True,
+                            "captured": True,
+                            "amount_refunded": 0,
+                            "disputed": False,
+                            **self.server.charge,
+                        },
+                    },
                     **self.server.override,
                 }
             ).encode()
@@ -57,6 +76,7 @@ class Handler(BaseHTTPRequestHandler):
 def start():
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     server.references = []
+    server.charge = {}
     threading.Thread(target=server.serve_forever, daemon=True).start()
     atexit.register(server.server_close)
     atexit.register(server.shutdown)
@@ -138,4 +158,29 @@ def exercise(server, env, addr, order, post, get):
     assert deliver(3400) == 204
     assert get("/office/orders", "reader")[0]["paid"]
     assert post(checkout, {}, "alice").status_code == 409
-    print("Mock checkout: idempotency, signed amount, timestamp and replay OK")
+    for field, value in [
+        ("id", "ch_different"),
+        ("amount_refunded", 3500),
+        ("payment_intent", "pi_other"),
+        ("currency", "usd"),
+        ("amount_captured", 2000),
+    ]:
+        server.charge = {field: value}
+        assert post(path, {}, "owner").status_code == 409
+    server.charge = {"amount_refunded": 500, "disputed": True}
+    assert post(path, {}, "owner").status_code == 204
+    row = get("/office/orders", "reader")[0]
+    assert row["disputed"] and row["refunded_minor"] == 500 and row["observed"] > 0
+    assert get("/api/member", "alice")["orders"][0]["refunded_minor"] == 500
+    server.charge = {"amount_refunded": 3400, "disputed": False}
+    print("Mock checkout: replay, amount, linked charge, refund and dispute checks OK")
+
+
+def scheduled(get):
+    for _ in range(100):
+        row = get("/office/orders", "owner")[0]
+        if row["refunded_minor"] == 3400 and not row["disputed"]:
+            print("Scheduled charge refresh after restart OK")
+            return
+        time.sleep(0.05)
+    raise AssertionError("Scheduled reconciliation did not update refund")

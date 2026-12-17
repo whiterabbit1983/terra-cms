@@ -116,6 +116,8 @@ with tempfile.TemporaryDirectory() as tmp:
     atexit.register(sink.shutdown)
     for version in [1, 2]:
         if version == 2:
+            if stripe:
+                pay_env["TERRA_RECONCILE_SECONDS"] = "300"
             products[0].update(price_minor=1500, initial_stock=100)
             inventory(products)
         cli(
@@ -407,6 +409,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 )
                 mine = get("/api/member", "alice")["orders"]
                 assert mine[0]["paid"] == (stripe is not None)
+                if stripe:
+                    checkout_fixture.scheduled(get)
                 assert (
                     len(mine) == 1
                     and mine[0]["status"] == "accepted"

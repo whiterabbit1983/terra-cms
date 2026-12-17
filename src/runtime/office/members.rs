@@ -278,12 +278,12 @@ async fn profile(State(o): State<Office>, h: HeaderMap) -> Reply {
     .fetch_one(&o.pool)
     .await
     .map_err(unavailable)?;
-    let rows=sqlx::query_as::<_,(String,String,i64,String,i64)>("SELECT o.id,o.status,o.created,o.quote,COALESCE(paid,0) FROM terra_orders o LEFT JOIN terra_checkouts p ON p.order_id=o.id JOIN terra_member_orders m ON m.order_id=o.id WHERE m.member=$1 ORDER BY o.created DESC,o.id DESC LIMIT 100").bind(&id).fetch_all(&o.pool).await.map_err(unavailable)?;
+    let rows=sqlx::query_as::<_,(String,String,i64,String,i64,i64)>("SELECT o.id,o.status,o.created,o.quote,COALESCE(paid,0),COALESCE(s.refunded,0) FROM terra_orders o LEFT JOIN terra_checkouts p ON p.order_id=o.id LEFT JOIN terra_charge_state s ON s.order_id=o.id JOIN terra_member_orders m ON m.order_id=o.id WHERE m.member=$1 ORDER BY o.created DESC,o.id DESC LIMIT 100").bind(&id).fetch_all(&o.pool).await.map_err(unavailable)?;
     let mut orders = vec![];
-    for (order, status, created, raw, paid) in rows {
+    for (order, status, created, raw, paid, refunded) in rows {
         let quote: super::commerce::Quote =
             serde_json::from_str(&raw).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        orders.push(json!({"id":order,"status":status,"created":created,"quote":quote,"paid":paid!=0,"checkout":o.stripe.is_some()&&status=="accepted"&&paid==0}));
+        orders.push(json!({"id":order,"status":status,"created":created,"quote":quote,"paid":paid!=0,"refunded_minor":refunded,"checkout":o.stripe.is_some()&&status=="accepted"&&paid==0}));
     }
     Ok(data(json!({"id":id,"display":display,"orders":orders})))
 }
