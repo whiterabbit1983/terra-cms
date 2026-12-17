@@ -11,6 +11,7 @@ mod manager;
 mod pages;
 mod plans;
 mod project;
+mod rebase;
 mod scan;
 mod tree;
 static OPS: LazyLock<BTreeMap<String, V>> = LazyLock::new(|| {
@@ -238,6 +239,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     }
     if matches!(n, "plan" | "apply" | "push") {
         return plans::run(&mut api, n, &a, opts.confirm).await;
+    }
+    if n == "rebase" {
+        return rebase::run(&mut api, &a).await;
     }
     bail!("Not ported: {n}")
 }
