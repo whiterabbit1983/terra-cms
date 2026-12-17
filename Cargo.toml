@@ -1,8 +1,17 @@
 [package]
 name = "terra-cms"
+default-run = "terra-cms"
 version = "1.1.0-alpha.1"
 edition = "2024"
 rust-version = "1.99"
+
+[[bin]]
+name = "terra-strict"
+path = "src/runtime/strict.rs"
+
+[[bin]]
+name = "terra-operator"
+path = "src/runtime/operator.rs"
 
 [dependencies]
 anyhow = "1"
