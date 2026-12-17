@@ -373,7 +373,8 @@ fn failure(e: anyhow::Error) -> V {
 pub fn dispatch() -> Option<ExitCode> {
     let mut args: Vec<_> = env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        None | Some("init" | "probe" | "--version" | "serve" | "archive") => return None,
+        None | Some("init" | "probe" | "--version" | "serve") => return None,
+        Some("archive") if args.get(1).is_none_or(|v| v != "sqlite") => return None,
         Some("schema")
             if matches!(
                 args.get(1).map(String::as_str),
