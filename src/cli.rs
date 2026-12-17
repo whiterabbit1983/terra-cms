@@ -5,6 +5,7 @@ use std::{collections::BTreeMap, env, io::Read, process::ExitCode, sync::LazyLoc
 mod assets;
 mod blocks;
 mod collections;
+mod history;
 mod http;
 mod manager;
 mod pages;
@@ -217,6 +218,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
     if n.starts_with("media.") || matches!(n, "files.upload" | "files.list" | "download.upload") {
         return assets::run(&mut api, n, a).await;
     }
+    if n.starts_with("revision.") || matches!(n, "seo.audit" | "changes.list") {
+        return history::run(&mut api, n, &a).await;
+    }
     bail!("Not ported: {n}")
 }
 fn failure(e: anyhow::Error) -> V {
@@ -224,7 +228,7 @@ fn failure(e: anyhow::Error) -> V {
     let code = message
         .split(':')
         .next()
-        .filter(|s| s.contains('_') && s.chars().all(|c| c == '_' || c.is_ascii_uppercase()))
+        .filter(|s| !s.is_empty() && s.chars().all(|c| c == '_' || c.is_ascii_uppercase()))
         .unwrap_or("INVALID_INPUT");
     json!({"code":code,"message":message,"retryable":false})
 }
