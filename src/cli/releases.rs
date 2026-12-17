@@ -1,5 +1,7 @@
 //! Offline deployer. Never run this as the public server's OS user.
 use super::*;
+#[cfg(any(target_os = "linux", test))]
+mod models;
 
 // Only identical ledgers guarantee that both runtimes can open the same migrated DB.
 #[cfg(any(target_os = "linux", test))]
@@ -220,6 +222,12 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     let store = root.join("releases");
     let link = root.join("current");
     ensure!(!store.is_symlink(), "Unsafe release folder");
+    let selected = if link.is_symlink() {
+        Some(fs::read_link(&link)?)
+    } else {
+        None
+    };
+    let mut active_models = BTreeMap::new();
     let mut highest = 0;
     let mut known = BTreeMap::new();
     let mut contracts = BTreeMap::new();
@@ -250,14 +258,16 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
             ensure!(sealed::hash(&raw) == leaf, "Changed installed release");
             let data = sealed::verify(&raw, &key, site)?;
             ensure!(data.profile == profile, "Incompatible profile");
+            if selected.as_deref() == Some(Path::new("releases").join(leaf).as_path()) {
+                active_models = data.features.models;
+            }
             contracts.insert(leaf.to_owned(), data.state_schema);
             highest = highest.max(data.sequence);
             known.insert(leaf.to_owned(), data.sequence);
         }
     }
     let mut active = "none".to_owned();
-    if link.is_symlink() {
-        let dest = fs::read_link(&link)?;
+    if let Some(dest) = selected {
         let id = dest
             .file_name()
             .and_then(|v| v.to_str())
@@ -337,10 +347,17 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     };
     info["schema_transition"] = json!(change);
     info["schema_reversible"] = json!(reversible);
+    let review = models::review(&active_models, &next.features.models);
+    info["incompatible_fields"] = json!(review.incompatible);
+    info["new_public_fields"] = json!(review.exposed);
+    info["models_reversible"] = json!(review.reversible);
     let forward = compatible
+        && review.incompatible.is_empty()
         && (next.sequence > highest || installed && next.sequence == highest && active == "none");
-    let back =
-        reversible && installed && known.get(&active).is_some_and(|seq| *seq > next.sequence);
+    let back = reversible
+        && review.reversible
+        && installed
+        && known.get(&active).is_some_and(|seq| *seq > next.sequence);
     info["candidate"] = build::report(&raw, &next);
     info["can_activate"] = json!(forward);
     info["can_rollback"] = json!(back);
@@ -354,6 +371,14 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     ensure!(
         a["expect"] == active && a["sha256"] == id,
         "PLAN_CHANGED: review installed and candidate hashes"
+    );
+    ensure!(
+        review.incompatible.is_empty(),
+        "MODEL_CONFLICT: review incompatible_fields before migrating data"
+    );
+    ensure!(
+        n == "release.activate" || review.reversible,
+        "MODEL_CONFLICT: automatic reversal requires compatible record fields and identical public projections"
     );
     ensure!(
         if n == "release.rollback" {

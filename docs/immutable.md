@@ -146,7 +146,9 @@ On the target use `--app https://artifacts.example.org/company/42/app` with rele
 
 ### Signed schema compatibility
 
-Operator builds record a baseline fingerprint and an ordered chain of migration checksums in `state_schema`. Startup compares this with the compiled schema. Release planning compares the installed and candidate manifests, not a live database. Managed restarts and ordinary code rollback require identical known chains. A forward extension requires an offline upgrade with a rehearsed backup; older releases without a manifest require offline review. Divergent chains and shortening a known chain are refused. This check does not prove that earlier business models can read newer records.
+Operator builds record a baseline fingerprint and an ordered chain of migration checksums in `state_schema`. Startup compares this with the compiled schema. Release planning compares the installed and candidate manifests, not a live database. Managed restarts and ordinary code rollback require identical known chains. A forward extension requires an offline upgrade with a rehearsed backup; older releases without a manifest require offline review. Divergent chains and shortening a known chain are refused. The ledger alone does not establish record compatibility.
+
+For signed record models, inspect `incompatible_fields`, `new_public_fields` and `models_reversible` in the plan. Removing fields or models, changing types, adding required fields to an existing model, tightening optional fields or removing choices blocks activation even on an empty database. Use a new model name and keep the old contract while migrating. Adding optional fields or widening choices allows an offline upgrade, not a code-only rollback. Managed restarts and rollback require mutual compatibility and the same set of public fields. Review new public projections before offline activation: previously stored private values can become public. This comparison checks declarations, not live rows, business meaning or page content.
 
 ## PostgreSQL Operator transfer
 

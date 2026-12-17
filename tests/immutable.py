@@ -459,6 +459,29 @@ with tempfile.TemporaryDirectory() as tmp:
             ["--database", "state.sqlite", "--backup", "before-upgrade.sqlite"],
         )
         assert result["snapshot"]["sha256"] == snap["sha256"]
+        settings = project / "runtime.json"
+        model = {"fields": {"title": {"kind": "text"}, "fee": {"kind": "integer"}}}
+
+        def candidate(seq):
+            settings.write_text(json.dumps({"models": {"events": model}}))
+            name = f"model-{seq}"
+            build(name, seq, "operator")
+            return run("release", "plan", "--app", name, *policy)
+
+        plan3 = candidate(3)
+        assert plan3["can_activate"] and not plan3["models_reversible"]
+        active = switch("model-3", result["current"], [])["current"]
+        model["view"] = [{"field": "fee", "tag": "p"}]
+        plan4 = candidate(4)
+        assert plan4["new_public_fields"] == ["events.fee"]
+        assert not plan4["models_reversible"] and plan4["can_activate"]
+        model["fields"]["title"]["required"] = True
+        plan5 = candidate(5)
+        assert not plan5["can_activate"]
+        assert plan5["incompatible_fields"] == ["events.title: now required"]
+        switch("model-5", active, [], ok=False)
+        assert run("release", "status", *policy)["current"] == active
+        assert not run("release", "plan", "--app", "office2", *policy)["can_rollback"]
         import sqlite3
 
         with sqlite3.connect(root / "backup.sqlite") as db:
