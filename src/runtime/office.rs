@@ -2,6 +2,7 @@
 use crate::access::Access;
 mod commerce;
 mod members;
+mod migrations;
 use crate::contract::{Definition, Values};
 use anyhow::{Context, Result, ensure};
 use axum::{
@@ -243,6 +244,7 @@ pub(super) async fn extend(
     ] {
         sqlx::query(sql).execute(&mut *tx).await?;
     }
+    migrations::apply(&mut tx).await?;
     commerce::migrate(&mut tx, inventory.as_ref()).await?;
     if members {
         members::migrate(&mut tx).await?;

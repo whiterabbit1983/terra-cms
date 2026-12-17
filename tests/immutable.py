@@ -445,4 +445,33 @@ with tempfile.TemporaryDirectory() as tmp:
                 item,
                 1,
             )
+        # A conflicting object in migration 2 must roll back migration 1 as well.
+        broken = root / "broken.sqlite"
+        with sqlite3.connect(broken) as db:
+            db.execute("CREATE TABLE terra_private_files(unexpected TEXT)")
+
+        def refuse(path):
+            failing = serve(
+                "office2",
+                TERRA_STATE_URL=f"sqlite://{path}",
+                TERRA_OFFICE_USERS=json.dumps(users),
+            )
+            try:
+                assert failing.wait(timeout=10) != 0
+            finally:
+                if failing.poll() is None:
+                    failing.kill()
+                    failing.wait()
+
+        refuse(broken)
+        with sqlite3.connect(broken) as db:
+            assert db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall() == [("terra_private_files",)]
+        with sqlite3.connect(root / "restored.sqlite") as db:
+            assert db.execute(
+                "SELECT version FROM terra_migrations ORDER BY version"
+            ).fetchall()[:2] == [(1,), (2,)]
+            db.execute("UPDATE terra_migrations SET digest='invalid' WHERE version=1")
+        refuse(root / "restored.sqlite")
     print("Operator inbox, conflict and retained data across releases OK")

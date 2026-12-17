@@ -1,0 +1,53 @@
+//! Additive Operator migrations. Versions from shipped binaries are immutable.
+//! Only constant SQL is accepted. The caller owns a single transaction through startup.
+use super::*;
+const MIGRATIONS: &[&[&str]] = &[
+    &[
+        "CREATE TABLE terra_comments(id TEXT PRIMARY KEY,page BIGINT NOT NULL,member TEXT NOT NULL,body TEXT NOT NULL,created BIGINT NOT NULL,status TEXT NOT NULL,revision BIGINT NOT NULL)",
+        "CREATE INDEX terra_comments_public ON terra_comments(page,status,created,id)",
+        "CREATE INDEX terra_comments_pending ON terra_comments(status,created,id)",
+        "CREATE TABLE terra_comment_events(id TEXT NOT NULL,revision BIGINT NOT NULL,actor TEXT NOT NULL,status TEXT NOT NULL,changed BIGINT NOT NULL,PRIMARY KEY(id,revision))",
+    ],
+    &[
+        "CREATE TABLE terra_private_files(id TEXT PRIMARY KEY,member TEXT NOT NULL,created BIGINT NOT NULL,name TEXT NOT NULL,size_bytes BIGINT NOT NULL,checksum TEXT NOT NULL,payload TEXT NOT NULL)",
+        "CREATE INDEX terra_private_owner ON terra_private_files(member,created,id)",
+        "CREATE TABLE terra_upload_limits(member TEXT PRIMARY KEY,bytes_used BIGINT NOT NULL CHECK(bytes_used>=0),files_used BIGINT NOT NULL CHECK(files_used>=0))",
+    ],
+];
+fn checksum(steps: &[&str]) -> String {
+    crate::core::hash(steps.join("\n").as_bytes())
+}
+pub(super) async fn apply(db: &mut sqlx::AnyConnection) -> Result<()> {
+    // Serialize concurrent starters on both backends before reading the ledger.
+    sqlx::query("UPDATE terra_identity SET schema_version=schema_version WHERE singleton=1")
+        .execute(&mut *db)
+        .await?;
+    sqlx::query("CREATE TABLE IF NOT EXISTS terra_migrations(version BIGINT PRIMARY KEY,digest TEXT NOT NULL,applied BIGINT NOT NULL)").execute(&mut *db).await?;
+    let rows = sqlx::query_as::<_, (i64, String)>(
+        "SELECT version,digest FROM terra_migrations ORDER BY version",
+    )
+    .fetch_all(&mut *db)
+    .await?;
+    ensure!(
+        rows.len() <= MIGRATIONS.len(),
+        "Database requires a newer Operator"
+    );
+    for (i, (version, digest)) in rows.iter().enumerate() {
+        ensure!(
+            *version == i as i64 + 1 && *digest == checksum(MIGRATIONS[i]),
+            "Invalid migration history"
+        );
+    }
+    for (i, steps) in MIGRATIONS.iter().enumerate().skip(rows.len()) {
+        for &stmt in *steps {
+            sqlx::query(stmt).execute(&mut *db).await?;
+        }
+        sqlx::query("INSERT INTO terra_migrations(version,digest,applied) VALUES($1,$2,$3)")
+            .bind(i as i64 + 1)
+            .bind(checksum(steps))
+            .bind(now())
+            .execute(&mut *db)
+            .await?;
+    }
+    Ok(())
+}
