@@ -45,6 +45,12 @@ Run the schema grants while connected to the correct database. The Operator role
 
 Run `python3 tests/operator_upgrade.py --previous /trusted/builder-8 --current /trusted/builder-9` on Linux with the two trusted standalone builders (migration levels, not product versions). The tested transition 8 → 9 used a fresh invited member and temporary SQLite database. An ordinary upgrade retained the account and session. A code-only rollback was rejected without moving the active link. Restoring the pre-upgrade backup into a second database allowed login on the old binary but rejected the old session cookie. This does not restore orders written after the snapshot.
 
+## Optional SELinux reference policy
+
+For an enforcing staging host, review deploy/terra_company.te, deploy/terra_company.fc and deploy/immutable-selinux.conf together. Substitute a distinct short lowercase alphanumeric ID for company in paths, module names, types and filenames. Remove the SQLite sections in **both** policy files for Strict. This example assumes the direct per-site Unix socket, an optional trusted httpd_t proxy and no network egress. It does not cover inherited sockets, external services or the backup process. Keep the existing systemd sandbox and filesystem permissions.
+
+`python3 tests/selinux.py` compiles four packages (two site IDs, two profiles) using checkpolicy, semodule-utils, m4 and selinux-policy-dev. No kernel changes. Compilation is not a link or enforcement test against the host policy. Have the administrator verify local reference-policy interfaces, transitions and file contexts, especially /run aliases. Label **each new slot before activation**. Install the matching drop-in for that instance only. AssertSecurity checks availability, not enforcing mode. Check getenforce, process and file labels, proxy readiness, database writes, restart and cross-site denials in audit logs. Never grant broad access to silence a denial.
+
 ## Optional AppArmor 4 policy
 
 `deploy/immutable.apparmor` targets the supplied systemd layout on Linux with Unix HTTP and local SQLite only. On a staging host make a separate copy for each site. Replace every occurrence of company with a single short lowercase alphanumeric instance ID, never a wildcard or list. For Strict delete both /var/lib rules. Check library paths for your distribution. Do not grant the service access to /etc/terra: systemd reads its environment before execution.

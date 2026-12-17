@@ -1,0 +1,5 @@
+/opt/terra/company/releases/[0-9a-f]{64}/app -- gen_context(system_u:object_r:terra_company_exec_t,s0)
+/run/terra-company(/.*)? gen_context(system_u:object_r:terra_company_run_t,s0)
+
+# SQLite Operator only (remove this section for Strict).
+/var/lib/terra-company(/.*)? gen_context(system_u:object_r:terra_company_state_t,s0)

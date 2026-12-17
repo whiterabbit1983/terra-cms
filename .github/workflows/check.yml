@@ -60,6 +60,11 @@ jobs:
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
           npm ci --prefix tests --ignore-scripts
           tests/node_modules/.bin/playwright install --with-deps chromium webkit firefox
+      - name: Compile isolated SELinux examples without loading policy
+        run: |
+          tools=$(mktemp -d)
+          (cd "$tools"; apt-get download checkpolicy semodule-utils selinux-policy-dev m4; for file in *.deb; do dpkg-deb -x "$file" .; done)
+          TERRA_POLICY_PREFIX="$tools/usr" PATH="$tools/usr/bin:$PATH" python3 tests/selinux.py
       - name: Locked build and checks
         run: |
           bash extensions/build.sh stamp

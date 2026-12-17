@@ -1,0 +1,37 @@
+policy_module(terra_company, 1.0.0)
+
+# Instantiate a different set of types per site. Direct Unix socket only.
+type terra_company_t;
+type terra_company_exec_t;
+init_daemon_domain(terra_company_t, terra_company_exec_t)
+
+type terra_company_run_t;
+files_runtime_file(terra_company_run_t)
+files_search_runtime(terra_company_t)
+allow terra_company_t terra_company_run_t:dir { getattr search write add_name remove_name };
+allow terra_company_t terra_company_run_t:sock_file manage_sock_file_perms;
+allow terra_company_t self:unix_stream_socket create_stream_socket_perms;
+
+# Shared reverse proxy is trusted, never grant the application the proxy role.
+optional_policy(`
+    gen_require(`
+        type httpd_t;
+    ')
+    stream_connect_pattern(httpd_t, terra_company_run_t, terra_company_run_t, terra_company_t)
+')
+
+allow terra_company_t terra_company_exec_t:file { open read getattr map };
+allow terra_company_t self:process { fork sigchld signal signull };
+allow terra_company_t self:fifo_file rw_fifo_file_perms;
+init_use_fds(terra_company_t)
+libs_use_ld_so(terra_company_t)
+libs_use_shared_libs(terra_company_t)
+miscfiles_read_localization(terra_company_t)
+dev_read_urand(terra_company_t)
+
+# SQLite Operator only (remove this section for Strict).
+type terra_company_state_t;
+files_type(terra_company_state_t)
+files_search_var_lib(terra_company_t)
+allow terra_company_t terra_company_state_t:dir { open getattr read search write add_name remove_name };
+allow terra_company_t terra_company_state_t:file { manage_file_perms map };
