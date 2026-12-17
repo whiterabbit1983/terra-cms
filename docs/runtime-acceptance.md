@@ -1,0 +1,31 @@
+# Immutable Runtime: evidence and remaining work
+
+[Русский](runtime-acceptance.ru.md) · [Deployment guide](immutable.md)
+
+This is a capability review of the Linux preview through ba27621. It is not a checklist certifying all numbered roadmap stages, or the release record for the classic server. Each test uses disposable data. Run from a trusted checkout; never point the fixtures at an installation.
+
+| Boundary | What was exercised | Still outside this evidence |
+|---|---|---|
+| Development | `tests/source_editor.py --browser`: drag and reorder Markdown blocks, sanitized unsaved preview, history and two editors competing on the same page. Chromium, Firefox and WebKit. | Not real-time collaboration. Same-field conflicts require a choice. No automatic merge of moved or deleted files, arbitrary HTML layouts or Git branches. |
+| Build and trust | `tests/runtime.py`, `tests/immutable.py`: unsigned startup, tampering, wrong trust pin, deterministic ordinary build, draft and manager exclusion. `tests/native_site.py`: both profiles compiled with a binary asset and an empty file, signature verification, altered resource rejection and startup without PATH. | Linux ELF only. Optional Cargo build needs trusted source, an offline dependency cache and an isolated build host. Not a compiler for arbitrary dynamic scripts. |
+| Operator | `tests/commerce.py --browser`: member invitation, login, order, acceptance, private history, key replacement, HTTPS cookie and logout. Chromium, Firefox and WebKit. API tests cover moderated comments, record projection, private uploads, quotas and concurrent stock decisions. | Not a general portal acceptance test. No public media moderation pipeline or production anti-abuse evaluation. |
+| External services | Local SMTP receiver and local Stripe protocol double: single-use codes, expiry checks in implementation, session revocation, mismatched totals, bad signatures, delayed notifications and owner lookup. | No external delivery, provider sandbox or real charge tested. Refunds, disputes and scheduled reconciliation remain separate work. |
+| State | `tests/immutable.py`: migration rollback and inconsistent history, SQLite restore. `bash tests/postgres.sh`: PostgreSQL 17 binary COPY, wrong site rollback, rejected overwrite, restored business rows, credentials excluded. | Use the same CLI for restore. No general downgrade, point-in-time recovery, measured recovery objectives or tested cross-version PostgreSQL portability. |
+| Delivery | `tests/release_https.py`: local CA, redirects, artifact replacement. `tests/immutable.py`: pending journal blocks operations until checked readiness and explicit acknowledgement. Rust tests inject failed starts and recovery. | No live production certificate, remote orchestrator or automatic repair after deployer death. Verify the backup separately. |
+| Isolation | `tests/site_isolation.py`: two UIDs in a disposable container, separate applications, SQLite, processes and sockets. `tests/immutable_sites.py`: four sites, different trust roots and 400 HTTP requests. | Shared kernel, proxy, host administrator and deployment account are trust boundaries. No AppArmor or SELinux enforcement test, permanent multi-tenant load or independent audit. |
+| Restart | `tests/socket_activation.py` on a real non-root systemd user manager. A prior run exposed an empty response at shutdown. After pausing accepts, three consecutive runs completed nine restarts, 394 traffic probes and nine split-header requests without observed failures. | Not the privileged system-wide unit. A 300 ms header grace period is finite. No guarantee of uninterrupted service for slow clients or saturated queues. |
+
+## Mixed workload
+
+`python3 tests/commerce.py --load` runs twelve clients against a temporary shop. Each flow creates an order, retries with the same key and reads the catalog. It then pages through all pending orders, checks each ID exactly once, filters by order and rejects malformed cursors. PostgreSQL uses a smaller run in its private Docker suite.
+
+| Local debug run | Flows | HTTP requests in timed portion | Elapsed | p95 per three-request flow |
+|---|---:|---:|---:|---:|
+| SQLite | 1,000 | 3,000 | 13.83 s | 214.7 ms |
+| PostgreSQL 17 | 205 | 615 | 2.03 s | 170.6 ms |
+
+These are single loopback observations under other build activity, not comparable database benchmarks, production throughput targets or sustained-load results. The HTTP client and connection setup are included.
+
+## Before deployment
+
+Rehearse on the intended domain under the actual reverse proxy, TLS, system service, resource limits and network policy. Restore representative data offline, verify orders, business records and objects, time the recovery and document rollback ownership. Exercise provider test credentials and restricted outbound access. Require independent security review and operator acceptance before treating this preview as a production release.

@@ -1,6 +1,6 @@
 # Terra CMS
 
-[Неизменяемое приложение для Linux: сборка, изоляция и выкатка (предварительная версия)](docs/immutable.ru.md)
+[Неизменяемое приложение для Linux: сборка, изоляция и выкатка (предварительная версия)](docs/immutable.ru.md) · [Результаты и открытые проверки Runtime](docs/runtime-acceptance.ru.md)
 
 [English](README.md) · [Руководство пользователя](docs/guide/README.ru.md) · [Справочник возможностей](docs/features.ru.md) · [Аудит готовности](docs/readiness.ru.md)
 
