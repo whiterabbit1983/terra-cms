@@ -465,7 +465,7 @@ with tempfile.TemporaryDirectory() as tmp:
             )
             assert plan_info["schema_reversible"] == (expect != "none")
             candidate = plan_info["candidate"]
-            assert len(candidate["state_schema"]) == 11
+            assert len(candidate["state_schema"]) == 12
             return run(
                 "release",
                 "activate",

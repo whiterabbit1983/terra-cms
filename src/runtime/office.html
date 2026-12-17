@@ -127,6 +127,31 @@ async function load(id,change,before=""){
     if(item.disputed)message.textContent+=t(" · Dispute flagged"," · Отметка о споре");
     if(item.observed)message.textContent+="\n"+t("Checked: ","Сверено: ")+new Date(item.observed*1000).toISOString();
     if(item.refund_request)message.textContent+="\n"+t("Initial refund response: ","Первый ответ на возврат: ")+item.refund_request;
+    if(item.reconcile&&item.paid&&item.observed){
+     const review=async refresh=>{
+      if(busy)return;
+      busy=true;
+      try{
+       const route="/office/payments/"+encodeURIComponent(item.id)+"/disputes";
+       if(refresh){
+        const result=await fetch(route,{method:"POST",headers,body:"{}"});
+        if(!result.ok)throw Error(String(result.status));
+       }
+       const response=await fetch(route,{headers});
+       if(!response.ok)throw Error(String(response.status));
+       const records=await response.json(),log=row.querySelector(".disputes")||document.createElement("pre");
+       log.className="disputes";
+       log.textContent=records.map(record=>new Date(record.observed*1000).toISOString()+" · "+record.actor+"\n"+
+        (record.cases.map(c=>c.id+" · "+c.status+" · "+c.reason+" · "+money.format(c.amount_minor/100)+"\n"+
+         t("Evidence: ","Доказательства: ")+(c.has_evidence?t("yes","есть"):t("none","нет"))+" · "+t("Submissions: ","Отправок: ")+c.submission_count+
+         (c.due_by?" · "+t("Due: ","Срок: ")+new Date(c.due_by*1000).toISOString():"")+(c.past_due?t(" · Overdue"," · Просрочено"):"")).join("\n")||t("No cases","Споров нет"))).join("\n\n")||t("Not checked","Нет проверок");
+       row.append(log);
+      }catch(e){notice.textContent=t("Dispute review failed: ","Ошибка проверки спора: ")+e.message}
+      finally{busy=false}
+     };
+     button(row,t("Dispute history","История споров"),()=>review(false));
+     button(row,t("Check disputes","Сверить споры"),()=>review(true));
+    }
     if(item.refundable)button(row,t("Full refund","Полный возврат"),async()=>{
      if(busy)return;
      const confirmed=prompt(t("Refund the full charge? Enter the order ID: ","Вернуть всю сумму? Введите номер заказа: ")+item.id+" · "+money.format(q.total_minor/100));
@@ -153,8 +178,8 @@ async function load(id,change,before=""){
      try{
       const response=await fetch(url+"/"+encodeURIComponent(item.id),{headers});
       if(!response.ok)throw Error(String(response.status));
-      const events=await response.json(),log=row.querySelector("pre")||document.createElement("pre");
-      log.textContent=events.map(e=>new Date(e.changed*1000).toISOString()+" · "+e.status+" · "+(e.actor||"")).join("\n");row.append(log);
+      const events=await response.json(),log=row.querySelector(".order-history")||document.createElement("pre");
+      log.className="order-history";log.textContent=events.map(e=>new Date(e.changed*1000).toISOString()+" · "+e.status+" · "+(e.actor||"")).join("\n");row.append(log);
      }catch(e){notice.textContent=e.message}
     });
     if(item.cancellable)button(row,t("Cancel and restock","Отменить и вернуть на склад"),()=>{

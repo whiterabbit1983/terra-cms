@@ -1,5 +1,6 @@
 //! Hosted checkout only. A redirect never settles an order; a signed provider event does.
 use super::*;
+mod disputes;
 pub(super) mod refunds;
 use axum::body::Bytes;
 use ring::hmac;
@@ -78,6 +79,7 @@ impl Stripe {
 }
 pub(super) fn routes() -> Router<Office> {
     Router::new()
+        .merge(disputes::routes())
         .route("/api/member/checkout/{id}", post(checkout))
         .route("/api/payments/stripe", post(event))
         .route("/office/payments/{id}/reconcile", post(reconcile))

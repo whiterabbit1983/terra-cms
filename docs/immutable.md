@@ -154,6 +154,10 @@ Optional TERRA_RECONCILE_SECONDS=900 (300–86400) starts a bounded reconciliati
 
 Order history in Office accepts a status filter and exact order ID. GET /office/orders returns up to 100 newest matches. Pass the response header x-terra-before as the next before parameter with unchanged filters. Ordering uses creation time and ID; this is not a frozen snapshot during concurrent decisions.
 
+### Dispute review (migration 11)
+
+After a paid charge is reconciled, an owner can choose **Check disputes** in Office → Orders. POST an empty JSON object to `/office/payments/{id}/disputes`. Terra asks Stripe for the recorded charge only. It rejects incomplete pagination, duplicate IDs, wrong mode, mismatched charge or currency, out-of-range amounts and malformed evidence summaries. A successful review adds a dated, attributed record. Owners and auditors may GET the same route for the last 50 reviews. The timeline shows the provider status, reason, amount, evidence presence, submission count and UTC deadline when available. It does not collect documents or customer details, submit evidence, decide the dispute, or change payment status. Submit and confirm evidence with the provider. Only a local protocol fixture has been tested.
+
 ### Full refund requests (off by default)
 
 Migration 8. Both `"refunds":true` in the signed runtime.json and TERRA_ALLOW_REFUNDS=full in the service are required, in addition to Stripe checkout. **Enabling this with live credentials allows actual money movement.** Keep it disabled until the integration has passed provider sandbox and operational review. The owner sees Full refund in Office and must type the order ID. POST /office/payments/{id}/refund accepts confirm_order, amount_minor and currency. The server verifies the stored paid quote, fetches the provider charge again and refuses disputes, partial or completed refunds and repeat requests.

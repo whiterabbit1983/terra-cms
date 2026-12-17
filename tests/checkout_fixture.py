@@ -45,6 +45,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path, query = self.path.split("?")
+        if path == "/v1/disputes":
+            assert self.headers["Authorization"] == "Bearer sk_test_terra_fixture_only"
+            assert parse_qs(query) == {"charge": ["ch_fixture"], "limit": ["10"]}
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps(self.server.disputes).encode())
+            return
         assert path == "/v1/checkout/sessions/cs_test_fixture"
         assert parse_qs(query) == {"expand[]": ["payment_intent.latest_charge"]}
         assert self.headers["Authorization"] == "Bearer sk_test_terra_fixture_only"
@@ -201,6 +208,57 @@ def exercise(server, env, addr, order, post, get):
     row = get("/office/orders", "reader")[0]
     assert row["disputed"] and row["refunded_minor"] == 500 and row["observed"] > 0
     assert get("/api/member", "alice")["orders"][0]["refunded_minor"] == 500
+    disputes = "/office/payments/" + order + "/disputes"
+    details = {
+        "has_evidence": False,
+        "submission_count": 0,
+        "due_by": 1893456000,
+        "past_due": False,
+    }
+    case = {
+        "object": "dispute",
+        "id": "dp_sample",
+        "charge": "ch_fixture",
+        "amount": 2900,
+        "currency": "rub",
+        "livemode": False,
+        "reason": "fraudulent",
+        "status": "needs_response",
+        "evidence_details": details,
+        "evidence": {"customer_name": "never-store-this"},
+    }
+    server.disputes = {"object": "list", "has_more": False, "data": [case]}
+    assert post(disputes, {}, "agent").status_code == 403
+    assert post(disputes, {"charge": "other"}, "owner").status_code == 422
+    assert requests.get(addr + disputes, timeout=5).status_code == 401
+    for bad in [
+        {"charge": "ch_wrong"},
+        {"currency": "eur"},
+        {"amount": 3401},
+        {"livemode": True},
+        {"evidence_details": {}},
+        {"status": "unexpected"},
+    ]:
+        server.disputes["data"] = [dict(case, **bad)]
+        assert post(disputes, {}, "owner").status_code == 409
+    server.disputes["data"] = [case, case]
+    assert post(disputes, {}, "owner").status_code == 409
+    server.disputes.update(data=[case], has_more=True)
+    assert post(disputes, {}, "owner").status_code == 409
+    assert get(disputes, "owner") == []
+    server.disputes["has_more"] = False
+    reviewed = post(disputes, {}, "owner")
+    assert reviewed.ok and "never-store-this" not in reviewed.text
+    assert reviewed.json()["cases"][0]["due_by"] == 1893456000
+    details.update(has_evidence=True, submission_count=1, due_by=None)
+    case.update(status="under_review")
+    assert post(disputes, {}, "owner").json()["revision"] == 2
+    checks = get(disputes, "owner")
+    assert [r["cases"][0]["submission_count"] for r in checks] == [1, 0]
+    assert "never-store-this" not in json.dumps(checks)
+    print(
+        "Provider dispute history, evidence deadlines, malformed case refusal and redaction OK"
+    )
     refund = "/office/payments/" + order + "/refund"
     approval = {"confirm_order": order, "amount_minor": 3400, "currency": "RUB"}
     assert post(refund, approval, "agent").status_code == 403

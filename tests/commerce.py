@@ -558,7 +558,12 @@ with tempfile.TemporaryDirectory() as tmp:
                 )
             if version == 2 and "--browser" in sys.argv:
                 subprocess.run(
-                    ["node", ROOT / "tests/commerce.mjs", addr],
+                    [
+                        "node",
+                        ROOT / "tests/commerce.mjs",
+                        addr,
+                        "operator" if stripe else "packaged",
+                    ],
                     input=(folder / "owner.key").read_text(),
                     text=True,
                     timeout=30,

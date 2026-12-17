@@ -91,6 +91,13 @@ try{
    await page.waitForFunction(()=>[...document.querySelectorAll("article input")].some(el=>el.value==="Private text"));
    await page.getByLabel("Section").selectOption("orders");
    await page.getByRole("button",{name:"Load"}).click();
+   if(process.argv[3]!=="packaged"){
+    const review=page.getByRole("button",{name:"Dispute history"});
+    await review.click();
+    await page.locator("pre.disputes").filter({hasText:"needs_response"}).waitFor();
+    await page.getByRole("button",{name:"Check disputes"}).click();
+    await page.waitForFunction(()=>document.querySelector("pre.disputes")?.textContent.split("dp_sample").length===4);
+   }
    const row=page.locator("article").filter({hasText:"<b>Customer</b>"});
    await row.getByRole("button",{name:"Accept"}).click();
    await row.getByText(/accepted/).waitFor();
