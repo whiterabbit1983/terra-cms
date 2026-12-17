@@ -22,6 +22,20 @@ This is a capability review of the preview through 4e12dec. It is not a checklis
 - The three-engine shop test additionally moderates public PNGs and checks that suspension suppresses approved images and activation restores visibility. API checks cover quota, malformed input, withdrawal and member administration. PostgreSQL restore exercises migration 9.
 - The local provider double exercises scheduled checks after restart, changed charges, refund amounts, dispute flags, owner confirmation and a mismatched refund response that must not trigger resubmission.
 
+### PostgreSQL site boundaries
+
+In a **new dedicated database** named company, connected as its administrator, the following is the tested privilege pattern. Provision authentication separately (e.g. SCRAM via the administrative password prompt). Use unique database and role names per site and for recovery. Do not apply these revocations to a shared existing database.
+
+```sql
+CREATE ROLE company_app LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+REVOKE ALL ON DATABASE company FROM PUBLIC;
+GRANT CONNECT ON DATABASE company TO company_app;
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+GRANT USAGE, CREATE ON SCHEMA public TO company_app;
+```
+
+Run the schema grants while connected to the correct database. The Operator role must create and migrate its own tables; it is not the database owner. Restrict pg_hba.conf and other database grants as well. A database server administrator remains trusted. The PostgreSQL 17 fixture verifies that two application logins and a recovery login cannot connect to the neighboring site database or switch to the bootstrap administrator. It also forces row-level security to hide all orders and checks that snapshot creation fails without publishing a partial backup. This is not a general database hardening audit.
+
 ### Offline upgrade rehearsal
 
 Run `python3 tests/operator_upgrade.py --previous /trusted/builder-8 --current /trusted/builder-9` on Linux with the two trusted standalone builders (migration levels, not product versions). The tested transition 8 → 9 used a fresh invited member and temporary SQLite database. An ordinary upgrade retained the account and session. A code-only rollback was rejected without moving the active link. Restoring the pre-upgrade backup into a second database allowed login on the old binary but rejected the old session cookie. This does not restore orders written after the snapshot.
