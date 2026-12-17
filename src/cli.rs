@@ -2,6 +2,7 @@
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value as V, json};
 use std::{collections::BTreeMap, env, io::Read, process::ExitCode, sync::LazyLock};
+mod collections;
 mod http;
 static OPS: LazyLock<BTreeMap<String, V>> = LazyLock::new(|| {
     serde_json::from_str::<Vec<V>>(include_str!("cli/commands.json"))
@@ -167,6 +168,9 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
             a["action"] = op["action"].clone()
         }
         return api.post(route, a).await;
+    }
+    if op["collection"].is_string() {
+        return collections::run(&mut api, op, n, &a).await;
     }
     bail!("Not ported: {n}")
 }
