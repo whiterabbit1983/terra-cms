@@ -153,14 +153,37 @@ revisions.onchange=()=>busy(async()=>{
 // Rebase only in memory. A fresh save must still pass the server's hash and validation.
 const compare=$('#compare'),review=$('#review');
 compare.textContent=t("Compare & merge","Сравнить и объединить");
+// Only combine two disjoint edits with an unambiguous unchanged line between
+// them. Ambiguous changes go through the ordinary explicit conflict chooser.
+function mergeLines(base,mine,disk){
+ if(base===mine||base===disk||mine===disk||Math.max(base.length,mine.length,disk.length)>150000)return null;
+ const old=base.split("\n"),a=mine.split("\n"),b=disk.split("\n");
+ function edit(lines){
+  let start=0,end=old.length,last=lines.length;
+  while(start<end&&start<last&&old[start]===lines[start])start++;
+  while(end>start&&last>start&&old[end-1]===lines[last-1]){end--;last--}
+  return {start,end,insert:lines.slice(start,last)};
+ }
+ const [left,right]=[edit(a),edit(b)].sort((x,y)=>x.start-y.start);
+ if(left.end>=right.start)return null;
+ const anchor=old.slice(left.end,right.start).find(line=>line.trim());
+ if(!anchor||![old,a,b].every(lines=>lines.indexOf(anchor)===lines.lastIndexOf(anchor)))return null;
+ return [...old.slice(0,left.start),...left.insert,...old.slice(left.end,right.start),...right.insert,...old.slice(right.end)].join("\n");
+}
 compare.onclick=()=>busy(async()=>{
  if(!data)return;
- const latest=await request('read',{path});
- if(latest.hash===data.hash){statusLine.textContent=t("No external changes","Внешних изменений нет");return}
+ const latest=await request('read',{path,page_id:data.page?.id});
+ const moved=latest.path!==path;
+ if(!moved&&latest.hash===data.hash){statusLine.textContent=t("No external changes","Внешних изменений нет");return}
  if(data.page?.id!==latest.page?.id)throw Error(t("Page identity changed","Идентификатор страницы изменился"));
  const choices=[];
  const heading=document.createElement("h2");heading.textContent=t("External edits","Внешние изменения");
  review.replaceChildren(heading);
+ if(moved){
+  const move=document.createElement("p");
+  move.textContent=t("Page moved: ","Страница перемещена: ")+path+" → "+latest.path;
+  review.append(move);
+ }
  function choose(label,original,mine,theirs){
   if(theirs===original||mine===theirs)return ()=>mine;
   const section=document.createElement("fieldset"),legend=document.createElement("legend");
@@ -179,7 +202,14 @@ compare.onclick=()=>busy(async()=>{
   return ()=>select.value==="local"?mine:theirs;
  }
  const body=structured?data.page.content:data.text,external=structured?latest.page.content:latest.text;
- const content=choose(t("Content","Содержимое"),body,box.value,external);
+ const combined=structured?mergeLines(body,box.value,external):null;
+ let content;
+ if(combined===null)content=choose(t("Content","Содержимое"),body,box.value,external);
+ else{
+  const result=document.createElement("pre");result.textContent=combined;
+  review.append(t("Combined lines","Объединённые строки"),result);
+  content=()=>combined;
+ }
  const title=structured&&choose(t("Title","Название"),data.page.title,titleField.value,latest.page.title);
  const address=structured&&choose(t("Slug","Адрес"),data.page.slug,slug.value,latest.page.slug);
  const note=document.createElement("p");
@@ -192,6 +222,11 @@ compare.onclick=()=>busy(async()=>{
  cancel.onclick=()=>review.close();
  apply.onclick=()=>{
   const text=content(),name=title&&title(),route=address&&address();
+  if(moved){
+   path=latest.path;
+   if(!Array.from(files.options).some(option=>option.value===path))files.add(new Option(path,path));
+   files.value=path;
+  }
   data=latest;show(structured);box.value=text;
   if(structured){titleField.value=name;slug.value=route}
   review.close();statusLine.textContent=t("Merged in memory. Review and save.","Объединено в редакторе. Проверьте и сохраните.");

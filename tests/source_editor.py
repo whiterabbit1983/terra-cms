@@ -114,7 +114,7 @@ with tempfile.TemporaryDirectory() as tmp:
         )
         if "--browser" in sys.argv:
             subprocess.run(
-                ["node", ROOT / "tests/source_editor.mjs"],
+                ["node", ROOT / "tests/source_editor.mjs", path],
                 input=url + "#" + token,
                 text=True,
                 check=True,

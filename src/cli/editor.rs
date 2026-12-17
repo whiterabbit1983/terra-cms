@@ -174,7 +174,20 @@ fn update(app: &Editor, input: V) -> Result<V> {
     if input["op"] == "draft" {
         return draft(root, &mut files, &state["project"], &input);
     }
-    let key = string(&input, "path")?;
+    let key = if input["op"] == "read" && input.get("page_id").is_some() {
+        let id = input["page_id"].as_u64().context("Invalid page ID")?;
+        let mut found = None;
+        for (name, text) in &files {
+            if name.starts_with("pages/") && plans::parse(text)?["id"] == id {
+                ensure!(found.is_none(), "VERSION_CONFLICT: duplicate page ID");
+                found = Some(name.clone());
+            }
+        }
+        found.context("VERSION_CONFLICT: page removed or ID changed")?
+    } else {
+        string(&input, "path")?.to_owned()
+    };
+    let key = key.as_str();
     let previous = files.get(key).context("Not an editable source")?.clone();
     ensure!(previous.len() <= 2_000_000, "File too large");
     let hash = assets::sha(previous.as_bytes());
@@ -187,7 +200,7 @@ fn update(app: &Editor, input: V) -> Result<V> {
         } else {
             None
         };
-        return Ok(json!({"text":previous,"hash":hash,"page":page}));
+        return Ok(json!({"text":previous,"hash":hash,"page":page,"path":key}));
     }
     ensure!(
         input["op"] == "save" || input["op"] == "preview",
