@@ -17,7 +17,8 @@ async fn preview(uri: Uri, headers: HeaderMap, host: String) -> Response {
         .strip_prefix("/_terra/page/")
         .and_then(|s| s.parse::<u32>().ok())
     {
-        site.pages.iter().find(|p| p.id == id && !p.deleted)
+        site.by_id(id)
+            .filter(|p| serde_json::to_value(p).is_ok_and(|v| v["deleted"] != true))
     } else {
         site.find(uri.path())
     };
@@ -61,6 +62,7 @@ pub(super) async fn serve(a: &V) -> Result<V> {
         .set(RwLock::new(Arc::new(initial)))
         .ok()
         .context("Writer already running")?;
+    let watcher = tokio::spawn(watch::watch(root, watch::interval(a)?, true));
     eprintln!("Terra preview http://{host}/");
     let app = axum::Router::new().fallback(axum::routing::get(move |uri: Uri, h: HeaderMap| {
         preview(uri, h, host.clone())
@@ -70,6 +72,7 @@ pub(super) async fn serve(a: &V) -> Result<V> {
             let _ = tokio::signal::ctrl_c().await;
         })
         .await?;
+    watcher.abort();
     env::set_current_dir(original)?;
     Ok(json!({"stopped":true}))
 }
