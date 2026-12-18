@@ -8,7 +8,7 @@ Terra — CMS на Rust для сайтов с деревом страниц. Р
 
 [Средство переноса](docs/migration.md) не переносит автоматически расширения и политики доступа. См. [покрытие сценариев](docs/product-parity.md) и [повторную проверку](docs/review-375.md).
 
-**Terra CMS 1.2.0-beta.1 · Immutable Runtime.** [Проверить четыре сайта локально](docs/testing.ru.md) · [Установка программы или контейнера](docs/guide/release.ru.md) · [Протокол приёмки RC](docs/acceptance.ru.md) · [История изменений](CHANGELOG.md) · [Безопасность](SECURITY.md)
+**Terra CMS 1.2.0-beta.1 · Immutable Runtime.** [Проверить четыре сайта локально](docs/testing.ru.md) · [Чек-лист ручной проверки](docs/checklist.ru.md) · [Установка программы или контейнера](docs/guide/release.ru.md) · [Протокол приёмки RC](docs/acceptance.ru.md) · [История изменений](CHANGELOG.md) · [Безопасность](SECURITY.md)
 
 ## Разработка сайта с агентом
 

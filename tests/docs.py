@@ -55,7 +55,19 @@ def outline(path, reference=False):
 
 def check_pair(path):
     translated = path.with_suffix(".ru.md")
-    reference = path.name == "features.md"
+    reference = path.name in {"features.md", "checklist.md"}
+    if path.name == "checklist.md":
+        sections = {"D": 21, "B": 7, "S": 10, "P": 7, "M": 10, "A": 7, "C": 153, "T": 9}
+        expected = [
+            f"{section}{n:03}" if section == "C" else f"{section}{n:02}"
+            for section, count in sections.items()
+            for n in range(1, count + 1)
+        ]
+        for checklist in (path, translated):
+            ids = re.findall(
+                r"^- \[ \] \*\*([A-Z]\d+)\*\* · \S", checklist.read_text(), re.MULTILINE
+            )
+            assert ids == expected, f"Unexpected manual check IDs: {checklist}"
     en, ru = (outline(p, reference) for p in (path, translated))
     assert len(en) == len(ru), (path, len(en), len(ru))
     for n, (left, right) in enumerate(zip(en, ru), 1):
@@ -71,7 +83,8 @@ if __name__ == "__main__":
         ROOT / "docs/readiness.md",
         ROOT / "docs/acceptance.md",
         ROOT / "docs/testing.md",
+        ROOT / "docs/checklist.md",
         *pages,
     ]:
         check_pair(path)
-    print(f"README, audit, acceptance, feature reference and {len(pages)} bilingual guide pages OK")
+    print(f"README, audit, acceptance, checklist, feature reference and {len(pages)} bilingual guide pages OK")

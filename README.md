@@ -8,7 +8,7 @@ Terra is a Rust CMS for sites organized as a tree of pages. Editors can prepare 
 
 The [migration tool](docs/migration.md) does not automatically transfer extensions or access policies. See [scenario coverage](docs/product-parity.md) and [the latest replay](docs/review-375.md).
 
-**Terra CMS 1.2.0-beta.1 · Immutable Runtime.** [Try four sites locally](docs/testing.md) · [Install the binary or container](docs/guide/release.md) · [RC acceptance record](docs/acceptance.md) · [Change log](CHANGELOG.md) · [Security](SECURITY.md)
+**Terra CMS 1.2.0-beta.1 · Immutable Runtime.** [Try four sites locally](docs/testing.md) · [Manual test checklist](docs/checklist.md) · [Install the binary or container](docs/guide/release.md) · [RC acceptance record](docs/acceptance.md) · [Change log](CHANGELOG.md) · [Security](SECURITY.md)
 
 ## Develop with an agent
 
