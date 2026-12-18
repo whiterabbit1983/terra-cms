@@ -1,6 +1,6 @@
 # Terra CMS security reporting
 
-Terra CMS 1.0.0 includes a preview of the developer and agent toolkit. No long-term support policy or public response SLA has been announced.
+Terra CMS 1.2.0-beta.1 is a prerelease for isolated evaluation of the immutable runtime. Test with invented data and separate signing and access keys. No long-term support policy or public response SLA has been announced.
 
 **Do not post sensitive details in public issues, discussions, CI logs or pull requests.** Use the repository's private vulnerability reporting feature if enabled. Otherwise contact the project owner using an independently verified private channel and ask for a secure transfer method. If none is listed, request a private contact without disclosing details. A monitored contact must be published before public release.
 

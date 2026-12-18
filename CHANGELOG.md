@@ -1,5 +1,14 @@
 # Terra CMS release notes
 
+## 1.2.0-beta.1 — Immutable Runtime evaluation
+
+- [Try the beta](docs/testing.md) · [Проверить бета-версию](docs/testing.ru.md). This is an evaluation build, not a production certification. The original mutable writer is still available; a signed site has no switch back to Development.
+- Editable format 2 projects, separate loopback editor, live preview, configurable agent integrations and conflict review. Twelve starters include a shop, news portal and invitation-only photo club.
+- Signed Strict and Operator applications for Linux, Windows and macOS. Optional Linux native compilation embeds static bytes and specializes model validation. The normal packaged builder works without a compiler.
+- Operator stores requests, records, inventory, orders, accounts and moderation data in separate SQLite or PostgreSQL state. Provider integrations remain opt-in. Test them with authorized sandbox accounts only.
+- Operator schema: baseline plus 11 migrations. Review compatibility and rehearse a restore before updating. An application rollback does not roll back data. Use a new isolated database for the trial, never a classic writer database.
+- Linux managed rollout, recovery journal, backup checks and systemd units. Windows and macOS service registration is experimental and requires host permissions prepared by an administrator. See [runtime scope](docs/immutable-scope.md).
+
 ## 1.1.0-alpha.1 — native toolkit preview
 
 - The writer, CLI, MCP server, offline maintenance and development preview are now one Rust executable. The native package provides both names, `terra` and `terra-cms`. Python remains only in the repository's tests and reference implementations. No new database migration since 1.0.0.

@@ -2,7 +2,7 @@
 
 [Русский](release.ru.md) · [Recovery](operations.md) · [Change log](../../CHANGELOG.md) · [Security](../../SECURITY.md)
 
-**Terra CMS 1.1.0-alpha.1.** Upgrading from the first release candidate adds the `agent-expiry` table. Stop the writer, verify a backup and run `schema plan`, `schema apply` and `schema check` before restarting. The optional CLI and MCP tools are in preview. Use a fresh Linux environment. Choose either a native writer or Compose, never both for one database. Do not copy a production database or real secrets into test directories. All examples below assume the default SQLite layout.
+**Terra CMS 1.2.0-beta.1.** Upgrading from the first release candidate adds the `agent-expiry` table. Stop the writer, verify a backup and run `schema plan`, `schema apply` and `schema check` before restarting. The optional CLI and MCP tools are in preview. Use a fresh Linux environment. Choose either a native writer or Compose, never both for one database. Do not copy a production database or real secrets into test directories. All examples below assume the default SQLite layout.
 
 ## Install from an archive
 

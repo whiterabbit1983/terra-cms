@@ -1,5 +1,7 @@
 use super::*;
 const DOCS: &[(&str, &str)] = &[
+    ("testing", include_str!("../../docs/testing.md")),
+    ("testing.ru", include_str!("../../docs/testing.ru.md")),
     ("immutable", include_str!("../../docs/immutable.md")),
     ("immutable.ru", include_str!("../../docs/immutable.ru.md")),
     ("acceptance", include_str!("../../docs/acceptance.md")),

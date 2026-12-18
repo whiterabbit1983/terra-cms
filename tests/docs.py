@@ -70,6 +70,7 @@ if __name__ == "__main__":
         ROOT / "docs/features.md",
         ROOT / "docs/readiness.md",
         ROOT / "docs/acceptance.md",
+        ROOT / "docs/testing.md",
         *pages,
     ]:
         check_pair(path)
