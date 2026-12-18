@@ -351,8 +351,10 @@ fn update(app: &Editor, input: V) -> Result<V> {
             )?
         };
         let page = site.by_id(id).context("Unknown page")?;
+        let mut query = crate::site::lists::PublicQuery::default();
+        query.development = true;
         let output = tokio::runtime::Handle::current()
-            .block_on(site.output(page, true))
+            .block_on(site.output_query(page, true, &query))
             .map_err(anyhow::Error::msg)?;
         let crate::site::Output::Html { body, .. } = output else {
             bail!("Cannot preview redirects")

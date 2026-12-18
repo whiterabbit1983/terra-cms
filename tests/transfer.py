@@ -4,6 +4,7 @@ import json
 import subprocess
 import tempfile
 from pathlib import Path
+
 import requests
 from replica import ROOT, serve
 
@@ -32,6 +33,16 @@ with tempfile.TemporaryDirectory() as tmp:
     for name in cli("starter", "list"):
         cli("new", name, "--starter", name)
         assert cli("validate", "--directory", name)["valid"]
+        if name in ("shop", "portal", "members"):
+            assert cli("status", "--directory", name)["changes"] == []
+            cli("deploy", "bundle", "lossy.json", "--directory", name, fail=True)
+            assert not (root / "lossy.json").exists()
+            policy = "inventory.json" if name == "shop" else "runtime.json"
+            with (root / name / policy).open("a") as f:
+                f.write("\n")
+            assert cli("status", "--directory", name)["changes"] == [
+                {"path": policy, "change": "modified"}
+            ]
     cli("starter", "component", "Hero", "--directory", "blank")
     page = root / "business/pages/index.md"
     page.write_text(page.read_text() + "\n\nReady to ship")
@@ -49,4 +60,4 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (root / "stage/storage/admin.key").read_bytes() != (
         root / "production/storage/admin.key"
     ).read_bytes()
-    print("Nine starters, verified site seed, independent keys and manager OK")
+    print("Twelve starters, verified site seed, independent keys and manager OK")

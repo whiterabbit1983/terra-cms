@@ -275,17 +275,7 @@ async fn execute(opts: &Options, n: &str, mut a: V) -> Result<V> {
         return wizard::run(opts, &a).await;
     }
     if n == "starter.list" {
-        return Ok(json!([
-            "blank",
-            "demo",
-            "studio",
-            "club",
-            "walks",
-            "business",
-            "blog",
-            "catalog",
-            "portfolio"
-        ]));
+        return Ok(json!(starter::NAMES));
     }
     if n == "dev" {
         return dev::serve(&a).await;

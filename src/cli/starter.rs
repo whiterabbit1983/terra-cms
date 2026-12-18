@@ -1,5 +1,20 @@
 use super::*;
 use std::path::Path;
+mod showcase;
+pub(super) const NAMES: &[&str] = &[
+    "blank",
+    "demo",
+    "studio",
+    "club",
+    "walks",
+    "business",
+    "blog",
+    "catalog",
+    "portfolio",
+    "shop",
+    "portal",
+    "members",
+];
 pub(super) fn validated(raw: V) -> Result<crate::Site> {
     let mut site: crate::Site = serde_json::from_value(raw)?;
     site.validate().map_err(anyhow::Error::msg)?;
@@ -42,7 +57,11 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
     } else {
         "My website"
     });
+    let mut policies = project::Files::new();
     let mut raw = match string(a, "starter")? {
+        kind @ ("shop" | "portal" | "members") => {
+            showcase::site(kind, lang, a["title"].as_str(), &mut policies)
+        }
         kind @ ("business" | "blog" | "catalog" | "portfolio") => {
             components::site(kind, lang, title)
         }
@@ -61,6 +80,7 @@ pub(super) async fn run(opts: &Options, n: &str, a: &V) -> Result<V> {
         root,
         serde_json::to_value(site)?,
         BTreeMap::new(),
+        policies,
     )?;
     result["agent"] = brief::run(opts, "agent.init", a).await?;
     if !clients.is_empty() {

@@ -8,6 +8,12 @@ pub(super) fn bundle(a: &V) -> Result<V> {
         "Bundle only local starters; use plan/apply for remote checkouts"
     );
     let site = starter::load(root)?;
+    for policy in source::POLICIES {
+        ensure!(
+            !root.join(policy).try_exists()?,
+            "A classic seed cannot carry {policy}; use build --profile operator"
+        );
+    }
     let raw = project::dump(&json!({"format":"terra-seed-v1","site":site}));
     let out = Path::new(string(a, "output")?);
     project::write(out, &raw)?;

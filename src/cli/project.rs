@@ -103,11 +103,11 @@ pub(super) fn identity(api: &http::Api) -> V {
     json!({"format":1,"actor":api.user,"url":api.url})
 }
 pub(super) fn checkout(api: &http::Api, p: &Path, site: V, edits: Files) -> Result<V> {
-    create(identity(api), p, site, edits)
+    create(identity(api), p, site, edits, Files::new())
 }
-pub(super) fn create(project: V, p: &Path, site: V, edits: Files) -> Result<V> {
+pub(super) fn create(project: V, p: &Path, site: V, edits: Files, policies: Files) -> Result<V> {
     let files = if project["format"] == 2 {
-        source::split(site.clone())?
+        source::baseline(site.clone(), &policies)?
     } else {
         render(&site)?
     };
@@ -122,7 +122,10 @@ pub(super) fn create(project: V, p: &Path, site: V, edits: Files) -> Result<V> {
     write(&p.join("terra.yaml"), &dump(&project))?;
     let count = files.len();
     let version = site["version"].clone();
-    let state = json!({"project":project,"base":site,"hashes":hashes(&files)});
+    let mut state = json!({"project":project,"base":site,"hashes":hashes(&files)});
+    if !policies.is_empty() {
+        state["policies"] = json!(policies);
+    }
     for (k, v) in files.into_iter().chain(edits.clone()).collect::<Files>() {
         let dest = p.join(k);
         mkdir(dest.parent().unwrap())?;

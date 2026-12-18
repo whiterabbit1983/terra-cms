@@ -20,6 +20,8 @@ pub(crate) struct PublicQuery {
     #[serde(skip)]
     pub sealed: bool,
     #[serde(skip)]
+    pub development: bool,
+    #[serde(skip)]
     pub shared: bool,
     #[serde(skip)]
     pub comments: String,

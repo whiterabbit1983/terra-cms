@@ -41,7 +41,9 @@ async fn preview(uri: Uri, headers: HeaderMap, host: String) -> Response {
     let Some(page) = p else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    match site.output(page,true).await{
+    let mut query = crate::site::lists::PublicQuery::default();
+    query.development = true;
+    match site.output_query(page,true,&query).await{
  Ok(crate::site::Output::Html{body,..})=>([("cache-control","no-store"),("x-content-type-options","nosniff"),("content-security-policy","default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")],Html(format!(r#"{body}<script>
 setInterval(async()=>{{try{{
  const r=await fetch('/_terra/revision',{{cache:'no-store'}});

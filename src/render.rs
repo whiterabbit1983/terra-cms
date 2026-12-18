@@ -257,6 +257,11 @@ impl Renderer<'_> {
                         self.render(source, depth + 1, params)?
                     }
                 }
+                "Gallery" | "Records" | "Comments"
+                    if self.listing.is_some_and(|l| l.query.development) =>
+                {
+                    self.push(&format!("<aside>{name} · Operator</aside>"))?;
+                }
                 "Gallery" if self.listing.is_some_and(|l| l.query.sealed) => {
                     self.push(r#"<section data-terra-gallery></section><script defer src="/assets/terra-gallery.js"></script>"#)?;
                 }

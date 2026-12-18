@@ -1,7 +1,16 @@
 //! Local format 2: complete, self-contained files. .terra is never authoritative.
 use super::{project::*, *};
 use std::path::Path;
-pub(super) fn split(mut site: V) -> Result<Files> {
+pub(super) const POLICIES: [&str; 3] = ["inventory.json", "accounts.json", "runtime.json"];
+pub(super) fn baseline(site: V, policies: &Files) -> Result<Files> {
+    let mut files = split(site)?;
+    for (name, body) in policies {
+        ensure!(POLICIES.contains(&name.as_str()), "Unknown project policy");
+        files.insert(name.clone(), body.clone());
+    }
+    Ok(files)
+}
+fn split(mut site: V) -> Result<Files> {
     let pages = site["pages"].as_array().context("Pages")?;
     let ids: BTreeMap<_, _> = pages
         .iter()

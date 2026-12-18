@@ -22,7 +22,7 @@ pub(super) fn scan(p: &Path) -> Result<(V, Files, Files, V)> {
     let mut local = Files::new();
     local.insert("site.json".into(), read(&p.join("site.json"))?);
     if v2 {
-        for name in ["inventory.json", "accounts.json", "runtime.json"] {
+        for name in source::POLICIES {
             let path = p.join(name);
             ensure!(!path.is_symlink(), "Unsafe project policy");
             if path.try_exists()? {
@@ -61,7 +61,13 @@ pub(super) fn scan(p: &Path) -> Result<(V, Files, Files, V)> {
             "WRONG_PROJECT: descriptor mismatch"
         );
         let old = if v2 {
-            source::split(state["base"].clone())?
+            let policies = state
+                .get("policies")
+                .cloned()
+                .map(serde_json::from_value::<Files>)
+                .transpose()?
+                .unwrap_or_default();
+            source::baseline(state["base"].clone(), &policies)?
         } else {
             render(&state["base"])?
         };
